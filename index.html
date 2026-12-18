@@ -3,9 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TennisTracker Web Tagger v0.03</title>
+<title>TennisTracker Web Tagger v0.05</title>
 <!--
-  TennisTracker Web Tagger  v0.03
+  TennisTracker Web Tagger  v0.05
+  v0.05: Video Trim Mode + "Tag 2nd serve start?" checkboxes in the top bar. With both checked, pressing F
+      (Serve Fault) remembers the 1st-serve fault time, and the next Space (or the Rally Shot button, which
+      then reads "Tag 2nd Serve Start") marks the 2nd serve start instead of adding r. The tight-cut script
+      then keeps the 1st serve and fault, cuts the dead time between serves, and keeps the 2nd serve onward,
+      using the same lead-in / tail buffers and joining clips that touch. Small 2nd-serve strip with Seek
+      Fault, Re-tag 2nd and Clear 2nd. Default tail after each point is now 0.5 seconds.
+  v0.04: Tight-Cut Video (FFmpeg) card exports a PowerShell ffmpeg script that trims the raw video
+      to each point (lead-in / tail, joining clips that touch), then loads the trimmed video (local or new
+      YouTube upload) and applies the recalculated timestamps; banner toggle switches BOTH timestamps and
+      video between trimmed and original. Tenths-of-a-second tRaw / endTimeRaw kept internally.
+      Return sides buttons shortened to "<name> Deuce".
   v0.03: Team 1 / Team 2 labels and player names on serving-order buttons, "this set" serve prompts,
       Go back 1 shot button + Backspace after an ending, compact timestamp with Replay Point (seeks + plays)
       and Tag Point, Prev/Next auto-seek, P = Play/Pause, silent endTime so Save & New Point jumps back
@@ -249,16 +260,56 @@
   @keyframes xmasGlow { 0%, 100% { box-shadow: 0 0 0 2px rgba(245,158,11,0.35), 0 0 6px rgba(251,191,36,0.5); background: #fff7d6; } 50% { box-shadow: 0 0 0 5px rgba(245,158,11,0.55), 0 0 18px rgba(251,191,36,0.9); background: #ffefb0; } }
   .ap-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: #3c4043; cursor: pointer; margin-left: 6px; }
   .top-new { height: 28px; }
+
+  /* v0.04: tight-cut video + trimmed/original toggle */
+  .trim-banner { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; margin: 6px 10px 0; padding: 5px 12px; border-radius: 8px; background: #fef7e0; border: 1px solid #f9cb9c; color: #7a4b00; font-weight: 600; font-size: 12.5px; }
+  .trim-banner.orig { background: #e8f0fe; border-color: #aecbfa; color: #174ea6; }
+  .trim-banner button { border: 1px solid currentColor; background: #ffffff; color: inherit; border-radius: 6px; padding: 2px 9px; cursor: pointer; font-weight: 700; font-size: 12px; }
+  .trim-banner .x { margin-left: auto; border: 0; background: transparent; font-size: 16px; padding: 0 4px; }
+  .ff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; margin: 4px 0 6px; }
+  .ff-grid label { display: flex; flex-direction: column; font-size: 11px; font-weight: 600; color: #5f6368; gap: 2px; }
+  .ff-grid input { height: 28px; padding: 2px 6px; border: 1px solid #bdc1c6; border-radius: 6px; font-size: 12px; min-width: 0; }
+  .ff-summary { font-size: 12px; font-weight: 600; color: #202124; margin: 4px 0; }
+  .ff-missing { font-size: 11.5px; font-weight: 600; color: #b06000; background: #fef7e0; border-radius: 6px; padding: 3px 7px; margin: 3px 0; }
+  .ff-toggle-box { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; margin-top: 6px; }
+  .ff-modal { position: fixed; inset: 0; background: rgba(32,33,36,0.45); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .ff-dialog { background: #fff; border-radius: 10px; width: min(900px, 96vw); max-height: 92vh; overflow: auto; padding: 14px 18px 16px; box-shadow: 0 8px 28px rgba(0,0,0,0.3); }
+  .ff-dialog h2 { margin: 0; font-size: 16px; }
+  .ff-dialog h3 { margin: 12px 0 4px; font-size: 13px; }
+  .ff-head { display: flex; align-items: center; justify-content: space-between; }
+  .ff-head .x { border: 0; background: transparent; font-size: 22px; cursor: pointer; color: #5f6368; }
+  .ff-dialog textarea { width: 100%; height: 230px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; border: 1px solid #bdc1c6; border-radius: 6px; padding: 6px; white-space: pre; }
+  .ff-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 5px 0; }
+  .ff-row input[type=text] { height: 28px; padding: 2px 6px; border: 1px solid #bdc1c6; border-radius: 6px; font-size: 12px; min-width: 240px; }
+  .ff-note { font-size: 12px; color: #3c4043; margin: 3px 0; }
+
+  /* v0.05: Video Trim Mode + 2nd serve tagging */
+  .trim-opts { display: inline-flex; align-items: center; gap: 12px; margin-left: 10px; }
+  .trim-opt { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: #3c4043; cursor: pointer; white-space: nowrap; user-select: none; }
+  .trim-opt input { margin: 0; cursor: pointer; }
+  .trim-opt.sub { color: #0b6b5a; }
+  #btnRally.tag2nd { background: #e0f2f1; border-color: #26a69a; box-shadow: 0 0 0 2px rgba(245,158,11,0.30); }
+  #btnRally.tag2nd .lbl { color: #0b5d51; }
+  #btnRally.tag2nd .code { color: #8a5a00; font-weight: 700; }
+  .s2-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; padding: 4px 8px; border-radius: 6px; background: #e0f2f1; border: 1px solid #b2dfdb; font-size: 12px; color: #0b5d51; }
+  .s2-bar .s2-text { font-weight: 600; margin-right: auto; }
+  .s2-bar button { border: 1px solid #80cbc4; background: #ffffff; color: #0b5d51; border-radius: 6px; padding: 2px 8px; font-size: 11.5px; font-weight: 700; cursor: pointer; }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Web Tagger v0.03</small></div>
+  <div class="brand">TennisTracker <small>Web Tagger v0.05</small></div>
   <button type="button" class="setup-toggle" id="btnSetupToggle" title="Show or hide Match Setup"><span id="setupCaret">&#9662;</span> <span>Match Setup</span> <span class="sum" id="setupSummary"></span></button>
   <button type="button" class="btn top-new" id="btnTopNew" title="Start a new match (Set 1, Game 1, Point 1)">New Match</button>
+  <div class="trim-opts" id="trimOpts">
+    <label class="trim-opt" title="Turn on video trimming helpers"><input type="checkbox" id="chkTrimMode"> Video Trim Mode</label>
+    <label class="trim-opt sub hidden" id="tag2ndWrap" title="When checked, after a 1st-serve fault the next Space marks when the 2nd serve starts, so the dead time between serves can be cut"><input type="checkbox" id="chkTag2nd"> Tag 2nd serve start?</label>
+  </div>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
+
+<div class="trim-banner hidden" id="trimBanner"><span id="trimBannerText"></span><button type="button" id="btnTrimToggle">Switch back to original</button><button type="button" class="x" id="btnTrimClear" title="Forget the saved original / trimmed timestamps">&times;</button></div>
 
 <div class="resume-banner hidden" id="resumeBanner"><span id="resumeText"></span><button type="button" id="btnStartFresh">Start fresh</button><button type="button" class="x" id="btnResumeClose" title="Hide">&times;</button></div>
 
@@ -286,9 +337,9 @@
       <div class="rline" id="nameLine2"><span class="team-lbl" id="teamLbl2">Team 2</span><input type="text" class="pname" data-i="2" autocomplete="off"><input type="text" class="pname" data-i="3" autocomplete="off"></div>
       <div class="rline"><span class="rl" id="lblServeFirst">Which team serves first?</span><div class="seg" id="segServeFirst"><button type="button" data-v="1">Team 1</button><button type="button" data-v="2">Team 2</button></div></div>
       <div class="rline dbl-only"><span class="rl">Team 1 serve order</span><div class="seg" id="segT1"><button type="button" data-v="0">P1 serves 1st</button><button type="button" data-v="1">P1 serves 2nd</button></div>
-        <span class="rl" style="min-width:0;">Return sides</span><div class="seg swap" id="segT1Swap"><button type="button" data-v="0">P1 Deuce / P2 Ad</button><button type="button" data-v="1">P1 Ad / P2 Deuce</button></div></div>
+        <span class="rl" style="min-width:0;">Return sides</span><div class="seg swap" id="segT1Swap"><button type="button" data-v="0">P1 Deuce</button><button type="button" data-v="1">P2 Deuce</button></div></div>
       <div class="rline dbl-only"><span class="rl">Team 2 serve order</span><div class="seg" id="segT2"><button type="button" data-v="0">P1 serves 1st</button><button type="button" data-v="1">P1 serves 2nd</button></div>
-        <span class="rl" style="min-width:0;">Return sides</span><div class="seg swap" id="segT2Swap"><button type="button" data-v="0">P1 Deuce / P2 Ad</button><button type="button" data-v="1">P1 Ad / P2 Deuce</button></div></div>
+        <span class="rl" style="min-width:0;">Return sides</span><div class="seg swap" id="segT2Swap"><button type="button" data-v="0">P1 Deuce</button><button type="button" data-v="1">P2 Deuce</button></div></div>
       <div class="hint" style="color:#5f6368;">Game roles in this set follow these picks. You can still change any single Game row on the Points tab.</div>
     </div>
   </div>
@@ -386,6 +437,7 @@
               <button type="button" class="btn-small" id="btnSeekPoint" title="Jump the video to this point's timestamp and play">Replay Point</button>
               <button type="button" class="btn-small" id="btnStampNow" title="Set this point's timestamp to the current video time">Tag Point</button>
             </div>
+            <div class="s2-bar hidden" id="s2Bar"><span class="s2-text" id="s2Text"></span><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Seek Fault</button><button type="button" class="hidden" id="btnS2Retag" title="Set the 2nd serve start to the current video time">Re-tag 2nd</button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 2nd serve split for this point">Clear 2nd</button></div>
             <div class="roles" id="peRoles"></div>
           </div>
 
@@ -523,6 +575,21 @@
           <h3>4. Roles and Ads</h3>
           <p id="rolesNote">Check the server and returner roles on each Game row (columns B to E), and the Ads? checkbox on each Set row (column C). They are listed on the <b>Points</b> tab.</p>
         </div>
+        <div class="card exp-step" id="ffCard">
+          <h3>Tight-Cut Video (FFmpeg)</h3>
+          <p>Makes a PowerShell script that cuts your raw video down to just the points, using each point's start and end. After the script makes the trimmed video, load it here and the timestamps are recalculated to match.</p>
+          <div class="ff-grid">
+            <label>Seconds before each point<input type="number" id="ffLead" min="0" step="0.5" value="1.5"></label>
+            <label>Seconds after each point<input type="number" id="ffTail" min="0" step="0.5" value="0.5"></label>
+            <label>Video file name<input type="text" id="ffInputName" autocomplete="off" spellcheck="false"></label>
+            <label>Trimmed video file name<input type="text" id="ffOutputName" autocomplete="off" spellcheck="false"></label>
+          </div>
+          <div class="ff-summary" id="ffSummary"></div>
+          <div class="ff-missing hidden" id="ffMissing"></div>
+          <button type="button" class="btn primary" id="btnExportFfmpeg">Export FFmpeg Script</button>
+          <div class="exp-msg" id="ffCardMsg"></div>
+          <div class="ff-toggle-box hidden" id="ffToggleBox"><span id="ffToggleText"></span><button type="button" class="btn" id="btnFfToggle">Switch back to original</button></div>
+        </div>
         <div class="card exp-step">
           <h3>Match JSON (for a future one-click import)</h3>
           <p>Saves everything about this match (nickname, match type, names, YouTube code, sets, games, roles, timestamps, codes and notes) in one block.</p>
@@ -550,6 +617,22 @@
       <button type="button" id="btnDeletePoint" title="Delete this point">Delete Point</button>
       <button type="button" id="btnSaveNext">Save &amp; New Point</button>
     </div>
+  </div>
+</div>
+
+<div class="ff-modal hidden" id="ffmpegModal">
+  <div class="ff-dialog" role="dialog" aria-modal="true">
+    <div class="ff-head"><h2>Tight-Cut Video (FFmpeg)</h2><button type="button" class="x" id="btnFfClose" title="Close">&times;</button></div>
+    <div class="ff-note" id="ffModalSummary"></div>
+    <h3>Step 1 &mdash; Run in PowerShell</h3>
+    <textarea id="ffScriptText" readonly spellcheck="false"></textarea>
+    <div class="ff-row"><button type="button" class="btn" id="btnFfCopy">Copy PowerShell Script</button><button type="button" class="btn" id="btnFfDownload">Download .ps1</button><span class="hint mono" id="ffScriptName"></span><span class="exp-msg" id="ffCopyMsg"></span></div>
+    <div class="ff-note">Save <span class="mono" id="ffScriptName2"></span> in the same folder as your video, right-click it and choose Run with PowerShell, or run .\&lt;name&gt;.ps1 in PowerShell.</div>
+    <h3>Step 2 &mdash; Load Trimmed Video &amp; Remap Timestamps</h3>
+    <div class="ff-row"><span>Option A:</span><button type="button" class="btn" id="btnFfPickTrimmed">Open Trimmed Local Video&hellip;</button><span class="hint" id="ffPickedName"></span><input type="file" id="ffTrimmedFile" accept="video/mp4,video/quicktime,video/webm,video/*" class="hidden"></div>
+    <div class="ff-row"><span>Option B:</span><input type="text" id="ffYtInput" placeholder="New YouTube URL or code" autocomplete="off" spellcheck="false"></div>
+    <div class="ff-note">You can also apply the new timestamps now and load the trimmed video later.</div>
+    <div class="ff-row"><button type="button" class="btn primary" id="btnFfApply">Apply New Timestamps &amp; Switch Video</button><span class="exp-msg" id="ffModalMsg"></span></div>
   </div>
 </div>
 
@@ -606,6 +689,13 @@
       M.setupCollapsed = Boolean(o.setupCollapsed);
       if (typeof o.autoPause === "boolean") M.autoPause = o.autoPause;
       if (typeof o.activeId === "string") M.activeId = o.activeId;
+      // v0.04: trimmed / original timeline state
+      if (o.originalTimeline && typeof o.originalTimeline === "object" && o.originalTimeline.points) M.originalTimeline = o.originalTimeline;
+      if (o.trimmedTimeline && typeof o.trimmedTimeline === "object") M.trimmedTimeline = o.trimmedTimeline;
+      if (o.trimmedVideoInfo && typeof o.trimmedVideoInfo === "object") M.trimmedVideoInfo = o.trimmedVideoInfo;
+      if (o.lastPlanSummary && typeof o.lastPlanSummary === "object") M.lastPlanSummary = o.lastPlanSummary;
+      if (typeof o.originalDurationSec === "number") M.originalDurationSec = o.originalDurationSec;
+      M.trimmedActive = Boolean(o.trimmedActive && M.originalTimeline);
       if (Array.isArray(o.rows)) {
         M.rows = o.rows.filter(function (r) { return r && (r.type === "set" || r.type === "game" || r.type === "tb" || r.type === "point"); })
           .map(function (r) {
@@ -627,6 +717,13 @@
               row.code = String(r.code || "");
               row.notes = String(r.notes || "");
               if (typeof r.endTime === "number" && isFinite(r.endTime)) row.endTime = r.endTime;
+              // v0.04: tenths-of-a-second times (internal only)
+              if (typeof r.tRaw === "number" && isFinite(r.tRaw)) row.tRaw = r.tRaw;
+              if (typeof r.endTimeRaw === "number" && isFinite(r.endTimeRaw)) row.endTimeRaw = r.endTimeRaw;
+              // v0.05: 2nd-serve dead-time cut marks
+              ["faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (k) {
+                if (typeof r[k] === "number" && isFinite(r[k])) row[k] = r[k];
+              });
             }
             return row;
           });
@@ -1065,7 +1162,7 @@
   /* =====================================================================
      Video player (YouTube IFrame API or local <video>)
      ===================================================================== */
-  var VP = { mode: "", yt: null, ytReady: false, localUrl: "", rate: 1, pendingSeek: null };
+  var VP = { mode: "", yt: null, ytReady: false, localUrl: "", rate: 1, pendingSeek: null, localFileName: "", originalVideo: null, trimmedVideo: null };
   var localVideo = el("localVideo");
 
   function ytApiLoad() {
@@ -1182,14 +1279,24 @@
 
   function loadLocalFile(file) {
     if (!file) return;
-    if (VP.localUrl) { try { URL.revokeObjectURL(VP.localUrl); } catch (e) {} }
+    if (VP.localUrl && keptLocalUrls().indexOf(VP.localUrl) < 0) { try { URL.revokeObjectURL(VP.localUrl); } catch (e) {} }
     destroyYt();
     VP.localUrl = URL.createObjectURL(file);
+    VP.localFileName = file.name || "";
     VP.mode = "local";
     localVideo.src = VP.localUrl;
     localVideo.playbackRate = VP.rate;
     M.localName = file.name || "local video";
     el("localName").textContent = M.localName;
+    // v0.04: if the toggle asked to reopen a video after a refresh, remember this file for that side.
+    if (M.originalTimeline && pendingRepick) {
+      var srcNew = { mode: "local", youtubeId: "", localUrl: VP.localUrl, localFileName: VP.localFileName };
+      if (pendingRepick === "original") VP.originalVideo = srcNew; else VP.trimmedVideo = srcNew;
+      pendingRepick = "";
+      save(); showStage(); seekToActivePoint();
+      return;
+    }
+    if (M.originalTimeline && M.trimmedActive && !VP.trimmedVideo) VP.trimmedVideo = { mode: "local", youtubeId: "", localUrl: VP.localUrl, localFileName: VP.localFileName };
     save();
     showStage();
   }
@@ -1556,7 +1663,8 @@
   }
   function newPoint(t) {
     ensureGameForPoint();
-    var p = { id: uid(), type: "point", t: Math.max(0, Math.floor(t || 0)), code: "", notes: "" };
+    var rawT = Math.max(0, Number(t) || 0);
+    var p = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: Math.round(rawT * 10) / 10, code: "", notes: "" };
     M.rows.push(p);
     selectPoint(p.id, true);
     return p;
@@ -1722,6 +1830,7 @@
     renderWinnerPrompt();
     applyNextActionState();
     renderWinnerSwap();
+    updateSecondServeUi();
   }
   function applyNextActionState() {
     var raw = elCodeInput.value;
@@ -1888,9 +1997,11 @@
     pendingWinnerSwap = null;
     if (act === "serve-fault") {
       elCodeInput.value = cycleServeFault(cur);
+      noteServeFaultChange(cur, elCodeInput.value);
     } else if (act === "ace") {
       elCodeInput.value = toggleAce(cur);
     } else if (act === "rally-next") {
+      if (tagSecondServeNow()) { syncButtonHighlights(); return; }
       var nxt = nextRallyForDraft(splitCode(cur).core);
       if (nxt) elCodeInput.value = applyRallyToken(cur, nxt);
     } else if (act === "outcome" && parseCoreParts(splitCode(cur).core).outcome === val) {
@@ -1941,10 +2052,12 @@
     var p = activeRow();
     if (!p) return;
     p.code = elCodeInput.value.trim();
+    syncSecondServeFields(p, p.code);
     save();
     renderPointsList();
     refreshEntryHeader();
     checkAutoPause();
+    renderSecondServeBar();
   }
 
   /* Final code for saving, applying SideBar v10's "Default: last pick" auto slot. */
@@ -1959,6 +2072,7 @@
     if (!p) return;
     p.code = finalCodeForSave();
     elCodeInput.value = p.code;
+    syncSecondServeFields(p, p.code);
     p.notes = el("notesInput").value;
     var ts = parseTime(el("tsInput").value);
     if (ts != null) p.t = ts;
@@ -1978,7 +2092,7 @@
     el("paneExport").classList.toggle("hidden", name !== "export");
     el("peFooter").classList.toggle("hidden", name !== "entry" || !activeRow());
     if (name === "points") renderPointsList();
-    if (name === "export") renderExportLabels();
+    if (name === "export") { renderExportLabels(); renderTightCard(); }
   }
 
   function refreshEntryHeader() {
@@ -2289,7 +2403,9 @@
   el("btnSeekPoint").addEventListener("click", function () { var p = activeRow(); if (p) { if (typeof p.t === "number" && isFinite(p.t)) playerSeek(p.t); playerPlay(); } this.blur(); });
   el("btnStampNow").addEventListener("click", function () {
     var p = activeRow(); if (!p) return;
-    p.t = Math.floor(playerTime());
+    var rawNow = Math.max(0, playerTime());
+    p.t = Math.floor(rawNow);
+    p.tRaw = Math.round(rawNow * 10) / 10;
     el("tsInput").value = fmtTime(p.t);
     save(); renderPointsList(); this.blur();
   });
@@ -2298,6 +2414,7 @@
     var t = parseTime(el("tsInput").value);
     if (t == null) { setStatus("warn", "Timestamp not understood. Use m:ss, for example 1:05."); el("tsInput").value = fmtTime(p.t); return; }
     p.t = t;
+    p.tRaw = t; // v0.04: typed timestamps are whole seconds
     el("tsInput").value = fmtTime(t);
     setStatus("", "");
     save(); renderPointsList();
@@ -2397,6 +2514,7 @@
      ===================================================================== */
   document.addEventListener("keydown", function (ev) {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (el("ffmpegModal") && !el("ffmpegModal").classList.contains("hidden")) { if (ev.key === "Escape") closeFfmpegModal(); return; }
     var typing = isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement);
     var hasPoint = Boolean(activeRow()) && currentTab === "entry";
 
@@ -2446,7 +2564,9 @@
       ev.preventDefault();
       if (ev.repeat) return;
       pendingWinnerFix = null;
+      var beforeNum = elCodeInput.value;
       elCodeInput.value = setServeByNumber(elCodeInput.value, ev.key);
+      noteServeFaultChange(beforeNum, elCodeInput.value);
       syncButtonHighlights();
       commitDraft();
       return;
@@ -2487,11 +2607,695 @@
     if (ev.repeat) return;
     pendingWinnerFix = null;
     var cur = elCodeInput.value;
-    var nxt = nextRallyForDraft(splitCode(cur).core);
-    if (nxt) elCodeInput.value = applyRallyToken(cur, nxt);
+    if (!tagSecondServeNow()) {
+      var nxt = nextRallyForDraft(splitCode(cur).core);
+      if (nxt) elCodeInput.value = applyRallyToken(cur, nxt);
+    }
     syncButtonHighlights();
     commitDraft();
   });
+
+
+
+  /* =====================================================================
+     v0.05: Video Trim Mode + 2nd-serve dead-time cut
+     ===================================================================== */
+  var TRIM_MODE_KEY = "tennisTrackerWebTagger.trimMode";
+  var TAG2ND_KEY = "tennisTrackerWebTagger.tag2nd";
+  var S2_FIELDS = ["faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"];
+  var trimModeOn = false, tag2ndOn = true;
+  try {
+    trimModeOn = localStorage.getItem(TRIM_MODE_KEY) === "1";
+    var t2pref = localStorage.getItem(TAG2ND_KEY);
+    tag2ndOn = t2pref == null ? true : t2pref === "1";
+  } catch (e) {}
+
+  function saveTrimPrefs() {
+    try {
+      localStorage.setItem(TRIM_MODE_KEY, trimModeOn ? "1" : "0");
+      localStorage.setItem(TAG2ND_KEY, tag2ndOn ? "1" : "0");
+    } catch (e) {}
+  }
+  function renderTrimPrefs() {
+    el("chkTrimMode").checked = trimModeOn;
+    el("chkTag2nd").checked = tag2ndOn;
+    el("tag2ndWrap").classList.toggle("hidden", !trimModeOn);
+  }
+  function isTag2ndActive() { return Boolean(trimModeOn && tag2ndOn); }
+
+  function serveKindOf(codeStr) {
+    var c = splitCode(codeStr).core.toLowerCase();
+    if (/^(?:df|123d?|12d)/.test(c)) return "df";
+    if (c.indexOf("12") === 0 || c[0] === "2") return "12";
+    return "1";
+  }
+  function hasFaultMark(p) { return Boolean(p) && (p.faultTimeRaw != null || p.faultTime != null); }
+  function hasSecondMark(p) { return Boolean(p) && (p.secondServeStartRaw != null || p.secondServeStart != null); }
+  function clearSecondServeFields(p) { if (p) S2_FIELDS.forEach(function (k) { delete p[k]; }); }
+
+  // If the code is no longer a 2nd-serve / double-fault code, forget the fault and 2nd-serve marks.
+  function syncSecondServeFields(p, codeStr) {
+    if (!p) return;
+    var k = serveKindOf(codeStr);
+    if (k !== "12" && k !== "df") clearSecondServeFields(p);
+  }
+
+  // Remember the moment of the 1st-serve fault (1 -> 12). Going back to 1st serve clears the marks.
+  function noteServeFaultChange(before, after) {
+    var p = activeRow();
+    if (!p) return;
+    var kb = serveKindOf(before), ka = serveKindOf(after);
+    if (kb === "1" && ka === "12") {
+      var now = Math.max(0, playerTime());
+      p.faultTime = Math.floor(now);
+      p.faultTimeRaw = Math.round(now * 10) / 10;
+      delete p.secondServeStart;
+      delete p.secondServeStartRaw;
+    } else if (ka === "1") {
+      clearSecondServeFields(p);
+    }
+  }
+
+  function needsSecondServeTag(p, codeStr) {
+    if (!isTag2ndActive() || !p) return false;
+    var parts = parseCoreParts(splitCode(codeStr).core);
+    if (parts.prefix !== "12" || parts.outcome) return false;
+    return hasFaultMark(p) && !hasSecondMark(p);
+  }
+
+  // Stamps the 2nd serve start if we are waiting for it. Returns true when it handled the action.
+  function tagSecondServeNow() {
+    var p = activeRow();
+    if (!p || !needsSecondServeTag(p, elCodeInput.value)) return false;
+    var now = Math.max(0, playerTime());
+    p.secondServeStart = Math.floor(now);
+    p.secondServeStartRaw = Math.round(now * 10) / 10;
+    commitDraft();
+    return true;
+  }
+
+  function fmtTenth(sec) {
+    sec = Math.max(0, Number(sec) || 0);
+    var whole = Math.floor(sec), tenth = Math.round((sec - whole) * 10);
+    if (tenth >= 10) { whole += 1; tenth = 0; }
+    return fmtTime(whole) + "." + tenth;
+  }
+
+  function updateSecondServeUi() {
+    var b = el("btnRally");
+    if (!b) return;
+    var waiting = needsSecondServeTag(activeRow(), elCodeInput.value);
+    b.classList.toggle("tag2nd", waiting);
+    var lbl = b.querySelector(".lbl");
+    if (waiting) {
+      b.disabled = false;
+      if (lbl) lbl.textContent = "Tag 2nd Serve Start";
+      if (elRallyNextCode) elRallyNextCode.textContent = "Marks 2nd serve clip start";
+    } else if (lbl) {
+      lbl.textContent = "Rally Shot";
+    }
+    renderSecondServeBar();
+  }
+
+  function renderSecondServeBar() {
+    var bar = el("s2Bar");
+    if (!bar) return;
+    var p = activeRow();
+    var code = p ? (activeRow() && elCodeInput ? elCodeInput.value : p.code) : "";
+    var k = p ? serveKindOf(code) : "1";
+    var show = Boolean(p && trimModeOn && (k === "12" || k === "df") && (hasFaultMark(p) || hasSecondMark(p)));
+    bar.classList.toggle("hidden", !show);
+    if (!show) return;
+    var fault = p.faultTimeRaw != null ? p.faultTimeRaw : p.faultTime;
+    var t2 = p.secondServeStartRaw != null ? p.secondServeStartRaw : p.secondServeStart;
+    var bits = [];
+    if (fault != null) bits.push("1st fault: " + fmtTime(Math.floor(fault)));
+    var tagged = t2 != null;
+    if (tagged) bits.push("2nd serve: " + fmtTime(Math.floor(t2)));
+    else if (needsSecondServeTag(p, code)) bits.push("Press Space at 2nd serve");
+    else if (k === "12" && parseCoreParts(splitCode(code).core).prefix === "12" && isTag2ndActive()) bits.push("2nd serve not tagged");
+    el("s2Text").textContent = bits.join(" \u00b7 ");
+    el("btnS2Seek").classList.toggle("hidden", fault == null);
+    el("btnS2Retag").classList.toggle("hidden", !(tagged || (k === "12" && !parseCoreParts(splitCode(code).core).outcome && isTag2ndActive())));
+    el("btnS2Clear").classList.toggle("hidden", !tagged);
+  }
+
+  el("chkTrimMode").addEventListener("change", function () {
+    trimModeOn = this.checked;
+    saveTrimPrefs(); renderTrimPrefs();
+    syncButtonHighlights();
+    this.blur();
+  });
+  el("chkTag2nd").addEventListener("change", function () {
+    tag2ndOn = this.checked;
+    saveTrimPrefs(); renderTrimPrefs();
+    syncButtonHighlights();
+    this.blur();
+  });
+  el("btnS2Seek").addEventListener("click", function () {
+    var p = activeRow();
+    if (p && hasFaultMark(p)) { seekWhenReady(p.faultTimeRaw != null ? p.faultTimeRaw : p.faultTime); playerPlay(); }
+    this.blur();
+  });
+  el("btnS2Retag").addEventListener("click", function () {
+    var p = activeRow();
+    if (p) {
+      var now = Math.max(0, playerTime());
+      p.secondServeStart = Math.floor(now);
+      p.secondServeStartRaw = Math.round(now * 10) / 10;
+      save(); syncButtonHighlights();
+    }
+    this.blur();
+  });
+  el("btnS2Clear").addEventListener("click", function () {
+    var p = activeRow();
+    if (p) { delete p.secondServeStart; delete p.secondServeStartRaw; save(); syncButtonHighlights(); }
+    this.blur();
+  });
+  renderTrimPrefs();
+
+  /* =====================================================================
+     v0.04: Tight-cut video (FFmpeg) + trimmed / original timeline toggle
+     ===================================================================== */
+  function round1(x) { return Math.round((Number(x) || 0) * 10) / 10; }
+  function isNum(x) { return typeof x === "number" && isFinite(x); }
+  function fmtDur(sec) { return fmtTime(Math.round(Math.max(0, Number(sec) || 0))); }
+
+  function computeTightCutPlan(leadSec, tailSec) {
+    var lead = Math.max(0, Number(leadSec) || 0), tail = Math.max(0, Number(tailSec) || 0);
+    var pts = pointRows();
+    var info = [], missingEndCount = 0, wins = [], splitCount = 0;
+    for (var i = 0; i < pts.length; i++) {
+      var p = pts[i];
+      var start = isNum(p.tRaw) ? p.tRaw : (Number(p.t) || 0);
+      start = Math.max(0, start);
+      var hasEnd = isNum(p.endTimeRaw) || isNum(p.endTime);
+      var end = hasEnd ? (isNum(p.endTimeRaw) ? p.endTimeRaw : p.endTime) : null;
+      if (!hasEnd) {
+        missingEndCount++;
+        var nextStart = null;
+        for (var j = i + 1; j < pts.length; j++) {
+          var ns = isNum(pts[j].tRaw) ? pts[j].tRaw : (Number(pts[j].t) || 0);
+          if (ns > start) { nextStart = ns; break; }
+        }
+        end = nextStart != null ? Math.min(nextStart, start + 15) : start + 15;
+      }
+      if (end < start + 1.0) end = start + 1.0;
+      // v0.05: optional 2nd-serve split (cut the dead time between the 1st-serve fault and the 2nd serve).
+      var fault = isNum(p.faultTimeRaw) ? p.faultTimeRaw : (isNum(p.faultTime) ? p.faultTime : null);
+      var t2 = isNum(p.secondServeStartRaw) ? p.secondServeStartRaw : (isNum(p.secondServeStart) ? p.secondServeStart : null);
+      var sk = serveKindOf(p.code);
+      var split = fault != null && t2 != null && (sk === "12" || sk === "df") &&
+        fault >= start - 0.05 && t2 > fault + 0.1 && t2 < end;
+      if (split) {
+        // Count it as a cut only if the two pieces do not touch (otherwise they merge, nothing is cut).
+        if (Math.max(0, round1(t2 - lead)) > round1(fault + tail) + 0.2) splitCount++;
+        wins.push({ cStart: Math.max(0, round1(start - lead)), cEnd: round1(fault + tail), idx: i });
+        wins.push({ cStart: Math.max(0, round1(t2 - lead)), cEnd: round1(end + tail), idx: i });
+      } else {
+        wins.push({ cStart: Math.max(0, round1(start - lead)), cEnd: round1(end + tail), idx: i });
+      }
+      info.push({ id: p.id, start: start, end: end, missingEnd: !hasEnd, fault: fault, t2: t2, split: split });
+    }
+    wins.sort(function (a, b) { return a.cStart - b.cStart || a.cEnd - b.cEnd; });
+    var clips = [];
+    wins.forEach(function (w) {
+      var cur = clips[clips.length - 1];
+      if (cur && w.cStart <= cur.cEnd + 0.2) { if (w.cEnd > cur.cEnd) cur.cEnd = w.cEnd; }
+      else clips.push({ cStart: w.cStart, cEnd: w.cEnd, cumOutStart: 0 });
+    });
+    var kept = 0;
+    clips.forEach(function (c) { c.cumOutStart = round1(kept); kept += (c.cEnd - c.cStart); });
+    function mapTime(t) {
+      if (!clips.length) return 0;
+      var seg = null, best = null, bestDist = Infinity;
+      for (var k = 0; k < clips.length; k++) {
+        var c = clips[k];
+        if (t >= c.cStart - 0.001 && t <= c.cEnd + 0.001) { seg = c; break; }
+        var d = t < c.cStart ? c.cStart - t : t - c.cEnd;
+        if (d < bestDist) { bestDist = d; best = c; }
+      }
+      if (!seg) {
+        // Time was cut out (e.g. between serves): snap to the nearest kept edge.
+        seg = best;
+        var edge = t < seg.cStart ? seg.cStart : seg.cEnd;
+        return round1(seg.cumOutStart + Math.max(0, edge - seg.cStart));
+      }
+      return round1(seg.cumOutStart + Math.max(0, t - seg.cStart));
+    }
+    var pointMap = {};
+    info.forEach(function (q) {
+      var newStartRaw = mapTime(q.start);
+      var newEndRaw = mapTime(q.end);
+      var m = { newStartRaw: newStartRaw, newEndRaw: newEndRaw, newT: Math.floor(newStartRaw), newEndTime: Math.floor(newEndRaw), missingEnd: q.missingEnd };
+      if (q.fault != null) { m.newFaultTimeRaw = mapTime(q.fault); m.newFaultTime = Math.floor(m.newFaultTimeRaw); }
+      if (q.t2 != null) { m.newSecondServeStartRaw = mapTime(q.t2); m.newSecondServeStart = Math.floor(m.newSecondServeStartRaw); }
+      m.split = q.split;
+      pointMap[q.id] = m;
+    });
+    var origDur = 0;
+    if (isNum(M.originalDurationSec) && M.originalDurationSec > 0 && M.originalTimeline) origDur = M.originalDurationSec;
+    else if (!M.trimmedActive) origDur = playerDuration() || 0;
+    else if (isNum(M.originalDurationSec)) origDur = M.originalDurationSec;
+    var lastEnd = clips.length ? clips[clips.length - 1].cEnd : 0;
+    var span = Math.max(origDur, lastEnd);
+    return { clips: clips, pointMap: pointMap, totalKeptSec: round1(kept), totalOriginalSpanSec: round1(span), missingEndCount: missingEndCount, pointCount: pts.length, splitCount: splitCount, leadSec: lead, tailSec: tail };
+  }
+
+  function psQuote(s) { return "'" + String(s == null ? "" : s).replace(/'/g, "''") + "'"; }
+  function cleanFileName(s) { return String(s || "").replace(/[\\\/:*?"<>|]/g, "").trim(); }
+
+  function buildFfmpegPowerShellScript(plan, inputFile, outputFile) {
+    var L = [];
+    L.push("# TennisTracker Web Tagger v0.05 - tight-cut video script");
+    L.push("# Save this file in the same folder as your video, then right-click it and choose");
+    L.push("# \"Run with PowerShell\", or open PowerShell in that folder and run:  .\\" + cleanFileName(outputFile).replace(/\.[^.]*$/, "") + ".ps1");
+    L.push("# Needs ffmpeg (https://ffmpeg.org). Each clip is re-encoded so the cuts are frame-accurate.");
+    L.push("");
+    L.push("$InputFile  = " + psQuote(inputFile));
+    L.push("$OutputFile = " + psQuote(outputFile));
+    L.push("");
+    L.push("# Clips to keep (Start = seconds from the start of the original video, Duration = seconds)");
+    L.push("$Clips = @(");
+    plan.clips.forEach(function (c, i) {
+      var comma = i < plan.clips.length - 1 ? "," : "";
+      L.push("  @{ Start = " + c.cStart.toFixed(1) + "; Duration = " + (c.cEnd - c.cStart).toFixed(2) + " }" + comma);
+    });
+    L.push(")");
+    L.push("");
+    L.push("if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {");
+    L.push("  Write-Host \"ffmpeg was not found. Please install ffmpeg and try again.\" -ForegroundColor Red");
+    L.push("  exit 1");
+    L.push("}");
+    L.push("if (-not (Test-Path -LiteralPath $InputFile)) {");
+    L.push("  Write-Host \"Could not find the video file: $InputFile\" -ForegroundColor Red");
+    L.push("  Write-Host \"Put this script in the same folder as the video, or fix the file name above.\"");
+    L.push("  exit 1");
+    L.push("}");
+    L.push("");
+    L.push("$ClipDir = Join-Path (Get-Location) \"_tt_clips\"");
+    L.push("if (Test-Path -LiteralPath $ClipDir) { Remove-Item -LiteralPath $ClipDir -Recurse -Force }");
+    L.push("New-Item -ItemType Directory -Path $ClipDir | Out-Null");
+    L.push("");
+    L.push("$total = $Clips.Count");
+    L.push("$listLines = @()");
+    L.push("for ($i = 0; $i -lt $total; $i++) {");
+    L.push("  $n = $i + 1");
+    L.push("  $start = [double]$Clips[$i].Start");
+    L.push("  $dur = [double]$Clips[$i].Duration");
+    L.push("  $end = [math]::Round($start + $dur, 2)");
+    L.push("  $clipName = \"clip_{0:D3}.mp4\" -f $n");
+    L.push("  $clipPath = Join-Path $ClipDir $clipName");
+    L.push("  Write-Host \"Trimming clip $n / $total ($start -> $end)...\" -ForegroundColor Cyan");
+    L.push("  $ss = $start.ToString([System.Globalization.CultureInfo]::InvariantCulture)");
+    L.push("  $dd = $dur.ToString([System.Globalization.CultureInfo]::InvariantCulture)");
+    L.push("  & ffmpeg -hide_banner -loglevel warning -stats -y -ss $ss -i \"$InputFile\" -t $dd -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart \"$clipPath\"");
+    L.push("  if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $clipPath)) {");
+    L.push("    Write-Host \"ffmpeg failed on clip $n. Stopping.\" -ForegroundColor Red");
+    L.push("    exit 1");
+    L.push("  }");
+    L.push("  $listLines += \"file '$clipName'\"");
+    L.push("}");
+    L.push("");
+    L.push("# concat list without a BOM so ffmpeg reads it cleanly");
+    L.push("$concatPath = Join-Path $ClipDir \"concat.txt\"");
+    L.push("[System.IO.File]::WriteAllLines($concatPath, [string[]]$listLines, (New-Object System.Text.UTF8Encoding($false)))");
+    L.push("");
+    L.push("Write-Host \"Joining $total clips into $OutputFile...\" -ForegroundColor Cyan");
+    L.push("& ffmpeg -hide_banner -loglevel warning -stats -y -f concat -safe 0 -i \"_tt_clips\\concat.txt\" -c copy \"$OutputFile\"");
+    L.push("if ($LASTEXITCODE -ne 0) {");
+    L.push("  Write-Host \"ffmpeg could not join the clips. The pieces are still in _tt_clips.\" -ForegroundColor Red");
+    L.push("  exit 1");
+    L.push("}");
+    L.push("");
+    L.push("Remove-Item -LiteralPath $ClipDir -Recurse -Force");
+    L.push("Write-Host \"Done! Created $OutputFile\" -ForegroundColor Green");
+    L.push("");
+    return L.join("\r\n");
+  }
+
+  /* ---- Video sources kept in memory for instant switching ---- */
+  function keptLocalUrls() {
+    var out = [];
+    if (VP.originalVideo && VP.originalVideo.localUrl) out.push(VP.originalVideo.localUrl);
+    if (VP.trimmedVideo && VP.trimmedVideo.localUrl) out.push(VP.trimmedVideo.localUrl);
+    return out;
+  }
+  function captureCurrentVideo() {
+    if (VP.mode === "local" && VP.localUrl) return { mode: "local", youtubeId: "", localUrl: VP.localUrl, localFileName: VP.localFileName || M.localName || "" };
+    if (M.youtubeId && VP.mode === "yt") return { mode: "yt", youtubeId: M.youtubeId, localUrl: "", localFileName: "" };
+    if (M.youtubeId) return { mode: "yt", youtubeId: M.youtubeId, localUrl: "", localFileName: "" };
+    return null;
+  }
+  function showLocalUrl(url, name) {
+    if (!(VP.mode === "local" && VP.localUrl === url)) {
+      if (VP.mode === "local") { try { localVideo.pause(); } catch (e) {} }
+      destroyYt();
+      VP.localUrl = url;
+      VP.mode = "local";
+      localVideo.src = url;
+      localVideo.playbackRate = VP.rate;
+    }
+    VP.localFileName = name || VP.localFileName || "";
+    if (name) { M.localName = name; el("localName").textContent = name; }
+    showStage();
+  }
+  function showYouTubeIdKeepMatch(id) {
+    if (!id) return;
+    if (VP.mode === "local") { try { localVideo.pause(); } catch (e) {} }
+    VP.mode = "yt";
+    M.youtubeId = id;
+    showStage();
+    createYt(id);
+    renderYtBadge();
+  }
+  function seekWhenReady(t) {
+    t = Math.max(0, Number(t) || 0);
+    if (VP.mode === "local" && localVideo.readyState < 1) {
+      var done = false;
+      var once = function () { if (done) return; done = true; localVideo.removeEventListener("loadedmetadata", once); playerSeek(t); };
+      localVideo.addEventListener("loadedmetadata", once);
+      setTimeout(once, 3000);
+    } else playerSeek(t);
+  }
+  function seekToActivePoint() {
+    var p = activeRow();
+    if (p && isNum(p.t)) seekWhenReady(p.t);
+  }
+
+  /* ---- Snapshots of point times ---- */
+  function snapshotTimes() {
+    var o = {};
+    pointRows().forEach(function (p) {
+      var e = { t: Number(p.t) || 0 };
+      if (isNum(p.tRaw)) e.tRaw = p.tRaw;
+      if (isNum(p.endTime)) e.endTime = p.endTime;
+      if (isNum(p.endTimeRaw)) e.endTimeRaw = p.endTimeRaw;
+      S2_FIELDS.forEach(function (k) { if (isNum(p[k])) e[k] = p[k]; });
+      o[p.id] = e;
+    });
+    return o;
+  }
+  function restoreTimes(snap) {
+    if (!snap) return;
+    pointRows().forEach(function (p) {
+      var e = snap[p.id];
+      if (!e) return; // points added after the snapshot keep their current times
+      p.t = Math.max(0, Math.floor(Number(e.t) || 0));
+      if (isNum(e.tRaw)) p.tRaw = e.tRaw; else delete p.tRaw;
+      if (isNum(e.endTime)) p.endTime = e.endTime; else delete p.endTime;
+      if (isNum(e.endTimeRaw)) p.endTimeRaw = e.endTimeRaw; else delete p.endTimeRaw;
+      S2_FIELDS.forEach(function (k) { if (isNum(e[k])) p[k] = e[k]; else delete p[k]; });
+    });
+  }
+  function sameTimes(a, b) {
+    if (!a || !b) return false;
+    var ka = Object.keys(a);
+    for (var i = 0; i < ka.length; i++) {
+      var x = a[ka[i]], y = b[ka[i]];
+      if (!y) continue;
+      if ((Number(x.t) || 0) !== (Number(y.t) || 0)) return false;
+      var xr = isNum(x.tRaw) ? x.tRaw : null, yr = isNum(y.tRaw) ? y.tRaw : null;
+      if (xr !== yr) return false;
+      var xe = isNum(x.endTimeRaw) ? x.endTimeRaw : (isNum(x.endTime) ? x.endTime : null);
+      var ye = isNum(y.endTimeRaw) ? y.endTimeRaw : (isNum(y.endTime) ? y.endTime : null);
+      if (xe !== ye) return false;
+      for (var q = 0; q < S2_FIELDS.length; q++) {
+        var fk = S2_FIELDS[q];
+        if ((isNum(x[fk]) ? x[fk] : null) !== (isNum(y[fk]) ? y[fk] : null)) return false;
+      }
+    }
+    return true;
+  }
+  function refreshTimesUi() {
+    var p = activeRow();
+    if (p) el("tsInput").value = fmtTime(p.t);
+    renderPointsList();
+    refreshEntryHeader();
+    renderTrimBanner();
+    renderTightCard();
+  }
+
+  /* ---- Banner + card ---- */
+  function renderTrimBanner() {
+    var b = el("trimBanner");
+    if (!b) return;
+    var has = Boolean(M.originalTimeline);
+    b.classList.toggle("hidden", !has);
+    if (has) {
+      var trimmed = Boolean(M.trimmedActive);
+      b.classList.toggle("orig", !trimmed);
+      el("trimBannerText").textContent = trimmed ? "Trimmed timestamps active" : "Original timestamps active";
+      el("btnTrimToggle").textContent = trimmed ? "Switch back to original" : "Re-apply trimmed";
+    }
+    setTimeout(layoutVideo, 0);
+  }
+  function tightInputs() {
+    var lead = parseFloat(el("ffLead").value), tail = parseFloat(el("ffTail").value);
+    if (!isFinite(lead) || lead < 0) lead = 1.5;
+    if (!isFinite(tail) || tail < 0) tail = 0.5;
+    return { lead: lead, tail: tail };
+  }
+  function defaultInputName() {
+    return VP.localFileName || M.localName || "match.mp4";
+  }
+  function tightOutputName(inp) {
+    var base = String(inp || "match.mp4").replace(/\.[^.\\\/]+$/, "");
+    return (base || "match") + "_tight.mp4";
+  }
+  var ffInputTouched = false, ffOutputTouched = false;
+  function renderTightCard() {
+    if (!el("ffSummary")) return;
+    if (!ffInputTouched && (!el("ffInputName").value || el("ffInputName").value === el("ffInputName").getAttribute("data-auto"))) {
+      el("ffInputName").value = defaultInputName();
+      el("ffInputName").setAttribute("data-auto", defaultInputName());
+    }
+    if (!ffOutputTouched) el("ffOutputName").value = tightOutputName(el("ffInputName").value);
+    var card = el("ffToggleBox");
+    card.classList.toggle("hidden", !M.originalTimeline);
+    if (M.originalTimeline) {
+      el("ffToggleText").textContent = M.trimmedActive ? "Trimmed timestamps active." : "Original timestamps active.";
+      el("btnFfToggle").textContent = M.trimmedActive ? "Switch back to original" : "Re-apply trimmed";
+    }
+    var ti = tightInputs();
+    var pts = pointRows();
+    if (!pts.length) { el("ffSummary").textContent = "No points yet."; el("btnExportFfmpeg").disabled = true; el("ffMissing").classList.add("hidden"); return; }
+    var plan;
+    if (M.trimmedActive && M.originalTimeline) {
+      // Show the plan as it was made from the original timeline.
+      plan = M.lastPlanSummary || null;
+    }
+    if (!plan || !(M.trimmedActive && M.originalTimeline)) plan = computeTightCutPlan(ti.lead, ti.tail);
+    el("btnExportFfmpeg").disabled = !plan.clips.length;
+    var cut = Math.max(0, plan.totalOriginalSpanSec - plan.totalKeptSec);
+    el("ffSummary").textContent = plan.pointCount + (plan.pointCount === 1 ? " point" : " points") +
+      (plan.splitCount ? " (" + plan.splitCount + (plan.splitCount === 1 ? " 2nd-serve cut" : " 2nd-serve cuts") + ")" : "") + " -> " + plan.clips.length + (plan.clips.length === 1 ? " clip" : " clips") +
+      " \u00b7 Keeps " + fmtDur(plan.totalKeptSec) + " (cuts " + fmtDur(cut) + ")" + (M.trimmedActive && M.originalTimeline ? " \u00b7 from the last export" : "");
+    var miss = el("ffMissing");
+    miss.classList.toggle("hidden", !plan.missingEndCount);
+    miss.textContent = plan.missingEndCount ? (plan.missingEndCount + (plan.missingEndCount === 1 ? " point had" : " points had") + " no recorded end time (using fallback)") : "";
+  }
+
+  /* ---- Modal ---- */
+  var ffModalPlan = null, ffModalScript = "", ffModalScriptName = "", ffPickedTrimmed = null;
+  function openFfmpegModal() {
+    saveActivePoint();
+    if (M.trimmedActive && M.originalTimeline) {
+      el("ffCardMsg").textContent = "Trimmed timestamps are active. Switch back to original before making a new tight-cut script.";
+      el("ffCardMsg").className = "exp-msg err";
+      return;
+    }
+    var ti = tightInputs();
+    var inputName = cleanFileName(el("ffInputName").value) || defaultInputName();
+    var outputName = cleanFileName(el("ffOutputName").value) || tightOutputName(inputName);
+    if (outputName.toLowerCase() === inputName.toLowerCase()) outputName = tightOutputName(inputName);
+    if (!/\.[A-Za-z0-9]+$/.test(outputName)) outputName += ".mp4";
+    ffModalPlan = computeTightCutPlan(ti.lead, ti.tail);
+    if (!ffModalPlan.clips.length) return;
+    if (!M.trimmedActive) { var d = playerDuration(); if (d > 0) M.originalDurationSec = d; }
+    M.lastPlanSummary = { clips: ffModalPlan.clips, totalKeptSec: ffModalPlan.totalKeptSec, totalOriginalSpanSec: ffModalPlan.totalOriginalSpanSec, missingEndCount: ffModalPlan.missingEndCount, pointCount: ffModalPlan.pointCount, splitCount: ffModalPlan.splitCount };
+    ffModalScript = buildFfmpegPowerShellScript(ffModalPlan, inputName, outputName);
+    ffModalScriptName = outputName.replace(/\.[^.]+$/, "") + ".ps1";
+    el("ffScriptText").value = ffModalScript;
+    el("ffScriptName").textContent = ffModalScriptName;
+    el("ffScriptName2").textContent = ffModalScriptName;
+    el("ffModalSummary").textContent = el("ffSummary").textContent;
+    el("ffPickedName").textContent = ffPickedTrimmed ? ffPickedTrimmed.name : "";
+    el("ffModalMsg").textContent = "";
+    el("ffCopyMsg").textContent = "";
+    el("ffmpegModal").classList.remove("hidden");
+    save();
+  }
+  function closeFfmpegModal() { el("ffmpegModal").classList.add("hidden"); }
+
+  function downloadBlob(text, name, type, bom) {
+    var parts = bom ? ["\ufeff", text] : [text];
+    var blob = new Blob(parts, { type: type });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 500);
+  }
+
+  function applyTrimmedFromModal() {
+    if (!ffModalPlan) return;
+    saveActivePoint();
+    var ytText = el("ffYtInput").value;
+    var ytId = ytText.trim() ? extractYouTubeId(ytText) : "";
+    if (ytText.trim() && !ytId) {
+      el("ffModalMsg").textContent = "That doesn't look like a YouTube link or 11-character code.";
+      el("ffModalMsg").className = "exp-msg err";
+      return;
+    }
+    if (!M.trimmedActive) {
+      var cur = captureCurrentVideo();
+      M.originalTimeline = {
+        youtubeId: M.youtubeId || "",
+        sourceMode: cur ? cur.mode : "",
+        localFileName: cur && cur.mode === "local" ? cur.localFileName : (M.localName || ""),
+        points: snapshotTimes(),
+        appliedAt: new Date().toISOString(),
+        leadSec: ffModalPlan.leadSec,
+        tailSec: ffModalPlan.tailSec
+      };
+      if (cur) VP.originalVideo = cur;
+    }
+    var map = ffModalPlan.pointMap;
+    pointRows().forEach(function (p) {
+      var m = map[p.id];
+      if (!m) return;
+      p.t = m.newT;
+      p.tRaw = m.newStartRaw;
+      if (isNum(p.endTime) || isNum(p.endTimeRaw)) { p.endTime = m.newEndTime; p.endTimeRaw = m.newEndRaw; }
+      if (m.newFaultTimeRaw != null && (isNum(p.faultTime) || isNum(p.faultTimeRaw))) { p.faultTime = m.newFaultTime; p.faultTimeRaw = m.newFaultTimeRaw; }
+      if (m.newSecondServeStartRaw != null && (isNum(p.secondServeStart) || isNum(p.secondServeStartRaw))) { p.secondServeStart = m.newSecondServeStart; p.secondServeStartRaw = m.newSecondServeStartRaw; }
+    });
+    M.trimmedActive = true;
+    if (ffPickedTrimmed) {
+      VP.trimmedVideo = { mode: "local", youtubeId: "", localUrl: ffPickedTrimmed.url, localFileName: ffPickedTrimmed.name };
+      showLocalUrl(ffPickedTrimmed.url, ffPickedTrimmed.name);
+    } else if (ytId) {
+      VP.trimmedVideo = { mode: "yt", youtubeId: ytId, localUrl: "", localFileName: "" };
+      showYouTubeIdKeepMatch(ytId);
+    }
+    M.trimmedVideoInfo = VP.trimmedVideo ? { mode: VP.trimmedVideo.mode, youtubeId: VP.trimmedVideo.youtubeId || "", localFileName: VP.trimmedVideo.localFileName || "" } : null;
+    M.trimmedTimeline = snapshotTimes();
+    closeFfmpegModal();
+    save();
+    renderSetup();
+    var pts = pointRows();
+    showTab("entry");
+    if (pts.length) selectPoint(pts[0].id, true);
+    refreshTimesUi();
+    if (pts.length) seekWhenReady(pts[0].t);
+    setStatus("info", "Trimmed timestamps applied. Use Next to check each point against the cut video.");
+  }
+
+  var pendingRepick = ""; // "original" | "trimmed"
+  function restoreVideoSource(which) {
+    var src = which === "original" ? VP.originalVideo : VP.trimmedVideo;
+    var info = which === "original" ? (M.originalTimeline || {}) : (M.trimmedVideoInfo || null);
+    if (src) {
+      if (src.mode === "local" && src.localUrl) { showLocalUrl(src.localUrl, src.localFileName); return ""; }
+      if (src.mode === "yt" && src.youtubeId) { showYouTubeIdKeepMatch(src.youtubeId); return ""; }
+    }
+    if (which === "original" && info && info.sourceMode === "yt" && info.youtubeId) { showYouTubeIdKeepMatch(info.youtubeId); return ""; }
+    if (which === "trimmed" && info && info.mode === "yt" && info.youtubeId) { showYouTubeIdKeepMatch(info.youtubeId); return ""; }
+    if (which === "original" && info && info.sourceMode === "local") {
+      pendingRepick = "original";
+      return "Restored original timestamps. Reopen your original local video" + (info.localFileName ? " (" + info.localFileName + ")" : "") + " if needed.";
+    }
+    if (which === "trimmed") {
+      if (info && info.mode === "local") { pendingRepick = "trimmed"; return "Restored trimmed timestamps. Reopen your trimmed local video" + (info.localFileName ? " (" + info.localFileName + ")" : "") + " if needed."; }
+      if (!info) return "Restored trimmed timestamps. No trimmed video was loaded earlier, so the video was not changed.";
+    }
+    if (which === "original" && info && !info.sourceMode) return "";
+    return "";
+  }
+
+  function toggleTimeline() {
+    if (!M.originalTimeline) return;
+    saveActivePoint();
+    var note = "";
+    if (M.trimmedActive) {
+      M.trimmedTimeline = snapshotTimes();
+      restoreTimes(M.originalTimeline.points);
+      M.trimmedActive = false;
+      note = restoreVideoSource("original");
+    } else {
+      var nowOrig = snapshotTimes();
+      if (M.trimmedTimeline && sameTimes(nowOrig, M.originalTimeline.points)) {
+        restoreTimes(M.trimmedTimeline);
+      } else {
+        // Original timestamps were corrected: rebuild the trimmed times from them.
+        M.originalTimeline.points = nowOrig;
+        var plan = computeTightCutPlan(M.originalTimeline.leadSec, M.originalTimeline.tailSec);
+        pointRows().forEach(function (p) {
+          var m = plan.pointMap[p.id];
+          if (!m) return;
+          p.t = m.newT; p.tRaw = m.newStartRaw;
+          if (isNum(p.endTime) || isNum(p.endTimeRaw)) { p.endTime = m.newEndTime; p.endTimeRaw = m.newEndRaw; }
+      if (m.newFaultTimeRaw != null && (isNum(p.faultTime) || isNum(p.faultTimeRaw))) { p.faultTime = m.newFaultTime; p.faultTimeRaw = m.newFaultTimeRaw; }
+      if (m.newSecondServeStartRaw != null && (isNum(p.secondServeStart) || isNum(p.secondServeStartRaw))) { p.secondServeStart = m.newSecondServeStart; p.secondServeStartRaw = m.newSecondServeStartRaw; }
+        });
+        M.trimmedTimeline = snapshotTimes();
+        M.lastPlanSummary = { clips: plan.clips, totalKeptSec: plan.totalKeptSec, totalOriginalSpanSec: plan.totalOriginalSpanSec, missingEndCount: plan.missingEndCount, pointCount: plan.pointCount, splitCount: plan.splitCount };
+      }
+      M.trimmedActive = true;
+      note = restoreVideoSource("trimmed");
+    }
+    pendingRepickSeek = true;
+    save();
+    renderSetup();
+    refreshTimesUi();
+    seekToActivePoint();
+    if (note) setStatus("warn", note);
+    else setStatus("info", M.trimmedActive ? "Trimmed timestamps and trimmed video are showing." : "Original timestamps and original video are showing.");
+  }
+  var pendingRepickSeek = false;
+
+  function clearTimelineBackup() {
+    if (!confirm("Forget the saved original / trimmed timestamps? The timestamps showing now stay as they are.")) return;
+    delete M.originalTimeline; delete M.trimmedTimeline; delete M.trimmedVideoInfo; delete M.lastPlanSummary;
+    M.trimmedActive = false;
+    var keep = [VP.localUrl];
+    [VP.originalVideo, VP.trimmedVideo].forEach(function (s) { if (s && s.localUrl && keep.indexOf(s.localUrl) < 0) { try { URL.revokeObjectURL(s.localUrl); } catch (e) {} } });
+    if (ffPickedTrimmed && keep.indexOf(ffPickedTrimmed.url) < 0 && VP.originalVideo !== ffPickedTrimmed) { /* keep picked url until modal reused */ }
+    VP.originalVideo = null; VP.trimmedVideo = null;
+    save();
+    refreshTimesUi();
+  }
+
+  el("btnExportFfmpeg").addEventListener("click", function () { openFfmpegModal(); this.blur(); });
+  ["ffLead", "ffTail"].forEach(function (id) { el(id).addEventListener("input", renderTightCard); });
+  el("ffInputName").addEventListener("input", function () { ffInputTouched = true; renderTightCard(); });
+  el("ffOutputName").addEventListener("input", function () { ffOutputTouched = true; });
+  el("btnFfClose").addEventListener("click", closeFfmpegModal);
+  el("ffmpegModal").addEventListener("click", function (ev) { if (ev.target === el("ffmpegModal")) closeFfmpegModal(); });
+  el("btnFfCopy").addEventListener("click", function () {
+    var msg = el("ffCopyMsg");
+    function ok() { msg.textContent = "Copied."; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ffModalScript).then(ok, function () { el("ffScriptText").select(); try { document.execCommand("copy"); ok(); } catch (e) {} });
+    else { el("ffScriptText").select(); try { document.execCommand("copy"); ok(); } catch (e) {} }
+  });
+  el("btnFfDownload").addEventListener("click", function () {
+    downloadBlob(ffModalScript, ffModalScriptName, "text/plain", true);
+    el("ffCopyMsg").textContent = "Downloaded " + ffModalScriptName;
+  });
+  el("btnFfPickTrimmed").addEventListener("click", function () { el("ffTrimmedFile").click(); });
+  el("ffTrimmedFile").addEventListener("change", function () {
+    var f = el("ffTrimmedFile").files && el("ffTrimmedFile").files[0];
+    el("ffTrimmedFile").value = "";
+    if (!f) return;
+    ffPickedTrimmed = { url: URL.createObjectURL(f), name: f.name || "trimmed video" };
+    el("ffPickedName").textContent = ffPickedTrimmed.name;
+  });
+  el("btnFfApply").addEventListener("click", applyTrimmedFromModal);
+  el("btnTrimToggle").addEventListener("click", function () { toggleTimeline(); this.blur(); });
+  el("btnFfToggle").addEventListener("click", function () { toggleTimeline(); this.blur(); });
+  el("btnTrimClear").addEventListener("click", function () { clearTimelineBackup(); this.blur(); });
 
   /* =====================================================================
      Export
@@ -2804,8 +3608,8 @@
     var e = codeEnding(p.code);
     // v0.03: silently remember when the ending was entered (internal; not exported).
     if (p.id === lastEndingPointId && e !== lastEndingSeen) {
-      if (e) p.endTime = Math.max(0, Math.floor(playerTime()));
-      else if (typeof p.endTime === "number") delete p.endTime;
+      if (e) { var etNow = Math.max(0, playerTime()); p.endTime = Math.floor(etNow); p.endTimeRaw = Math.round(etNow * 10) / 10; }
+      else { if (typeof p.endTime === "number") delete p.endTime; if (typeof p.endTimeRaw === "number") delete p.endTimeRaw; }
     }
     if (p.id === lastEndingPointId && e && e !== lastEndingSeen && M.autoPause !== false && playerIsPlaying()) {
       if (VP.mode === "yt" && VP.yt && VP.ytReady) { try { VP.yt.pauseVideo(); } catch (x) {} }
@@ -2918,6 +3722,7 @@
   showStage();
   selectPoint(M.activeId, true);
   showTab("entry");
+  renderTrimBanner();
   setTimeout(layoutVideo, 50);
 })();
 </script>
