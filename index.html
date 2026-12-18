@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TennisTracker Web Tagger</title>
 <!--
-  TennisTracker Web Tagger  v1
+  TennisTracker Web Tagger  v2
+  v2: green YouTube badge + Copy Link + ?v= share links, auto-resume by YouTube code, Start on Point 1,
+      top New Match button, Load Match JSON, taller Point Entry buttons, Player Names & Roles with set serving order
+      and confirm highlight, Auto-pause on endings, global Enter to Save & Advance and resume.
   Single self-contained page for tennis-reboot.github.io (GitHub Pages). Zero dependencies, no uploads.
   - Watch a YouTube video (by link or 11-character code) or a local video file, stamp whole-second point
     timestamps (m:ss), and enter full TennisTracker 1.1 point codes + Notes with the SideBar v10 point entry
@@ -49,9 +52,9 @@
   .names.singles { grid-template-columns: 150px; }
   .yt-row, .local-row { display: flex; align-items: center; gap: 4px; }
   #ytInput { width: 250px; }
-  .yt-badge { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 10px; border-radius: 999px; background: #fce8e6; border: 1px solid #f6aea9; color: #c5221f; font-weight: 700; }
-  .yt-badge .lbl { font-size: 10.5px; font-weight: 600; color: #a50e0e; }
-  .yt-badge .x { border: 0; background: transparent; color: #c5221f; font-size: 15px; line-height: 1; cursor: pointer; padding: 0 3px; }
+  .yt-badge { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 10px; border-radius: 999px; background: #e6f4ea; border: 1px solid #81c995; color: #137333; font-weight: 700; }
+  .yt-badge .lbl { font-size: 10.5px; font-weight: 600; color: #137333; }
+  .yt-badge .x { border: 0; background: transparent; color: #137333; font-size: 15px; line-height: 1; cursor: pointer; padding: 0 3px; }
   .btn { height: 28px; padding: 0 10px; font-size: 12px; font-weight: 600; border: 1px solid #dadce0; border-radius: 6px; background: #ffffff; color: #3c4043; cursor: pointer; white-space: nowrap; }
   .btn:hover:not(:disabled) { background: #f1f3f4; }
   .btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -132,9 +135,9 @@
   .inline-row .tok-btn, .inline-row .pill-btn { flex: 1 1 0; min-width: 0; }
   .section-label { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #5f6368; margin: 0 0 3px; display: flex; justify-content: space-between; align-items: center; line-height: 1.2; }
   .hint-pill { font-size: 10px; font-weight: 500; text-transform: none; letter-spacing: 0; color: #1967d2; }
-  .code-input { flex: 1 1 auto; min-width: 0; height: 28px; padding: 3px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; font-weight: 600; border: 1.5px solid #bdc1c6; border-radius: 6px; color: #202124; background: #ffffff; }
+  .code-input { flex: 1 1 auto; min-width: 0; height: 34px; padding: 3px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; font-weight: 600; border: 1.5px solid #bdc1c6; border-radius: 6px; color: #202124; background: #ffffff; }
   .code-input:focus { outline: none; border-color: #1a73e8; box-shadow: 0 0 0 2px rgba(26,115,232,0.15); }
-  .btn-small { flex: 0 0 auto; height: 28px; padding: 0 8px; font-size: 11px; font-weight: 600; border: 1px solid #dadce0; border-radius: 6px; background: #ffffff; color: #3c4043; cursor: pointer; }
+  .btn-small { flex: 0 0 auto; height: 30px; padding: 0 8px; font-size: 11px; font-weight: 600; border: 1px solid #dadce0; border-radius: 6px; background: #ffffff; color: #3c4043; cursor: pointer; }
   #btnBackspace { font-size: 15px; padding: 0 9px; }
   .btn-small:hover { background: #f1f3f4; }
   .status-box { margin-top: 3px; padding: 2px 6px; border-radius: 5px; font-size: 10.5px; line-height: 1.3; display: none; }
@@ -146,19 +149,19 @@
   .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
   .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
   .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-  .tok-btn { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 4px; padding: 3px 4px; min-height: 26px; height: 26px; border: 1px solid #dadce0; border-radius: 6px; background: #ffffff; color: #202124; cursor: pointer; text-align: center; white-space: nowrap; overflow: hidden; }
+  .tok-btn { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 4px; padding: 6px 5px; min-height: 38px; height: 38px; border: 1px solid #dadce0; border-radius: 6px; background: #ffffff; color: #202124; cursor: pointer; text-align: center; white-space: nowrap; overflow: hidden; }
   .tok-btn:hover:not(:disabled) { background: #f1f3f4; border-color: #bdc1c6; }
   .tok-btn.active { background: #174ea6; border-color: #0d3c8a; color: #ffffff; }
   .tok-btn.suggested { background: #fde68a; border-color: #d97706; color: #78350f; box-shadow: 0 0 0 2px rgba(245,158,11,0.28); }
-  .tok-btn .lbl { font-size: 11px; font-weight: 600; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; }
-  .tok-btn .code { font-size: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #5f6368; }
+  .tok-btn .lbl { font-size: 13px; font-weight: 600; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; }
+  .tok-btn .code { font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #5f6368; }
   .tok-btn.active .code { color: #dbeafe; font-weight: 700; }
   .tok-btn.suggested .code { color: #92400e; font-weight: 700; }
   .sub-gap { margin-top: 3px; }
   #btnRally { position: relative; }
   .space-hint { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-family: inherit; font-size: 9px; font-weight: 600; line-height: 1; padding: 2px 5px; border: 1px solid #dadce0; border-bottom-width: 2px; border-radius: 4px; background: #f8f9fa; color: #80868b; pointer-events: none; }
   #btnRally:disabled .space-hint { display: none; }
-  .pill-btn { flex: 1 1 0; height: 24px; padding: 2px 4px; min-height: 24px; border: 1px solid #dadce0; border-radius: 999px; background: #ffffff; color: #3c4043; font-size: 11px; font-weight: 600; cursor: pointer; text-align: center; white-space: nowrap; }
+  .pill-btn { flex: 1 1 0; height: 36px; padding: 5px 4px; min-height: 36px; border: 1px solid #dadce0; border-radius: 999px; background: #ffffff; color: #3c4043; font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; white-space: nowrap; }
   .pill-btn:hover:not(:disabled) { background: #f1f3f4; }
   .pill-btn.active { background: #174ea6; border-color: #0d3c8a; color: #ffffff; }
   .pill-btn.suggested { background: #fde68a; border-color: #d97706; color: #78350f; box-shadow: 0 0 0 2px rgba(245,158,11,0.28); }
@@ -216,15 +219,37 @@
   .exp-msg { font-size: 11.5px; min-height: 15px; margin-top: 3px; color: #137333; }
   .exp-msg.err { color: #c5221f; }
   textarea.preview { width: 100%; height: 70px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; border: 1px solid #dadce0; border-radius: 6px; margin-top: 4px; resize: vertical; }
+  /* v2 */
+  .btn.copied { background: #e6f4ea; border-color: #81c995; color: #137333; }
+  .resume-banner { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; margin: 6px 10px 0; padding: 6px 12px; border-radius: 8px; background: #e6f4ea; border: 1px solid #81c995; color: #137333; font-weight: 600; font-size: 12.5px; }
+  .resume-banner button { border: 0; background: transparent; color: #137333; text-decoration: underline; cursor: pointer; font-weight: 700; font-size: 12.5px; }
+  .resume-banner .x { margin-left: auto; text-decoration: none; font-size: 16px; }
+  .roles-box { border: 2px solid #dadce0; border-radius: 10px; padding: 6px 8px; background: #fff; display: flex; flex-direction: column; gap: 4px; transition: background 0.2s; }
+  .roles-box .rline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .roles-box .rl { font-size: 11px; font-weight: 700; color: #3c4043; min-width: 118px; }
+  .roles-box .seg { height: 26px; }
+  .roles-box .seg button { padding: 0 9px; font-size: 11.5px; }
+  .roles-box .seg.swap button { font-size: 11px; }
+  .roles-box input.pname { height: 26px; width: 140px; padding: 2px 6px; font-size: 12.5px; border: 1px solid #bdc1c6; border-radius: 6px; }
+  .confirm-pill { align-self: flex-start; border: 1px solid #b45309; background: #f59e0b; color: #fff; font-weight: 800; font-size: 12px; border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+  .confirm-pill:hover { background: #d97706; }
+  .roles-box.need-confirm { border-color: #f59e0b; background: #fff7d6; animation: xmasGlow 1.2s ease-in-out infinite; }
+  .roles-box.need-confirm .seg { border-color: #f59e0b; box-shadow: 0 0 0 2px rgba(245,158,11,0.35); }
+  @keyframes xmasGlow { 0%, 100% { box-shadow: 0 0 0 2px rgba(245,158,11,0.35), 0 0 6px rgba(251,191,36,0.5); background: #fff7d6; } 50% { box-shadow: 0 0 0 5px rgba(245,158,11,0.55), 0 0 18px rgba(251,191,36,0.9); background: #ffefb0; } }
+  .ap-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: #3c4043; cursor: pointer; margin-left: 6px; }
+  .top-new { height: 28px; }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Web Tagger v1</small></div>
+  <div class="brand">TennisTracker <small>Web Tagger v2</small></div>
   <button type="button" class="setup-toggle" id="btnSetupToggle" title="Show or hide Match Setup"><span id="setupCaret">&#9662;</span> <span>Match Setup</span> <span class="sum" id="setupSummary"></span></button>
+  <button type="button" class="btn top-new" id="btnTopNew" title="Start a new match (Set 1, Game 1, Point 1)">New Match</button>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
+
+<div class="resume-banner hidden" id="resumeBanner"><span id="resumeText"></span><button type="button" id="btnStartFresh">Start fresh</button><button type="button" class="x" id="btnResumeClose" title="Hide">&times;</button></div>
 
 <div class="setup" id="setupStrip">
   <div class="grp">
@@ -240,12 +265,20 @@
     </div>
   </div>
   <div class="grp">
-    <span class="glbl">Player Names</span>
-    <div class="names" id="namesGrid">
-      <input type="text" class="pname" data-i="0" autocomplete="off">
-      <input type="text" class="pname" data-i="1" autocomplete="off">
-      <input type="text" class="pname" data-i="2" autocomplete="off">
-      <input type="text" class="pname" data-i="3" autocomplete="off">
+    <div class="roles-box" id="rolesBox">
+      <div class="rline">
+        <span class="glbl">Player Names &amp; Roles</span>
+        <span class="hint" id="rolesSetLbl" style="color:#5f6368;">for Set 1</span>
+        <button type="button" class="confirm-pill hidden" id="btnConfirmRoles">Confirm Set 1 serving order</button>
+      </div>
+      <div class="rline" id="nameLine1"><input type="text" class="pname" data-i="0" autocomplete="off"><input type="text" class="pname" data-i="1" autocomplete="off"><span class="names" id="namesGrid" hidden></span></div>
+      <div class="rline" id="nameLine2"><input type="text" class="pname" data-i="2" autocomplete="off"><input type="text" class="pname" data-i="3" autocomplete="off"></div>
+      <div class="rline"><span class="rl" id="lblServeFirst">Which team serves first?</span><div class="seg" id="segServeFirst"><button type="button" data-v="1">Team 1</button><button type="button" data-v="2">Team 2</button></div></div>
+      <div class="rline dbl-only"><span class="rl">Team 1 serve order</span><div class="seg" id="segT1"><button type="button" data-v="0">P1 serves 1st</button><button type="button" data-v="1">P1 serves 2nd</button></div>
+        <span class="rl" style="min-width:0;">Return sides</span><div class="seg swap" id="segT1Swap"><button type="button" data-v="0">P1 Deuce / P2 Ad</button><button type="button" data-v="1">P1 Ad / P2 Deuce</button></div></div>
+      <div class="rline dbl-only"><span class="rl">Team 2 serve order</span><div class="seg" id="segT2"><button type="button" data-v="0">P1 serves 1st</button><button type="button" data-v="1">P1 serves 2nd</button></div>
+        <span class="rl" style="min-width:0;">Return sides</span><div class="seg swap" id="segT2Swap"><button type="button" data-v="0">P1 Deuce / P2 Ad</button><button type="button" data-v="1">P1 Ad / P2 Deuce</button></div></div>
+      <div class="hint" style="color:#5f6368;">Game roles in this set follow these picks. You can still change any single Game row on the Points tab.</div>
     </div>
   </div>
   <div class="grp">
@@ -254,6 +287,7 @@
       <input type="text" id="ytInput" placeholder="Paste link or 11-character code" autocomplete="off" spellcheck="false">
       <button type="button" class="btn primary" id="btnYtLoad">Load</button>
       <span class="yt-badge hidden" id="ytBadge"><span class="lbl">YouTube code</span> <span class="mono" id="ytBadgeCode"></span><button type="button" class="x" id="btnYtClear" title="Change video">&times;</button></span>
+      <button type="button" class="btn hidden" id="btnCopyLink" title="Copy a share link that opens this video">Copy Link</button>
     </div>
     <div class="hint" id="ytHint"></div>
   </div>
@@ -301,7 +335,8 @@
         <button type="button" class="cbtn seekb" data-seek="5" disabled>+5s</button>
         <button type="button" class="cbtn seekb" data-seek="10" disabled>+10s</button>
         <span class="time-read" id="timeRead">0:00 <small>/ 0:00</small></span>
-        <span class="keys-hint"><kbd>&larr;</kbd><kbd>&rarr;</kbd> &plusmn;5s &middot; <kbd>J</kbd> -5s &middot; <kbd>K</kbd> Play/Pause</span>
+        <label class="ap-toggle" title="Pause the video automatically when a point ending (x, S, R, Ace, Double Fault) is entered. Enter saves and resumes."><input type="checkbox" id="autoPauseChk" checked> Auto-pause</label>
+        <span class="keys-hint"><kbd>Enter</kbd> Save &amp; Next &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> &plusmn;5s &middot; <kbd>J</kbd> -5s &middot; <kbd>K</kbd> Play/Pause</span>
       </div>
       <div class="crow">
         <span class="lbl">Mark</span>
@@ -318,7 +353,7 @@
     <div class="tabs" id="tabs">
       <button type="button" data-tab="entry" class="on">Point Entry</button>
       <button type="button" data-tab="points" id="tabPoints">Points (0)</button>
-      <button type="button" data-tab="export">Export</button>
+      <button type="button" data-tab="export">Export / Load</button>
     </div>
     <div class="tab-body" id="tabBody">
 
@@ -488,6 +523,13 @@
           <p>Clears all marked rows, codes and notes for this match. Match Setup stays as it is.</p>
           <button type="button" class="btn danger" id="btnReset">New / Reset Match</button>
         </div>
+        <div class="card exp-step">
+          <h3>Load a saved Match JSON</h3>
+          <p>Open a Match JSON file you downloaded earlier to continue that match on this computer.</p>
+          <button type="button" class="btn" id="btnLoadJson">Load Match JSON&hellip;</button>
+          <input type="file" id="jsonFile" accept=".json,application/json" class="hidden">
+          <div class="exp-msg" id="msgLoadJson"></div>
+        </div>
       </div>
     </div>
 
@@ -523,7 +565,8 @@
       localName: "",
       rows: [],
       activeId: "",
-      setupCollapsed: false
+      setupCollapsed: false,
+      autoPause: true
     };
   }
   var M = freshMatch();
@@ -531,35 +574,40 @@
   function save() {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(M));
+      if (M.youtubeId) localStorage.setItem(YT_PREFIX + M.youtubeId, JSON.stringify(M));
       var d = new Date();
       el("saveNote").textContent = "Saved in this browser " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     } catch (e) {
       el("saveNote").textContent = "Could not auto-save in this browser";
     }
   }
-  function restore() {
-    try {
-      var raw = localStorage.getItem(STORE_KEY);
-      if (!raw) return;
-      var o = JSON.parse(raw);
-      if (!o || typeof o !== "object") return;
+  var YT_PREFIX = "tt_webtagger_yt_";
+  function normalizeMatch(o) {
       M = freshMatch();
+      if (!o || typeof o !== "object") return;
       if (typeof o.matchNickname === "string") M.matchNickname = o.matchNickname;
       M.matchType = o.matchType === "singles" ? "singles" : "doubles";
       if (Array.isArray(o.players)) for (var i = 0; i < 4; i++) M.players[i] = String(o.players[i] || "");
       if (typeof o.youtubeId === "string") M.youtubeId = o.youtubeId;
       if (typeof o.localName === "string") M.localName = o.localName;
       M.setupCollapsed = Boolean(o.setupCollapsed);
+      if (typeof o.autoPause === "boolean") M.autoPause = o.autoPause;
       if (typeof o.activeId === "string") M.activeId = o.activeId;
       if (Array.isArray(o.rows)) {
         M.rows = o.rows.filter(function (r) { return r && (r.type === "set" || r.type === "game" || r.type === "tb" || r.type === "point"); })
           .map(function (r) {
             var row = { id: String(r.id || uid()), type: r.type };
-            if (r.type === "set") row.ads = r.ads !== false;
+            if (r.type === "set") {
+              row.ads = r.ads !== false;
+              // v1 saves have no confirm flag: treat them as already confirmed.
+              row.rolesConfirmed = (typeof r.rolesConfirmed === "boolean") ? r.rolesConfirmed : true;
+              row.cfg = normCfg(r.cfg);
+            }
             if (r.type === "game" || r.type === "tb") {
               row.roles = Array.isArray(r.roles) ? r.roles.slice(0, 4).map(function (x) { return String(x || ""); }) : [];
               while (row.roles.length < 4) row.roles.push("");
               if (r.type === "tb") row.tb = r.tb === "TB10" ? "TB10" : "TB7";
+              row.manualRoles = Boolean(r.manualRoles);
             }
             if (r.type === "point") {
               row.t = Math.max(0, Math.floor(Number(r.t) || 0));
@@ -569,6 +617,15 @@
             return row;
           });
       }
+  }
+  function restore() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return;
+      var o = JSON.parse(raw);
+      if (!o || typeof o !== "object") return false;
+      normalizeMatch(o);
+      return true;
     } catch (e) { M = freshMatch(); }
   }
 
@@ -1363,16 +1420,100 @@
     }
     return false;
   }
+  /* ---- v2: set-level serving order (Player Names & Roles) ---- */
+  function defaultCfg() { return { firstTeam: 1, t1First: 0, t2First: 0, t1Swap: false, t2Swap: false, singlesFirst: 0 }; }
+  function normCfg(c) {
+    var d = defaultCfg();
+    if (!c || typeof c !== "object") return d;
+    d.firstTeam = Number(c.firstTeam) === 2 ? 2 : 1;
+    d.t1First = Number(c.t1First) === 1 ? 1 : 0;
+    d.t2First = Number(c.t2First) === 1 ? 1 : 0;
+    d.t1Swap = Boolean(c.t1Swap);
+    d.t2Swap = Boolean(c.t2Swap);
+    d.singlesFirst = Number(c.singlesFirst) === 1 ? 1 : 0;
+    return d;
+  }
   function addSetRow() {
-    M.rows.push({ id: uid(), type: "set", ads: true });
+    // Carry the previous set's serving picks forward as a starting point; the user confirms them.
+    var prev = null;
+    for (var i = M.rows.length - 1; i >= 0; i--) if (M.rows[i].type === "set") { prev = M.rows[i]; break; }
+    var cfg = normCfg(prev && prev.cfg);
+    var hadMarkers = M.rows.some(function (r) { return r.type === "game" || r.type === "tb"; });
+    if (prev && hadMarkers) {
+      // Whoever received first in the previous set's tiebreak / last game serves first next set: flip teams.
+      cfg.firstTeam = cfg.firstTeam === 1 ? 2 : 1;
+      cfg.singlesFirst = cfg.singlesFirst === 1 ? 0 : 1;
+    }
+    M.rows.push({ id: uid(), type: "set", ads: true, rolesConfirmed: false, cfg: cfg });
+  }
+  function setRowForIndex(i) {
+    for (var j = Math.min(i, M.rows.length - 1); j >= 0; j--) if (M.rows[j].type === "set") return M.rows[j];
+    return null;
+  }
+  function currentSetRow() {
+    var p = activeRow();
+    var i = p ? rowIndex(p.id) : M.rows.length - 1;
+    var sr = setRowForIndex(i);
+    if (!sr) for (var k = 0; k < M.rows.length; k++) if (M.rows[k].type === "set") { sr = M.rows[k]; break; }
+    return sr;
+  }
+  function setNumberOf(sr) {
+    var n = 0;
+    for (var i = 0; i < M.rows.length; i++) { if (M.rows[i].type === "set") n++; if (M.rows[i] === sr) return n; }
+    return n || 1;
+  }
+  /* Roles for the k-th Game/TB marker (0-based) inside a set, from that set's picks. */
+  function rolesFromCfg(cfg, k) {
+    cfg = normCfg(cfg);
+    var roles = ["", "", "", ""];
+    if (!isDoubles()) {
+      roles[(cfg.singlesFirst + k) % 2] = "s";
+      return roles;
+    }
+    var teamServing = (k % 2 === 0) ? cfg.firstTeam : (cfg.firstTeam === 1 ? 2 : 1);
+    var turn = Math.floor(k / 2); // how many service games this team has already had in the set
+    var base = teamServing === 1 ? 0 : 2;
+    var first = teamServing === 1 ? cfg.t1First : cfg.t2First;
+    var srv = base + ((first + turn) % 2);
+    roles[srv] = "s";
+    roles[partnerIdx(srv)] = "sp";
+    var recvBase = teamServing === 1 ? 2 : 0;
+    var swap = teamServing === 1 ? cfg.t2Swap : cfg.t1Swap;
+    roles[recvBase + (swap ? 1 : 0)] = "rd";
+    roles[recvBase + (swap ? 0 : 1)] = "ra";
+    return roles;
+  }
+  /* Recompute roles of every Game/TB row in a set from its picks (manual overrides kept unless force). */
+  function applySetRoles(sr, force) {
+    if (!sr) return;
+    var start = rowIndex(sr.id);
+    var k = 0;
+    for (var i = start + 1; i < M.rows.length; i++) {
+      var r = M.rows[i];
+      if (r.type === "set") break;
+      if (r.type === "game" || r.type === "tb") {
+        if (force || !r.manualRoles) { r.roles = rolesFromCfg(sr.cfg, k); if (force) r.manualRoles = false; }
+        k++;
+      }
+    }
+  }
+  function applyAllSetRoles(force) {
+    M.rows.forEach(function (r) { if (r.type === "set") applySetRoles(r, force); });
+  }
+  function rolesForNewMarkerAtEnd() {
+    var sr = setRowForIndex(M.rows.length - 1);
+    var k = 0;
+    var start = sr ? rowIndex(sr.id) : -1;
+    for (var i = start + 1; i < M.rows.length; i++) if (M.rows[i].type === "game" || M.rows[i].type === "tb") k++;
+    return rolesFromCfg(sr ? sr.cfg : null, k);
   }
   function addGameRow() {
     if (!hasSet()) addSetRow();
-    M.rows.push({ id: uid(), type: "game", roles: autoRolesForNewMarker() });
+    M.rows.push({ id: uid(), type: "game", roles: rolesForNewMarkerAtEnd() });
   }
   function ensureGameForPoint() {
     if (!hasSet()) addSetRow();
-    if (!hasMarkerAfterLastSet()) M.rows.push({ id: uid(), type: "game", roles: autoRolesForNewMarker() });
+    if (!hasMarkerAfterLastSet()) M.rows.push({ id: uid(), type: "game", roles: rolesForNewMarkerAtEnd() });
   }
   function newPoint(t) {
     ensureGameForPoint();
@@ -1763,6 +1904,7 @@
     save();
     renderPointsList();
     refreshEntryHeader();
+    checkAutoPause();
   }
 
   /* Final code for saving, applying SideBar v10's "Default: last pick" auto slot. */
@@ -1781,6 +1923,7 @@
     var ts = parseTime(el("tsInput").value);
     if (ts != null) p.t = ts;
     save();
+    checkAutoPause();
   }
 
   /* =====================================================================
@@ -1850,6 +1993,8 @@
     save();
     refreshEntryHeader();
     renderPointsList();
+    updateRolesUi();
+    if (p) { lastEndingPointId = p.id; lastEndingSeen = codeEnding(p.code); }
     if (!keepTab && currentTab === "points") { /* stay */ }
   }
 
@@ -1918,7 +2063,6 @@
     el("nickInput").value = M.matchNickname;
     Array.prototype.forEach.call(document.querySelectorAll("#typeSeg button"), function (b) { b.classList.toggle("on", b.getAttribute("data-type") === M.matchType); });
     var dbl = isDoubles();
-    el("namesGrid").classList.toggle("singles", !dbl);
     Array.prototype.forEach.call(document.querySelectorAll(".pname"), function (inp) {
       var i = Number(inp.getAttribute("data-i"));
       inp.classList.toggle("hidden", i >= playerCount());
@@ -1930,6 +2074,8 @@
     renderYtBadge();
     if (M.localName && VP.mode !== "local") el("localName").textContent = "Last local file: " + M.localName + " (open it again after refreshing)";
     renderSetupSummary();
+    updateRolesUi();
+    el("autoPauseChk").checked = M.autoPause !== false;
   }
   function renderSetupSummary() {
     var bits = [];
@@ -1945,6 +2091,7 @@
     el("ytInput").classList.toggle("hidden", has);
     el("btnYtLoad").classList.toggle("hidden", has);
     el("ytBadgeCode").textContent = M.youtubeId;
+    el("btnCopyLink").classList.toggle("hidden", !has);
     renderSetupSummary();
   }
   function extractYouTubeId(input) {
@@ -1966,7 +2113,7 @@
     inp.value = "";
     el("ytHint").textContent = "";
     el("ytHint").className = "hint";
-    loadYouTube(id);
+    openYouTubeId(id);
   }
 
   el("nickInput").addEventListener("input", function () {
@@ -2007,10 +2154,9 @@
       var saved = M.rows;
       var rebuilt = [];
       M.rows = [];
-      saved.forEach(function (r) {
-        if (r.type === "game" || r.type === "tb") r.roles = autoRolesForNewMarkerForSwitch();
-        M.rows.push(r);
-      });
+      M.rows = saved;
+      saved.forEach(function (r) { if (r.type === "game" || r.type === "tb") r.manualRoles = false; });
+      applyAllSetRoles(true);
       save();
       renderSetup();
       selectPoint(M.activeId, true);
@@ -2073,13 +2219,13 @@
   el("btnNewSet").addEventListener("click", function () {
     saveActivePoint();
     addSetRow();
-    M.rows.push({ id: uid(), type: "game", roles: autoRolesForNewMarker() });
-    save(); renderPointsList(); refreshEntryHeader(); this.blur();
+    M.rows.push({ id: uid(), type: "game", roles: rolesForNewMarkerAtEnd() });
+    save(); renderPointsList(); refreshEntryHeader(); updateRolesUi(); this.blur();
   });
   el("btnTiebreak").addEventListener("click", function () {
     saveActivePoint();
     if (!hasSet()) addSetRow();
-    M.rows.push({ id: uid(), type: "tb", tb: el("tbLen").value === "TB10" ? "TB10" : "TB7", roles: autoRolesForNewMarker() });
+    M.rows.push({ id: uid(), type: "tb", tb: el("tbLen").value === "TB10" ? "TB10" : "TB7", roles: rolesForNewMarkerAtEnd() });
     save(); renderPointsList(); refreshEntryHeader(); this.blur();
   });
 
@@ -2111,7 +2257,7 @@
     setStatus("", "");
     save(); renderPointsList();
   });
-  el("tsInput").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); el("tsInput").blur(); } });
+  el("tsInput").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); ev.stopPropagation(); el("tsInput").blur(); saveAndAdvance(); } });
   el("notesInput").addEventListener("input", function () {
     var p = activeRow(); if (!p) return;
     p.notes = el("notesInput").value;
@@ -2122,7 +2268,7 @@
   });
   elCodeInput.addEventListener("input", function () { pendingWinnerFix = null; closeWinnerSwap(); syncButtonHighlights(); commitDraft(); });
   elCodeInput.addEventListener("keydown", function (ev) {
-    if (ev.key === "Enter") { ev.preventDefault(); elCodeInput.blur(); saveAndAdvance(); }
+    if (ev.key === "Enter") { ev.preventDefault(); ev.stopPropagation(); elCodeInput.blur(); saveAndAdvance(); }
   });
   el("btnBackspace").addEventListener("click", function () {
     pendingWinnerFix = null; closeWinnerSwap();
@@ -2147,6 +2293,8 @@
     syncButtonHighlights();
     refreshEntryHeader();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    lastEndingPointId = "";
+    resumeAfterAdvance();
   }
   el("btnSaveNext").addEventListener("click", saveAndAdvance);
   el("btnDeletePoint").addEventListener("click", function () { var p = activeRow(); if (p) deleteRow(p.id); });
@@ -2171,7 +2319,7 @@
       if (i >= 0) M.rows[i].ads = t.checked;
     } else if (t.hasAttribute("data-role")) {
       var j = rowIndex(t.getAttribute("data-role"));
-      if (j >= 0) M.rows[j].roles[Number(t.getAttribute("data-k"))] = t.value;
+      if (j >= 0) { M.rows[j].roles[Number(t.getAttribute("data-k"))] = t.value; M.rows[j].manualRoles = true; }
     } else return;
     save();
     if (activeRow()) { state.context = buildContext(activeRow()); syncButtonHighlights(); }
@@ -2202,6 +2350,19 @@
       ev.preventDefault();
       if (ev.repeat) return;
       if (lk === "j") playerSeek(playerTime() - 5); else playerToggle();
+      return;
+    }
+
+    if (ev.key === "Enter") {
+      var ae = document.activeElement;
+      var tag = ae && ae.tagName ? String(ae.tagName).toLowerCase() : "";
+      if (tag === "button" || tag === "select" || tag === "textarea" || tag === "a" || (ae && ae.isContentEditable)) return;
+      if (tag === "input" && ae !== elCodeInput && ae !== el("notesInput") && ae !== el("tsInput")) return;
+      if (!activeRow()) return;
+      ev.preventDefault();
+      if (ev.repeat) return;
+      if (currentTab !== "entry") showTab("entry");
+      saveAndAdvance();
       return;
     }
 
@@ -2346,18 +2507,314 @@
     el("msgJson").textContent = "Downloaded " + a.download;
   });
   el("btnReset").addEventListener("click", function () {
-    if (!confirm("Start a new match? This clears all marked rows, codes and notes.")) return;
+    newMatchFlow(true);
+  });
+
+
+  /* =====================================================================
+     v2: starting matches, auto-resume by YouTube code, roles UI, auto-pause
+     ===================================================================== */
+  function startPointOne() {
     M.rows = [];
     M.activeId = "";
+    addSetRow();
+    M.rows.push({ id: uid(), type: "game", roles: rolesForNewMarkerAtEnd() });
+    var p = { id: uid(), type: "point", t: 0, code: "", notes: "" };
+    M.rows.push(p);
+    M.activeId = p.id;
+  }
+  function matchHasWork(m) {
+    if (!m || !Array.isArray(m.rows)) return false;
+    var pts = m.rows.filter(function (r) { return r && r.type === "point"; });
+    if (pts.length > 1) return true;
+    if (m.rows.filter(function (r) { return r && (r.type === "game" || r.type === "tb" || r.type === "set"); }).length > 2) return true;
+    return pts.some(function (p) { return String(p.code || "").trim() || String(p.notes || "").trim() || Number(p.t) > 0; });
+  }
+  function currentHasWork() { return matchHasWork(M) || Boolean(String(M.matchNickname || "").trim()); }
+  function savedMatchForYt(id) {
+    try {
+      var raw = localStorage.getItem(YT_PREFIX + id);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      return (o && Array.isArray(o.rows)) ? o : null;
+    } catch (e) { return null; }
+  }
+  var resumePrevSnapshot = null;
+  function showResumeBanner(text, withFresh) {
+    el("resumeText").textContent = text;
+    el("btnStartFresh").classList.toggle("hidden", !withFresh);
+    el("resumeBanner").classList.remove("hidden");
+    setTimeout(layoutVideo, 0);
+  }
+  function hideResumeBanner() { el("resumeBanner").classList.add("hidden"); setTimeout(layoutVideo, 0); }
+
+  /* Load a YouTube id; resume its saved match if one has real work. */
+  function openYouTubeId(id) {
+    if (id === M.youtubeId && VP.mode === "yt") { loadYouTube(id); return; }
+    saveActivePoint();
+    save(); // stores the current match under its own YouTube code before switching
+    var saved = savedMatchForYt(id);
+    if (saved && matchHasWork(saved)) {
+      resumePrevSnapshot = JSON.stringify(M);
+      normalizeMatch(saved);
+      M.youtubeId = id;
+      if (!activeRow()) { var pp = pointRows(); M.activeId = pp.length ? pp[pp.length - 1].id : ""; }
+      loadYouTube(id);
+      renderSetup();
+      selectPoint(M.activeId, true);
+      showTab("entry");
+      var n = pointRows().length;
+      showResumeBanner("Resumed saved match (" + n + (n === 1 ? " point)" : " points)"), true);
+      return;
+    }
+    if (currentHasWork()) {
+      var msg = M.youtubeId
+        ? "Start a new match for this video? Your current match stays saved under its YouTube code " + M.youtubeId + "."
+        : "Start a new match for this video? Your current match has no YouTube code, so download its Match JSON first if you want to keep it.";
+      if (!confirm(msg)) { renderYtBadge(); return; }
+      var keepType = M.matchType, keepPlayers = M.players.slice();
+      M = freshMatch();
+      M.matchType = keepType; M.players = keepPlayers;
+      startPointOne();
+    }
+    hideResumeBanner();
+    loadYouTube(id);
+    renderSetup();
+    selectPoint(M.activeId, true);
+    updateRolesUi();
+  }
+
+  function newMatchFlow(askAlways) {
+    saveActivePoint();
+    var work = currentHasWork();
+    if (work || askAlways) {
+      var msg = "Start a new match?";
+      if (work) msg += M.youtubeId ? " Your current match stays saved under its YouTube code " + M.youtubeId + "." : " Your current match has no YouTube code, so download its Match JSON first if you want to keep it.";
+      if (!confirm(msg)) return;
+    }
     save();
-    selectPoint("", true);
+    var keepType = M.matchType, keepPlayers = M.players.slice(), ap = M.autoPause;
+    M = freshMatch();
+    M.matchType = keepType; M.players = keepPlayers; M.autoPause = ap;
+    startPointOne();
+    if (VP.mode === "yt") { destroyYt(); VP.mode = ""; }
+    if (VP.mode === "local") { try { localVideo.pause(); } catch (e) {} }
+    hideResumeBanner();
+    save();
+    renderSetup();
+    showStage();
+    selectPoint(M.activeId, true);
     showTab("entry");
+  }
+  el("btnTopNew").addEventListener("click", function () { newMatchFlow(false); });
+  el("btnResumeClose").addEventListener("click", hideResumeBanner);
+  el("btnStartFresh").addEventListener("click", function () {
+    if (!confirm("Start fresh with this video? The saved match for this YouTube code will be replaced once you make changes.")) return;
+    var id = M.youtubeId, keepType = M.matchType, keepPlayers = M.players.slice(), ap = M.autoPause;
+    try { if (id) localStorage.removeItem(YT_PREFIX + id); } catch (e) {}
+    M = freshMatch();
+    M.matchType = keepType; M.players = keepPlayers; M.autoPause = ap;
+    startPointOne();
+    hideResumeBanner();
+    if (id) loadYouTube(id);
+    renderSetup();
+    selectPoint(M.activeId, true);
+    showTab("entry");
+  });
+
+  /* Copy share link */
+  el("btnCopyLink").addEventListener("click", function () {
+    var b = el("btnCopyLink");
+    if (!M.youtubeId) return;
+    var url = window.location.origin + window.location.pathname + "?v=" + M.youtubeId;
+    function done() { b.textContent = "Copied!"; b.classList.add("copied"); setTimeout(function () { b.textContent = "Copy Link"; b.classList.remove("copied"); }, 1500); }
+    function fb() {
+      var ta = document.createElement("textarea"); ta.value = url; el("clipFallbackHost").appendChild(ta); ta.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      el("clipFallbackHost").removeChild(ta); done();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, fb); else fb();
+  });
+
+  /* ---- Player Names & Roles UI ---- */
+  function segSet(id, val) {
+    Array.prototype.forEach.call(document.querySelectorAll("#" + id + " button"), function (b) { b.classList.toggle("on", Number(b.getAttribute("data-v")) === Number(val)); });
+  }
+  function updateRolesUi() {
+    var box = el("rolesBox");
+    if (!box) return;
+    var dbl = isDoubles();
+    var sr = currentSetRow();
+    var n = sr ? setNumberOf(sr) : 1;
+    if (sr && !sr.cfg) sr.cfg = defaultCfg();
+    var cfg = normCfg(sr ? sr.cfg : null);
+    el("rolesSetLbl").textContent = "for Set " + n;
+    el("nameLine2").classList.toggle("hidden", !dbl);
+    Array.prototype.forEach.call(document.querySelectorAll(".dbl-only"), function (x) { x.classList.toggle("hidden", !dbl); });
+    el("lblServeFirst").textContent = dbl ? "Which team serves first?" : "Who serves first?";
+    var sf = document.querySelectorAll("#segServeFirst button");
+    if (dbl) { sf[0].textContent = "Team 1"; sf[1].textContent = "Team 2"; sf[0].setAttribute("data-v", "1"); sf[1].setAttribute("data-v", "2"); segSet("segServeFirst", cfg.firstTeam); }
+    else { sf[0].textContent = playerName(0); sf[1].textContent = playerName(1); sf[0].setAttribute("data-v", "0"); sf[1].setAttribute("data-v", "1"); segSet("segServeFirst", cfg.singlesFirst); }
+    segSet("segT1", cfg.t1First); segSet("segT2", cfg.t2First);
+    segSet("segT1Swap", cfg.t1Swap ? 1 : 0); segSet("segT2Swap", cfg.t2Swap ? 1 : 0);
+    var need = Boolean(sr) && sr.rolesConfirmed === false;
+    box.classList.toggle("need-confirm", need);
+    var pill = el("btnConfirmRoles");
+    pill.classList.toggle("hidden", !need);
+    pill.textContent = "Confirm Set " + n + " serving order";
+    if (need && M.setupCollapsed) {
+      M.setupCollapsed = false;
+      el("setupStrip").classList.remove("collapsed");
+      el("setupCaret").innerHTML = "&#9662;";
+      setTimeout(layoutVideo, 0);
+    }
+  }
+  function confirmCurrentSet() {
+    var sr = currentSetRow();
+    if (sr && sr.rolesConfirmed === false) { sr.rolesConfirmed = true; save(); }
+    updateRolesUi();
+  }
+  function bindSeg(id, fn) {
+    Array.prototype.forEach.call(document.querySelectorAll("#" + id + " button"), function (b) {
+      b.addEventListener("click", function () {
+        var sr = currentSetRow();
+        if (!sr) return;
+        if (!sr.cfg) sr.cfg = defaultCfg();
+        fn(sr.cfg, Number(b.getAttribute("data-v")));
+        sr.rolesConfirmed = true;
+        applySetRoles(sr, true);
+        save();
+        updateRolesUi();
+        if (activeRow()) { state.context = buildContext(activeRow()); syncButtonHighlights(); }
+        renderPointsList();
+        refreshEntryHeader();
+        b.blur();
+      });
+    });
+  }
+  bindSeg("segServeFirst", function (c, v) { if (isDoubles()) c.firstTeam = v === 2 ? 2 : 1; else c.singlesFirst = v === 1 ? 1 : 0; });
+  bindSeg("segT1", function (c, v) { c.t1First = v; });
+  bindSeg("segT2", function (c, v) { c.t2First = v; });
+  bindSeg("segT1Swap", function (c, v) { c.t1Swap = v === 1; });
+  bindSeg("segT2Swap", function (c, v) { c.t2Swap = v === 1; });
+  el("btnConfirmRoles").addEventListener("click", function () { confirmCurrentSet(); this.blur(); });
+
+  /* ---- Auto-pause on endings ---- */
+  var pausedForEntry = false;
+  function codeEnding(code) {
+    var c = splitCode(code).core;
+    if (/^(?:df|123d?|12d)$/i.test(c)) return "df";
+    if (/^(?:1|2|12)a$/i.test(c)) return "a";
+    return parseCoreParts(c).outcome || "";
+  }
+  var lastEndingSeen = "";
+  var lastEndingPointId = "";
+  function checkAutoPause() {
+    var p = activeRow();
+    if (!p) return;
+    var e = codeEnding(p.code);
+    if (p.id === lastEndingPointId && e && e !== lastEndingSeen && M.autoPause !== false && playerIsPlaying()) {
+      if (VP.mode === "yt" && VP.yt && VP.ytReady) { try { VP.yt.pauseVideo(); } catch (x) {} }
+      else if (VP.mode === "local") localVideo.pause();
+      pausedForEntry = true;
+      setTimeout(updatePlayBtn, 80);
+    }
+    lastEndingSeen = e;
+    lastEndingPointId = p.id;
+  }
+  function resumeAfterAdvance() {
+    if (pausedForEntry || (M.autoPause !== false && !playerIsPlaying())) {
+      if (VP.mode === "yt" && VP.yt && VP.ytReady) { try { VP.yt.playVideo(); } catch (x) {} }
+      else if (VP.mode === "local") { try { localVideo.play(); } catch (x) {} }
+    }
+    pausedForEntry = false;
+    setTimeout(updatePlayBtn, 80);
+  }
+  el("autoPauseChk").addEventListener("change", function () { M.autoPause = el("autoPauseChk").checked; save(); this.blur(); });
+
+  /* ---- Load Match JSON ---- */
+  el("btnLoadJson").addEventListener("click", function () { el("jsonFile").click(); });
+  el("jsonFile").addEventListener("change", function () {
+    var f = el("jsonFile").files && el("jsonFile").files[0];
+    el("jsonFile").value = "";
+    if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      var msg = el("msgLoadJson");
+      try {
+        var o = JSON.parse(String(rd.result || ""));
+        if (!o || !Array.isArray(o.rows)) throw new Error("not a match");
+        if (currentHasWork() && !confirm("Load this match file? It replaces the match currently open" + (M.youtubeId ? " (which stays saved under YouTube code " + M.youtubeId + ")" : "") + ".")) return;
+        saveActivePoint(); save();
+        var rows = o.rows.map(function (r) {
+          var t = String(r && r.type || "");
+          if (t === "set") return { id: uid(), type: "set", ads: r.ads !== false, rolesConfirmed: true, cfg: defaultCfg() };
+          if (t === "game" || t === "tiebreak" || t === "tb") {
+            var roles = Array.isArray(r.roles) ? r.roles.slice(0, 4).map(function (x) { return String(x || ""); }) : [];
+            while (roles.length < 4) roles.push("");
+            var g = { id: uid(), type: (t === "game") ? "game" : "tb", roles: roles, manualRoles: true };
+            if (g.type === "tb") g.tb = /10/.test(String(r.label || "")) ? "TB10" : "TB7";
+            return g;
+          }
+          return { id: uid(), type: "point", t: parseTime(r.timestamp) || 0, code: String(r.code || ""), notes: String(r.notes || "") };
+        });
+        var ap = M.autoPause;
+        M = freshMatch();
+        M.autoPause = ap;
+        M.matchNickname = String(o.matchNickname || "").replace(BAD_TAB_CHARS, "").trim().slice(0, 100);
+        M.matchType = o.matchType === "singles" ? "singles" : "doubles";
+        if (Array.isArray(o.players)) {
+          var dn = DEFAULT_NAMES[M.matchType];
+          for (var i = 0; i < 4; i++) { var nm = String(o.players[i] || "").trim(); M.players[i] = (nm === dn[i]) ? "" : nm; }
+        }
+        M.youtubeId = /^[A-Za-z0-9_-]{11}$/.test(String(o.youtubeId || "")) ? String(o.youtubeId) : "";
+        M.rows = rows;
+        if (!M.rows.length) startPointOne();
+        var pts = pointRows();
+        M.activeId = pts.length ? pts[0].id : "";
+        hideResumeBanner();
+        if (M.youtubeId) loadYouTube(M.youtubeId);
+        else if (VP.mode === "yt") { destroyYt(); VP.mode = ""; showStage(); }
+        save();
+        renderSetup();
+        selectPoint(M.activeId, true);
+        showTab("entry");
+        msg.textContent = "Loaded " + f.name + " (" + pts.length + (pts.length === 1 ? " point)." : " points).");
+        msg.className = "exp-msg";
+      } catch (e) {
+        msg.textContent = "That file isn't a Match JSON file saved by this tagger.";
+        msg.className = "exp-msg err";
+      }
+    };
+    rd.readAsText(f);
   });
 
   /* =====================================================================
      Start
      ===================================================================== */
-  restore();
+  var hadSaved = restore();
+  var urlVid = "";
+  try {
+    var qs = new URLSearchParams(window.location.search);
+    var qv = String(qs.get("v") || qs.get("yt") || "").trim();
+    if (/^[A-Za-z0-9_-]{11}$/.test(qv)) urlVid = qv;
+  } catch (e) {}
+  if (urlVid && !(hadSaved && M.youtubeId === urlVid && M.rows.length)) {
+    save();
+    var savedU = savedMatchForYt(urlVid);
+    if (savedU && matchHasWork(savedU)) {
+      normalizeMatch(savedU);
+      M.youtubeId = urlVid;
+      var nu = pointRows().length;
+      setTimeout(function () { showResumeBanner("Resumed saved match (" + nu + (nu === 1 ? " point)" : " points)"), true); }, 0);
+    } else {
+      var apU = M.autoPause;
+      M = freshMatch();
+      M.autoPause = apU;
+      M.youtubeId = urlVid;
+    }
+  }
+  if (!M.rows.length || !pointRows().length) startPointOne();
   if (!activeRow()) {
     var pts0 = pointRows();
     M.activeId = pts0.length ? pts0[pts0.length - 1].id : "";
