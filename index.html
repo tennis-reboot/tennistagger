@@ -3,9 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TennisTracker Web Tagger v0.05</title>
+<title>TennisTracker Web Tagger v0.06</title>
 <!--
-  TennisTracker Web Tagger  v0.05
+  TennisTracker Web Tagger  v0.06
+  v0.06: "Go back 1 shot" button moved under the Error / Srv Winner / Ret Winner row and works once per
+      ending (button or Backspace), then waits until another ending is entered. Clicking any Point Entry
+      button lets go of keyboard focus, so Enter right after always saves and moves on. After an Error,
+      G (Long) and C (COD) work like W (Wide) and N (Net). T = Tag Point (hint shown on the button).
+      Left-hand Play/Pause: Z, plus a solo tap of Left Shift (Shift + arrow keys still skip 2 seconds).
+      One-click "Reopen <filename>" button for the last local video after closing or reloading the page
+      (Chrome / Edge, saved file shortcut in the browser). Shortcut help text updated.
   v0.05: Video Trim Mode + "Tag 2nd serve start?" checkboxes in the top bar. With both checked, pressing F
       (Serve Fault) remembers the 1st-serve fault time, and the next Space (or the Rally Shot button, which
       then reads "Tag 2nd Serve Start") marks the 2nd serve start instead of adding r. The tight-cut script
@@ -294,12 +301,21 @@
   .s2-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; padding: 4px 8px; border-radius: 6px; background: #e0f2f1; border: 1px solid #b2dfdb; font-size: 12px; color: #0b5d51; }
   .s2-bar .s2-text { font-weight: 600; margin-right: auto; }
   .s2-bar button { border: 1px solid #80cbc4; background: #ffffff; color: #0b5d51; border-radius: 6px; padding: 2px 8px; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+
+  /* v0.06: one-click Reopen for the last local video */
+  .reopen-btn { height: 34px; padding: 0 16px; font-size: 13.5px; font-weight: 700; border: 1px solid #1a73e8; border-radius: 8px; background: #1a73e8; color: #ffffff; cursor: pointer; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .reopen-btn:hover { background: #1765cc; }
+  .reopen-wrap { margin: 0 0 14px; }
+  .reopen-note { margin: 6px 0 0; font-size: 12px; color: #bdc1c6; }
+  .reopen-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .reopen-row .reopen-msg { font-size: 12px; color: #b06000; }
+  .reopen-row .reopen-msg.ok { color: #137333; }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Web Tagger v0.05</small></div>
+  <div class="brand">TennisTracker <small>Web Tagger v0.06</small></div>
   <button type="button" class="setup-toggle" id="btnSetupToggle" title="Show or hide Match Setup"><span id="setupCaret">&#9662;</span> <span>Match Setup</span> <span class="sum" id="setupSummary"></span></button>
   <button type="button" class="btn top-new" id="btnTopNew" title="Start a new match (Set 1, Game 1, Point 1)">New Match</button>
   <div class="trim-opts" id="trimOpts">
@@ -370,6 +386,10 @@
       <div class="dropzone" id="dropzone">
         <h2>Load a match video</h2>
         <p>Paste a YouTube link or code in <b>Match Setup</b> above, click <b>Open Local Video</b>, or drag a video file here.</p>
+        <div class="reopen-wrap hidden" id="reopenWrap">
+          <button type="button" class="reopen-btn" id="btnReopenLocal"></button>
+          <p class="reopen-note">Opens the same video you used last time. Your tagged points are still saved.</p>
+        </div>
         <button type="button" class="btn" id="btnLocal2">Open Local Video&hellip;</button>
       </div>
       <div class="video-box hidden" id="videoBox">
@@ -398,7 +418,11 @@
         <button type="button" class="cbtn seekb" data-seek="10" disabled>+10s</button>
         <span class="time-read" id="timeRead">0:00 <small>/ 0:00</small></span>
         <label class="ap-toggle" title="Pause the video automatically when a point ending (x, S, R, Ace, Double Fault) is entered. Enter saves and resumes."><input type="checkbox" id="autoPauseChk" checked> Auto-pause</label>
-        <span class="keys-hint"><kbd>Enter</kbd> Save &amp; Next &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> &plusmn;5s &middot; <kbd>J</kbd> -5s &middot; <kbd>P</kbd> / <kbd>K</kbd> Play/Pause</span>
+        <span class="keys-hint"><kbd>Enter</kbd> Save &amp; Next &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> &plusmn;5s &middot; <kbd>J</kbd> -5s &middot; <kbd>P</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> / <kbd>Left Shift</kbd> Play/Pause &middot; <kbd>T</kbd> Tag Point</span>
+      </div>
+      <div class="crow reopen-row hidden" id="reopenRow">
+        <button type="button" class="reopen-btn" id="btnReopenLocal2"></button>
+        <span class="reopen-msg" id="reopenMsg"></span>
       </div>
       <div class="crow">
         <span class="lbl">Mark</span>
@@ -435,7 +459,7 @@
             <div class="r2">
               <input id="tsInput" class="ts-input" type="text" autocomplete="off" spellcheck="false" placeholder="m:ss" title="Point timestamp (whole seconds)">
               <button type="button" class="btn-small" id="btnSeekPoint" title="Jump the video to this point's timestamp and play">Replay Point</button>
-              <button type="button" class="btn-small" id="btnStampNow" title="Set this point's timestamp to the current video time">Tag Point</button>
+              <button type="button" class="btn-small" id="btnStampNow" title="Set this point's timestamp to the current video time (T when not typing in a box)">Tag Point <kbd class="space-hint" style="position:static; margin-left:4px;">T</kbd></button>
             </div>
             <div class="s2-bar hidden" id="s2Bar"><span class="s2-text" id="s2Text"></span><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Seek Fault</button><button type="button" class="hidden" id="btnS2Retag" title="Set the 2nd serve start to the current video time">Re-tag 2nd</button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 2nd serve split for this point">Clear 2nd</button></div>
             <div class="roles" id="peRoles"></div>
@@ -447,7 +471,6 @@
               <button type="button" id="btnBackspace" class="btn-small" title="Backspace">&#9003;</button>
               <button type="button" id="btnClearDraft" class="btn-small" title="Clear Draft">Clear</button>
             </div>
-            <button type="button" id="btnGoBackShot" class="goback-btn hidden" title="Remove the last rally shot before the ending (Backspace when not typing in a box)"></button>
             <div id="statusBox" class="status-box"></div>
           </div>
 
@@ -467,6 +490,7 @@
               <button type="button" class="tok-btn" data-action="outcome" data-val="S"><span class="lbl">Srv Winner</span><span class="code">S</span></button>
               <button type="button" class="tok-btn" data-action="outcome" data-val="R"><span class="lbl">Ret Winner</span><span class="code">R</span></button>
             </div>
+            <button type="button" id="btnGoBackShot" class="goback-btn hidden" title="Remove the last rally shot before the ending (Backspace when not typing in a box). Works once per ending."></button>
             <div id="winnerSwap" class="winner-swap hidden"></div>
             <div id="winnerPrompt" class="winner-prompt hidden"></div>
           </div>
@@ -534,9 +558,9 @@
 
           <details class="shortcut-help">
             <summary>Keyboard shortcuts</summary>
-            Before the point ends: <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> serve, <kbd>Space</kbd> Rally Shot, <kbd>F</kbd> Serve Fault, <kbd>A</kbd> Ace, <kbd>X</kbd> Error, <kbd>S</kbd> Srv Winner, <kbd>R</kbd> Ret Winner. During the rally: <kbd>W</kbd>/<kbd>A</kbd>/<kbd>G</kbd> Weak/Avg/Good return. After an ending: <kbd>F</kbd> FH, <kbd>B</kbd> BH, <kbd>A</kbd> Approach, <kbd>V</kbd> Volley, <kbd>H</kbd> Half Vol, <kbd>O</kbd> Overhead, <kbd>L</kbd> Lob; after an Error, <kbd>W</kbd> Wide, <kbd>N</kbd> Net.<br>
-            Video: <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 5s, <kbd>J</kbd> back 5s, <kbd>P</kbd> / <kbd>K</kbd> Play/Pause, <kbd>Backspace</kbd> Go back 1 shot after an ending (otherwise deletes the last character).<br>
-            Points: <kbd>Enter</kbd> Save &amp; New Point. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Shortcuts pause while you type in a text box.
+            Before the point ends: <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> serve, <kbd>Space</kbd> Rally Shot, <kbd>F</kbd> Serve Fault, <kbd>A</kbd> Ace, <kbd>X</kbd> Error, <kbd>S</kbd> Srv Winner, <kbd>R</kbd> Ret Winner. During the rally: <kbd>W</kbd>/<kbd>A</kbd>/<kbd>G</kbd> Weak/Avg/Good return. After an ending: <kbd>F</kbd> FH, <kbd>B</kbd> BH, <kbd>A</kbd> Approach, <kbd>V</kbd> Volley, <kbd>H</kbd> Half Vol, <kbd>O</kbd> Overhead, <kbd>L</kbd> Lob; after an Error, <kbd>W</kbd> Wide, <kbd>N</kbd> Net, <kbd>G</kbd> Long, <kbd>C</kbd> COD.<br>
+            Video: <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 5s, <kbd>J</kbd> back 5s, <kbd>P</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> or a quick tap of <kbd>Left Shift</kbd> Play/Pause, <kbd>Shift</kbd> + <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 2s, <kbd>Backspace</kbd> Go back 1 shot after an ending, once per ending (otherwise deletes the last character).<br>
+            Points: <kbd>Enter</kbd> Save &amp; New Point, <kbd>T</kbd> Tag Point. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Shortcuts pause while you type in a text box.
           </details>
         </div>
       </div>
@@ -854,10 +878,27 @@
     if (last !== "r" && last !== "s") return null;
     return joinCode(pre.slice(0, -1) + parts.outcome + parts.desc, sp.flags);
   }
+  /* v0.06: Go back 1 shot works once per ending. After it is used, it stays hidden until another
+     ending (x, S, R) is entered on that point, or the point is left and opened again. */
+  var goBackUsed = { id: "", outcome: "" };
+  function currentOutcomeOf(raw) { return parseCoreParts(splitCode(raw).core).outcome; }
+  function markGoBackUsed() {
+    var p = activeRow();
+    goBackUsed.id = p ? p.id : "";
+    goBackUsed.outcome = currentOutcomeOf(elCodeInput.value);
+  }
+  function goBackAlreadyUsed() {
+    var p = activeRow();
+    if (!p || goBackUsed.id !== p.id) return false;
+    var o = currentOutcomeOf(elCodeInput.value);
+    if (!o || o !== goBackUsed.outcome) { goBackUsed.id = ""; goBackUsed.outcome = ""; return false; }
+    return true;
+  }
   function updateGoBackShot() {
     var b = el("btnGoBackShot");
     if (!b) return;
     var t = activeRow() ? trimOneRallyShot(elCodeInput.value) : null;
+    if (t != null && goBackAlreadyUsed()) t = null;
     if (t == null) { b.classList.add("hidden"); b.innerHTML = ""; return; }
     b.innerHTML = '&#9003; Go back 1 shot &rarr; <span class="mono">' + escapeHtmlV6(t) + '</span> <span class="kh">(Backspace)</span>';
     b.classList.remove("hidden");
@@ -1208,6 +1249,7 @@
     el("btnPlay").disabled = !has;
     el("seekBar").disabled = !has;
     Array.prototype.forEach.call(document.querySelectorAll(".seekb"), function (b) { b.disabled = !has; });
+    if (typeof updateReopenButtons === "function") updateReopenButtons();
     layoutVideo();
   }
   function layoutVideo() {
@@ -1960,6 +2002,10 @@
     return docAddEvt(type, fn, opts);
   };
   document.addEventListener("click", function (ev) {
+    // v0.06: let go of keyboard focus after clicking a Point Entry button, so Enter saves & advances.
+    var pePane = el("paneEntry");
+    var peBtn = closestEl(ev.target, "button");
+    if (peBtn && pePane && pePane.contains(peBtn) && typeof peBtn.blur === "function") peBtn.blur();
     var ws = closestEl(ev.target, "[data-ws]");
     if (ws) {
       var m = pendingWinnerSwap ? winnerSwapModel(elCodeInput.value, pendingWinnerSwap.winner) : null;
@@ -2129,6 +2175,7 @@
     pendingWinnerFix = null;
     pendingWinnerSwap = null;
     typedFixDismissedFor = null;
+    goBackUsed.id = ""; goBackUsed.outcome = ""; // v0.06: opening a point allows Go back 1 shot again
     if (p) {
       state.context = buildContext(p);
       state.lastManualSlot = extractExplicitSlot(splitCode(p.code).flags) || "";
@@ -2340,9 +2387,119 @@
     renderYtBadge();
     el("ytInput").focus();
   });
-  function openLocalPicker() { el("localFile").click(); }
+  /* v0.06: remember the last local video (Chrome / Edge file shortcut) so it can be reopened with one click. */
+  var lastLocalHandle = null;
+  function fsDbOpen() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error("no indexedDB")); return; }
+      var req = indexedDB.open("tennistagger_fs", 1);
+      req.onupgradeneeded = function () { var db = req.result; if (!db.objectStoreNames.contains("handles")) db.createObjectStore("handles"); };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function fsSaveLastLocal(handle, name) {
+    return fsDbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("handles", "readwrite");
+        tx.objectStore("handles").put({ handle: handle, name: name }, "lastLocalVideo");
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    }).catch(function () {});
+  }
+  function fsLoadLastLocal() {
+    return fsDbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("handles", "readonly");
+        var rq = tx.objectStore("handles").get("lastLocalVideo");
+        rq.onsuccess = function () { resolve(rq.result || null); };
+        rq.onerror = function () { reject(rq.error); };
+      });
+    }).catch(function () { return null; });
+  }
+  function shortFileName(name) {
+    name = String(name || "video");
+    if (name.length <= 42) return name;
+    return name.slice(0, 26) + "\u2026" + name.slice(-12);
+  }
+  function setReopenMsg(text, ok) {
+    var m = el("reopenMsg");
+    if (!m) return;
+    m.textContent = text || "";
+    m.classList.toggle("ok", Boolean(ok));
+  }
+  function updateReopenButtons() {
+    var show = Boolean(lastLocalHandle && lastLocalHandle.handle) && VP.mode !== "local" && VP.mode !== "yt";
+    var name = show ? (lastLocalHandle.name || "video") : "";
+    ["btnReopenLocal", "btnReopenLocal2"].forEach(function (id) {
+      var b = el(id);
+      if (!b) return;
+      b.textContent = show ? ("\u21bb Reopen " + shortFileName(name)) : "";
+      b.title = show ? ("Open " + name + " again") : "";
+    });
+    if (el("reopenWrap")) el("reopenWrap").classList.toggle("hidden", !show);
+    if (el("reopenRow")) el("reopenRow").classList.toggle("hidden", !show);
+    if (!show) setReopenMsg("");
+  }
+  function refreshLastLocalHandle() {
+    if (typeof window.showOpenFilePicker !== "function") { lastLocalHandle = null; updateReopenButtons(); return; }
+    fsLoadLastLocal().then(function (rec) {
+      lastLocalHandle = (rec && rec.handle) ? rec : null;
+      updateReopenButtons();
+    });
+  }
+  function reopenLastLocal() {
+    var rec = lastLocalHandle;
+    if (!rec || !rec.handle) return;
+    var h = rec.handle;
+    setReopenMsg("");
+    Promise.resolve().then(function () {
+      return h.queryPermission ? h.queryPermission({ mode: "read" }) : "granted";
+    }).then(function (perm) {
+      if (perm === "granted") return "granted";
+      return h.requestPermission ? h.requestPermission({ mode: "read" }) : "denied";
+    }).then(function (perm) {
+      if (perm !== "granted") {
+        setReopenMsg("Permission to open the video was not given. Click Open Local Video to pick it.");
+        return null;
+      }
+      return h.getFile();
+    }).then(function (file) {
+      if (!file) return;
+      loadLocalFile(file);
+      updateReopenButtons();
+    }).catch(function () {
+      setReopenMsg("Could not open " + (rec.name || "the video") + ". It may have been moved, renamed or deleted. Click Open Local Video to pick it.");
+    });
+  }
+  function openLocalPicker() {
+    if (typeof window.showOpenFilePicker === "function") {
+      var pr;
+      try {
+        pr = window.showOpenFilePicker({ id: "tennistagger-video", multiple: false, types: [{ description: "Video files", accept: { "video/*": [".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi"] } }] });
+      } catch (e) { el("localFile").click(); return; }
+      pr.then(function (handles) {
+        var handle = handles && handles[0];
+        if (!handle) return null;
+        return handle.getFile().then(function (file) {
+          loadLocalFile(file);
+          lastLocalHandle = { handle: handle, name: file.name };
+          updateReopenButtons();
+          return fsSaveLastLocal(handle, file.name);
+        });
+      }).catch(function (err) {
+        if (err && err.name === "AbortError") return;
+        el("localFile").click();
+      });
+      return;
+    }
+    el("localFile").click();
+  }
   el("btnLocal").addEventListener("click", openLocalPicker);
   el("btnLocal2").addEventListener("click", openLocalPicker);
+  el("btnReopenLocal").addEventListener("click", function () { reopenLastLocal(); this.blur(); });
+  el("btnReopenLocal2").addEventListener("click", function () { reopenLastLocal(); this.blur(); });
   el("localFile").addEventListener("change", function () { if (el("localFile").files && el("localFile").files[0]) loadLocalFile(el("localFile").files[0]); el("localFile").value = ""; });
   (function () {
     var stage = el("stage");
@@ -2438,9 +2595,10 @@
     syncButtonHighlights(); commitDraft(); this.blur();
   });
   el("btnGoBackShot").addEventListener("click", function () {
-    var gb = trimOneRallyShot(elCodeInput.value);
+    var gb = goBackAlreadyUsed() ? null : trimOneRallyShot(elCodeInput.value);
     if (gb != null) {
       pendingWinnerFix = null; closeWinnerSwap();
+      markGoBackUsed();
       elCodeInput.value = gb;
       syncButtonHighlights(); commitDraft();
     }
@@ -2509,6 +2667,30 @@
     b.addEventListener("click", function () { saveActivePoint(); showTab(b.getAttribute("data-tab")); });
   });
 
+  /* v0.06: a solo tap of Left Shift (pressed and released with no other key in between) = Play/Pause.
+     Shift + Left/Right arrow (skip 2 seconds) or typing a capital letter presses another key first, so it never toggles. */
+  var leftShiftSolo = false;
+  document.addEventListener("keydown", function (ev) {
+    if (ev.code === "ShiftLeft" || ev.key === "Shift") {
+      if (ev.code !== "ShiftLeft" || ev.repeat) return;
+      var typingShift = isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement);
+      leftShiftSolo = !typingShift && !ev.ctrlKey && !ev.altKey && !ev.metaKey;
+      return;
+    }
+    leftShiftSolo = false;
+  }, true);
+  window.addEventListener("blur", function () { leftShiftSolo = false; });
+  document.addEventListener("keyup", function (ev) {
+    if (ev.code !== "ShiftLeft") return;
+    var wasSolo = leftShiftSolo;
+    leftShiftSolo = false;
+    if (!wasSolo) return;
+    if (isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement)) return;
+    if (el("ffmpegModal") && !el("ffmpegModal").classList.contains("hidden")) return;
+    if (!(VP.mode === "yt" || VP.mode === "local")) return;
+    playerToggle();
+  }, true);
+
   /* =====================================================================
      Keyboard shortcuts (SideBar v10 stage-aware keys + video keys)
      ===================================================================== */
@@ -2525,10 +2707,19 @@
       return;
     }
     var lk = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
-    if (!typing && (lk === "j" || lk === "k" || lk === "p")) {
+    if (!typing && (lk === "j" || lk === "k" || lk === "p" || lk === "z")) { // v0.06: Z = Play/Pause
       ev.preventDefault();
       if (ev.repeat) return;
       if (lk === "j") playerSeek(playerTime() - 5); else playerToggle();
+      return;
+    }
+
+    // v0.06: T = Tag Point (same as clicking the Tag Point button).
+    if (!typing && lk === "t") {
+      ev.preventDefault();
+      if (ev.repeat) return;
+      var tagBtn = el("btnStampNow");
+      if (tagBtn && !tagBtn.disabled && activeRow()) tagBtn.click();
       return;
     }
 
@@ -2552,8 +2743,9 @@
       if (typing) return;
       ev.preventDefault();
       if (ev.repeat) return;
-      var gb = trimOneRallyShot(elCodeInput.value);
+      var gb = goBackAlreadyUsed() ? null : trimOneRallyShot(elCodeInput.value);
       pendingWinnerFix = null; closeWinnerSwap();
+      if (gb != null) markGoBackUsed();
       elCodeInput.value = (gb != null) ? gb : backspaceCode(elCodeInput.value);
       syncButtonHighlights(); commitDraft();
       return;
@@ -2577,7 +2769,7 @@
       var keyOutcome = parseCoreParts(splitCode(keyRaw).core).outcome;
       var keyBtn = null;
       if (keyOutcome) {
-        if ("fbavhol".indexOf(lk) >= 0 || ((lk === "w" || lk === "n") && keyOutcome === "x")) {
+        if ("fbavhol".indexOf(lk) >= 0 || ((lk === "w" || lk === "n" || lk === "g" || lk === "c") && keyOutcome === "x")) { // v0.06: + G Long, C COD after an Error
           keyBtn = document.querySelector('[data-action="desc"][data-val="' + lk + '"]');
         } else if (lk === "x" || lk === "s" || lk === "r") {
           var sameOutcome = (lk === "x" && keyOutcome === "x") || (lk === "s" && keyOutcome === "S") || (lk === "r" && keyOutcome === "R");
@@ -2867,7 +3059,7 @@
 
   function buildFfmpegPowerShellScript(plan, inputFile, outputFile) {
     var L = [];
-    L.push("# TennisTracker Web Tagger v0.05 - tight-cut video script");
+    L.push("# TennisTracker Web Tagger v0.06 - tight-cut video script");
     L.push("# Save this file in the same folder as your video, then right-click it and choose");
     L.push("# \"Run with PowerShell\", or open PowerShell in that folder and run:  .\\" + cleanFileName(outputFile).replace(/\.[^.]*$/, "") + ".ps1");
     L.push("# Needs ffmpeg (https://ffmpeg.org). Each clip is re-encoded so the cuts are frame-accurate.");
@@ -3720,6 +3912,7 @@
   renderSetup();
   if (M.youtubeId) { VP.mode = "yt"; createYt(M.youtubeId); }
   showStage();
+  refreshLastLocalHandle(); // v0.06
   selectPoint(M.activeId, true);
   showTab("entry");
   renderTrimBanner();
