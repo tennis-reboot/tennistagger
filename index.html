@@ -3,9 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TennisTracker Web Tagger v0.08</title>
+<title>TennisTracker Web Tagger v0.09</title>
 <!--
-  TennisTracker Web Tagger  v0.08
+  TennisTracker Web Tagger  v0.09
+  v0.09: Trim tab: live "Cut in 0.5s" countdown before each preview clip cut (Preview Tight-Cut and Play This Clip),
+      shown in the Trim preview bar and a small video-corner badge; driven by clip end - current time, stays frozen
+      while paused and follows scrubbing. Space, Z and solo Left Shift toggle Play/Pause on the Trim tab; pausing
+      keeps Preview Tight-Cut alive so the same keys resume it. Start/End nudges pause on the exact cut frame
+      (Start - lead-in, End + tail), show the cut time beside the raw time, and refresh the preview clip plan.
   v0.08: Dedicated Trim tab with frozen point codes, Edit Code jump-back, Preview Tight-Cut playback, per-point
       Start/End frame nudges (-0.5s/-0.1s/Set Now/+0.1s/+0.5s), Play This Clip, and compact clip list. Optional
       Video folder path + -tight output filename for FFmpeg PowerShell export. endTime never shrinks backward during
@@ -364,6 +369,15 @@
   /* v0.08: Export folder path spans full grid width */
   .ff-grid label.ff-full { grid-column: 1 / -1; }
   /* v0.08: Dedicated Trim tab */
+  /* v0.09: cut countdown + cut-time readouts */
+  .trim-cut-count { display: inline-flex; flex-direction: column; gap: 2px; min-width: 92px; padding: 3px 9px 4px; border-radius: 8px; background: #d93025; color: #fff; font-size: 13px; font-weight: 800; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px rgba(217,48,37,0.25); }
+  .trim-cut-count.hidden { display: none; }
+  .trim-cut-bar { display: block; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.35); overflow: hidden; }
+  .trim-cut-bar > span { display: block; height: 100%; width: 100%; background: #fff; }
+  .trim-cut-badge { position: absolute; top: 8px; right: 8px; z-index: 5; pointer-events: none; padding: 4px 10px; border-radius: 999px; background: rgba(217,48,37,0.92); color: #fff; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; box-shadow: 0 1px 4px rgba(0,0,0,0.4); }
+  .trim-cut-badge.hidden { display: none; }
+  .trim-time-read { flex: 0 0 auto; min-width: 64px; }
+  .trim-cut-read { font-family: inherit; font-size: 10.5px; font-weight: 600; color: #5f6368; margin-left: 3px; }
   .trim-top-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .trim-status-pill { font-size: 11.5px; font-weight: 600; color: #1967d2; background: #e8f0fe; border: 1px solid #c6dafc; border-radius: 999px; padding: 3px 9px; line-height: 1.2; }
   .trim-status-pill.running { background: #e6f4ea; color: #137333; border-color: #ceead6; }
@@ -399,7 +413,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Web Tagger v0.08</small></div>
+  <div class="brand">TennisTracker <small>Web Tagger v0.09</small></div>
   <button type="button" class="setup-toggle" id="btnSetupToggle" title="Show or hide Match Setup"><span id="setupCaret">&#9662;</span> <span>Match Setup</span> <span class="sum" id="setupSummary"></span></button>
   <button type="button" class="btn top-new" id="btnTopNew" title="Start a new match (Set 1, Game 1, Point 1)">New Match</button>
   <div class="trim-opts" id="trimOpts">
@@ -484,6 +498,7 @@
       <div class="video-box hidden" id="videoBox">
         <div id="ytHost"></div>
         <video id="localVideo" class="hidden" controls playsinline preload="metadata"></video>
+        <div class="trim-cut-badge hidden" id="trimCutBadge">Cut in 0.5s</div>
       </div>
     </div>
 
@@ -673,9 +688,10 @@
           <div class="trim-top-row">
             <button type="button" class="btn primary" id="btnPreviewTight">&#9654; Preview Tight-Cut</button>
             <span class="trim-status-pill" id="trimPreviewStatus">0 clips</span>
+            <span class="trim-cut-count hidden" id="trimCutCount" title="Time left before this clip is cut / jumps to the next clip"><span id="trimCutCountTxt">Cut in 0.5s</span><span class="trim-cut-bar"><span id="trimCutBarFill"></span></span></span>
             <button type="button" class="btn-small" id="btnTrimGoExport" title="Open Tight-Cut Video (FFmpeg) export settings" style="margin-left:auto;">FFmpeg Export</button>
           </div>
-          <div class="hint" id="trimPreviewNote" style="margin-top:4px;">Point codes are frozen here so you can focus on trimming. Video keys (<kbd>P</kbd>/<kbd>K</kbd>/<kbd>Z</kbd>/<kbd>Left Shift</kbd>, <kbd>&larr;</kbd>/<kbd>&rarr;</kbd>, <kbd>J</kbd>) still work.</div>
+          <div class="hint" id="trimPreviewNote" style="margin-top:4px;">Point codes are frozen here so you can focus on trimming. Video keys (<kbd>Space</kbd>/<kbd>P</kbd>/<kbd>K</kbd>/<kbd>Z</kbd>/<kbd>Left Shift</kbd> play/pause, <kbd>&larr;</kbd>/<kbd>&rarr;</kbd>, <kbd>J</kbd>) still work. Pausing keeps Preview Tight-Cut running so you can resume. A <b>Cut in 0.5s</b> countdown appears before each clip cut and stays frozen while paused.</div>
         </div>
 
         <div class="empty-note hidden" id="trimEmpty">No points yet. Tag points in <b>Point Entry</b> first.</div>
@@ -3061,6 +3077,14 @@
       return;
     }
 
+    // v0.09: on the Trim tab, Space = Play/Pause (never scrolls, never a Rally Shot). Preview state stays alive.
+    if (currentTab === "trim" && (ev.code === "Space" || ev.key === " " || ev.key === "Spacebar")) {
+      ev.preventDefault();
+      if (typing || ev.repeat) return;
+      if (VP.mode === "yt" || VP.mode === "local") playerToggle();
+      return;
+    }
+
     // v0.08: while Trim tab is active or Preview Tight-Cut is running, all point-entry shortcuts are frozen.
     if (currentTab === "trim" || (typeof previewState !== "undefined" && previewState.running)) return;
 
@@ -3436,7 +3460,7 @@
     var fullOut = joinWinPath(folderPath, outputFile);
     var hasFolder = Boolean(String(folderPath || "").trim());
     var L = [];
-    L.push("# TennisTracker Web Tagger v0.08 - tight-cut video script");
+    L.push("# TennisTracker Web Tagger v0.09 - tight-cut video script");
     if (hasFolder) {
       L.push("# Right-click this file and choose \"Run with PowerShell\", or run:  .\\" + cleanFileName(outputFile).replace(/\.[^.]*$/, "") + ".ps1");
     } else {
@@ -3853,7 +3877,7 @@
   }
 
   el("btnExportFfmpeg").addEventListener("click", function () { openFfmpegModal(); this.blur(); });
-  ["ffLead", "ffTail"].forEach(function (id) { el(id).addEventListener("input", renderTightCard); });
+  ["ffLead", "ffTail"].forEach(function (id) { el(id).addEventListener("input", function () { renderTightCard(); if (currentTab === "trim") { renderTrimTab(); updateCutCountdown(); } }); }); // v0.09
   el("ffInputName").addEventListener("input", function () { ffInputTouched = true; renderTightCard(); });
   el("ffOutputName").addEventListener("input", function () { ffOutputTouched = true; });
   el("btnFfClose").addEventListener("click", closeFfmpegModal);
@@ -4678,6 +4702,54 @@
     st.textContent = plan.clips.length + (plan.clips.length === 1 ? " clip" : " clips") + " \u00b7 " + fmtDur(plan.totalKeptSec) + " kept";
   }
 
+  /* v0.09: "Cut in X.Xs" countdown before each preview clip cut. Driven by clip end - playerTime(), so it
+     stays frozen while paused and follows scrubbing. */
+  function previewClipEndNow() {
+    if (!previewState.running) return null;
+    if (previewState.mode === "full") {
+      var c = previewState.clips[previewState.clipIdx];
+      return c ? c.cEnd : null;
+    }
+    if (previewState.mode === "single") return previewState.singleEnd;
+    return null;
+  }
+
+  function updateCutCountdown() {
+    var pill = el("trimCutCount"), badge = el("trimCutBadge");
+    var endT = previewClipEndNow();
+    var show = false, txt = "";
+    if (endT != null && (VP.mode === "yt" || VP.mode === "local")) {
+      var remaining = endT - playerTime();
+      if (remaining >= -0.05 && remaining <= 0.55) {
+        show = true;
+        txt = "Cut in " + Math.max(0, remaining).toFixed(1) + "s";
+      }
+    }
+    if (pill) {
+      pill.classList.toggle("hidden", !show);
+      if (show) {
+        var tx = el("trimCutCountTxt");
+        if (tx && tx.textContent !== txt) tx.textContent = txt;
+        var fill = el("trimCutBarFill");
+        if (fill) fill.style.width = (Math.max(0, Math.min(1, remaining / 0.5)) * 100).toFixed(0) + "%";
+      }
+    }
+    if (badge) {
+      badge.classList.toggle("hidden", !show);
+      if (show && badge.textContent !== txt) badge.textContent = txt;
+    }
+  }
+
+  function hideCutCountdown() {
+    if (el("trimCutCount")) el("trimCutCount").classList.add("hidden");
+    if (el("trimCutBadge")) el("trimCutBadge").classList.add("hidden");
+  }
+
+  // v0.09: while paused (e.g. sitting on a nudged cut frame), keep the preview alive and never auto-jump clips.
+  function previewHoldWhilePaused() {
+    return !playerIsPlaying();
+  }
+
   function stopTightPreview(statusMsg) {
     if (previewState.timer) { clearInterval(previewState.timer); previewState.timer = null; }
     previewState.running = false;
@@ -4685,6 +4757,7 @@
     previewState.clips = [];
     previewState.clipIdx = 0;
     previewState.singleEnd = 0;
+    hideCutCountdown();
     updatePreviewUi(statusMsg || "", "");
   }
 
@@ -4722,6 +4795,8 @@
       var cur = previewState.clips[previewState.clipIdx];
       if (!cur) { stopTightPreview(); return; }
       var t = playerTime();
+      updateCutCountdown(); // v0.09
+      if (previewHoldWhilePaused()) return; // v0.09: paused = hold position, keep preview alive
       if (t >= cur.cEnd - 0.04) {
         if (previewState.clipIdx + 1 < previewState.clips.length) {
           previewState.clipIdx++;
@@ -4766,6 +4841,8 @@
     updatePreviewUi();
     previewState.timer = setInterval(function () {
       if (!previewState.running || previewState.mode !== "single") return;
+      updateCutCountdown(); // v0.09
+      if (previewHoldWhilePaused()) return; // v0.09
       if (playerTime() >= previewState.singleEnd - 0.04) {
         playerPause();
         stopTightPreview();
@@ -4792,9 +4869,12 @@
     var startVal = isNum(p.tRaw) ? p.tRaw : (Number(p.t) || 0);
     var hasEnd = isNum(p.endTimeRaw) || isNum(p.endTime);
     var endVal = hasEnd ? (isNum(p.endTimeRaw) ? p.endTimeRaw : p.endTime) : null;
+    var tiR = tightInputs();
     el("trimStartRead").textContent = fmtTenth(startVal);
+    el("trimStartRead").insertAdjacentHTML("beforeend", ' <span class="trim-cut-read">(cut ' + escapeHtmlV6(fmtTenth(Math.max(0, round1(startVal - tiR.lead)))) + ')</span>'); // v0.09
     el("trimStartRead").classList.remove("missing");
     el("trimEndRead").textContent = hasEnd ? fmtTenth(endVal) : "(not set)";
+    if (hasEnd) el("trimEndRead").insertAdjacentHTML("beforeend", ' <span class="trim-cut-read">(cut ' + escapeHtmlV6(fmtTenth(Math.max(0, round1(endVal + tiR.tail)))) + ')</span>'); // v0.09
     el("trimEndRead").classList.toggle("missing", !hasEnd);
     var ti = tightInputs();
     var plan = computeTightCutPlan(ti.lead, ti.tail);
@@ -4831,7 +4911,7 @@
   function nudgeTrimTime(which, delta) {
     var p = activeRow();
     if (!p) return;
-    stopTightPreview();
+    playerPause(); // v0.09: always pause; no auto-resume (user presses Space)
     var targetVal = 0;
     if (which === "start") {
       var curS = isNum(p.tRaw) ? p.tRaw : (Number(p.t) || 0);
@@ -4849,7 +4929,38 @@
     renderTrimTab();
     renderTightCard();
     renderPointsList();
-    if (VP.mode === "yt" || VP.mode === "local") playerSeek(targetVal);
+    // v0.09: seek to the exact cut frame that lands in -tight.mp4 (Start - lead-in, End + tail).
+    var tiN = tightInputs();
+    var cutVal = which === "start" ? Math.max(0, round1(targetVal - tiN.lead)) : Math.max(0, round1(targetVal + tiN.tail));
+    if (VP.mode === "yt" || VP.mode === "local") playerSeek(cutVal);
+    refreshPreviewPlanAfterNudge(p.id, which);
+    renderTrimTab();
+    updateCutCountdown();
+    setTimeout(updateCutCountdown, 150); // after the seek settles (YouTube reports time asynchronously)
+  }
+
+  /* v0.09: if a preview (Tight-Cut or Play This Clip) is active, rebuild its clip plan after a nudge so the
+     countdown uses the nudged cut boundary. Preview stays alive (paused). */
+  function refreshPreviewPlanAfterNudge(ptId, which) {
+    if (!previewState.running) return;
+    var ti = tightInputs();
+    var plan = computeTightCutPlan(ti.lead, ti.tail);
+    if (previewState.mode === "full") {
+      if (!plan.clips.length) { stopTightPreview(); return; }
+      previewState.clips = plan.clips;
+      var found = -1;
+      for (var i = 0; i < plan.clips.length; i++) {
+        var ids = plan.clips[i].pointIds || [];
+        if (ids.indexOf(ptId) >= 0) { found = i; if (which === "start") break; }
+      }
+      if (found >= 0) previewState.clipIdx = found;
+      else if (previewState.clipIdx >= plan.clips.length) previewState.clipIdx = plan.clips.length - 1;
+    } else if (previewState.mode === "single") {
+      for (var k = 0; k < plan.pointInfo.length; k++) {
+        if (plan.pointInfo[k].id === ptId) { previewState.singleEnd = round1(plan.pointInfo[k].end + ti.tail); break; }
+      }
+    }
+    updatePreviewUi();
   }
 
   if (el("btnPreviewTight")) el("btnPreviewTight").addEventListener("click", function () { startTightPreview(); this.blur(); });
