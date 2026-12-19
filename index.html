@@ -3,9 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TennisTracker Web Tagger v0.06</title>
+<title>TennisTracker Web Tagger v0.07</title>
 <!--
-  TennisTracker Web Tagger  v0.06
+  TennisTracker Web Tagger  v0.07
+  v0.07: Auto-advance games: Save & New Point / Enter adds the next Game row (with rotated roles) when a game ends.
+      Scoring (Ads | No-Ad) choice in Match Setup under Match Type, for Doubles and Singles; changing it rebuilds the
+      automatic Game rows and keeps every point, code, timestamp and note. Small question strip under the
+      Point / Set / Game / Score header: Ads / No-Ad check after Game 1 of Set 1, tiebreak or keep going at 6-6 (7-7, ...),
+      and next set or keep going (Pro Set) when a set is won, with 10-pt Match TB or Full Set ahead of Set 3.
+      The video stays paused while a question is showing. The colorful Mark row under the video is gone; plain
+      + Point / + Game / + Set / + TB7 / + TB10 buttons are at the top of the Points tab. T (Tag Point) only works
+      while the point has no code yet. Reopening or reloading a video jumps to the current point's timestamp.
   v0.06: "Go back 1 shot" button moved under the Error / Srv Winner / Ret Winner row and works once per
       ending (button or Backspace), then waits until another ending is entered. Clicking any Point Entry
       button lets go of keyboard focus, so Enter right after always saves and moves on. After an Error,
@@ -310,12 +318,34 @@
   .reopen-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
   .reopen-row .reopen-msg { font-size: 12px; color: #b06000; }
   .reopen-row .reopen-msg.ok { color: #137333; }
+
+  /* v0.07: Scoring (Ads | No-Ad) under Match Type */
+  .setup .seg.stack { display: flex; width: 100%; }
+  .setup .seg.stack button { flex: 1 1 0; }
+  .setup .glbl.scoring-lbl { margin-top: 5px; }
+  /* v0.07: question strip under the Point / Set / Game / Score header */
+  .jn-strip { margin: 0 0 6px; padding: 6px 8px; border: 1px solid #c5d7f2; border-left: 4px solid #1a73e8; border-radius: 6px; background: #f3f7fd; font-size: 12px; color: #202124; }
+  .jn-strip .jn-text { font-weight: 600; margin-bottom: 5px; line-height: 1.35; }
+  .jn-strip .jn-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+  .jn-strip button { border: 1px solid #bdc1c6; background: #ffffff; color: #202124; border-radius: 6px; padding: 4px 9px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .jn-strip button:hover { background: #e8f0fe; border-color: #1a73e8; }
+  .jn-strip button.jn-main { background: #1a73e8; border-color: #1a73e8; color: #ffffff; }
+  .jn-strip button.jn-main:hover { background: #1765cc; }
+  .jn-strip .jn-pick { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: #3c4043; }
+  .jn-strip .jn-pick select { height: 26px; border: 1px solid #bdc1c6; border-radius: 6px; font-size: 12px; }
+  .jn-strip .jn-note { margin-top: 4px; font-size: 11px; color: #5f6368; }
+  /* v0.07: plain manual buttons at the top of the Points tab */
+  .pts-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 6px; padding: 4px 6px; border: 1px solid #dadce0; border-radius: 6px; background: #f8f9fa; }
+  .pts-tools .lbl { font-size: 11px; color: #5f6368; margin-right: 2px; }
+  .pts-tools button { border: 1px solid #bdc1c6; background: #ffffff; color: #202124; border-radius: 6px; padding: 3px 9px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .pts-tools button:hover { background: #f1f3f4; }
+  .prow .auto-tag { font-size: 10px; color: #80868b; font-weight: 600; margin-left: 6px; }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Web Tagger v0.06</small></div>
+  <div class="brand">TennisTracker <small>Web Tagger v0.07</small></div>
   <button type="button" class="setup-toggle" id="btnSetupToggle" title="Show or hide Match Setup"><span id="setupCaret">&#9662;</span> <span>Match Setup</span> <span class="sum" id="setupSummary"></span></button>
   <button type="button" class="btn top-new" id="btnTopNew" title="Start a new match (Set 1, Game 1, Point 1)">New Match</button>
   <div class="trim-opts" id="trimOpts">
@@ -337,9 +367,14 @@
   </div>
   <div class="grp">
     <span class="glbl">Match Type</span>
-    <div class="seg" id="typeSeg">
+    <div class="seg stack" id="typeSeg">
       <button type="button" data-type="doubles" class="on">Doubles</button>
       <button type="button" data-type="singles">Singles</button>
+    </div>
+    <span class="glbl scoring-lbl" title="Ads: at 40-40 a team must win 2 points in a row. No-Ad: at 40-40 the next point wins the game.">Scoring</span>
+    <div class="seg stack" id="adsSeg">
+      <button type="button" data-ads="1" class="on">Ads</button>
+      <button type="button" data-ads="0">No-Ad</button>
     </div>
   </div>
   <div class="grp">
@@ -424,14 +459,6 @@
         <button type="button" class="reopen-btn" id="btnReopenLocal2"></button>
         <span class="reopen-msg" id="reopenMsg"></span>
       </div>
-      <div class="crow">
-        <span class="lbl">Mark</span>
-        <button type="button" class="mbtn" id="btnNewPoint">+ New Point</button>
-        <button type="button" class="mbtn" id="btnNewGame">+ New Game</button>
-        <button type="button" class="mbtn" id="btnNewSet">+ New Set</button>
-        <button type="button" class="mbtn" id="btnTiebreak">+ Tiebreak</button>
-        <label class="tb-pick">Tiebreak length <select id="tbLen"><option value="TB7">TB7</option><option value="TB10">TB10</option></select></label>
-      </div>
     </div>
   </div>
 
@@ -445,9 +472,9 @@
 
       <!-- ================= Point Entry ================= -->
       <div class="pane" id="paneEntry">
-        <div class="empty-note" id="entryEmpty">No point selected yet.<br>Play the video and click <b>+ New Point</b> when a point starts.<br>Missing <b>Set</b> and <b>Game</b> rows are added for you.</div>
+        <div class="empty-note" id="entryEmpty">No point selected yet.<br>Play the video and click <b>+ Point</b> at the top of the <b>Points</b> tab when a point starts.<br>Missing <b>Set</b> and <b>Game</b> rows are added for you.</div>
         <div id="entryBody" class="hidden">
-          <div class="card pe-head">
+          <div class="card pe-head" id="peHeadCard">
             <div class="r1">
               <span class="pn" id="pePointNum">Point -</span>
               <span class="sg" id="peSetGame"></span>
@@ -464,6 +491,8 @@
             <div class="s2-bar hidden" id="s2Bar"><span class="s2-text" id="s2Text"></span><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Seek Fault</button><button type="button" class="hidden" id="btnS2Retag" title="Set the 2nd serve start to the current video time">Re-tag 2nd</button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 2nd serve split for this point">Clear 2nd</button></div>
             <div class="roles" id="peRoles"></div>
           </div>
+
+          <div class="jn-strip hidden" id="jnStrip"><div class="jn-text" id="jnText"></div><div class="jn-btns" id="jnBtns"></div><div class="jn-note hidden" id="jnNote"></div></div>
 
           <div class="card">
             <div class="inline-row">
@@ -560,14 +589,22 @@
             <summary>Keyboard shortcuts</summary>
             Before the point ends: <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> serve, <kbd>Space</kbd> Rally Shot, <kbd>F</kbd> Serve Fault, <kbd>A</kbd> Ace, <kbd>X</kbd> Error, <kbd>S</kbd> Srv Winner, <kbd>R</kbd> Ret Winner. During the rally: <kbd>W</kbd>/<kbd>A</kbd>/<kbd>G</kbd> Weak/Avg/Good return. After an ending: <kbd>F</kbd> FH, <kbd>B</kbd> BH, <kbd>A</kbd> Approach, <kbd>V</kbd> Volley, <kbd>H</kbd> Half Vol, <kbd>O</kbd> Overhead, <kbd>L</kbd> Lob; after an Error, <kbd>W</kbd> Wide, <kbd>N</kbd> Net, <kbd>G</kbd> Long, <kbd>C</kbd> COD.<br>
             Video: <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 5s, <kbd>J</kbd> back 5s, <kbd>P</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> or a quick tap of <kbd>Left Shift</kbd> Play/Pause, <kbd>Shift</kbd> + <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 2s, <kbd>Backspace</kbd> Go back 1 shot after an ending, once per ending (otherwise deletes the last character).<br>
-            Points: <kbd>Enter</kbd> Save &amp; New Point, <kbd>T</kbd> Tag Point. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Shortcuts pause while you type in a text box.
+            Points: <kbd>Enter</kbd> Save &amp; New Point, <kbd>T</kbd> Tag Point (only while this point has no code yet). Games, tiebreaks and sets move on by themselves when you press <kbd>Enter</kbd>. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Shortcuts pause while you type in a text box.
           </details>
         </div>
       </div>
 
       <!-- ================= Points list ================= -->
       <div class="pane hidden" id="panePoints">
-        <div class="empty-note" id="pointsEmpty">Nothing marked yet. Use <b>+ New Point</b>, <b>+ New Game</b>, <b>+ New Set</b> or <b>+ Tiebreak</b> under the video.</div>
+        <div class="pts-tools" id="ptsTools">
+          <span class="lbl" title="Games, tiebreaks and sets are added for you. Use these only to fix something by hand.">Add by hand:</span>
+          <button type="button" id="btnNewPoint" title="Add a new point at the end">+ Point</button>
+          <button type="button" id="btnNewGame" title="Add a new Game row at the end">+ Game</button>
+          <button type="button" id="btnNewSet" title="Add a new Set row and Game 1 at the end">+ Set</button>
+          <button type="button" id="btnTb7" title="Add a 7-point tiebreak at the end">+ TB7</button>
+          <button type="button" id="btnTb10" title="Add a 10-point tiebreak at the end">+ TB10</button>
+        </div>
+        <div class="empty-note" id="pointsEmpty">Nothing marked yet. Use <b>+ Point</b> above when a point starts.</div>
         <div class="plist" id="pointsList"></div>
       </div>
 
@@ -686,7 +723,9 @@
       rows: [],
       activeId: "",
       setupCollapsed: false,
-      autoPause: true
+      autoPause: true,
+      ads: true,            // v0.07: match-wide scoring (true = Ads, false = No-Ad)
+      g1ReminderDone: false // v0.07: Game 1 of Set 1 Ads / No-Ad check answered
     };
   }
   var M = freshMatch();
@@ -720,6 +759,13 @@
       if (o.lastPlanSummary && typeof o.lastPlanSummary === "object") M.lastPlanSummary = o.lastPlanSummary;
       if (typeof o.originalDurationSec === "number") M.originalDurationSec = o.originalDurationSec;
       M.trimmedActive = Boolean(o.trimmedActive && M.originalTimeline);
+      // v0.07: match-wide scoring; old saves use Set 1's Ads? setting, else Ads.
+      if (typeof o.ads === "boolean") M.ads = o.ads;
+      else {
+        var s1 = Array.isArray(o.rows) ? o.rows.filter(function (r) { return r && r.type === "set"; })[0] : null;
+        M.ads = s1 ? s1.ads !== false : true;
+      }
+      M.g1ReminderDone = Boolean(o.g1ReminderDone);
       if (Array.isArray(o.rows)) {
         M.rows = o.rows.filter(function (r) { return r && (r.type === "set" || r.type === "game" || r.type === "tb" || r.type === "point"); })
           .map(function (r) {
@@ -735,7 +781,9 @@
               while (row.roles.length < 4) row.roles.push("");
               if (r.type === "tb") row.tb = r.tb === "TB10" ? "TB10" : "TB7";
               row.manualRoles = Boolean(r.manualRoles);
+              if (r.auto === true) row.auto = true; // v0.07: row added automatically
             }
+            if (r.type === "set" && r.auto === true) row.auto = true;
             if (r.type === "point") {
               row.t = Math.max(0, Math.floor(Number(r.t) || 0));
               row.code = String(r.code || "");
@@ -752,6 +800,7 @@
             return row;
           });
       }
+      M.rows.forEach(function (r) { if (r.type === "set") r.ads = M.ads; });
   }
   function restore() {
     try {
@@ -1229,7 +1278,7 @@
       videoId: id,
       playerVars: { rel: 0, modestbranding: 1, playsinline: 1, origin: location.origin && location.origin !== "null" ? location.origin : undefined },
       events: {
-        onReady: function () { VP.ytReady = true; try { VP.yt.setPlaybackRate(VP.rate); } catch (e) {} if (VP.pendingSeek != null) { playerSeek(VP.pendingSeek); VP.pendingSeek = null; } updateTimeUi(); },
+        onReady: function () { VP.ytReady = true; try { VP.yt.setPlaybackRate(VP.rate); } catch (e) {} if (VP.pendingSeek != null) { playerSeek(VP.pendingSeek); VP.pendingSeek = null; } else autoSeekOnVideoLoad(); updateTimeUi(); },
         onStateChange: function () { updatePlayBtn(); },
         onError: function () { el("ytHint").textContent = "YouTube could not play this video here (it may block embedding). Try a local video file."; el("ytHint").className = "hint err"; }
       }
@@ -1377,7 +1426,7 @@
       var r = M.rows[i];
       var info = { row: r };
       if (r.type === "set") {
-        setNo++; gameNo = 0; ads = r.ads !== false; marker = null; inTb = false; ptInSection = 0; g1 = 0; g2 = 0; p1 = 0; p2 = 0;
+        setNo++; gameNo = 0; ads = M.ads !== false; marker = null; inTb = false; /* v0.07: match-wide Ads / No-Ad (Doubles and Singles) */ ptInSection = 0; g1 = 0; g2 = 0; p1 = 0; p2 = 0;
         info.label = "Set " + setNo; info.setNo = setNo; info.ads = ads;
       } else if (r.type === "game" || r.type === "tb") {
         if (setNo === 0) setNo = 1;
@@ -1408,7 +1457,7 @@
         info.roles = roles;
         info.court = court;
         info.isNoAdDeciding = Boolean(noAdDeciding);
-        info.isNoAdSet = isDoubles() && !ads;
+        info.isNoAdSet = !ads; // v0.07: No-Ad works for Singles too
         info.inTb = inTb;
         info.scoreBefore = g1 + "-" + g2 + ", " + (inTb ? (p1 + "-" + p2) : (gameScoreText(p1, p2, !ads)));
         var w = pointWinnerTeam(r.code, roles);
@@ -1632,7 +1681,7 @@
       cfg.firstTeam = cfg.firstTeam === 1 ? 2 : 1;
       cfg.singlesFirst = cfg.singlesFirst === 1 ? 0 : 1;
     }
-    M.rows.push({ id: uid(), type: "set", ads: true, rolesConfirmed: false, cfg: cfg });
+    M.rows.push({ id: uid(), type: "set", ads: M.ads !== false, rolesConfirmed: false, cfg: cfg });
   }
   function setRowForIndex(i) {
     for (var j = Math.min(i, M.rows.length - 1); j >= 0; j--) if (M.rows[j].type === "set") return M.rows[j];
@@ -2165,6 +2214,7 @@
     el("peRoles").textContent = (bits.length ? bits.join(" \u00b7 ") : "No roles set on this Game row") + (extra.length ? "  \u00b7  " + extra.join(" \u00b7 ") : "");
     var isLast = idx === pts.length - 1;
     el("btnSaveNext").textContent = isLast ? "Save & New Point" : "Save & Next Point";
+    updateJnStrip();
   }
 
   function selectPoint(id, keepTab) {
@@ -2210,7 +2260,7 @@
       var info = a[i], r = info.row;
       if (r.type === "set") {
         html += '<div class="prow set" data-id="' + r.id + '"><span class="tag">' + escapeHtmlV6(info.label) + '</span>' +
-          (dbl ? '<label class="ads" title="Checked = Ads scoring, unchecked = No-Ad"><input type="checkbox" data-ads="' + r.id + '"' + (r.ads !== false ? " checked" : "") + '> Ads?</label>' : '<span style="margin-left:auto"></span>') +
+          '<label class="ads" title="Checked = Ads scoring, unchecked = No-Ad. Same as Scoring in Match Setup."><input type="checkbox" data-ads="' + r.id + '"' + (M.ads !== false ? " checked" : "") + '> Ads?</label>' +
           '<button type="button" class="mini del" data-del="' + r.id + '" title="Delete this Set row">&times;</button></div>';
       } else if (r.type === "game" || r.type === "tb") {
         var sels = '<span class="rolesel">';
@@ -2221,7 +2271,7 @@
           sels += '</select>';
         }
         sels += '</span>';
-        html += '<div class="prow ' + r.type + '" data-id="' + r.id + '"><span class="tag">' + escapeHtmlV6(info.label) + '</span>' + sels +
+        html += '<div class="prow ' + r.type + '" data-id="' + r.id + '"><span class="tag">' + escapeHtmlV6(info.label) + '</span>' + (r.auto ? '<span class="auto-tag" title="Added automatically">auto</span>' : "") + sels +
           '<button type="button" class="mini del" data-del="' + r.id + '" title="Delete this row">&times;</button></div>';
       } else {
         html += '<div class="prow point' + (r.id === M.activeId ? " active" : "") + '" data-id="' + r.id + '" data-point="' + r.id + '">' +
@@ -2276,12 +2326,14 @@
     if (M.localName && VP.mode !== "local") el("localName").textContent = "Last local file: " + M.localName + " (open it again after refreshing)";
     renderSetupSummary();
     updateRolesUi();
+    renderAdsUi();
     el("autoPauseChk").checked = M.autoPause !== false;
   }
   function renderSetupSummary() {
     var bits = [];
     bits.push(M.matchNickname || "(no nickname)");
     bits.push(isDoubles() ? "Doubles" : "Singles");
+    bits.push(adsName(M.ads));
     if (M.youtubeId) bits.push("YouTube " + M.youtubeId);
     else if (VP.mode === "local") bits.push("Local video");
     el("setupSummary").textContent = "\u2014 " + bits.join(" \u00b7 ");
@@ -2526,20 +2578,31 @@
   el("seekBar").addEventListener("input", function () { seeking = true; playerSeek(Number(el("seekBar").value)); });
   el("seekBar").addEventListener("change", function () { seeking = false; el("seekBar").blur(); });
 
-  el("btnNewPoint").addEventListener("click", function () { newPoint(playerTime()); showTab("entry"); this.blur(); });
-  el("btnNewGame").addEventListener("click", function () { saveActivePoint(); addGameRow(); save(); renderPointsList(); refreshEntryHeader(); this.blur(); });
+  el("btnNewPoint").addEventListener("click", function () {
+    saveActivePoint();
+    // v0.07: if a Game row is still missing after a finished game (a question was not answered), add it first.
+    var pend = pendingAdvance();
+    if (pend && pend.kind === "normal") {
+      var at = rowIndex(pend.id);
+      if (at >= 0) M.rows.splice(at + 1, 0, { id: uid(), type: "game", roles: rolesForMarkerAfter(pend.id), auto: true });
+    }
+    newPoint(playerTime()); showTab("entry"); this.blur();
+  });
+  el("btnNewGame").addEventListener("click", function () { saveActivePoint(); addGameRow(); save(); renderPointsList(); refreshEntryHeader(); updateJnStrip(); this.blur(); });
   el("btnNewSet").addEventListener("click", function () {
     saveActivePoint();
     addSetRow();
     M.rows.push({ id: uid(), type: "game", roles: rolesForNewMarkerAtEnd() });
-    save(); renderPointsList(); refreshEntryHeader(); updateRolesUi(); this.blur();
+    save(); renderPointsList(); refreshEntryHeader(); updateRolesUi(); updateJnStrip(); this.blur();
   });
-  el("btnTiebreak").addEventListener("click", function () {
+  function addTbByHand(len) {
     saveActivePoint();
     if (!hasSet()) addSetRow();
-    M.rows.push({ id: uid(), type: "tb", tb: el("tbLen").value === "TB10" ? "TB10" : "TB7", roles: rolesForNewMarkerAtEnd() });
-    save(); renderPointsList(); refreshEntryHeader(); this.blur();
-  });
+    M.rows.push({ id: uid(), type: "tb", tb: len, roles: rolesForNewMarkerAtEnd() });
+    save(); renderPointsList(); refreshEntryHeader(); updateJnStrip();
+  }
+  el("btnTb7").addEventListener("click", function () { addTbByHand("TB7"); this.blur(); });
+  el("btnTb10").addEventListener("click", function () { addTbByHand("TB10"); this.blur(); });
 
   /* =====================================================================
      Point entry header + footer
@@ -2614,24 +2677,49 @@
   function saveAndAdvance() {
     var p = activeRow();
     if (!p) return;
+    holdPaused = false;
     saveActivePoint();
     var pts = pointRows();
     var idx = pts.indexOf(p);
     var seekBackTo = null;
     if (idx < pts.length - 1) selectPoint(pts[idx + 1].id, true);
     else {
+      // v0.07: a tiebreak / set question still waiting for an answer? Stay here, paused.
+      var waiting = jnState();
+      if (waiting && waiting.type !== "g1") {
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        refreshEntryHeader();
+        updateJnStrip();
+        playerPause();
+        return;
+      }
       // v0.03: if the user replayed back into the point, jump back to where the point ended.
       var nt = playerTime();
       if (typeof p.endTime === "number" && isFinite(p.endTime) && nt < p.endTime) { seekBackTo = p.endTime; nt = p.endTime; }
+      // v0.07: auto-advance games (and ask at tiebreaks / set ends).
+      var adv = autoAdvanceBeforeNewPoint();
+      if (adv === "wait") {
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        save();
+        renderPointsList();
+        refreshEntryHeader();
+        updateJnStrip();
+        playerPause();
+        return;
+      }
       newPoint(nt);
       if (seekBackTo != null) playerSeek(seekBackTo);
+      if (adv === true) holdPaused = true;
     }
     syncButtonHighlights();
     refreshEntryHeader();
+    updateJnStrip();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     lastEndingPointId = "";
-    resumeAfterAdvance();
+    if (holdPaused) playerPause();
+    else resumeAfterAdvance();
   }
+  var holdPaused = false;
   el("btnSaveNext").addEventListener("click", saveAndAdvance);
   el("btnDeletePoint").addEventListener("click", function () { var p = activeRow(); if (p) deleteRow(p.id); });
 
@@ -2652,7 +2740,8 @@
     var t = ev.target;
     if (t.hasAttribute("data-ads")) {
       var i = rowIndex(t.getAttribute("data-ads"));
-      if (i >= 0) M.rows[i].ads = t.checked;
+      setMatchAds(t.checked); // v0.07: synced with Scoring in Match Setup
+      return;
     } else if (t.hasAttribute("data-role")) {
       var j = rowIndex(t.getAttribute("data-role"));
       if (j >= 0) { M.rows[j].roles[Number(t.getAttribute("data-k"))] = t.value; M.rows[j].manualRoles = true; }
@@ -2715,9 +2804,12 @@
     }
 
     // v0.06: T = Tag Point (same as clicking the Tag Point button).
+    // v0.07: T only works while this point has no code yet, so it can't overwrite a point you already tagged.
+    // The Tag Point button can still be clicked any time to re-tag on purpose.
     if (!typing && lk === "t") {
       ev.preventDefault();
       if (ev.repeat) return;
+      if ((elCodeInput.value || "").trim()) return;
       var tagBtn = el("btnStampNow");
       if (tagBtn && !tagBtn.disabled && activeRow()) tagBtn.click();
       return;
@@ -3059,7 +3151,7 @@
 
   function buildFfmpegPowerShellScript(plan, inputFile, outputFile) {
     var L = [];
-    L.push("# TennisTracker Web Tagger v0.06 - tight-cut video script");
+    L.push("# TennisTracker Web Tagger v0.07 - tight-cut video script");
     L.push("# Save this file in the same folder as your video, then right-click it and choose");
     L.push("# \"Run with PowerShell\", or open PowerShell in that folder and run:  .\\" + cleanFileName(outputFile).replace(/\.[^.]*$/, "") + ".ps1");
     L.push("# Needs ffmpeg (https://ffmpeg.org). Each clip is re-encoded so the cuts are frame-accurate.");
@@ -3514,7 +3606,7 @@
       var r = info.row;
       if (r.type === "set") {
         var o = { type: "set", label: info.label };
-        if (dbl) o.ads = r.ads !== false;
+        o.ads = M.ads !== false; // v0.07: Scoring works for Doubles and Singles
         return o;
       }
       if (r.type === "game" || r.type === "tb") return { type: r.type === "tb" ? "tiebreak" : "game", label: info.label, roles: (r.roles || []).slice(0, playerCount()) };
@@ -3526,6 +3618,7 @@
       matchType: dbl ? "doubles" : "singles",
       players: players,
       youtubeId: M.youtubeId || "",
+      ads: M.ads !== false,
       rows: rows
     }, null, 2);
   }
@@ -3838,7 +3931,7 @@
         saveActivePoint(); save();
         var rows = o.rows.map(function (r) {
           var t = String(r && r.type || "");
-          if (t === "set") return { id: uid(), type: "set", ads: r.ads !== false, rolesConfirmed: true, cfg: defaultCfg() };
+          if (t === "set") return { id: uid(), type: "set", ads: r.ads !== false, rolesConfirmed: true, cfg: defaultCfg(), _srcAds: typeof r.ads === "boolean" ? r.ads : null };
           if (t === "game" || t === "tiebreak" || t === "tb") {
             var roles = Array.isArray(r.roles) ? r.roles.slice(0, 4).map(function (x) { return String(x || ""); }) : [];
             while (roles.length < 4) roles.push("");
@@ -3859,6 +3952,13 @@
         }
         M.youtubeId = /^[A-Za-z0-9_-]{11}$/.test(String(o.youtubeId || "")) ? String(o.youtubeId) : "";
         M.rows = rows;
+        // v0.07: scoring from the file (top-level ads, else Set 1's Ads? setting, else Ads)
+        if (typeof o.ads === "boolean") M.ads = o.ads;
+        else {
+          var s1l = rows.filter(function (r) { return r.type === "set"; })[0];
+          M.ads = (s1l && s1l._srcAds != null) ? s1l._srcAds : true;
+        }
+        M.rows.forEach(function (r) { if (r.type === "set") { r.ads = M.ads; delete r._srcAds; } });
         if (!M.rows.length) startPointOne();
         var pts = pointRows();
         M.activeId = pts.length ? pts[0].id : "";
@@ -3877,6 +3977,313 @@
       }
     };
     rd.readAsText(f);
+  });
+
+
+  /* =====================================================================
+     v0.07: auto-advance Games / Tiebreaks / Sets, question strip, Scoring
+     ===================================================================== */
+  function adsName(a) { return a === false ? "No-Ad" : "Ads"; }
+  function playerPause() {
+    if (VP.mode === "yt" && VP.yt && VP.ytReady) { try { VP.yt.pauseVideo(); } catch (e) {} }
+    else if (VP.mode === "local") { try { localVideo.pause(); } catch (e) {} }
+    setTimeout(updatePlayBtn, 80);
+  }
+
+  /* Replays every point and reports, for each point, whether it finished its Game / Tiebreak
+     and whether the Set is decided afterwards (TB won, or 6+ games with a lead of 2). */
+  function advanceEvents() {
+    var evs = [];
+    var setNo = 0, gameNo = 0, marker = null, inTb = false, g1 = 0, g2 = 0, p1 = 0, p2 = 0, ptInSection = 0;
+    var markerRoles = [], tbFirstServer = -1, tbOrder = [];
+    var ads = M.ads !== false;
+    var sw1 = 0, sw2 = 0;
+    for (var i = 0; i < M.rows.length; i++) {
+      var r = M.rows[i];
+      if (r.type === "set") { setNo++; gameNo = 0; marker = null; inTb = false; g1 = 0; g2 = 0; p1 = 0; p2 = 0; continue; }
+      if (r.type === "game" || r.type === "tb") {
+        if (setNo === 0) setNo = 1;
+        if (r.type === "game") gameNo++;
+        marker = r; inTb = r.type === "tb"; p1 = 0; p2 = 0; ptInSection = 0;
+        markerRoles = (r.roles || []).slice();
+        tbFirstServer = markerRoles.indexOf("s");
+        tbOrder = serveOrderFrom(markerRoles);
+        continue;
+      }
+      var roles = markerRoles.slice();
+      if (inTb && isDoubles() && tbFirstServer >= 0 && tbOrder.length === 4) roles = tbRolesForPoint(tbOrder, tbFirstServer, ptInSection + 1, markerRoles);
+      if (inTb && !isDoubles() && tbFirstServer >= 0) roles = tbSinglesRoles(tbFirstServer, ptInSection + 1);
+      ptInSection++;
+      var w = pointWinnerTeam(r.code, roles);
+      if (w === 1) p1++; else if (w === 2) p2++;
+      var ev = { idx: i, id: r.id, setNo: setNo || 1, gameNo: gameNo, inTb: inTb, hasMarker: Boolean(marker), done: false, kind: "" };
+      if (marker && w) {
+        var done = false;
+        if (inTb) { var need = (marker.tb === "TB10") ? 10 : 7; done = (p1 >= need || p2 >= need) && Math.abs(p1 - p2) >= 2; }
+        else if (!ads) done = p1 >= 4 || p2 >= 4;
+        else done = (p1 >= 4 || p2 >= 4) && Math.abs(p1 - p2) >= 2;
+        if (done) {
+          var gw = p1 > p2 ? 1 : 2;
+          if (p1 > p2) g1++; else g2++;
+          p1 = 0; p2 = 0;
+          ev.done = true; ev.tbDone = inTb; ev.gameWinner = gw; ev.g1 = g1; ev.g2 = g2; ev.sectionGameNo = gameNo;
+          if (inTb || (Math.max(g1, g2) >= 6 && Math.abs(g1 - g2) >= 2)) { ev.kind = "setEnd"; ev.setWinner = gw; }
+          else if (g1 === g2 && g1 >= 6) ev.kind = "tie";
+          else ev.kind = "normal";
+          var hasMarkerAfter = false, hasSetAfter = false, nextPointIdx = -1;
+          for (var j = i + 1; j < M.rows.length; j++) {
+            if (M.rows[j].type === "point") { nextPointIdx = j; break; }
+            if (M.rows[j].type === "game" || M.rows[j].type === "tb") hasMarkerAfter = true;
+            if (M.rows[j].type === "set") hasSetAfter = true;
+          }
+          ev.hasMarkerAfter = hasMarkerAfter; ev.hasSetAfter = hasSetAfter; ev.nextPointIdx = nextPointIdx;
+          ev.resolved = hasMarkerAfter || hasSetAfter;
+          if (ev.kind === "setEnd" && ev.resolved && hasSetAfter) { if (gw === 1) sw1++; else sw2++; }
+          ev.sw1 = sw1; ev.sw2 = sw2;
+        }
+      }
+      evs.push(ev);
+    }
+    return evs;
+  }
+  /* The latest finished Game / Tiebreak that has no next Game / TB / Set row after it. */
+  function pendingAdvance() {
+    var evs = advanceEvents();
+    for (var k = evs.length - 1; k >= 0; k--) {
+      var e = evs[k];
+      if (e.done && !e.resolved) return e;
+    }
+    return null;
+  }
+  /* Roles for a marker placed right after pointId, following that set's serving picks. */
+  function rolesForMarkerAfter(pointId) {
+    var at = rowIndex(pointId);
+    if (at < 0) return rolesForNewMarkerAtEnd();
+    var sr = setRowForIndex(at);
+    var k = 0;
+    var start = sr ? rowIndex(sr.id) : -1;
+    for (var i = start + 1; i <= at; i++) if (M.rows[i].type === "game" || M.rows[i].type === "tb") k++;
+    return rolesFromCfg(sr ? sr.cfg : null, k);
+  }
+  function newSetRowAfter(at) {
+    var prev = null;
+    for (var i = at; i >= 0; i--) if (M.rows[i].type === "set") { prev = M.rows[i]; break; }
+    var cfg = normCfg(prev && prev.cfg);
+    if (prev) {
+      cfg.firstTeam = cfg.firstTeam === 1 ? 2 : 1;
+      cfg.singlesFirst = cfg.singlesFirst === 1 ? 0 : 1;
+    }
+    return { id: uid(), type: "set", ads: M.ads !== false, rolesConfirmed: false, cfg: cfg, auto: true };
+  }
+
+  function jnState() {
+    var pend = pendingAdvance();
+    if (pend && (pend.kind === "tie" || pend.kind === "setEnd")) return { type: pend.kind, ev: pend };
+    if (!M.g1ReminderDone) {
+      var evs = advanceEvents();
+      for (var k = 0; k < evs.length; k++) {
+        var e = evs[k];
+        if (e.done && e.resolved && e.setNo === 1 && !e.inTb && e.sectionGameNo === 1) return { type: "g1", ev: e };
+      }
+    }
+    return null;
+  }
+  var jnTbLen = "";
+  function updateJnStrip() {
+    var strip = el("jnStrip");
+    if (!strip) return;
+    var st = activeRow() ? jnState() : null;
+    strip.classList.toggle("hidden", !st);
+    if (!st) return;
+    var e = st.ev, text = "", btns = "", note = "";
+    var cur = adsName(M.ads), other = M.ads === false ? "Ads" : "No-Ad";
+    if (st.type === "g1") {
+      text = "Game 1 done. Scoring is set to <b>" + cur + "</b>. Is that right?";
+      btns = '<button type="button" class="jn-main" data-jn="g1keep">Keep ' + cur + '</button>' +
+        '<button type="button" data-jn="g1switch">Switch to ' + other + '</button>';
+    } else if (st.type === "tie") {
+      if (!jnTbLen) jnTbLen = e.setNo >= 3 ? "TB10" : "TB7";
+      text = "Set " + e.setNo + " tied at " + e.g1 + "&ndash;" + e.g2 + ". Play a tiebreak?";
+      btns = '<label class="jn-pick">Tiebreak length <select id="jnTbLen"><option value="TB7"' + (jnTbLen === "TB7" ? " selected" : "") + '>7 points (TB7)</option><option value="TB10"' + (jnTbLen === "TB10" ? " selected" : "") + '>10 points (TB10)</option></select></label>' +
+        '<button type="button" class="jn-main" data-jn="startTb">Start ' + (jnTbLen === "TB10" ? "10" : "7") + '-pt TB</button>' +
+        '<button type="button" data-jn="keepGoing">Keep going</button>';
+    } else {
+      var hi = Math.max(e.g1, e.g2), lo = Math.min(e.g1, e.g2);
+      var score = e.tbDone ? (hi + "&ndash;" + lo + " tiebreak") : (hi + "&ndash;" + lo);
+      var split = e.sw1 === 1 && e.sw2 === 1;
+      var proBtn = e.tbDone ? "" : '<button type="button" data-jn="proKeep">Keep going (Pro Set)</button>';
+      if (split) {
+        text = "Set " + e.setNo + " complete (" + score + "). Sets tied 1&ndash;1. How are you playing Set 3?";
+        btns = '<button type="button" class="jn-main" data-jn="set3tb">10-pt Match TB (TB10)</button>' +
+          '<button type="button" data-jn="set3full">Full Set (Set 3)</button>' + proBtn;
+      } else {
+        text = "Set " + e.setNo + " complete (" + score + ").";
+        btns = '<button type="button" class="jn-main" data-jn="nextSet">Start Set ' + (e.setNo + 1) + '</button>' + proBtn;
+      }
+    }
+    if (st.type !== "g1") note = "The video stays paused until you pick. You can also fix rows by hand on the Points tab.";
+    el("jnText").innerHTML = text;
+    el("jnBtns").innerHTML = btns;
+    el("jnNote").textContent = note;
+    el("jnNote").classList.toggle("hidden", !note);
+  }
+  function jnInsertAfter(pointId, rowsToAdd) {
+    var at = rowIndex(pointId);
+    if (at < 0) return;
+    M.rows.splice.apply(M.rows, [at + 1, 0].concat(rowsToAdd));
+  }
+  function appendFreshPoint() {
+    var pts = pointRows();
+    var last = pts.length ? pts[pts.length - 1] : null;
+    var nt = playerTime();
+    var seekBackTo = null;
+    if (last && typeof last.endTime === "number" && isFinite(last.endTime) && nt < last.endTime) { seekBackTo = last.endTime; nt = last.endTime; }
+    var rawT = Math.max(0, Number(nt) || 0);
+    var np = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: Math.round(rawT * 10) / 10, code: "", notes: "" };
+    M.rows.push(np);
+    M.activeId = np.id;
+    return seekBackTo;
+  }
+  function jnChoose(action) {
+    var st = jnState();
+    if (!st) { updateJnStrip(); return; }
+    var e = st.ev;
+    saveActivePoint();
+    if (st.type === "g1") {
+      M.g1ReminderDone = true;
+      if (action === "g1switch") setMatchAds(M.ads === false, true);
+      save();
+      selectPoint(M.activeId, true);
+      updateJnStrip();
+      return;
+    }
+    var hadLaterPoints = e.nextPointIdx >= 0;
+    var add = [];
+    if (action === "startTb") {
+      var sel = el("jnTbLen");
+      var len = (sel ? sel.value : jnTbLen) === "TB10" ? "TB10" : "TB7";
+      add.push({ id: uid(), type: "tb", tb: len, roles: rolesForMarkerAfter(e.id), auto: true });
+    } else if (action === "keepGoing" || action === "proKeep") {
+      add.push({ id: uid(), type: "game", roles: rolesForMarkerAfter(e.id), auto: true });
+    } else if (action === "nextSet" || action === "set3full" || action === "set3tb") {
+      var srNew = newSetRowAfter(rowIndex(e.id));
+      add.push(srNew);
+      if (action === "set3tb") add.push({ id: uid(), type: "tb", tb: "TB10", roles: rolesFromCfg(srNew.cfg, 0), auto: true });
+      else add.push({ id: uid(), type: "game", roles: rolesFromCfg(srNew.cfg, 0), auto: true });
+    } else return;
+    jnTbLen = "";
+    jnInsertAfter(e.id, add);
+    var seekBackTo = null;
+    if (!hadLaterPoints) seekBackTo = appendFreshPoint();
+    save();
+    selectPoint(M.activeId, true);
+    if (seekBackTo != null) playerSeek(seekBackTo);
+    updateRolesUi();
+    updateJnStrip();
+    lastEndingPointId = "";
+    var again = jnState();
+    if (!again || again.type === "g1") resumeAfterAdvance();
+    else playerPause();
+  }
+  el("jnStrip").addEventListener("click", function (ev) {
+    var b = closestEl(ev.target, "[data-jn]");
+    if (b) { jnChoose(b.getAttribute("data-jn")); b.blur(); }
+  });
+  el("jnStrip").addEventListener("change", function (ev) {
+    if (ev.target && ev.target.id === "jnTbLen") {
+      jnTbLen = ev.target.value === "TB10" ? "TB10" : "TB7";
+      var b = el("jnBtns").querySelector('[data-jn="startTb"]');
+      if (b) b.textContent = "Start " + (jnTbLen === "TB10" ? "10" : "7") + "-pt TB";
+    }
+  });
+
+  /* Called from Save & New Point just before a new point is added at the end.
+     Returns "wait" at a tiebreak / set question, true when the Game 1 check should pause, else false. */
+  function autoAdvanceBeforeNewPoint() {
+    var pend = pendingAdvance();
+    if (!pend) return false;
+    if (pend.kind === "normal") {
+      jnInsertAfter(pend.id, [{ id: uid(), type: "game", roles: rolesForMarkerAfter(pend.id), auto: true }]);
+      return pend.setNo === 1 && pend.sectionGameNo === 1 && !M.g1ReminderDone;
+    }
+    return "wait";
+  }
+
+  /* Rebuild automatic Game rows after the Ads / No-Ad setting changes. Every point row is kept as is. */
+  function recalculateAutoMarkers() {
+    var keepActive = M.activeId;
+    M.rows = M.rows.filter(function (r) { return !(r.type === "game" && r.auto === true && !r.manualRoles); });
+    M.rows.forEach(function (r) { if (r.type === "set") r.ads = M.ads !== false; });
+    var guard = 0, changed = true;
+    while (changed && guard++ < 500) {
+      changed = false;
+      var evs = advanceEvents();
+      for (var k = 0; k < evs.length; k++) {
+        var e = evs[k];
+        if (!e.done || e.kind !== "normal" || e.resolved) continue;
+        // Only place a Game row when later points follow; at the end of the match Save & New Point adds it.
+        if (e.nextPointIdx < 0) continue;
+        M.rows.splice(rowIndex(e.id) + 1, 0, { id: uid(), type: "game", roles: rolesForMarkerAfter(e.id), auto: true });
+        changed = true;
+        break;
+      }
+    }
+    // End of match: if the last finished game is a normal game end and the active point is a later empty point
+    // that was started in the finished game, give it its Game row.
+    var pend = pendingAdvance();
+    if (pend && pend.kind === "normal" && pend.nextPointIdx >= 0) {
+      M.rows.splice(rowIndex(pend.id) + 1, 0, { id: uid(), type: "game", roles: rolesForMarkerAfter(pend.id), auto: true });
+    }
+    applyAllSetRoles(false);
+    if (rowIndex(keepActive) < 0) { var pp = pointRows(); keepActive = pp.length ? pp[pp.length - 1].id : ""; }
+    M.activeId = keepActive;
+  }
+  function setMatchAds(on, skipSelect) {
+    var v = on !== false;
+    var changed = (M.ads !== false) !== v;
+    M.ads = v;
+    M.rows.forEach(function (r) { if (r.type === "set") r.ads = v; });
+    if (changed) recalculateAutoMarkers();
+    save();
+    renderAdsUi();
+    if (skipSelect) return;
+    selectPoint(M.activeId, true);
+    renderPointsList();
+    refreshEntryHeader();
+    updateRolesUi();
+    updateJnStrip();
+  }
+  function renderAdsUi() {
+    var on = M.ads !== false;
+    Array.prototype.forEach.call(document.querySelectorAll("#adsSeg button"), function (b) { b.classList.toggle("on", (b.getAttribute("data-ads") === "1") === on); });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#adsSeg button"), function (b) {
+    b.addEventListener("click", function () { setMatchAds(b.getAttribute("data-ads") === "1"); this.blur(); });
+  });
+
+  /* v0.07: when a video loads, jump (paused) to the current point's timestamp. */
+  function autoSeekOnVideoLoad() {
+    var pts = pointRows();
+    var p = activeRow();
+    var idx = p ? pts.indexOf(p) : pts.length - 1;
+    function startOf(q) {
+      if (!q) return null;
+      if (typeof q.tRaw === "number" && isFinite(q.tRaw) && q.tRaw > 0) return q.tRaw;
+      if (typeof q.t === "number" && isFinite(q.t) && q.t > 0) return q.t;
+      return null;
+    }
+    var t = startOf(p);
+    if (t == null && idx > 0) {
+      var q = pts[idx - 1];
+      if (typeof q.endTimeRaw === "number" && isFinite(q.endTimeRaw) && q.endTimeRaw > 0) t = q.endTimeRaw;
+      else if (typeof q.endTime === "number" && isFinite(q.endTime) && q.endTime > 0) t = q.endTime;
+      else t = startOf(q);
+    }
+    if (t != null && t > 0) playerSeek(t);
+  }
+  localVideo.addEventListener("loadedmetadata", function () {
+    if (VP.mode !== "local") return;
+    autoSeekOnVideoLoad();
   });
 
   /* =====================================================================
