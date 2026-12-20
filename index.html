@@ -3,9 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TennisTracker Web Tagger v0.12</title>
+<title>TennisTracker Web Tagger v0.13</title>
 <!--
-  TennisTracker Web Tagger  v0.12
+  TennisTracker Web Tagger  v0.13
+  v0.13: Points tab: each green Game / Tiebreak row shows the set score in games when that game started
+      (Game 2 · 1–0). New Codes / English toggle on the Points tab shows each point in plain English with the
+      player names (remembered in this browser); the saved code itself never changes. New Match Library: every match
+      is kept in one library (saved in this browser as tennisTrackerWebTagger.libraryV1) with a Match picker
+      (newest first), + New Match, and Match Info / Rename (match title, date, linked video file names).
+      Opening a local video whose file name is linked to a saved match loads that match. Library JSON can be
+      exported / imported (older single-match JSON files are added to the library), and in Chrome / Edge
+      Open Library File / Save Library can read and write one linked library file directly (e.g. in Dropbox).
+      Existing saves are brought into the library on first load. All earlier saves and Match JSON files still work.
   v0.12: Trim tab: the Start and End times in the All Point Clips list can be clicked to jump the video to that cut
       time (Start - lead-in, End + tail) without changing the selected point. During normal playback, when the video
       passes the active point's End cut + 2.5s, the next point is selected automatically (playback keeps going).
@@ -449,12 +458,41 @@
   /* v0.12: compact secondary Save button beside Save & New Point */
   #btnSaveOnly { flex: 0 0 auto; padding: 0 14px; background: #fff; color: #1a73e8; border-color: #aecbfa; }
   .trim-row .tr-dur { flex: 0 0 38px; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 600; color: #1967d2; }
+  /* v0.13: set score on Game / Tiebreak rows */
+  .prow .gscore { flex: 0 0 auto; font-size: 11px; font-weight: 700; color: #137333; white-space: nowrap; margin-left: -1px; }
+  .prow.game .tag, .prow.tb .tag { min-width: 0; }
+  /* v0.13: Codes / English toggle */
+  .view-seg { display: inline-flex; margin-left: auto; border: 1px solid #bdc1c6; border-radius: 6px; overflow: hidden; }
+  .pts-tools .view-seg button { border: 0; border-radius: 0; padding: 3px 8px; font-size: 11.5px; background: #fff; color: #3c4043; }
+  .pts-tools .view-seg button + button { border-left: 1px solid #bdc1c6; }
+  .pts-tools .view-seg button.on { background: #1a73e8; color: #fff; }
+  .prow .peng { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 1.3; color: #202124; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: break-word; word-break: normal; }
+  .prow .peng.blank { color: #bdc1c6; font-style: italic; }
+  .prow.point.eng { align-items: center; }
+  /* v0.13: Match Library bar */
+  .lib-bar { flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 4px 12px; background: #f8f9fa; border-bottom: 1px solid #dadce0; font-size: 12px; }
+  .lib-bar .lib-lbl { font-weight: 700; color: #3c4043; }
+  .lib-bar select { max-width: 420px; min-width: 180px; height: 26px; font-size: 12px; border: 1px solid #bdc1c6; border-radius: 6px; background: #fff; }
+  .lib-bar .btn-small { height: 26px; }
+  .lib-bar .lib-count, .lib-bar .lib-file-note { font-size: 11px; color: #5f6368; white-space: nowrap; }
+  .lib-bar .lib-msg { font-size: 11.5px; color: #137333; }
+  .lib-bar .lib-msg.err { color: #c5221f; }
+  .lib-bar .lib-sep { width: 1px; height: 18px; background: #dadce0; margin: 0 2px; }
+  .lib-toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 60; background: #202124; color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,.25); max-width: 80vw; }
+  .lib-files { display: flex; flex-direction: column; gap: 4px; margin: 4px 0; }
+  .lib-file-row { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+  .lib-file-row .mono { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lib-info-grid { display: grid; grid-template-columns: 1fr 150px; gap: 8px; margin: 6px 0; }
+  .lib-info-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 600; color: #3c4043; }
+  .lib-info-grid input, .lib-add-row input { height: 28px; font-size: 12.5px; border: 1px solid #bdc1c6; border-radius: 6px; padding: 0 6px; }
+  .lib-add-row { display: flex; gap: 6px; }
+  .lib-add-row input { flex: 1 1 auto; min-width: 0; }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Web Tagger v0.12</small></div>
+  <div class="brand">TennisTracker <small>Web Tagger v0.13</small></div>
   <button type="button" class="setup-toggle" id="btnSetupToggle" title="Show or hide Match Setup"><span id="setupCaret">&#9662;</span> <span>Match Setup</span> <span class="sum" id="setupSummary"></span></button>
   <button type="button" class="btn top-new" id="btnTopNew" title="Start a new match (Set 1, Game 1, Point 1)">New Match</button>
   <div class="trim-opts" id="trimOpts">
@@ -463,6 +501,23 @@
   </div>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
+
+<div class="lib-bar" id="libBar">
+  <span class="lib-lbl">Match Library</span>
+  <select id="libPicker" title="Open a saved match (newest first)"></select>
+  <span class="lib-count" id="libCount"></span>
+  <button type="button" class="btn-small" id="btnLibNew" title="Start a new match. Your current match stays saved in the Match Library.">+ New Match</button>
+  <button type="button" class="btn-small" id="btnLibInfo" title="Change this match's title and date, and the video file names linked to it">Match Info / Rename</button>
+  <span class="lib-sep"></span>
+  <button type="button" class="btn-small" id="btnLibOpenFile" title="Open a library file (or an older Match JSON file). In Chrome or Edge, Save Library can then write straight back to this file.">Open Library File&hellip;</button>
+  <button type="button" class="btn-small" id="btnLibSaveFile" title="Save all matches to the linked library file">Save Library</button>
+  <button type="button" class="btn-small" id="btnLibExport" title="Download a copy of the library file with all matches">Export Library JSON</button>
+  <input type="file" id="libFileInput" accept=".json,application/json" class="hidden">
+  <span class="lib-file-note" id="libFileNote"></span>
+  <span class="lib-msg" id="libMsg"></span>
+</div>
+
+<div class="resume-banner hidden" id="libVideoPrompt"><span id="libVideoPromptText"></span><button type="button" id="btnLibAlias" title="Remember this file name for the match that is open now">Add as alias</button><button type="button" id="btnLibNewForVideo" title="Keep the current match saved and start a new match for this video">Start new match for this video</button><button type="button" class="x" id="btnLibPromptClose" title="Do nothing">&times;</button></div>
 
 <div class="trim-banner hidden" id="trimBanner"><span id="trimBannerText"></span><button type="button" id="btnTrimToggle">Switch back to original</button><button type="button" class="x" id="btnTrimClear" title="Forget the saved original / trimmed timestamps">&times;</button></div>
 
@@ -718,6 +773,7 @@
           <button type="button" id="btnNewSet" title="Add a new Set row and Game 1 at the end">+ Set</button>
           <button type="button" id="btnTb7" title="Add a 7-point tiebreak at the end">+ TB7</button>
           <button type="button" id="btnTb10" title="Add a 10-point tiebreak at the end">+ TB10</button>
+          <span class="view-seg" id="ptsViewSeg" title="Show point codes, or each point in plain English"><button type="button" data-view="codes" class="on">Codes</button><button type="button" data-view="english">English</button></span>
         </div>
         <div class="empty-note" id="pointsEmpty">Nothing marked yet. Use <b>+ Point</b> above when a point starts.</div>
         <div class="plist" id="pointsList"></div>
@@ -848,9 +904,9 @@
           <button type="button" class="btn danger" id="btnReset">New / Reset Match</button>
         </div>
         <div class="card exp-step">
-          <h3>Load a saved Match JSON</h3>
-          <p>Open a Match JSON file you downloaded earlier to continue that match on this computer.</p>
-          <button type="button" class="btn" id="btnLoadJson">Load Match JSON&hellip;</button>
+          <h3>Load a saved Match JSON or Library JSON</h3>
+          <p>Open a Match JSON file you downloaded earlier, or a Library JSON file with many matches. A single Match JSON is added to the Match Library as its own match, and the match that is open now stays saved in the library.</p>
+          <button type="button" class="btn" id="btnLoadJson">Load Match / Library JSON&hellip;</button>
           <input type="file" id="jsonFile" accept=".json,application/json" class="hidden">
           <div class="exp-msg" id="msgLoadJson"></div>
         </div>
@@ -880,6 +936,24 @@
     <div class="ff-row"><button type="button" class="btn primary" id="btnFfApply">Apply New Timestamps &amp; Switch Video</button><span class="exp-msg" id="ffModalMsg"></span></div>
   </div>
 </div>
+
+
+<div class="ff-modal hidden" id="libInfoModal">
+  <div class="ff-dialog" role="dialog" aria-modal="true" style="max-width:520px;">
+    <div class="ff-head"><h2>Match Info / Rename</h2><button type="button" class="x" id="btnLibInfoClose" title="Close">&times;</button></div>
+    <div class="lib-info-grid">
+      <label>Match Title<input type="text" id="libInfoTitle" maxlength="120" autocomplete="off" spellcheck="false" placeholder="e.g. Dec 14 Doubles vs Mike &amp; Jason"></label>
+      <label>Match Date<input type="date" id="libInfoDate"></label>
+    </div>
+    <div class="ff-note">The Match Title is only a name in the Match Library. It does not rename any video file. Leave it blank to use an automatic title.</div>
+    <h3>Linked video files</h3>
+    <div class="ff-note">If any of these file names is opened with Open Local Video, this match loads. If you rename a video on your computer, add the new file name here so both names open this match.</div>
+    <div class="lib-files" id="libInfoFiles"></div>
+    <div class="lib-add-row"><input type="text" id="libInfoAdd" placeholder="Video file name, e.g. 20261214_193155.mp4" autocomplete="off" spellcheck="false"><button type="button" class="btn" id="btnLibInfoAdd">Add file name</button></div>
+    <div class="ff-row" style="margin-top:10px;"><button type="button" class="btn primary" id="btnLibInfoSave">Save</button><button type="button" class="btn" id="btnLibInfoCancel">Cancel</button><button type="button" class="btn danger" id="btnLibInfoDelete" style="margin-left:auto;">Remove Match from Library</button></div>
+  </div>
+</div>
+<div class="lib-toast hidden" id="libToast"></div>
 
 <div id="clipFallbackHost" style="position:fixed; left:-9999px; top:0;"></div>
 <script>
@@ -920,6 +994,7 @@
       if (M.youtubeId) localStorage.setItem(YT_PREFIX + M.youtubeId, JSON.stringify(M));
       // v0.12: latest match as Match JSON (with videoFolder) for a same-site Reel Builder "Load Latest Match" button.
       try { localStorage.setItem("tennisTrackerWebTagger.latestMatchJson", exportJson()); } catch (e2) {}
+      libSyncCurrent(); // v0.13: keep this match's library entry up to date
       var d = new Date();
       el("saveNote").textContent = "Saved in this browser " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     } catch (e) {
@@ -1557,6 +1632,9 @@
 
   function loadLocalFile(file) {
     if (!file) return;
+    // v0.13: find the match linked to this video file name (not when re-picking an original / trimmed video).
+    var libPrevLocalName13 = M.localName; // v0.13
+    if (!(M.originalTimeline && pendingRepick)) { try { libOnVideoOpened(file.name || ""); } catch (eLib) {} }
     if (VP.localUrl && keptLocalUrls().indexOf(VP.localUrl) < 0) { try { URL.revokeObjectURL(VP.localUrl); } catch (e) {} }
     destroyYt();
     VP.localUrl = URL.createObjectURL(file);
@@ -1566,7 +1644,9 @@
     localVideo.src = VP.localUrl;
     localVideo.playbackRate = VP.rate;
     M.localName = file.name || "local video";
-    el("localName").textContent = M.localName;
+    // v0.13: while the "not linked to any saved match" question is open, keep the current match's saved video name.
+    if (libPromptFor && libNormName(libPromptFor) === libNormName(file.name || "")) M.localName = libPrevLocalName13;
+    el("localName").textContent = file.name || "local video";
     // v0.04: if the toggle asked to reopen a video after a refresh, remember this file for that side.
     if (M.originalTimeline && pendingRepick) {
       var srcNew = { mode: "local", youtubeId: "", localUrl: VP.localUrl, localFileName: VP.localFileName };
@@ -1623,6 +1703,7 @@
         markerRoles = (r.roles || []).slice();
         info.label = r.type === "tb" ? (r.tb || "TB7") : ("Game " + gameNo);
         info.setNo = setNo; info.gameNo = gameNo;
+        info.gamesAtStart = g1 + "\u2013" + g2; // v0.13: set score in games when this game / tiebreak started
         tbFirstServer = markerRoles.indexOf("s");
         tbOrder = serveOrderFrom(markerRoles);
         lastRolesSetByUser = markerRoles;
@@ -2589,8 +2670,18 @@
           sels += '</select>';
         }
         sels += '</span>';
-        html += '<div class="prow ' + r.type + '" data-id="' + r.id + '"><span class="tag">' + escapeHtmlV6(info.label) + '</span>' + (r.auto ? '<span class="auto-tag" title="Added automatically">auto</span>' : "") + sels +
+        var gs13 = info.gamesAtStart ? '<span class="gscore" title="Set score in games when this ' + (r.type === "tb" ? "tiebreak" : "game") + ' started (Team 1\u2013Team 2)">\u00b7 ' + escapeHtmlV6(info.gamesAtStart) + '</span>' : ""; // v0.13
+        html += '<div class="prow ' + r.type + '" data-id="' + r.id + '"><span class="tag">' + escapeHtmlV6(info.label) + '</span>' + gs13 + (r.auto ? '<span class="auto-tag" title="Added automatically">auto</span>' : "") + sels +
           '<button type="button" class="mini del" data-del="' + r.id + '" title="Delete this row">&times;</button></div>';
+      } else if (pointsView === "english") {
+        // v0.13: plain-English view. The saved code is unchanged and shown on hover.
+        var eng13 = pointEnglish(info);
+        html += '<div class="prow point eng' + (r.id === M.activeId ? " active" : "") + '" data-id="' + r.id + '" data-point="' + r.id + '" title="Code: ' + escapeHtmlV6(r.code || "(no code)") + '">' +
+          '<span class="num">' + info.pointNo + '</span>' +
+          '<span class="pts">' + fmtTime(r.t) + '</span>' +
+          '<button type="button" class="mini" data-seekpt="' + r.id + '" title="Jump the video to this point">&#9654;</button>' +
+          '<span class="peng' + (r.code ? "" : " blank") + '">' + escapeHtmlV6(eng13) + '</span>' +
+          '<button type="button" class="mini del" data-del="' + r.id + '" title="Delete this point">&times;</button></div>';
       } else {
         html += '<div class="prow point' + (r.id === M.activeId ? " active" : "") + '" data-id="' + r.id + '" data-point="' + r.id + '">' +
           '<span class="num">' + info.pointNo + '</span>' +
@@ -3553,7 +3644,7 @@
     var fullOut = joinWinPath(folderPath, outputFile);
     var hasFolder = Boolean(String(folderPath || "").trim());
     var L = [];
-    L.push("# TennisTracker Web Tagger v0.12 - tight-cut video script");
+    L.push("# TennisTracker Web Tagger v0.13 - tight-cut video script");
     if (hasFolder) {
       L.push("# Right-click this file and choose \"Run with PowerShell\", or run:  .\\" + cleanFileName(outputFile).replace(/\.[^.]*$/, "") + ".ps1");
     } else {
@@ -4195,9 +4286,10 @@
     if (currentHasWork()) {
       var msg = M.youtubeId
         ? "Start a new match for this video? Your current match stays saved under its YouTube code " + M.youtubeId + "."
-        : "Start a new match for this video? Your current match has no YouTube code, so download its Match JSON first if you want to keep it.";
+        : "Start a new match for this video? Your current match has no YouTube code, it stays saved in the Match Library.";
       if (!confirm(msg)) { renderYtBadge(); return; }
       var keepType = M.matchType, keepPlayers = M.players.slice();
+      if (libReady && LIB) { var eYt = libEntryNew(); LIB.matches.push(eYt); libCurId = eYt.id; } // v0.13
       M = freshMatch();
       M.matchType = keepType; M.players = keepPlayers;
       startPointOne();
@@ -4214,16 +4306,12 @@
     var work = currentHasWork();
     if (work || askAlways) {
       var msg = "Start a new match?";
-      if (work) msg += M.youtubeId ? " Your current match stays saved under its YouTube code " + M.youtubeId + "." : " Your current match has no YouTube code, so download its Match JSON first if you want to keep it.";
+      if (work) msg += M.youtubeId ? " Your current match stays saved under its YouTube code " + M.youtubeId + "." : " Your current match stays saved in the Match Library.";
       if (!confirm(msg)) return;
     }
     save();
-    var keepType = M.matchType, keepPlayers = M.players.slice(), ap = M.autoPause;
-    M = freshMatch();
-    M.matchType = keepType; M.players = keepPlayers; M.autoPause = ap;
-    startPointOne();
-    if (VP.mode === "yt") { destroyYt(); VP.mode = ""; }
-    if (VP.mode === "local") { try { localVideo.pause(); } catch (e) {} }
+    libStartNewMatch(""); // v0.13: previous match stays saved in the Match Library
+    return;
     hideResumeBanner();
     save();
     renderSetup();
@@ -4396,6 +4484,12 @@
       var msg = el("msgLoadJson");
       try {
         var o = JSON.parse(String(rd.result || ""));
+        if (libReady && LIB && o && (o.schema === LIB_SCHEMA || Array.isArray(o.matches) || Array.isArray(o.rows))) {
+          // v0.13: library files are merged; older single-match files are added to the Match Library.
+          msg.textContent = libImportObject(o, f.name);
+          msg.className = "exp-msg";
+          return;
+        }
         if (!o || !Array.isArray(o.rows)) throw new Error("not a match");
         if (currentHasWork() && !confirm("Load this match file? It replaces the match currently open" + (M.youtubeId ? " (which stays saved under YouTube code " + M.youtubeId + ")" : "") + ".")) return;
         saveActivePoint(); save();
@@ -5423,6 +5517,848 @@
     if (p && el("tsInput") && document.activeElement !== el("tsInput")) el("tsInput").value = fmtTime(p.t);
   }
 
+
+  /* =====================================================================
+     v0.13: Match Library (multi-match library JSON, tennistracker-library-v1)
+     All matches live in one library saved in this browser. The currently open
+     match is still saved exactly as before (v1 / latestMatchJson / videoFolder).
+     ===================================================================== */
+  var LIB_KEY = "tennisTrackerWebTagger.libraryV1";
+  var LIB_SCHEMA = "tennistracker-library-v1";
+  var LIB = null;
+  var libCurId = "";
+  var libReady = false;
+  var libFileHandle = null;
+  var libFileName = "";
+  var libPendingVideo = null;
+  var libPromptFor = "";
+
+  function libNow() { return new Date().toISOString(); }
+  function libUid() { return "m_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8); }
+  function libBaseName(p) { return String(p || "").split(/[\\\/]/).pop().trim(); }
+  function libNormName(p) { return libBaseName(p).toLowerCase(); }
+  function libDateFromName(name) {
+    var m = String(name || "").match(/(20\d{2})[-_]?(\d{2})[-_]?(\d{2})/);
+    if (!m) return "";
+    var mo = Number(m[2]), d = Number(m[3]);
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return "";
+    return m[1] + "-" + m[2] + "-" + m[3];
+  }
+  function libToday() {
+    var d = new Date();
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  }
+  function libFresh() { return { schema: LIB_SCHEMA, app: "TennisTracker", updatedAt: libNow(), latestMatchId: "", matches: [] }; }
+  function libEntry(id) {
+    if (!LIB) return null;
+    for (var i = 0; i < LIB.matches.length; i++) if (LIB.matches[i].id === id) return LIB.matches[i];
+    return null;
+  }
+  function libPointCount(matchObj) {
+    if (!matchObj || !Array.isArray(matchObj.rows)) return 0;
+    return matchObj.rows.filter(function (r) { return r && r.type === "point"; }).length;
+  }
+  function libPlayerBits() {
+    var out = [];
+    for (var i = 0; i < playerCount(); i++) { var n = String(M.players[i] || "").trim(); if (n) out.push(n); }
+    return out;
+  }
+  function libAutoTitle(e) {
+    var nick = String(M.matchNickname || "").trim();
+    if (nick) return nick;
+    var ppl = libPlayerBits();
+    var dt = e && e.matchDate ? e.matchDate : "";
+    if (ppl.length >= 2) {
+      var side = isDoubles() && ppl.length >= 4 ? (ppl[0] + " & " + ppl[1] + " vs " + ppl[2] + " & " + ppl[3]) : (ppl[0] + " vs " + ppl[1]);
+      return (dt ? dt + " " : "") + side;
+    }
+    var vf = e && e.videoFiles && e.videoFiles.length ? e.videoFiles[0] : "";
+    if (vf) return vf.replace(/\.[^.]+$/, "");
+    return (dt ? dt + " " : "") + "Match";
+  }
+  function libCurrentVideoNames() {
+    var out = [];
+    var a = el("ffInputName") ? cleanFileName(el("ffInputName").value) : "";
+    if (a) out.push(a);
+    if (VP.mode === "local" && VP.localFileName) out.push(VP.localFileName);
+    if (M.localName) out.push(M.localName);
+    return out;
+  }
+  function libAddVideoName(e, name) {
+    name = libBaseName(name);
+    if (!e || !name) return false;
+    if (!Array.isArray(e.videoFiles)) e.videoFiles = [];
+    var n = name.toLowerCase();
+    for (var i = 0; i < e.videoFiles.length; i++) if (libNormName(e.videoFiles[i]) === n) return false;
+    e.videoFiles.push(name);
+    return true;
+  }
+  function libFindByVideo(name) {
+    var n = libNormName(name);
+    if (!n || !LIB) return null;
+    for (var i = 0; i < LIB.matches.length; i++) {
+      var vf = LIB.matches[i].videoFiles || [];
+      for (var j = 0; j < vf.length; j++) if (libNormName(vf[j]) === n) return LIB.matches[i];
+    }
+    return null;
+  }
+  function libNormEntry(e) {
+    if (!e || typeof e !== "object") return null;
+    var m = e.match && typeof e.match === "object" ? e.match : (Array.isArray(e.rows) ? e : null);
+    if (!m) return null;
+    var now = libNow();
+    var vf = Array.isArray(e.videoFiles) ? e.videoFiles.map(libBaseName).filter(Boolean) : [];
+    if (!vf.length) { var v0 = libBaseName(m.videoFile || m.localName || ""); if (v0) vf.push(v0); }
+    var out = {
+      id: typeof e.id === "string" && e.id ? e.id : libUid(),
+      title: typeof e.title === "string" ? e.title : "",
+      titleAuto: e.titleAuto === true || !(typeof e.title === "string" && e.title.trim()),
+      matchDate: /^\d{4}-\d{2}-\d{2}$/.test(String(e.matchDate || "")) ? e.matchDate : (libDateFromName(vf[0] || "") || libDateFromName(m.matchNickname || "") || String(e.createdAt || now).slice(0, 10)),
+      createdAt: typeof e.createdAt === "string" && e.createdAt ? e.createdAt : now,
+      updatedAt: typeof e.updatedAt === "string" && e.updatedAt ? e.updatedAt : now,
+      videoFiles: [],
+      videoFolder: typeof e.videoFolder === "string" ? e.videoFolder : (typeof m.videoFolder === "string" ? m.videoFolder : ""),
+      match: m
+    };
+    vf.forEach(function (v) { libAddVideoName(out, v); });
+    if (e.state && typeof e.state === "object") out.state = e.state;
+    if (!out.title.trim()) out.title = String(m.matchNickname || "").trim() || (out.videoFiles[0] ? out.videoFiles[0].replace(/\.[^.]+$/, "") : "") || (out.matchDate + " Match");
+    return out;
+  }
+  function libSaveStore() {
+    if (!LIB) return;
+    LIB.schema = LIB_SCHEMA; LIB.app = "TennisTracker";
+    LIB.latestMatchId = libCurId;
+    LIB.updatedAt = libNow();
+    try { localStorage.setItem(LIB_KEY, JSON.stringify(LIB)); } catch (e) {}
+  }
+  /* Called from save(): copy the open match into its library entry. */
+  function libSyncCurrent() {
+    if (!libReady || !LIB) return;
+    var e = libEntry(libCurId);
+    if (!e) {
+      e = libEntryNew();
+      LIB.matches.push(e);
+      libCurId = e.id;
+    }
+    var before = JSON.stringify([e.match, e.state, e.videoFolder, e.title]);
+    try { e.match = JSON.parse(exportJson()); } catch (x) { return; }
+    try { e.state = JSON.parse(JSON.stringify(M)); } catch (x2) {}
+    e.videoFolder = e.match.videoFolder || e.videoFolder || "";
+    if (!e.videoFiles.length) libCurrentVideoNames().forEach(function (n) { libAddVideoName(e, n); });
+    if (e.titleAuto) e.title = libAutoTitle(e);
+    if (JSON.stringify([e.match, e.state, e.videoFolder, e.title]) !== before) e.updatedAt = libNow();
+    libSaveStore();
+    libRenderBar();
+  }
+  function libEntryNew() {
+    var now = libNow();
+    var e = { id: libUid(), title: "", titleAuto: true, matchDate: libToday(), createdAt: now, updatedAt: now, videoFiles: [], videoFolder: "", match: null };
+    e.title = libAutoTitle(e);
+    return e;
+  }
+  function libInit() {
+    var raw = null;
+    try { raw = localStorage.getItem(LIB_KEY); } catch (e) {}
+    var lib = null;
+    if (raw) { try { lib = JSON.parse(raw); } catch (e2) { lib = null; } }
+    if (lib && lib.schema === LIB_SCHEMA && Array.isArray(lib.matches)) {
+      LIB = libFresh();
+      lib.matches.forEach(function (x) { var n = libNormEntry(x); if (n) LIB.matches.push(n); });
+      var want = typeof lib.latestMatchId === "string" ? lib.latestMatchId : "";
+      var cur = libEntry(want);
+      if (!cur) {
+        // latestMatchId missing: pick the entry whose saved match equals the open match, else the newest.
+        var curJson = "";
+        try { curJson = exportJson(); } catch (e3) {}
+        for (var i = 0; i < LIB.matches.length && !cur; i++) { try { if (JSON.stringify(LIB.matches[i].match) === curJson) cur = LIB.matches[i]; } catch (e4) {} }
+        if (!cur) cur = libSorted()[0] || null;
+      }
+      if (!cur) { cur = libEntryNew(); LIB.matches.push(cur); }
+      libCurId = cur.id;
+      // Keep the open match (already restored from v1) as the current entry.
+      try { cur.state = JSON.parse(JSON.stringify(M)); } catch (e5) {}
+    } else {
+      // First load in v0.13: bring the existing saved match into the library as its first entry.
+      LIB = libFresh();
+      var e = libEntryNew();
+      try { e.match = JSON.parse(exportJson()); } catch (e6) { e.match = {}; }
+      try { e.state = JSON.parse(JSON.stringify(M)); } catch (e7) {}
+      libCurrentVideoNames().forEach(function (n) { libAddVideoName(e, n); });
+      var fd = libDateFromName(e.videoFiles[0] || "") || libDateFromName(M.matchNickname || "");
+      if (fd) e.matchDate = fd;
+      e.videoFolder = (e.match && e.match.videoFolder) || getSavedVideoFolder() || "";
+      e.title = libAutoTitle(e);
+      LIB.matches.push(e);
+      libCurId = e.id;
+    }
+    libReady = true;
+    libSaveStore();
+    libRenderBar();
+    libRestoreHandle();
+  }
+  function libSorted() {
+    return (LIB ? LIB.matches.slice() : []).sort(function (a, b) {
+      var da = String(a.matchDate || ""), db = String(b.matchDate || "");
+      if (da !== db) return da < db ? 1 : -1;
+      var ua = String(a.updatedAt || ""), ub = String(b.updatedAt || "");
+      if (ua !== ub) return ua < ub ? 1 : -1;
+      return 0;
+    });
+  }
+  function libShortDate(d) {
+    var m = String(d || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return "";
+    var names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return names[Number(m[2]) - 1] + " " + Number(m[3]) + ", " + m[1];
+  }
+  function libRenderBar() {
+    var sel = el("libPicker");
+    if (!sel || !LIB) return;
+    var html = "";
+    libSorted().forEach(function (e) {
+      var n = e.id === libCurId ? pointRows().length : libPointCount(e.match);
+      var lbl = (e.title || "Untitled match") + (e.matchDate ? " \u00b7 " + libShortDate(e.matchDate) : "") + " (" + n + (n === 1 ? " pt)" : " pts)");
+      html += '<option value="' + escapeHtmlV6(e.id) + '"' + (e.id === libCurId ? " selected" : "") + '>' + escapeHtmlV6(lbl) + '</option>';
+    });
+    sel.innerHTML = html;
+    var c = el("libCount");
+    if (c) c.textContent = LIB.matches.length + (LIB.matches.length === 1 ? " match" : " matches");
+  }
+
+  /* ---- switching matches ---- */
+  function libApplyMatchObject(o) {
+    var rows = (Array.isArray(o.rows) ? o.rows : []).map(function (r) {
+      var t = String(r && r.type || "");
+      if (t === "set") return { id: uid(), type: "set", ads: r.ads !== false, rolesConfirmed: true, cfg: defaultCfg(), _srcAds: typeof r.ads === "boolean" ? r.ads : null };
+      if (t === "game" || t === "tiebreak" || t === "tb") {
+        var roles = Array.isArray(r.roles) ? r.roles.slice(0, 4).map(function (x) { return String(x || ""); }) : [];
+        while (roles.length < 4) roles.push("");
+        var g = { id: uid(), type: (t === "game") ? "game" : "tb", roles: roles, manualRoles: true };
+        if (g.type === "tb") g.tb = /10/.test(String(r.label || r.tb || "")) ? "TB10" : "TB7";
+        return g;
+      }
+      var lp = { id: uid(), type: "point", t: parseTime(r && r.timestamp) || 0, code: String(r && r.code || ""), notes: String(r && r.notes || "") };
+      if (r && typeof r === "object") {
+        ["tRaw", "endTime", "endTimeRaw", "faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (k) {
+          if (typeof r[k] === "number" && isFinite(r[k])) lp[k] = r[k];
+        });
+      }
+      return lp;
+    });
+    var ap = M.autoPause;
+    M = freshMatch();
+    M.autoPause = ap;
+    M.matchNickname = String(o.matchNickname || "").replace(BAD_TAB_CHARS, "").trim().slice(0, 100);
+    M.matchType = o.matchType === "singles" ? "singles" : "doubles";
+    if (Array.isArray(o.players)) {
+      var dn = DEFAULT_NAMES[M.matchType];
+      for (var i = 0; i < 4; i++) { var nm = String(o.players[i] || "").trim(); M.players[i] = (nm === dn[i]) ? "" : nm; }
+    }
+    M.youtubeId = /^[A-Za-z0-9_-]{11}$/.test(String(o.youtubeId || "")) ? String(o.youtubeId) : "";
+    M.rows = rows;
+    if (typeof o.localName === "string" && o.localName) M.localName = o.localName;
+    else if (typeof o.videoFile === "string" && o.videoFile) M.localName = o.videoFile;
+    if (typeof o.ads === "boolean") M.ads = o.ads;
+    else {
+      var s1l = rows.filter(function (r) { return r.type === "set"; })[0];
+      M.ads = (s1l && s1l._srcAds != null) ? s1l._srcAds : true;
+    }
+    M.rows.forEach(function (r) { if (r.type === "set") { r.ads = M.ads; delete r._srcAds; } });
+    if (!M.rows.length) startPointOne();
+    if (typeof syncAutoMarkers === "function") syncAutoMarkers();
+    var pts = pointRows();
+    M.activeId = pts.length ? pts[0].id : "";
+    libApplyVideoFields(o);
+  }
+  function libApplyVideoFields(o) {
+    if (el("ffInputName")) {
+      if (typeof o.videoFile === "string" && o.videoFile) { el("ffInputName").value = cleanFileName(o.videoFile); ffInputTouched = true; }
+      else { el("ffInputName").value = ""; ffInputTouched = false; }
+    }
+    if (typeof o.videoFolder === "string") {
+      saveVideoFolder(o.videoFolder);
+      if (el("ffFolderPath")) el("ffFolderPath").value = o.videoFolder.trim();
+    }
+    if (typeof o.leadSec === "number" && isFinite(o.leadSec) && o.leadSec >= 0 && el("ffLead")) el("ffLead").value = o.leadSec;
+    if (typeof o.tailSec === "number" && isFinite(o.tailSec) && o.tailSec >= 0 && el("ffTail")) el("ffTail").value = o.tailSec;
+    ffOutputTouched = false;
+  }
+  function libLoadEntry(e) {
+    if (e.state && typeof e.state === "object" && Array.isArray(e.state.rows)) {
+      var ap = M.autoPause;
+      normalizeMatch(JSON.parse(JSON.stringify(e.state)));
+      if (typeof e.state.autoPause !== "boolean") M.autoPause = ap;
+      if (!M.rows.length || !pointRows().length) startPointOne();
+      if (typeof syncAutoMarkers === "function") syncAutoMarkers();
+      if (!activeRow()) { var pp = pointRows(); M.activeId = pp.length ? pp[pp.length - 1].id : ""; }
+      libApplyVideoFields(e.match || {});
+    } else {
+      libApplyMatchObject(e.match || {});
+    }
+  }
+  function libDetachVideoIfOther(e) {
+    // If a local video for a different match is open, close it so its name is not saved into this match.
+    if (VP.mode !== "local") return;
+    var open = libNormName(VP.localFileName);
+    var linked = (e.videoFiles || []).map(libNormName);
+    var mn = libNormName(M.localName);
+    if (open && (linked.indexOf(open) >= 0 || (mn && mn === open))) return;
+    try { localVideo.pause(); } catch (x) {}
+    VP.mode = "";
+    showStage();
+  }
+  function libSwitchTo(id, opts) {
+    opts = opts || {};
+    var e = libEntry(id);
+    if (!e || !LIB) return false;
+    if (id === libCurId) { libRenderBar(); return true; }
+    saveActivePoint();
+    save(); // stores the open match in its library entry
+    libCurId = id;
+    libLoadEntry(e);
+    hideResumeBanner();
+    if (!opts.keepVideo) libDetachVideoIfOther(e);
+    if (M.youtubeId && !opts.keepVideo) { VP.mode = "yt"; loadYouTube(M.youtubeId); }
+    else if (VP.mode === "yt") { destroyYt(); VP.mode = ""; }
+    save();
+    renderSetup();
+    showStage();
+    selectPoint(M.activeId, true);
+    renderPointsList();
+    if (currentTab === "trim" && typeof renderTrimTab === "function") renderTrimTab();
+    libRenderBar();
+    return true;
+  }
+  function libStartNewMatch(videoName) {
+    saveActivePoint();
+    save();
+    var keepType = M.matchType, keepPlayers = M.players.slice(), ap = M.autoPause;
+    var e = libEntryNew();
+    LIB.matches.push(e);
+    libCurId = e.id;
+    M = freshMatch();
+    M.matchType = keepType; M.players = keepPlayers; M.autoPause = ap;
+    startPointOne();
+    if (videoName) { libAddVideoName(e, videoName); M.localName = libBaseName(videoName); }
+    else {
+      if (VP.mode === "yt") { destroyYt(); VP.mode = ""; }
+      if (VP.mode === "local") { try { localVideo.pause(); } catch (x) {} VP.mode = ""; }
+    }
+    if (videoName && VP.mode === "yt") { destroyYt(); VP.mode = ""; }
+    if (el("ffInputName")) { el("ffInputName").value = ""; ffInputTouched = false; }
+    hideResumeBanner();
+    save();
+    renderSetup();
+    showStage();
+    selectPoint(M.activeId, true);
+    showTab("entry");
+    libRenderBar();
+  }
+  function libToast(msg) {
+    var t = el("libToast");
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.remove("hidden");
+    clearTimeout(libToast.timer);
+    libToast.timer = setTimeout(function () { t.classList.add("hidden"); }, 4500);
+  }
+  function libStatus(msg, err) {
+    var s = el("libMsg");
+    if (!s) return;
+    s.textContent = msg || "";
+    s.className = "lib-msg" + (err ? " err" : "");
+  }
+
+  /* ---- video file opened: find its match ---- */
+  function libEntryHasContent(e) {
+    return libPointCount(e && e.match) > 0 && (e.match.rows || []).some(function (r) { return r && r.type === "point" && (String(r.code || "").trim() || String(r.notes || "").trim()); }) || currentHasWork();
+  }
+  function libOnVideoOpened(name) {
+    if (!libReady || !LIB || !name) return;
+    libHideVideoPrompt();
+    var found = libFindByVideo(name);
+    if (found) {
+      if (found.id !== libCurId) {
+        libSwitchTo(found.id, { keepVideo: true });
+        libToast('Loaded matching match: "' + (found.title || "Untitled match") + '"');
+      }
+      return;
+    }
+    var cur = libEntry(libCurId);
+    if (!cur) return;
+    if (!cur.videoFiles.length) {
+      // Current match has no linked video yet: link this file automatically.
+      libAddVideoName(cur, name);
+      libSaveStore();
+      return;
+    }
+    if (!libEntryHasContent(cur)) {
+      libAddVideoName(cur, name);
+      libSaveStore();
+      return;
+    }
+    libShowVideoPrompt(name);
+  }
+  function libShowVideoPrompt(name) {
+    var p = el("libVideoPrompt");
+    if (!p) return;
+    libPromptFor = libBaseName(name);
+    el("libVideoPromptText").innerHTML = 'The video <b>' + escapeHtmlV6(libPromptFor) + '</b> is not linked to any saved match. What should happen?';
+    p.classList.remove("hidden");
+    setTimeout(layoutVideo, 0);
+  }
+  function libHideVideoPrompt() {
+    var p = el("libVideoPrompt");
+    if (p) p.classList.add("hidden");
+    libPromptFor = "";
+    setTimeout(layoutVideo, 0);
+  }
+
+  /* ---- import / export ---- */
+  function libExportObject() {
+    saveActivePoint();
+    save();
+    var out = { schema: LIB_SCHEMA, app: "TennisTracker", updatedAt: libNow(), latestMatchId: libCurId, matches: [] };
+    LIB.matches.forEach(function (e) {
+      var o = { id: e.id, title: e.title || "", matchDate: e.matchDate || "", createdAt: e.createdAt, updatedAt: e.updatedAt,
+        videoFiles: (e.videoFiles || []).slice(), videoFolder: e.videoFolder || "", match: e.match };
+      if (e.titleAuto) o.titleAuto = true;
+      if (e.state) o.state = e.state;
+      out.matches.push(o);
+    });
+    return out;
+  }
+  function libExportText() { return JSON.stringify(libExportObject(), null, 2); }
+  function libDownload(text, name) {
+    var blob = new Blob([text], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 500);
+  }
+  /* Merge a parsed JSON file (library or single match) into the library. Returns a message. */
+  function libImportObject(o, fname) {
+    if (!o || typeof o !== "object") throw new Error("bad");
+    saveActivePoint();
+    save();
+    if (o.schema === LIB_SCHEMA || (Array.isArray(o.matches) && !Array.isArray(o.rows))) {
+      if (!Array.isArray(o.matches)) throw new Error("bad library");
+      var added = 0, updated = 0;
+      o.matches.forEach(function (x) {
+        var n = libNormEntry(x);
+        if (!n) return;
+        var ex = libEntry(n.id);
+        if (ex) {
+          var keepCreated = ex.createdAt;
+          for (var k in n) ex[k] = n[k];
+          ex.createdAt = keepCreated || n.createdAt;
+          if (!n.state) delete ex.state;
+          updated++;
+        } else { LIB.matches.push(n); added++; }
+      });
+      var target = typeof o.latestMatchId === "string" && libEntry(o.latestMatchId) ? o.latestMatchId : "";
+      libSaveStore();
+      if (target) {
+        if (target === libCurId) { libLoadEntry(libEntry(target)); save(); renderSetup(); selectPoint(M.activeId, true); }
+        else libSwitchTo(target);
+      }
+      libRenderBar();
+      return "Loaded " + fname + ": " + added + " new, " + updated + " updated. Library now has " + LIB.matches.length + (LIB.matches.length === 1 ? " match." : " matches.");
+    }
+    if (Array.isArray(o.rows)) {
+      // Older single-match Match JSON: add it to the library as its own match (the open match stays saved).
+      var e = libEntryNew();
+      e.match = o;
+      var vn = libBaseName(o.videoFile || o.localName || "");
+      if (vn) libAddVideoName(e, vn);
+      var fd = libDateFromName(vn) || libDateFromName(o.matchNickname || "");
+      if (fd) e.matchDate = fd;
+      e.title = String(o.matchNickname || "").trim() || (vn ? vn.replace(/\.[^.]+$/, "") : "") || (e.matchDate + " Match");
+      e.titleAuto = !String(o.matchNickname || "").trim();
+      e.videoFolder = typeof o.videoFolder === "string" ? o.videoFolder : "";
+      // Same video already in the library? Update that entry instead of adding a duplicate.
+      var dup = vn ? libFindByVideo(vn) : null;
+      if (dup && !libPointCount(dup.match) && !dup.videoFiles.length) dup = null;
+      if (dup) {
+        dup.match = o; delete dup.state; dup.updatedAt = libNow();
+        libAddVideoName(dup, vn);
+        e = dup;
+      } else LIB.matches.push(e);
+      libSaveStore();
+      libSwitchTo(e.id);
+      if (e.id === libCurId) { libLoadEntry(e); save(); renderSetup(); selectPoint(M.activeId, true); }
+      libRenderBar();
+      return "Loaded " + fname + " into the Match Library (" + libPointCount(o) + (libPointCount(o) === 1 ? " point)." : " points).");
+    }
+    throw new Error("not a match");
+  }
+
+  /* ---- direct synced file (Chrome / Edge File System Access) ---- */
+  var LIB_IDB = "tennisTrackerWebTagger.files";
+  function libIdb(mode, fn) {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { resolve(null); return; }
+      var rq = indexedDB.open(LIB_IDB, 1);
+      rq.onupgradeneeded = function () { try { rq.result.createObjectStore("handles"); } catch (e) {} };
+      rq.onerror = function () { resolve(null); };
+      rq.onsuccess = function () {
+        try {
+          var db = rq.result;
+          var tx = db.transaction("handles", mode);
+          var st = tx.objectStore("handles");
+          var r = fn(st);
+          tx.oncomplete = function () { resolve(r && "result" in r ? r.result : null); };
+          tx.onerror = function () { resolve(null); };
+        } catch (e) { resolve(null); }
+      };
+    });
+  }
+  function libRestoreHandle() {
+    libIdb("readonly", function (st) { return st.get("libraryFile"); }).then(function (h) {
+      if (h) { libFileHandle = h; libFileName = h.name || "tennistracker-library.json"; libRenderFileNote(); }
+    });
+  }
+  function libRememberHandle(h) {
+    libFileHandle = h; libFileName = h && h.name ? h.name : "";
+    libIdb("readwrite", function (st) { return h ? st.put(h, "libraryFile") : st.delete("libraryFile"); });
+    libRenderFileNote();
+  }
+  function libRenderFileNote() {
+    var n = el("libFileNote");
+    if (!n) return;
+    n.textContent = libFileHandle ? ("Linked file: " + libFileName) : (libCanFs() ? "No linked file yet" : "Direct file saving needs Chrome or Edge");
+    var b = el("btnLibSaveFile");
+    if (b) b.textContent = libFileHandle ? "Save Library" : (libCanFs() ? "Save Library to File\u2026" : "Save Library (Download)");
+  }
+  function libCanFs() { return typeof window.showOpenFilePicker === "function" && typeof window.showSaveFilePicker === "function"; }
+  function libEnsurePermission(h) {
+    if (!h || !h.queryPermission) return Promise.resolve(true);
+    return h.queryPermission({ mode: "readwrite" }).then(function (p) {
+      if (p === "granted") return true;
+      return h.requestPermission({ mode: "readwrite" }).then(function (q) { return q === "granted"; });
+    });
+  }
+  function libWriteHandle(h) {
+    return libEnsurePermission(h).then(function (ok) {
+      if (!ok) throw new Error("Permission to save to that file was not given.");
+      return h.createWritable();
+    }).then(function (w) {
+      return w.write(libExportText()).then(function () { return w.close(); });
+    });
+  }
+  function libSaveToFile() {
+    if (libFileHandle) {
+      libWriteHandle(libFileHandle).then(function () {
+        libStatus("Saved the library to " + libFileName + ".");
+      }).catch(function (err) { libStatus("Could not save to " + libFileName + ". " + (err && err.message ? err.message : ""), true); });
+      return;
+    }
+    if (libCanFs()) {
+      window.showSaveFilePicker({ id: "tennistracker-library", suggestedName: "tennistracker-library.json", types: [{ description: "JSON file", accept: { "application/json": [".json"] } }] })
+        .then(function (h) { libRememberHandle(h); return libWriteHandle(h).then(function () { libStatus("Saved the library to " + libFileName + ". Next time, Save Library writes straight back to this file."); }); })
+        .catch(function (err) { if (err && err.name === "AbortError") return; libStatus("Could not save the library file.", true); });
+      return;
+    }
+    libDownload(libExportText(), "tennistracker-library.json");
+    libStatus("Downloaded tennistracker-library.json.");
+  }
+  function libReadHandle(h) {
+    var perm = h.queryPermission ? h.queryPermission({ mode: "read" }).then(function (p) { return p === "granted" ? "granted" : h.requestPermission({ mode: "read" }); }) : Promise.resolve("granted");
+    return perm.then(function (p) {
+      if (p !== "granted") throw new Error("Permission to open that file was not given.");
+      return h.getFile();
+    }).then(function (f) { return f.text().then(function (t) { return { text: t, name: f.name }; }); });
+  }
+  function libOpenFile() {
+    if (libCanFs()) {
+      window.showOpenFilePicker({ id: "tennistracker-library", multiple: false, types: [{ description: "JSON file", accept: { "application/json": [".json"] } }] })
+        .then(function (hs) {
+          var h = hs && hs[0];
+          if (!h) return;
+          return libReadHandle(h).then(function (res) {
+            var msg = libImportObject(JSON.parse(res.text), res.name);
+            libRememberHandle(h);
+            libStatus(msg + " Save Library now writes straight back to " + res.name + ".");
+          });
+        })
+        .catch(function (err) {
+          if (err && err.name === "AbortError") return;
+          libStatus("That file could not be opened as a TennisTracker library or Match JSON file. " + (err && err.message && /Permission/.test(err.message) ? err.message : ""), true);
+        });
+      return;
+    }
+    el("libFileInput").click();
+  }
+
+  /* ---- Match Info / Rename dialog ---- */
+  var libInfoFiles = [];
+  function libRenderInfoFiles() {
+    var box = el("libInfoFiles");
+    if (!box) return;
+    if (!libInfoFiles.length) { box.innerHTML = '<div class="hint">No video files linked yet. Open a video, or type a file name below.</div>'; return; }
+    box.innerHTML = libInfoFiles.map(function (f, i) {
+      return '<div class="lib-file-row"><span class="mono">' + escapeHtmlV6(f) + '</span><button type="button" class="btn-small" data-lib-rm="' + i + '" title="Remove this linked file name">Remove</button></div>';
+    }).join("");
+  }
+  function libOpenInfo() {
+    var e = libEntry(libCurId);
+    if (!e) return;
+    el("libInfoTitle").value = e.title || "";
+    el("libInfoDate").value = e.matchDate || "";
+    libInfoFiles = (e.videoFiles || []).slice();
+    el("libInfoAdd").value = "";
+    libRenderInfoFiles();
+    el("libInfoModal").classList.remove("hidden");
+    setTimeout(function () { el("libInfoTitle").focus(); el("libInfoTitle").select(); }, 0);
+  }
+  function libCloseInfo() { el("libInfoModal").classList.add("hidden"); }
+  function libInfoAddFile() {
+    var v = libBaseName(el("libInfoAdd").value);
+    if (!v) return;
+    var n = v.toLowerCase();
+    if (!libInfoFiles.some(function (f) { return libNormName(f) === n; })) libInfoFiles.push(v);
+    el("libInfoAdd").value = "";
+    libRenderInfoFiles();
+  }
+  function libSaveInfo() {
+    var e = libEntry(libCurId);
+    if (!e) return;
+    libInfoAddFile();
+    var t = String(el("libInfoTitle").value || "").trim().slice(0, 120);
+    if (t && t !== e.title) { e.title = t; e.titleAuto = false; }
+    else if (!t) { e.titleAuto = true; e.title = libAutoTitle(e); }
+    var d = String(el("libInfoDate").value || "");
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) e.matchDate = d;
+    e.videoFiles = libInfoFiles.slice();
+    e.updatedAt = libNow();
+    libSaveStore();
+    libRenderBar();
+    libCloseInfo();
+    libToast("Match info saved.");
+  }
+  function libDeleteCurrent() {
+    var e = libEntry(libCurId);
+    if (!e || !LIB) return;
+    if (LIB.matches.length <= 1) { libStatus("This is the only match in the library, so it can't be removed here. Use New / Reset Match to clear it.", true); return; }
+    if (!confirm('Remove "' + (e.title || "this match") + '" from the Match Library? Its points will be deleted from this browser.')) return;
+    LIB.matches = LIB.matches.filter(function (x) { return x.id !== e.id; });
+    var next = libSorted()[0];
+    libCurId = "";
+    libCloseInfo();
+    libSwitchTo(next.id);
+    libSaveStore();
+    libToast("Removed from the Match Library.");
+  }
+
+  /* ---- wiring ---- */
+  (function libWire() {
+    if (!el("libPicker")) return;
+    el("libPicker").addEventListener("change", function () { var id = this.value; libSwitchTo(id); this.blur(); });
+    el("btnLibNew").addEventListener("click", function () {
+      this.blur();
+      if (currentHasWork() && !confirm("Start a new match? Your current match stays saved in the Match Library.")) return;
+      libStartNewMatch("");
+    });
+    el("btnLibInfo").addEventListener("click", function () { libOpenInfo(); this.blur(); });
+    el("btnLibOpenFile").addEventListener("click", function () { libOpenFile(); this.blur(); });
+    el("btnLibSaveFile").addEventListener("click", function () { libSaveToFile(); this.blur(); });
+    el("btnLibExport").addEventListener("click", function () { libDownload(libExportText(), "tennistracker-library.json"); libStatus("Downloaded tennistracker-library.json (" + LIB.matches.length + (LIB.matches.length === 1 ? " match)." : " matches).")); this.blur(); });
+    el("libFileInput").addEventListener("change", function () {
+      var f = this.files && this.files[0];
+      this.value = "";
+      if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        try { libStatus(libImportObject(JSON.parse(String(rd.result || "")), f.name)); }
+        catch (e) { libStatus("That file isn't a TennisTracker library or Match JSON file.", true); }
+      };
+      rd.readAsText(f);
+    });
+    el("btnLibInfoSave").addEventListener("click", libSaveInfo);
+    el("btnLibInfoCancel").addEventListener("click", libCloseInfo);
+    el("btnLibInfoClose").addEventListener("click", libCloseInfo);
+    el("btnLibInfoDelete").addEventListener("click", libDeleteCurrent);
+    el("btnLibInfoAdd").addEventListener("click", libInfoAddFile);
+    el("libInfoAdd").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); libInfoAddFile(); } });
+    el("libInfoFiles").addEventListener("click", function (ev) {
+      var b = closestEl(ev.target, "[data-lib-rm]");
+      if (!b) return;
+      libInfoFiles.splice(Number(b.getAttribute("data-lib-rm")), 1);
+      libRenderInfoFiles();
+    });
+    el("btnLibAlias").addEventListener("click", function () {
+      var cur = libEntry(libCurId);
+      if (cur && libPromptFor) { libAddVideoName(cur, libPromptFor); libSaveStore(); libToast('Linked "' + libPromptFor + '" to "' + (cur.title || "this match") + '".'); }
+      libHideVideoPrompt();
+    });
+    el("btnLibNewForVideo").addEventListener("click", function () {
+      var nm = libPromptFor;
+      libHideVideoPrompt();
+      if (nm) { libStartNewMatch(nm); libToast('Started a new match for "' + nm + '".'); }
+    });
+    el("btnLibPromptClose").addEventListener("click", libHideVideoPrompt);
+    libRenderFileNote();
+  })();
+
+  /* =====================================================================
+     v0.13: Codes / English view of the Points list
+     ===================================================================== */
+  var PTS_VIEW_KEY = "tennisTrackerWebTagger.pointsView";
+  var pointsView = "codes";
+  try { if (localStorage.getItem(PTS_VIEW_KEY) === "english") pointsView = "english"; } catch (e) {}
+  function renderPointsViewSeg() {
+    Array.prototype.forEach.call(document.querySelectorAll("#ptsViewSeg button"), function (b) {
+      b.classList.toggle("on", b.getAttribute("data-view") === pointsView);
+    });
+  }
+  (function () {
+    var seg = el("ptsViewSeg");
+    if (!seg) return;
+    seg.addEventListener("click", function (ev) {
+      var b = closestEl(ev.target, "button[data-view]");
+      if (!b) return;
+      pointsView = b.getAttribute("data-view") === "english" ? "english" : "codes";
+      try { localStorage.setItem(PTS_VIEW_KEY, pointsView); } catch (e) {}
+      renderPointsViewSeg();
+      renderPointsList();
+      b.blur();
+    });
+    renderPointsViewSeg();
+  })();
+
+  function engSlotIndex(slot) { return { t1p1: 0, t1p2: 1, t2p1: 2, t2p2: 3 }[slot]; }
+  function engRoleName(roles, role) { var i = roles.indexOf(role); return i >= 0 ? playerName(i) : ""; }
+  function engServerName(info) {
+    var roles = info.roles || [];
+    var s = roles.indexOf("s");
+    if (!isDoubles()) {
+      if (s < 0) return "Server";
+      return playerName(s);
+    }
+    return s >= 0 ? playerName(s) : "Server";
+  }
+  function engReturnerName(info, flags) {
+    var roles = info.roles || [];
+    if (!isDoubles()) {
+      var s = roles.indexOf("s");
+      return s >= 0 ? playerName(1 - s) : "Returner";
+    }
+    var court = info.court;
+    if (info.isNoAdDeciding) {
+      if (flags.indexOf("-ad") >= 0) court = "ad";
+      else if (flags.indexOf("-deuce") >= 0) court = "deuce";
+    }
+    return engRoleName(roles, court === "ad" ? "ra" : "rd") || "Returner";
+  }
+  /* Who hit the last shot, when it can be known. */
+  function engHitter(info, flags, end) {
+    var roles = info.roles || [];
+    var slot = extractExplicitSlot(flags);
+    if (slot && engSlotIndex(slot) != null) {
+      var si = engSlotIndex(slot);
+      if (isDoubles() || si < 2) return playerName(si);
+    }
+    if (end.isServe || end.shotCount === 1) return engServerName(info);
+    if (end.isReturn) return engReturnerName(info, flags);
+    if (!isDoubles()) {
+      var s = roles.indexOf("s");
+      if (s < 0) return end.hitSide === "server" ? "Server" : "Returner";
+      return end.hitSide === "server" ? playerName(s) : playerName(1 - s);
+    }
+    var cands = [];
+    for (var i = 0; i < roles.length && i < 4; i++) {
+      var rr = String(roles[i] || "").toLowerCase();
+      if (end.hitSide === "server" && (rr === "s" || rr === "sp")) cands.push(i);
+      if (end.hitSide === "return" && (rr === "rd" || rr === "ra")) cands.push(i);
+    }
+    var pool = cands.map(function (i) { return { idx: i, name: playerName(i), rawName: String(M.players[i] || "").trim() }; });
+    var hits = matchNotesPlayers(info.row.notes, pool);
+    if (hits.length === 1) return hits[0].name;
+    if (cands.length === 1) return playerName(cands[0]);
+    return end.hitSide === "server" ? "Serving team" : "Returning team";
+  }
+  function engShotWords(desc, outcome) {
+    var d = String(desc || "").toLowerCase();
+    var words = [];
+    if (d.indexOf("f") >= 0) words.push("FH");
+    else if (d.indexOf("b") >= 0) words.push("BH");
+    if (d.indexOf("a") >= 0) words.push("Approach");
+    if (d.indexOf("v") >= 0) words.push("Volley");
+    if (d.indexOf("h") >= 0) words.push("Half Volley");
+    if (d.indexOf("o") >= 0) words.push("Overhead");
+    if (d.indexOf("l") >= 0) words.push("Lob");
+    words.push(outcome === "x" ? "Error" : "Winner");
+    var s = words.join(" ");
+    if (outcome === "x") {
+      var miss = d.indexOf("n") >= 0 ? "Net" : d.indexOf("w") >= 0 ? "Wide" : d.indexOf("g") >= 0 ? "Long" : d.indexOf("c") >= 0 ? "COD" : "";
+      if (miss) s += " (" + miss + ")";
+    }
+    return s;
+  }
+  function pointEnglish(info) {
+    var r = info.row;
+    var raw = String(r.code || "").trim();
+    var note = String(r.notes || "").trim();
+    var out = "";
+    if (!raw) out = "(no code)";
+    else {
+      var sp = splitCode(raw);
+      var core = sp.core;
+      var flags = sp.flags;
+      var extras = [];
+      if (flags.indexOf("-rw") >= 0) extras.push("Weak Return");
+      else if (flags.indexOf("-ra") >= 0) extras.push("Average Return");
+      else if (flags.indexOf("-rg") >= 0) extras.push("Good Return");
+      if (/^(?:df|123d?|12d)$/i.test(core)) {
+        out = "Double Fault (" + engServerName(info) + ")";
+      } else if (/^(?:1|2|12)a$/i.test(core)) {
+        var second = /^(?:2|12)a$/i.test(core);
+        out = (second ? "2nd" : "1st") + " Serve Ace (" + engServerName(info) + ")";
+        if (flags.indexOf("-ast") >= 0) extras.push("Assist");
+      } else {
+        var parts = parseCoreParts(core);
+        var end = parseEndingSummary(core);
+        var pref = parts.prefix;
+        var serveTxt = "";
+        var rest = null;
+        if (pref.indexOf("12") === 0) { serveTxt = "2nd serve"; rest = pref.slice(2); }
+        else if (pref[0] === "2") { serveTxt = "2nd serve"; rest = pref.slice(1); }
+        else if (pref[0] === "1") { serveTxt = "1st serve"; rest = pref.slice(1); }
+        if (parts.outcome && end.hasEnding) {
+          var bits = [end.shotCount + (end.shotCount === 1 ? " shot" : " shots")];
+          var who = engHitter(info, flags, end);
+          var shot = engShotWords(parts.desc, parts.outcome);
+          if (parts.outcome === "x" && flags.indexOf("-fe") >= 0) shot = "Forced " + shot;
+          bits.push(who + " " + shot);
+          if (serveTxt === "2nd serve") bits.push("2nd serve");
+          if (end.isReturn) bits.push((info.court === "ad" ? "Ad" : "Deuce") + " side");
+          out = bits.concat(extras).join(" \u00b7 ");
+          extras = [];
+        } else {
+          // Not finished (or not a standard code): describe what is there.
+          var bits2 = [];
+          if (rest != null) {
+            var rc = 0;
+            for (var k = 0; k < rest.length; k++) if (rest[k] === "r" || rest[k] === "s") rc++;
+            bits2.push(serveTxt + " in play");
+            if (rc) bits2.push((rc + 1) + " shots so far");
+            if (!/^[rs]*$/i.test(rest) || (parts.desc && !parts.outcome)) bits2.push("code: " + raw);
+          } else bits2.push("code: " + raw);
+          out = bits2.concat(extras).join(" \u00b7 ");
+          extras = [];
+        }
+      }
+      if (extras.length) out += " \u00b7 " + extras.join(" \u00b7 ");
+      if (flags.indexOf("-ad") >= 0 && out.indexOf("Ad side") < 0) out += " \u00b7 Ad side";
+      else if (flags.indexOf("-deuce") >= 0 && out.indexOf("Deuce side") < 0) out += " \u00b7 Deuce side";
+    }
+    if (note) out += (out ? " \u00b7 " : "") + "Note: " + note;
+    return out;
+  }
+
   /* =====================================================================
      Start
      ===================================================================== */
@@ -5466,6 +6402,8 @@
     if (ltV11 === "entry" || ltV11 === "points" || ltV11 === "trim" || ltV11 === "export") lastTabV11 = ltV11;
   } catch (e) {}
   showTab(lastTabV11);
+  libInit(); // v0.13
+  renderPointsList();
   renderTrimBanner();
   setTimeout(layoutVideo, 50);
 })();
