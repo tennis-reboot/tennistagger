@@ -3,9 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TennisTracker Stats v0.02</title>
+<title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.02
+  TennisTracker Stats v0.04
+  - v0.04: Moved the Overview Stats | Deep Dive switcher from the top header bar to the top of the
+    main stats pane so it sits right above the stats and Deep Dive filters.
+  - v0.03: Clickable Overview stats. Clicking a stat row or KPI card opens Deep Dive with the
+    Deep Dive filters (and, where needed, an exact "From Overview" drill-down) set to the points behind
+    that stat, plus a Back to Overview button. In Compare All Players, clicking a player's cell drills
+    into that player's points; clicking the stat name uses the chosen Player.
+  - v0.03: Compact layout for big screens. Short browser tab title (TT - Stats). One-row top bar with the
+    Overview Stats / Deep Dive switch. The library loading area is one slim toolbar strip (the whole strip
+    accepts a dropped .json file). The player and match list move into a tall, thin left sidebar that can be
+    hidden, and the stats on the right use the full width in a denser multi-column grid.
   - v0.02: Adds a Deep Dive view (drill-down filters, live numbers, point-by-point table with YouTube
     timestamp links) beside Overview Stats, plus an editable Owner and saved views (views.stats / views.deepDive)
     in the Library JSON, with Save View to Library and Export Library JSON.
@@ -129,11 +139,106 @@
   .dd-more { text-align: center; margin-top: 8px; }
   @media print { .view-switch, #deepDive { display: none; } }
   @media print { .app-bar { position: static; } .load-card, .controls { display: none; } }
+  /* v0.03: compact layout */
+  .app-bar { gap: 10px; padding: 5px 12px; min-height: 38px; }
+  .brand { font-size: 15px; }
+  .bar-note { margin-left: auto; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .view-switch { padding: 3px; margin-bottom: 10px; background: #fff; border: 1px solid #dadce0; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .view-switch button { font-size: 13px; padding: 5px 16px; }
+  .wrap { padding: 6px 12px 24px; gap: 8px; max-width: 1920px; width: 100%; margin: 0 auto; }
+  .load-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; position: relative;
+    background: #fff; border: 1px solid #dadce0; border-radius: 8px; padding: 5px 8px; min-height: 44px; }
+  .load-bar.over { border-color: #1a73e8; background: #e8f0fe; }
+  .load-bar .btn { height: 26px; padding: 0 9px; }
+  .load-bar .sep { width: 1px; height: 22px; background: #e0e0e0; margin: 0 2px; }
+  .load-bar .spacer { flex: 1 1 auto; }
+  .drop { flex: 1 1 240px; min-width: 180px; max-width: 520px; border: 1.5px dashed #bdc1c6; border-radius: 999px;
+    padding: 3px 14px; height: 28px; line-height: 20px; text-align: center; cursor: pointer; background: #f8f9fa; color: #3c4043;
+    font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .drop:hover, .drop.over, .load-bar.over .drop { border-color: #1a73e8; background: #e8f0fe; }
+  .load-bar .lbl { margin: 0; }
+  .load-bar input[type=text] { height: 26px; padding: 2px 7px; font-size: 12.5px; border: 1px solid #bdc1c6; border-radius: 6px; font-family: inherit; width: 110px; }
+  .linked { font-size: 11px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .load-bar .msg { margin: 0; min-height: 0; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    flex: 0 1 auto; max-width: 420px; padding: 2px 8px; border-radius: 999px; background: #e6f4ea; }
+  .load-bar .msg.err { background: #fce8e6; }
+  .load-bar .msg:empty { display: none; }
+  .workspace { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .workspace.no-side { grid-template-columns: minmax(0, 1fr); }
+  .workspace.side-collapsed { grid-template-columns: 34px minmax(0, 1fr); }
+  .side { position: sticky; top: 46px; max-height: calc(100vh - 54px); display: flex; flex-direction: column; gap: 6px;
+    background: #fff; border: 1px solid #dadce0; border-radius: 10px; padding: 8px; min-width: 0; }
+  .side-head { display: flex; align-items: center; gap: 6px; }
+  .side-head .lbl { margin: 0; flex: 1 1 auto; }
+  .side .btn.tiny { height: 22px; padding: 0 6px; font-size: 11px; }
+  .side select { width: 100%; height: 27px; }
+  .side .switch { padding: 2px 8px; font-size: 12px; margin-top: 4px; }
+  .side .foot { margin-top: 2px; font-size: 11px; line-height: 1.3; }
+  .side .hint { font-size: 11px; color: #5f6368; margin-top: 2px; }
+  .side-divider { border-top: 1px solid #eceff1; margin: 2px 0 0; }
+  .side .toolbar { gap: 3px; margin: 2px 0 0; }
+  .side .toolbar h2 { font-size: 13px; color: #174ea6; }
+  .side .toolbar .btn.small { height: 22px; padding: 0 6px; font-size: 11px; }
+  .side .mlist { flex: 1 1 auto; min-height: 120px; max-height: none; overflow-y: auto; padding: 2px; }
+  .side .mrow { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 6px; row-gap: 0; align-items: center; padding: 3px 5px; }
+  .side .mrow input { grid-row: 1 / span 2; margin: 0; }
+  .side .mrow .mt { grid-column: 2; grid-row: 1; font-size: 12.5px; line-height: 1.25; }
+  .side .mrow .md { grid-column: 2; grid-row: 2; min-width: 0; font-size: 11px; line-height: 1.2; }
+  .side .mrow .tag { grid-column: 3; grid-row: 1; justify-self: end; font-size: 10px; padding: 0 6px; line-height: 15px; }
+  .side .mrow .mc { grid-column: 3; grid-row: 2; justify-self: end; font-size: 11px; line-height: 1.2; }
+  .side-rail { display: none; }
+  .workspace.side-collapsed .side { display: none; }
+  .workspace.no-side .side-rail { display: none !important; }
+  .workspace.no-side.side-collapsed { grid-template-columns: minmax(0, 1fr); }
+  .workspace.side-collapsed .side-rail { display: flex; }
+  .side-rail { position: sticky; top: 46px; writing-mode: vertical-rl; height: auto; padding: 10px 4px; align-items: center; justify-content: flex-start; }
+  .stage { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  #results { display: flex; flex-direction: column; gap: 8px; }
+  #results .kpis { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
+  #results .kpi { padding: 5px 8px; border-radius: 8px; }
+  #results .kpi .v { font-size: 18px; margin-top: 0; }
+  .tables { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; align-items: start; }
+  .stage .card { padding: 8px 10px; border-radius: 8px; }
+  .stage .card h2 { margin-bottom: 5px; font-size: 13px; }
+  .stage th, .stage td { padding: 3px 6px; }
+  .stage .foot { margin-top: 4px; font-size: 11px; }
+  #deepDive { gap: 8px !important; }
+  #deepDive .dd-head { margin-bottom: 5px; }
+  #deepDive .kpis { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
+  @media (min-width: 1350px) {
+    .tables { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (min-width: 2300px) { .tables { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 900px) {
+    .workspace, .workspace.side-collapsed { grid-template-columns: minmax(0, 1fr); }
+    .side { position: static; max-height: none; }
+    .side .mlist { max-height: 320px; }
+    .side-rail, .workspace.side-collapsed .side-rail { display: none; }
+    .workspace.side-collapsed .side { display: flex; }
+    .btnSideHide { display: none; }
+    .bar-note { max-width: 100%; margin-left: 0; }
+  }
+  /* v0.03: clickable Overview stats */
+  #results tr.drill { cursor: pointer; }
+  #results tr.drill:hover td { background: #eef3fd; }
+  #results tr.drill td:first-child::after { content: " \2197"; color: #1a73e8; font-weight: 700; opacity: 0; }
+  #results tr.drill:hover td:first-child::after { opacity: 1; }
+  #results .kpi.drill { cursor: pointer; position: relative; }
+  #results .kpi.drill:hover { background: #eef3fd; border-color: #aecbfa; }
+  #results .kpi.drill::after { content: "\2197"; position: absolute; top: 4px; right: 7px; color: #1a73e8; font-weight: 700; opacity: 0; }
+  #results .kpi.drill:hover::after { opacity: 1; }
+  #results td.drill-cell { cursor: pointer; }
+  .drill-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 5px 10px; background: #e8f0fe;
+    border: 1px solid #aecbfa; border-radius: 8px; font-size: 12px; color: #174ea6; }
+  .drill-bar .btn { height: 24px; padding: 0 8px; font-size: 11.5px; }
+  .drill-bar .spacer { flex: 1 1 auto; }
+  @media print { .drill-bar { display: none !important; } }
+  @media print { .load-bar, .side, .side-rail { display: none !important; } .workspace { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker Stats <small>v0.02</small></div>
+  <div class="brand">TennisTracker Stats <small>v0.04</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Web Tagger</a>
     <a href="./reelbuilder.html">Reel Builder</a>
@@ -143,72 +248,64 @@
 </header>
 
 <div class="wrap">
-  <section class="card load-card" id="loadCard">
-    <div class="load-row">
-      <div class="btns">
-        <button class="btn primary" id="btnLoadWT" type="button">Load Library from WebTagger</button>
-        <button class="btn" id="btnOpenFile" type="button">Open Library File&hellip;</button>
-        <button class="btn" id="btnChoose" type="button">Choose JSON File&hellip;</button>
-        <input type="file" id="fileInput" accept=".json,application/json" class="hidden">
-      </div>
-      <div class="drop" id="dropZone" tabindex="0">
-        <div id="dropText"><b>Drag and drop your Library JSON here</b><br>
-        or a single-match JSON file<br>
-        <span class="note">Works with tennistracker-library.json from Dropbox or Google Drive.</span></div>
-      </div>
+  <section class="load-bar" id="loadCard" aria-label="Library">
+    <button class="btn primary" id="btnLoadWT" type="button" title="Load the library WebTagger saved in this browser">Load from WebTagger</button>
+    <button class="btn" id="btnOpenFile" type="button" title="Open a Library JSON file and keep it linked, so Save View writes straight back to it">Open File&hellip;</button>
+    <button class="btn" id="btnChoose" type="button" title="Choose a Library JSON or single-match JSON file">Choose JSON&hellip;</button>
+    <input type="file" id="fileInput" accept=".json,application/json" class="hidden">
+    <div class="drop" id="dropZone" tabindex="0" title="Drag and drop a Library JSON here, or click to choose a file. Works with tennistracker-library.json from Dropbox or Google Drive.">
+      <span id="dropText"><b>Drop library .json here</b> or click to choose</span>
     </div>
-    <div class="msg" id="loadMsg"></div>
-
-  <div class="lib-tools" id="libTools">
-    <span class="lbl" style="margin:0">Owner</span>
+    <span class="sep"></span>
+    <span class="lbl">Owner</span>
     <input type="text" id="ownerInput" placeholder="e.g. Ken N" maxlength="60" title="Name of the person whose library this is (saved into the Library JSON)">
     <span class="linked" id="linkedInfo"></span>
     <span class="spacer"></span>
-    <button class="btn primary" id="btnSaveView" type="button" title="Save the owner, the chosen player and matches, and the Deep Dive filters into the Library JSON">Save View to Library</button>
-    <button class="btn" id="btnExportLib" type="button" title="Download the Library JSON with the saved view">Export Library JSON</button>
-    <span class="msg" id="saveMsg" style="margin:0;flex-basis:100%"></span>
-  </div>
+    <button class="btn primary" id="btnSaveView" type="button" title="Save the owner, the chosen player and matches, and the Deep Dive filters into the Library JSON">Save View</button>
+    <button class="btn" id="btnExportLib" type="button" title="Download the Library JSON with the saved view">Export JSON</button>
+    <div class="lib-tools hidden" id="libTools"></div>
+    <span class="msg" id="loadMsg" role="status"></span>
+    <span class="msg" id="saveMsg" role="status"></span>
   </section>
 
+  <div class="workspace no-side" id="workspace">
+  <aside class="card side hidden" id="controlsCard" aria-label="Player and matches">
+    <div class="side-head">
+      <span class="lbl">Player</span>
+      <button class="btn tiny btnSideHide" type="button" id="btnSideHide" title="Hide the player and match list to give the stats the full width">&laquo; Matches</button>
+    </div>
+    <select id="playerSelect" aria-label="Player"></select>
+    <label class="switch hidden" id="compareWrap" title="Show every player in this match side by side">
+      <input type="checkbox" id="compareToggle"> Compare All Players
+    </label>
+    <div class="hint" id="compareHint"></div>
+    <div class="note" id="scopeNote"></div>
+    <div class="side-divider"></div>
+    <div class="toolbar">
+      <h2 style="margin:0">Matches</h2>
+      <span class="spacer"></span>
+      <button class="btn small" type="button" data-filter="all">All</button>
+      <button class="btn small" type="button" data-filter="doubles">Doubles</button>
+      <button class="btn small" type="button" data-filter="singles">Singles</button>
+    </div>
+    <div class="toolbar" style="margin-top:0">
+      <button class="btn small" type="button" id="btnSelectAll">Select All</button>
+      <button class="btn small" type="button" id="btnClear">Clear</button>
+    </div>
+    <div class="mlist" id="matchList"></div>
+    <div class="foot" id="matchFoot"></div>
+  </aside>
+  <button class="btn side-rail" type="button" id="btnSideShow" title="Show the player and match list">&raquo; Matches</button>
+
+  <main class="stage" id="stage">
   <div class="view-switch hidden" id="viewSwitch" role="tablist" aria-label="Stats view">
     <button type="button" class="on" data-view="overview" role="tab">Overview Stats</button>
     <button type="button" data-view="deep" role="tab">Deep Dive</button>
   </div>
-
-  <section class="card hidden" id="controlsCard">
-    <div class="controls">
-      <div>
-        <div class="toolbar">
-          <h2 style="margin:0">Matches</h2>
-          <span class="spacer"></span>
-          <button class="btn small" type="button" data-filter="all">All</button>
-          <button class="btn small" type="button" data-filter="doubles">Doubles</button>
-          <button class="btn small" type="button" data-filter="singles">Singles</button>
-          <button class="btn small" type="button" id="btnSelectAll">Select All</button>
-          <button class="btn small" type="button" id="btnClear">Clear</button>
-        </div>
-        <div class="mlist" id="matchList"></div>
-        <div class="foot" id="matchFoot"></div>
-      </div>
-      <div class="pctl">
-        <div>
-          <span class="lbl">Player</span>
-          <div class="row">
-            <select id="playerSelect"></select>
-            <label class="switch hidden" id="compareWrap" title="Show every player in this match side by side">
-              <input type="checkbox" id="compareToggle"> Compare All Players
-            </label>
-          </div>
-          <div class="foot" id="compareHint"></div>
-        </div>
-        <div class="note" id="scopeNote"></div>
-      </div>
-    </div>
-  </section>
-
   <div id="results"></div>
 
   <div id="deepDive" class="hidden" style="display:flex;flex-direction:column;gap:10px">
+    <div class="drill-bar hidden" id="drillBar"></div>
     <section class="card">
       <div class="dd-head">
         <h2>Deep Dive Filters</h2>
@@ -224,6 +321,8 @@
       <div class="tscroll" id="ddTable"></div>
       <div class="dd-more" id="ddMore"></div>
     </section>
+  </div>
+  </main>
   </div>
 </div>
 
@@ -246,7 +345,12 @@
   function el(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function str(x) { return typeof x === "string" ? x.trim() : (x == null ? "" : String(x).trim()); }
-  function setMsg(text, kind) { var m = el("loadMsg"); m.textContent = text || ""; m.className = "msg" + (kind ? " " + kind : ""); }
+  function setMsg(text, kind) { var m = el("loadMsg"); m.textContent = text || ""; m.className = "msg" + (kind ? " " + kind : ""); scheduleHide(m, kind); }
+  var hideTimers = {};
+  function scheduleHide(m, kind) {
+    clearTimeout(hideTimers[m.id]);
+    if (m.textContent && kind !== "err") hideTimers[m.id] = setTimeout(function () { m.textContent = ""; }, 7000);
+  }
   function pct(n, d) { return d ? (100 * n / d).toFixed(1) + "%" : "\u2014"; }
   function cp(n, d) { return d ? n + "/" + d + " (" + (100 * n / d).toFixed(0) + "%)" : n + "/0"; }
 
@@ -321,6 +425,7 @@
     el("libInfo").textContent = lib.matches.length + (lib.matches.length === 1 ? " match" : " matches") + " \u00b7 " + pts + " coded points \u00b7 " + source;
     setMsg("Loaded " + lib.matches.length + (lib.matches.length === 1 ? " match" : " matches") + " from " + source + ".", "");
     el("controlsCard").classList.remove("hidden");
+    el("workspace").classList.remove("no-side");
     renderAll();
     afterLibraryLoaded(o, Boolean(isFile));
     return true;
@@ -671,7 +776,7 @@
   function renderMatchList() {
     var vis = visibleMatches();
     el("matchList").innerHTML = vis.length ? vis.map(function (e) {
-      var fmt = e.m.dbl ? "Doubles" : "Singles";
+      var fmt = e.m.dbl ? "Dbl" : "Sgl";
       return '<label class="mrow"><input type="checkbox" data-id="' + esc(e.id) + '"' + (selected[e.id] ? " checked" : "") + '>' +
         '<span class="md">' + esc(fmtDate(e.matchDate)) + '</span>' +
         '<span class="mt" title="' + esc(e.m.players.join(", ")) + '">' + esc(e.title) + '</span>' +
@@ -681,7 +786,8 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-filter]"), function (b) { b.classList.toggle("on", b.getAttribute("data-filter") === filter); });
     var sel = selectedEntries();
     var coded = 0; sel.forEach(function (e) { coded += e.m.coded; });
-    el("matchFoot").textContent = sel.length + " of " + library.matches.length + " matches chosen \u00b7 " + coded + " coded points. Empty rows and unfinished codes are not counted.";
+    el("matchFoot").textContent = sel.length + "/" + library.matches.length + " matches · " + coded + " coded pts";
+    el("matchFoot").title = "Empty rows and unfinished codes are not counted.";
   }
 
   function playerNames(entries) {
@@ -708,7 +814,7 @@
     el("compareWrap").classList.toggle("hidden", !one);
     el("compareWrap").classList.toggle("on", one && compare);
     el("compareToggle").checked = one && compare;
-    el("compareHint").textContent = one ? "" : (sel.length > 1 ? "Choose just 1 match to compare all players side by side." : "");
+    el("compareHint").textContent = one ? "" : "Pick 1 match to compare all players";
     var skipped = 0; sel.forEach(function (e) { if (!e.m.players.some(function (n) { return n.toLowerCase() === player.toLowerCase(); })) skipped++; });
     el("scopeNote").textContent = skipped ? skipped + " chosen match" + (skipped === 1 ? "" : "es") + " without " + player + " " + (skipped === 1 ? "is" : "are") + " left out of " + player + "'s stats." : "";
   }
@@ -733,14 +839,16 @@
   function cols(list) { return list.map(function (c) { return c; }); }
 
   // rows: [{ label, fn(st), sub, sec, total }]
+  var DRILL_TIP = "Click to view these points in Deep Dive";
   function table(title, columns, rows, foot) {
     var h = '<section class="card"><h2>' + esc(title) + '</h2><div class="tscroll"><table><thead><tr><th>Stat</th>' +
       columns.map(function (c) { return '<th class="' + (c.focus ? "focus" : "") + '">' + esc(c.name) + (c.team ? '<span class="team">' + esc(c.team) + '</span>' : "") + '</th>'; }).join("") +
       '</tr></thead><tbody>';
     rows.forEach(function (r) {
       if (r.sec) { h += '<tr class="sec"><td colspan="' + (columns.length + 1) + '">' + esc(r.label) + '</td></tr>'; return; }
-      h += '<tr' + (r.total ? ' class="total"' : "") + '><td' + (r.sub ? ' class="sub"' : "") + '>' + esc(r.label) + '</td>' +
-        columns.map(function (c) { return '<td class="' + (c.focus ? "focus" : "") + '">' + esc(r.fn(c.st)) + '</td>'; }).join("") + '</tr>';
+      var dk = r.drill ? ' data-drill="' + esc(r.drill) + '"' : "";
+      h += '<tr' + (r.drill ? ' class="drill' + (r.total ? " total" : "") + '" title="' + DRILL_TIP + '"' : (r.total ? ' class="total"' : "")) + dk + '><td' + (r.sub ? ' class="sub"' : "") + '>' + esc(r.label) + '</td>' +
+        columns.map(function (c) { return '<td class="' + (c.focus ? "focus" : "") + (c.drillName ? " drill-cell" : "") + '"' + (c.drillName ? ' data-drill-player="' + esc(c.drillName) + '"' : "") + '>' + esc(r.fn(c.st)) + '</td>'; }).join("") + '</tr>';
     });
     h += '</tbody></table></div>' + (foot ? '<div class="foot">' + foot + '</div>' : "") + '</section>';
     return h;
@@ -774,61 +882,62 @@
     if (comparing) html += '<div class="note" style="margin:0 2px">Comparing all players in <b>' + esc(sel[0].title) + '</b>. ' + esc(player) + "'s column is shaded.</div>";
 
     // KPI cards (focused player)
-    function kpi(k, v, s) { return '<div class="kpi"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + '</div><div class="s">' + esc(s || "") + '</div></div>'; }
+    function kpi(k, v, s, drill) { return '<div class="kpi' + (drill ? " drill" : "") + '"' + (drill ? ' data-drill="' + drill + '" title="' + DRILL_TIP + '"' : "") + '><div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + '</div><div class="s">' + esc(s || "") + '</div></div>'; }
+    if (comparing) columns.forEach(function (c) { c.drillName = c.name; });
     html += '<div class="kpis">' +
-      kpi("Selected Matches", String(S.matches), comparing ? "all players shown below" : player) +
-      kpi("Coded Points", String(S.points), "points with a finished code") +
-      kpi("Points Won", pct(S.won, S.teamPts), S.won + "/" + S.teamPts + " by " + (sel.some(function (e) { return e.m.dbl; }) ? "team" : "player")) +
-      kpi("Serve Points Won", pct(S.srvWon, S.srvPts), S.srvWon + "/" + S.srvPts) +
-      kpi("Return Points Won", pct(S.retWon, S.retPts), S.retWon + "/" + S.retPts) +
-      kpi("Winners / Errors", S.winners + " / " + S.errors, "W/E " + (S.errors ? (S.winners / S.errors).toFixed(2) : (S.winners ? "\u221e" : "\u2014")) + ", aces not included") +
-      kpi("Aces", String(S.aces), "") +
-      kpi("Double Faults", String(S.dfs), "") +
+      kpi("Selected Matches", String(S.matches), comparing ? "all players shown below" : player, "all") +
+      kpi("Coded Points", String(S.points), "points with a finished code", "all") +
+      kpi("Points Won", pct(S.won, S.teamPts), S.won + "/" + S.teamPts + " by " + (sel.some(function (e) { return e.m.dbl; }) ? "team" : "player"), "all") +
+      kpi("Serve Points Won", pct(S.srvWon, S.srvPts), S.srvWon + "/" + S.srvPts, "serve") +
+      kpi("Return Points Won", pct(S.retWon, S.retPts), S.retWon + "/" + S.retPts, "ret") +
+      kpi("Winners / Errors", S.winners + " / " + S.errors, "W/E " + (S.errors ? (S.winners / S.errors).toFixed(2) : (S.winners ? "\u221e" : "\u2014")) + ", aces not included", "shotTotal") +
+      kpi("Aces", String(S.aces), "", "aces") +
+      kpi("Double Faults", String(S.dfs), "", "dfs") +
       '</div>';
 
     var serveRows = [
-      { label: "Serve points", fn: function (s) { return s.srvPts; } },
-      { label: "Serve points won", fn: function (s) { return cp(s.srvWon, s.srvPts); } },
-      { label: "1st serve in", fn: function (s) { return cp(s.firstIn, s.srvPts); } },
-      { label: "1st serve points won", fn: function (s) { return cp(s.srv1Won, s.srv1Pts); } },
-      { label: "2nd serve attempts", fn: function (s) { return s.secondAtt; } },
-      { label: "2nd serve in", fn: function (s) { return cp(s.secondIn, s.secondAtt); } },
-      { label: "2nd serve points won", fn: function (s) { return cp(s.srv2Won, s.srv2Pts); } },
-      { label: "Aces", fn: function (s) { return s.aces; } },
-      { label: "Double faults", fn: function (s) { return s.dfs; } },
-      { label: "Service winners (not aces)", fn: function (s) { return s.svcWinners; } },
-      { label: "Unreturned serves (return missed)", fn: function (s) { return s.unret; } },
-      { label: "Missed serve +1", fn: function (s) { return s.missedS1; } }
+      { drill: "serve", label: "Serve points", fn: function (s) { return s.srvPts; } },
+      { drill: "serve", label: "Serve points won", fn: function (s) { return cp(s.srvWon, s.srvPts); } },
+      { drill: "firstIn", label: "1st serve in", fn: function (s) { return cp(s.firstIn, s.srvPts); } },
+      { drill: "firstIn", label: "1st serve points won", fn: function (s) { return cp(s.srv1Won, s.srv1Pts); } },
+      { drill: "secondAtt", label: "2nd serve attempts", fn: function (s) { return s.secondAtt; } },
+      { drill: "secondIn", label: "2nd serve in", fn: function (s) { return cp(s.secondIn, s.secondAtt); } },
+      { drill: "secondAtt", label: "2nd serve points won", fn: function (s) { return cp(s.srv2Won, s.srv2Pts); } },
+      { drill: "aces", label: "Aces", fn: function (s) { return s.aces; } },
+      { drill: "dfs", label: "Double faults", fn: function (s) { return s.dfs; } },
+      { drill: "svcWinners", label: "Service winners (not aces)", fn: function (s) { return s.svcWinners; } },
+      { drill: "unret", label: "Unreturned serves (return missed)", fn: function (s) { return s.unret; } },
+      { drill: "missedS1", label: "Missed serve +1", fn: function (s) { return s.missedS1; } }
     ];
     var retRows = [
-      { label: "Return points", fn: function (s) { return s.retPts; } },
-      { label: "Return points won", fn: function (s) { return cp(s.retWon, s.retPts); } },
-      { label: "Returns in play", fn: function (s) { return cp(s.retInPlay, s.retFacedPlayable); } },
-      { label: "Return points won vs 1st serve", fn: function (s) { return cp(s.ret1Won, s.ret1Faced); } },
-      { label: "Return points won vs 2nd serve", fn: function (s) { return cp(s.ret2Won, s.ret2Faced); } },
-      { label: "Missed returns", fn: function (s) { return s.missedRet; } },
-      { label: "Missed return +1", fn: function (s) { return s.missedR1; } },
+      { drill: "ret", label: "Return points", fn: function (s) { return s.retPts; } },
+      { drill: "ret", label: "Return points won", fn: function (s) { return cp(s.retWon, s.retPts); } },
+      { drill: "retInPlay", label: "Returns in play", fn: function (s) { return cp(s.retInPlay, s.retFacedPlayable); } },
+      { drill: "ret1", label: "Return points won vs 1st serve", fn: function (s) { return cp(s.ret1Won, s.ret1Faced); } },
+      { drill: "ret2", label: "Return points won vs 2nd serve", fn: function (s) { return cp(s.ret2Won, s.ret2Faced); } },
+      { drill: "missedRet", label: "Missed returns", fn: function (s) { return s.missedRet; } },
+      { drill: "missedR1", label: "Missed return +1", fn: function (s) { return s.missedR1; } },
       { label: "Return quality", sec: true }
     ];
     RQ.forEach(function (q) {
-      retRows.push({ label: q[1], sub: true, fn: function (s) { var o = s.rq[q[0]]; return o.n + (s.rqTagged ? " (" + (100 * o.n / s.rqTagged).toFixed(0) + "% of tagged)" : "") + (o.n ? " \u00b7 won " + pct(o.w, o.n) : ""); } });
+      retRows.push({ drill: "rq_" + q[0], label: q[1], sub: true, fn: function (s) { var o = s.rq[q[0]]; return o.n + (s.rqTagged ? " (" + (100 * o.n / s.rqTagged).toFixed(0) + "% of tagged)" : "") + (o.n ? " \u00b7 won " + pct(o.w, o.n) : ""); } });
     });
-    retRows.push({ label: "Tagged returns", sub: true, total: true, fn: function (s) { return s.rqTagged; } });
+    retRows.push({ drill: "rqTagged", label: "Tagged returns", sub: true, total: true, fn: function (s) { return s.rqTagged; } });
 
     var rallyRows = RALLY_LABELS.map(function (lab, i) {
-      return { label: lab, fn: function (s) { var o = s.rally[i]; var tp = s.rally.reduce(function (a, b) { return a + b.p; }, 0); return o.p + " (" + (tp ? (100 * o.p / tp).toFixed(0) + "%" : "\u2014") + ") \u00b7 won " + o.w + " (" + pct(o.w, o.p) + ")"; } };
+      return { drill: "rally" + i, label: lab, fn: function (s) { var o = s.rally[i]; var tp = s.rally.reduce(function (a, b) { return a + b.p; }, 0); return o.p + " (" + (tp ? (100 * o.p / tp).toFixed(0) + "%" : "\u2014") + ") \u00b7 won " + o.w + " (" + pct(o.w, o.p) + ")"; } };
     });
-    rallyRows.push({ label: "All coded points", total: true, fn: function (s) { var p = 0, w = 0; s.rally.forEach(function (o) { p += o.p; w += o.w; }); return p + " \u00b7 won " + w + " (" + pct(w, p) + ")"; } });
+    rallyRows.push({ drill: "all", label: "All coded points", total: true, fn: function (s) { var p = 0, w = 0; s.rally.forEach(function (o) { p += o.p; w += o.w; }); return p + " \u00b7 won " + w + " (" + pct(w, p) + ")"; } });
 
     var shotRows = [];
     SHOT_ORDER.forEach(function (t) {
       if (!columns.some(function (c) { return c.st.shots[t]; })) return;
-      shotRows.push({ label: t, fn: function (s) { var o = s.shots[t] || { w: 0, e: 0 }; return o.w + " W / " + o.e + " E \u00b7 " + (o.w + o.e) + " \u00b7 net " + (o.w - o.e > 0 ? "+" : "") + (o.w - o.e); } });
+      shotRows.push({ drill: "shot:" + t, label: t, fn: function (s) { var o = s.shots[t] || { w: 0, e: 0 }; return o.w + " W / " + o.e + " E \u00b7 " + (o.w + o.e) + " \u00b7 net " + (o.w - o.e > 0 ? "+" : "") + (o.w - o.e); } });
     });
-    shotRows.push({ label: "Total (winners / errors \u00b7 ending shots \u00b7 net)", total: true, fn: function (s) { return s.winners + " W / " + s.errors + " E \u00b7 " + (s.winners + s.errors) + " \u00b7 net " + (s.winners - s.errors > 0 ? "+" : "") + (s.winners - s.errors); } });
+    shotRows.push({ drill: "shotTotal", label: "Total (winners / errors \u00b7 ending shots \u00b7 net)", total: true, fn: function (s) { return s.winners + " W / " + s.errors + " E \u00b7 " + (s.winners + s.errors) + " \u00b7 net " + (s.winners - s.errors > 0 ? "+" : "") + (s.winners - s.errors); } });
     shotRows.push({ label: "Miss detail (errors)", sec: true });
     [["net", "Net"], ["long", "Long"], ["wide", "Wide"], ["unmarked", "Not marked"]].forEach(function (x) {
-      shotRows.push({ label: x[1], sub: true, fn: function (s) { var t = s.miss.net + s.miss.long + s.miss.wide + s.miss.unmarked; return s.miss[x[0]] + (t ? " (" + (100 * s.miss[x[0]] / t).toFixed(0) + "%)" : ""); } });
+      shotRows.push({ drill: "miss_" + x[0], label: x[1], sub: true, fn: function (s) { var t = s.miss.net + s.miss.long + s.miss.wide + s.miss.unmarked; return s.miss[x[0]] + (t ? " (" + (100 * s.miss[x[0]] / t).toFixed(0) + "%)" : ""); } });
     });
     var untagged = 0; columns.forEach(function (c) { untagged = Math.max(untagged, c.st.untaggedTeam); });
     var anyDbl = sel.some(function (e) { return e.m.dbl; });
@@ -903,7 +1012,11 @@
     ["missDirection", "ddMiss", "Miss Direction", [["all", "All"], ["net", "Net"], ["wide", "Wide"], ["long", "Long"], ["cod", "COD"]]]
   ];
 
-  function setSaveMsg(text, kind) { var m = el("saveMsg"); m.textContent = text || ""; m.className = "msg" + (kind ? " " + kind : ""); }
+  function setSaveMsg(text, kind) {
+    var m = el("saveMsg"); m.textContent = text || ""; m.className = "msg" + (kind ? " " + kind : "");
+    if (text) el("loadMsg").textContent = "";
+    scheduleHide(m, kind);
+  }
 
   function buildDdFilters() {
     var box = el("ddFilters");
@@ -1065,6 +1178,7 @@
     if (dd.missDirection !== "all" && rec.miss !== dd.missDirection) return false;
     var q = str(dd.search).toLowerCase();
     if (q && rec.hay.indexOf(q) < 0) return false;
+    if (drill && drill.test && !drill.test(rec)) return false;
     return true;
   }
 
@@ -1077,13 +1191,24 @@
     return esc(label);
   }
 
+  function renderDrillBar() {
+    var bar = el("drillBar");
+    if (!drill) { bar.classList.add("hidden"); bar.innerHTML = ""; return; }
+    bar.classList.remove("hidden");
+    bar.innerHTML = '<span>From Overview: <b>' + esc(drill.label) + '</b>' + (drill.who ? " · " + esc(drill.who) : "") +
+      (drill.note ? ' <span class="note">(' + esc(drill.note) + ')</span>' : "") + '</span><span class="spacer"></span>' +
+      (drill.test ? '<button class="btn" type="button" id="btnDrillClear" title="Remove this Overview drill-down but keep the Deep Dive filters">Clear drill-down</button>' : "") +
+      '<button class="btn primary" type="button" id="btnDrillBack">← Back to Overview</button>';
+  }
+
   function renderDeepDive() {
     var box = el("deepDive");
     if (!library) { box.classList.add("hidden"); return; }
     syncDdControls();
+    renderDrillBar();
     var sel = selectedEntries();
     el("ddScope").innerHTML = "Player: <b>" + esc(player || "\u2014") + "</b> \u00b7 " + sel.length + " chosen match" + (sel.length === 1 ? "" : "es") +
-      ' <span class="note">(change these in the Matches and Player lists above)</span>';
+      ' <span class="note">(change these in the Matches and Player list on the left)</span>';
     var data = ddRecords();
     var rows = data.rows.filter(ddMatches);
     var won = 0, decided = 0, winners = 0, ue = 0, fe = 0, dfs = 0, rallySum = 0, rallyN = 0;
@@ -1148,13 +1273,12 @@
   function updateDropText() {
     var box = el("dropText");
     if (!library) {
-      box.innerHTML = '<b>Drag and drop your Library JSON here</b><br>or a single-match JSON file<br><span class="note">Works with tennistracker-library.json from Dropbox or Google Drive.</span>';
+      box.innerHTML = '<b>Drop library .json here</b> or click to choose';
       return;
     }
     var n = library.matches.length;
-    var who = owner ? esc(owner) + (/(s|S)$/.test(owner) ? "'" : "'s") + " library loaded" : "Library loaded";
-    box.innerHTML = "<b>" + who + " (" + n + (n === 1 ? " match" : " matches") + ")</b><br>Drag and drop a file to open a different library<br>" +
-      '<span class="note">or click to choose a different .json file</span>';
+    var who = owner ? esc(owner) + (/(s|S)$/.test(owner) ? "'" : "'s") + " library" : "Library loaded";
+    box.innerHTML = "<b>" + who + " (" + n + ")</b> · Drop JSON to switch";
   }
 
   function currentViews() {
@@ -1249,6 +1373,7 @@
     if (!isFile) libHandle = null;
     owner = str(o && o.owner);
     dd = Object.assign({}, DD_DEFAULTS);
+    drill = null;
     ddShowAll = false;
     var applied = applySavedViews(o);
     el("viewSwitch").classList.remove("hidden");
@@ -1258,6 +1383,92 @@
     renderAll();
   }
 
+  /* v0.03: hide / show the left sidebar (remembered in this browser) */
+  var SIDE_KEY = "tennisTrackerStats.sideCollapsed";
+  function setSideCollapsed(c) {
+    el("workspace").classList.toggle("side-collapsed", Boolean(c));
+    try { localStorage.setItem(SIDE_KEY, c ? "1" : "0"); } catch (e) {}
+  }
+  el("btnSideHide").addEventListener("click", function () { setSideCollapsed(true); });
+  el("btnSideShow").addEventListener("click", function () { setSideCollapsed(false); });
+  try { if (localStorage.getItem(SIDE_KEY) === "1") el("workspace").classList.add("side-collapsed"); } catch (e) {}
+
+  /* ======================= v0.03: Overview stat -> Deep Dive drill-downs ======================= */
+  var drill = null; // { key, label, who, note, test }
+
+  function dIsServer(r) { return r.pt.serverIdx === r.pi; }
+  function dIsReturner(r) { return r.pt.returnerIdx === r.pi; }
+  function dFirst(p) { return Boolean(p.firstIn || (p.ace && !p.secondIn)); }
+  function dSecondAtt(p) { return Boolean(p.secondIn || p.df); }
+  // Same rule as the Overview shot tables: the ending shot counts for the player only when it is the player's shot (aces excluded).
+  function dPlayerEnding(r) {
+    var h = r.h;
+    if (h.untagged) return false;
+    if (h.idx !== r.pi) return false;
+    return !r.pt.p.ace;
+  }
+  function dShotLabel(r) { var p = r.pt.p; return p.df ? "Serve" : shotType(p, r.h.n); }
+  function dMissDir(r) { var d = r.pt.p.desc; return d.n ? "net" : d.g ? "long" : d.w ? "wide" : "unmarked"; }
+
+  // key -> { label, filters (Deep Dive dropdowns), test (extra exact rule), note }
+  var DRILLS = {
+    all: { label: "All coded points", filters: {} },
+    serve: { label: "Serve points", filters: { role: "s" } },
+    firstIn: { label: "1st serve in", filters: { role: "s", serve: "first" } },
+    secondAtt: { label: "2nd serve attempts", filters: { role: "s" }, test: function (r) { return dSecondAtt(r.pt.p); }, note: "2nd serve in or double fault" },
+    secondIn: { label: "2nd serve in", filters: { role: "s", serve: "second" } },
+    aces: { label: "Aces", filters: { role: "s", serve: "ace" } },
+    dfs: { label: "Double faults", filters: { role: "s", serve: "df" } },
+    svcWinners: { label: "Service winners (not aces)", filters: { role: "s", ending: "winner" }, test: function (r) { var p = r.pt.p; return !p.ace && !p.df && p.shotCount === 1; } },
+    unret: { label: "Unreturned serves (return missed)", filters: { role: "s" }, test: function (r) { var p = r.pt.p; return !p.ace && !p.df && p.shotCount === 2 && p.ending === "Error"; } },
+    missedS1: { label: "Missed serve +1", filters: { role: "s" }, test: function (r) { var p = r.pt.p; return !p.df && p.shotCount === 3 && p.ending === "Error"; } },
+    ret: { label: "Return points", filters: {}, test: function (r) { return dIsReturner(r); }, note: "points where the player was the returner" },
+    retInPlay: { label: "Returns in play", filters: {}, test: function (r) { var p = r.pt.p; return dIsReturner(r) && !p.ace && !p.df && !(p.shotCount === 2 && p.ending === "Error"); }, note: "aces, double faults and missed returns left out" },
+    ret1: { label: "Return points vs 1st serve", filters: { serve: "first" }, test: function (r) { return dIsReturner(r); }, note: "points where the player was the returner" },
+    ret2: { label: "Return points vs 2nd serve", filters: {}, test: function (r) { return dIsReturner(r) && dSecondAtt(r.pt.p); }, note: "2nd serve in or double fault" },
+    missedRet: { label: "Missed returns", filters: {}, test: function (r) { var p = r.pt.p; return dIsReturner(r) && !p.ace && !p.df && p.shotCount === 2 && p.ending === "Error"; } },
+    missedR1: { label: "Missed return +1", filters: {}, test: function (r) { var p = r.pt.p; return dIsReturner(r) && p.shotCount === 4 && p.ending === "Error" && !p.df; } },
+    rq_weak: { label: "Weak return (-rw)", filters: { returnQuality: "weak" }, test: function (r) { return dIsReturner(r) && !r.pt.p.ace && !r.pt.p.df; } },
+    rq_avg: { label: "Average return (-ra)", filters: { returnQuality: "avg" }, test: function (r) { return dIsReturner(r) && !r.pt.p.ace && !r.pt.p.df; } },
+    rq_good: { label: "Good return (-rg)", filters: { returnQuality: "good" }, test: function (r) { return dIsReturner(r) && !r.pt.p.ace && !r.pt.p.df; } },
+    rq_putaway: { label: "Putaway / pressure return (-rp)", filters: {}, test: function (r) { return dIsReturner(r) && r.rq === "putaway" && !r.pt.p.ace && !r.pt.p.df; } },
+    rqTagged: { label: "Tagged returns", filters: {}, test: function (r) { return dIsReturner(r) && Boolean(r.pt.p.returnQual) && !r.pt.p.ace && !r.pt.p.df; } },
+    rally0: { label: "Rally length 1\u20132 shots", filters: { rallyLength: "1-2" } },
+    rally1: { label: "Rally length 3\u20134 shots", filters: { rallyLength: "3-4" } },
+    rally2: { label: "Rally length 5\u20138 shots", filters: { rallyLength: "5-8" } },
+    rally3: { label: "Rally length 9+ shots", filters: { rallyLength: "9+" } },
+    shotTotal: { label: "Winners / Errors (player's own ending shots)", filters: { attribution: "player" }, test: function (r) { return dPlayerEnding(r); }, note: "aces not included" },
+    miss_net: { label: "Errors into the net", filters: { attribution: "player", missDirection: "net" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "net"; } },
+    miss_long: { label: "Errors long", filters: { attribution: "player", missDirection: "long" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "long"; } },
+    miss_wide: { label: "Errors wide", filters: { attribution: "player", missDirection: "wide" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "wide"; } },
+    miss_unmarked: { label: "Errors with miss direction not marked", filters: { attribution: "player" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "unmarked"; } }
+  };
+  function drillFor(key) {
+    if (DRILLS[key]) return DRILLS[key];
+    if (key.indexOf("shot:") === 0) {
+      var lab = key.slice(5);
+      var f = { attribution: "player" };
+      return { label: "Shot type: " + lab, filters: f, test: function (r) { return dPlayerEnding(r) && dShotLabel(r) === lab; }, note: "player's winners and errors" };
+    }
+    return null;
+  }
+  function startDrill(key, who) {
+    var d = drillFor(key);
+    if (!d) return;
+    if (who && who.toLowerCase() !== String(player).toLowerCase()) {
+      player = who;
+      renderPlayerControls();
+      renderResults();
+      savePrefs();
+    }
+    dd = Object.assign({}, DD_DEFAULTS);
+    Object.keys(d.filters || {}).forEach(function (k) { dd[k] = d.filters[k]; });
+    drill = { key: key, label: d.label, who: player, note: d.note || "", test: d.test || null };
+    ddShowAll = false;
+    setView("deep");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   /* ======================= Events ======================= */
 
   el("btnLoadWT").addEventListener("click", function () { libHandle = null; libFileName = ""; loadFromWebTagger(); });
@@ -1265,7 +1476,13 @@
   Array.prototype.forEach.call(document.querySelectorAll("#viewSwitch [data-view]"), function (b) {
     b.addEventListener("click", function () { setView(b.getAttribute("data-view")); });
   });
-  el("btnDdReset").addEventListener("click", function () { dd = Object.assign({}, DD_DEFAULTS); ddShowAll = false; renderDeepDive(); });
+  el("btnDdReset").addEventListener("click", function () { dd = Object.assign({}, DD_DEFAULTS); drill = null; ddShowAll = false; renderDeepDive(); });
+  el("drillBar").addEventListener("click", function (ev) {
+    var t = ev.target.closest ? ev.target.closest("button") : null;
+    if (!t) return;
+    if (t.id === "btnDrillBack") { setView("overview"); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    else if (t.id === "btnDrillClear") { drill = null; ddShowAll = false; renderDeepDive(); }
+  });
   el("ownerInput").addEventListener("input", function () { owner = str(this.value); updateDropText(); });
   el("btnSaveView").addEventListener("click", function () { saveViewToLibrary(false); });
   el("btnExportLib").addEventListener("click", function () { saveViewToLibrary(true); });
@@ -1279,6 +1496,9 @@
   ["dragenter", "dragover"].forEach(function (t) { dz.addEventListener(t, function (ev) { ev.preventDefault(); dz.classList.add("over"); }); });
   ["dragleave", "drop"].forEach(function (t) { dz.addEventListener(t, function (ev) { ev.preventDefault(); dz.classList.remove("over"); }); });
   dz.addEventListener("drop", function (ev) { var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0]; readFile(f); });
+  var lb = el("loadCard");
+  ["dragenter", "dragover"].forEach(function (t) { lb.addEventListener(t, function (ev) { ev.preventDefault(); lb.classList.add("over"); }); });
+  ["dragleave", "drop"].forEach(function (t) { lb.addEventListener(t, function (ev) { lb.classList.remove("over"); }); });
   window.addEventListener("dragover", function (ev) { ev.preventDefault(); });
   window.addEventListener("drop", function (ev) { ev.preventDefault(); if (ev.target !== dz && ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0]) readFile(ev.dataTransfer.files[0]); });
 
@@ -1300,6 +1520,12 @@
   el("playerSelect").addEventListener("change", function () { player = this.value; renderAll(); });
   el("compareToggle").addEventListener("change", function () { compare = this.checked; renderAll(); });
   el("results").addEventListener("click", function (ev) {
+    var dEl = ev.target.closest ? ev.target.closest("[data-drill]") : null;
+    if (dEl && library) {
+      var cell = ev.target.closest("td[data-drill-player]");
+      startDrill(dEl.getAttribute("data-drill"), cell ? cell.getAttribute("data-drill-player") : "");
+      return;
+    }
     var tr = ev.target.closest ? ev.target.closest("tr[data-focus]") : null;
     if (!tr || !library) return;
     var id = tr.getAttribute("data-focus");
