@@ -3,9 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TennisTracker Web Tagger v0.14</title>
+<title>TennisTracker Web Tagger v0.15</title>
 <!--
-  TennisTracker Web Tagger  v0.14
+  TennisTracker Web Tagger  v0.15
+  v0.15: Clean top bar with only the brand, the suite navigation links and the save status. The Match Setup
+      show / hide button moved to the Match Library row, and the extra New Match button was removed from the top
+      bar (+ New Match on the Match Library row still works). The Video Trim Mode checkbox is gone: trim mode is
+      on automatically while the Trim tab is open. "Tag 2nd serve start?" moved to the Trim tab. In Match Setup,
+      Local Video now sits directly under YouTube Video in one column, and a long file name is shortened with ...
+      New Owner box on the Match Library row (saved in this browser). The library JSON can carry an optional
+      owner name and saved Stats / Deep Dive views; Web Tagger keeps both when loading, saving and exporting.
+      A new library file is suggested as <owner>-library.json (for example ken-n-library.json) when an owner is set.
   v0.14: Added compact suite navigation bar in the top header linking Web Tagger, Reel Builder, and Stats.
   v0.13: Points tab: each green Game / Tiebreak row shows the set score in games when that game started
       (Game 2 · 1–0). New Codes / English toggle on the Points tab shows each point in plain English with the
@@ -494,19 +502,27 @@
   .tt-suite-nav a { color:#cbd5e1; text-decoration:none; font-size:12px; font-weight:600; padding:3px 9px; border-radius:5px; white-space:nowrap; transition:background .15s, color .15s; }
   .tt-suite-nav a:hover { background:rgba(255,255,255,0.14); color:#fff; }
   .tt-suite-nav a.active { background:#2563eb; color:#fff; }
+
+  /* v0.15: compact Match Setup toggle + Owner on the Match Library row */
+  .lib-bar .lib-setup-toggle { height: 26px; padding: 2px 10px; background: #fff; }
+  .lib-bar .lib-setup-toggle .sum { max-width: 360px; }
+  .lib-bar .lib-owner { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: #5f6368; white-space: nowrap; }
+  .lib-bar .lib-owner input { width: 96px; height: 24px; padding: 1px 6px; font-size: 12px; border: 1px solid #bdc1c6; border-radius: 6px; background: #fff; color: #202124; }
+  /* v0.15: YouTube Video and Local Video stacked in one column */
+  .setup .video-stack { display: flex; flex-direction: column; gap: 8px; flex: 0 1 420px; width: 420px; max-width: 100%; }
+  .setup .video-block { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .setup .video-stack .yt-row, .setup .video-stack .local-row { flex-wrap: nowrap; min-width: 0; }
+  .setup .video-stack #ytInput { flex: 1 1 200px; width: auto; min-width: 120px; }
+  .setup .video-stack .local-row .btn { flex: 0 0 auto; }
+  .setup .video-stack #localName { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #paneTrim .trim-top-row .trim-opt.sub { margin-left: 6px; }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Web Tagger v0.14</small></div>
+  <div class="brand">TennisTracker <small>Web Tagger v0.15</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Web Tagger</a><a href="./reelbuilder.html">Reel Builder</a><a href="./stats.html">Stats</a></nav>
-  <button type="button" class="setup-toggle" id="btnSetupToggle" title="Show or hide Match Setup"><span id="setupCaret">&#9662;</span> <span>Match Setup</span> <span class="sum" id="setupSummary"></span></button>
-  <button type="button" class="btn top-new" id="btnTopNew" title="Start a new match (Set 1, Game 1, Point 1)">New Match</button>
-  <div class="trim-opts" id="trimOpts">
-    <label class="trim-opt" title="Turn on video trimming helpers"><input type="checkbox" id="chkTrimMode"> Video Trim Mode</label>
-    <label class="trim-opt sub hidden" id="tag2ndWrap" title="When checked, after a 1st-serve fault the next Space marks when the 2nd serve starts, so the dead time between serves can be cut"><input type="checkbox" id="chkTag2nd"> Tag 2nd serve start?</label>
-  </div>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
 
@@ -523,6 +539,9 @@
   <input type="file" id="libFileInput" accept=".json,application/json" class="hidden">
   <span class="lib-file-note" id="libFileNote"></span>
   <span class="lib-msg" id="libMsg"></span>
+  <span class="lib-sep"></span>
+  <button type="button" class="setup-toggle lib-setup-toggle" id="btnSetupToggle" title="Show or hide Match Setup"><span id="setupCaret">&#9662;</span> <span>Match Setup</span> <span class="sum" id="setupSummary"></span></button>
+  <label class="lib-owner" title="Optional: whose library this is. Used for the suggested library file name, for example ken-n-library.json.">Owner <input type="text" id="libOwnerInput" maxlength="60" placeholder="e.g. Ken N" autocomplete="off" spellcheck="false"></label>
 </div>
 
 <div class="resume-banner hidden" id="libVideoPrompt"><span id="libVideoPromptText"></span><button type="button" id="btnLibAlias" title="Remember this file name for the match that is open now">Add as alias</button><button type="button" id="btnLibNewForVideo" title="Keep the current match saved and start a new match for this video">Start new match for this video</button><button type="button" class="x" id="btnLibPromptClose" title="Do nothing">&times;</button></div>
@@ -566,24 +585,26 @@
       <div class="hint" style="color:#5f6368;">Game roles in this set follow these picks. You can still change any single Game row on the Points tab.</div>
     </div>
   </div>
-  <div class="grp">
-    <label for="ytInput">YouTube Video (link or code)</label>
-    <div class="yt-row">
-      <input type="text" id="ytInput" placeholder="Paste link or 11-character code" autocomplete="off" spellcheck="false">
-      <button type="button" class="btn primary" id="btnYtLoad">Load</button>
-      <span class="yt-badge hidden" id="ytBadge"><span class="lbl">YouTube code</span> <span class="mono" id="ytBadgeCode"></span><button type="button" class="x" id="btnYtClear" title="Change video">&times;</button></span>
-      <button type="button" class="btn hidden" id="btnCopyLink" title="Copy a share link that opens this video">Copy Link</button>
+  <div class="grp video-stack" id="videoStack">
+    <div class="video-block">
+      <label for="ytInput">YouTube Video (link or code)</label>
+      <div class="yt-row">
+        <input type="text" id="ytInput" placeholder="Paste link or 11-character code" autocomplete="off" spellcheck="false">
+        <button type="button" class="btn primary" id="btnYtLoad">Load</button>
+        <span class="yt-badge hidden" id="ytBadge"><span class="lbl">YouTube code</span> <span class="mono" id="ytBadgeCode"></span><button type="button" class="x" id="btnYtClear" title="Change video">&times;</button></span>
+        <button type="button" class="btn hidden" id="btnCopyLink" title="Copy a share link that opens this video">Copy Link</button>
+      </div>
+      <div class="hint" id="ytHint"></div>
     </div>
-    <div class="hint" id="ytHint"></div>
-  </div>
-  <div class="grp">
-    <span class="glbl">Local Video</span>
-    <div class="local-row">
-      <button type="button" class="btn" id="btnLocal">Open Local Video&hellip;</button>
-      <span class="hint" id="localName" style="color:#5f6368;"></span>
-      <input type="file" id="localFile" accept="video/mp4,video/quicktime,video/webm,video/*" class="hidden">
+    <div class="video-block">
+      <span class="glbl">Local Video</span>
+      <div class="local-row">
+        <button type="button" class="btn" id="btnLocal">Open Local Video&hellip;</button>
+        <span class="hint" id="localName" style="color:#5f6368;"></span>
+        <input type="file" id="localFile" accept="video/mp4,video/quicktime,video/webm,video/*" class="hidden">
+      </div>
+      <div class="hint" style="color:#5f6368;">Stays on your computer. Nothing is uploaded.</div>
     </div>
-    <div class="hint" style="color:#5f6368;">Stays on your computer. Nothing is uploaded.</div>
   </div>
 </div>
 
@@ -793,6 +814,7 @@
           <div class="trim-top-row">
             <button type="button" class="btn primary" id="btnPreviewTight">&#9654; Preview Tight-Cut</button>
             <span class="trim-status-pill" id="trimPreviewStatus">0 clips</span>
+            <label class="trim-opt sub" id="tag2ndWrap" title="When checked, while you enter points in Point Entry, after a 1st-serve fault the next Space marks when the 2nd serve starts, so the dead time between serves can be cut"><input type="checkbox" id="chkTag2nd"> Tag 2nd serve start?</label>
             <button type="button" class="btn-small" id="btnTrimGoExport" title="Open Tight-Cut Video (FFmpeg) export settings" style="margin-left:auto;">FFmpeg Export</button>
           </div>
           <div class="hint" id="trimPreviewNote" style="margin-top:4px;">Point codes are frozen here so you can focus on trimming. <kbd>Space</kbd>/<kbd>Z</kbd>/<kbd>Left Shift</kbd> play/pause, <kbd>,</kbd>/<kbd>.</kbd> step one frame, <kbd>S</kbd> = Set Start Now, <kbd>T</kbd>/<kbd>E</kbd> = Set End Now (keys keep the video playing), right-click / middle-click = Next point, <kbd>Ctrl+Z</kbd> = Undo. Pausing keeps Preview Tight-Cut running so you can resume. The big video overlay counts down in <b style="color:#d93025;">red CUT IN 2.5s</b> before each cut, shows a <b style="color:#137333;">green STARTED +1.0s</b> timer right after each clip starts, and a <b style="color:#137333;">green START IN 2.5s</b> countdown just before a clip start.</div>
@@ -2584,6 +2606,7 @@
   function showTab(name) {
     if (currentTab === "trim" && name !== "trim" && typeof stopTightPreview === "function") stopTightPreview();
     currentTab = name;
+    if (typeof syncTrimModeToTab === "function") { syncTrimModeToTab(); if (typeof syncButtonHighlights === "function") syncButtonHighlights(); } // v0.15
     try { localStorage.setItem("tt_web_last_tab", name); } catch (e) {} // v0.11
     Array.prototype.forEach.call(document.querySelectorAll("#tabs button"), function (b) { b.classList.toggle("on", b.getAttribute("data-tab") === name); });
     el("paneEntry").classList.toggle("hidden", name !== "entry");
@@ -3390,25 +3413,36 @@
   var TRIM_MODE_KEY = "tennisTrackerWebTagger.trimMode";
   var TAG2ND_KEY = "tennisTrackerWebTagger.tag2nd";
   var S2_FIELDS = ["faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"];
-  var trimModeOn = false, tag2ndOn = true;
+  // v0.15: the Video Trim Mode checkbox is gone. Trim mode follows the Trim tab.
+  var trimModeOn = false, tag2ndOn = false;
+  var TAG2ND_MIGRATED_KEY = "tennisTrackerWebTagger.tag2ndV15";
   try {
-    trimModeOn = localStorage.getItem(TRIM_MODE_KEY) === "1";
     var t2pref = localStorage.getItem(TAG2ND_KEY);
-    tag2ndOn = t2pref == null ? true : t2pref === "1";
+    if (localStorage.getItem(TAG2ND_MIGRATED_KEY) === "1") {
+      tag2ndOn = t2pref === "1";
+    } else {
+      // One-time carry-over: v0.05 needed both checkboxes checked for 2nd-serve tagging.
+      var trimPrefV15 = localStorage.getItem(TRIM_MODE_KEY) === "1";
+      tag2ndOn = trimPrefV15 && (t2pref == null ? true : t2pref === "1");
+      localStorage.setItem(TAG2ND_KEY, tag2ndOn ? "1" : "0");
+      localStorage.setItem(TAG2ND_MIGRATED_KEY, "1");
+    }
   } catch (e) {}
+  function syncTrimModeToTab() {
+    trimModeOn = (typeof currentTab !== "undefined" && currentTab === "trim");
+  }
 
   function saveTrimPrefs() {
     try {
-      localStorage.setItem(TRIM_MODE_KEY, trimModeOn ? "1" : "0");
       localStorage.setItem(TAG2ND_KEY, tag2ndOn ? "1" : "0");
     } catch (e) {}
   }
   function renderTrimPrefs() {
-    el("chkTrimMode").checked = trimModeOn;
-    el("chkTag2nd").checked = tag2ndOn;
-    el("tag2ndWrap").classList.toggle("hidden", !trimModeOn);
+    var c2 = el("chkTag2nd");
+    if (c2) c2.checked = tag2ndOn;
   }
-  function isTag2ndActive() { return Boolean(trimModeOn && tag2ndOn); }
+  // v0.15: 2nd-serve tagging happens in Point Entry, so it follows its own checkbox only.
+  function isTag2ndActive() { return Boolean(tag2ndOn); }
 
   function serveKindOf(codeStr) {
     var c = splitCode(codeStr).core.toLowerCase();
@@ -3490,7 +3524,7 @@
     var p = activeRow();
     var code = p ? (activeRow() && elCodeInput ? elCodeInput.value : p.code) : "";
     var k = p ? serveKindOf(code) : "1";
-    var show = Boolean(p && trimModeOn && (k === "12" || k === "df") && (hasFaultMark(p) || hasSecondMark(p)));
+    var show = Boolean(p && (tag2ndOn || hasSecondMark(p)) && (k === "12" || k === "df") && (hasFaultMark(p) || hasSecondMark(p)));
     bar.classList.toggle("hidden", !show);
     if (!show) return;
     var fault = p.faultTimeRaw != null ? p.faultTimeRaw : p.faultTime;
@@ -3507,12 +3541,6 @@
     el("btnS2Clear").classList.toggle("hidden", !tagged);
   }
 
-  el("chkTrimMode").addEventListener("change", function () {
-    trimModeOn = this.checked;
-    saveTrimPrefs(); renderTrimPrefs();
-    syncButtonHighlights();
-    this.blur();
-  });
   el("chkTag2nd").addEventListener("change", function () {
     tag2ndOn = this.checked;
     saveTrimPrefs(); renderTrimPrefs();
@@ -4327,7 +4355,6 @@
     selectPoint(M.activeId, true);
     showTab("entry");
   }
-  el("btnTopNew").addEventListener("click", function () { newMatchFlow(false); });
   el("btnResumeClose").addEventListener("click", hideResumeBanner);
   el("btnStartFresh").addEventListener("click", function () {
     if (!confirm("Start fresh with this video? The saved match for this YouTube code will be replaced once you make changes.")) return;
@@ -5633,6 +5660,30 @@
     if (!out.title.trim()) out.title = String(m.matchNickname || "").trim() || (out.videoFiles[0] ? out.videoFiles[0].replace(/\.[^.]+$/, "") : "") || (out.matchDate + " Match");
     return out;
   }
+  /* v0.15: optional top-level owner + saved views (and any other extra top-level keys) are kept as they are. */
+  var LIB_KNOWN_TOP = ["schema", "app", "updatedAt", "latestMatchId", "matches", "owner", "views"];
+  function libOwnerValue() {
+    return LIB && typeof LIB.owner === "string" ? LIB.owner.trim() : "";
+  }
+  function libAdoptTopLevel(src) {
+    if (!LIB || !src || typeof src !== "object") return;
+    if (typeof src.owner === "string") { if (src.owner.trim()) LIB.owner = src.owner.trim(); else delete LIB.owner; }
+    if (src.views && typeof src.views === "object") { try { LIB.views = JSON.parse(JSON.stringify(src.views)); } catch (e) {} }
+    for (var k in src) {
+      if (!Object.prototype.hasOwnProperty.call(src, k) || LIB_KNOWN_TOP.indexOf(k) >= 0) continue;
+      try { LIB[k] = JSON.parse(JSON.stringify(src[k])); } catch (e2) {}
+    }
+  }
+  function libOwnerFileName() {
+    var o = libOwnerValue();
+    var slug = o.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    return slug ? slug + "-library.json" : "tennistracker-library.json";
+  }
+  function libRenderOwner() {
+    var inp = el("libOwnerInput");
+    if (!inp || document.activeElement === inp) return;
+    inp.value = libOwnerValue();
+  }
   function libSaveStore() {
     if (!LIB) return;
     LIB.schema = LIB_SCHEMA; LIB.app = "TennisTracker";
@@ -5672,6 +5723,7 @@
     if (raw) { try { lib = JSON.parse(raw); } catch (e2) { lib = null; } }
     if (lib && lib.schema === LIB_SCHEMA && Array.isArray(lib.matches)) {
       LIB = libFresh();
+      libAdoptTopLevel(lib); // v0.15: keep owner, views and other extra top-level keys
       lib.matches.forEach(function (x) { var n = libNormEntry(x); if (n) LIB.matches.push(n); });
       var want = typeof lib.latestMatchId === "string" ? lib.latestMatchId : "";
       var cur = libEntry(want);
@@ -5703,6 +5755,7 @@
     libReady = true;
     libSaveStore();
     libRenderBar();
+    libRenderOwner();
     libRestoreHandle();
   }
   function libSorted() {
@@ -5928,6 +5981,13 @@
     saveActivePoint();
     save();
     var out = { schema: LIB_SCHEMA, app: "TennisTracker", updatedAt: libNow(), latestMatchId: libCurId, matches: [] };
+    // v0.15: keep owner, saved views and any other extra top-level keys exactly as stored.
+    if (libOwnerValue()) out.owner = libOwnerValue();
+    for (var tk in LIB) {
+      if (!Object.prototype.hasOwnProperty.call(LIB, tk) || tk === "owner") continue;
+      if (tk === "schema" || tk === "app" || tk === "updatedAt" || tk === "latestMatchId" || tk === "matches") continue;
+      try { out[tk] = JSON.parse(JSON.stringify(LIB[tk])); } catch (te) {}
+    }
     LIB.matches.forEach(function (e) {
       var o = { id: e.id, title: e.title || "", matchDate: e.matchDate || "", createdAt: e.createdAt, updatedAt: e.updatedAt,
         videoFiles: (e.videoFiles || []).slice(), videoFolder: e.videoFolder || "", match: e.match };
@@ -5954,6 +6014,8 @@
     save();
     if (o.schema === LIB_SCHEMA || (Array.isArray(o.matches) && !Array.isArray(o.rows))) {
       if (!Array.isArray(o.matches)) throw new Error("bad library");
+      libAdoptTopLevel(o); // v0.15: take owner / views from the file when it has them; otherwise keep the current ones
+      libRenderOwner();
       var added = 0, updated = 0;
       o.matches.forEach(function (x) {
         var n = libNormEntry(x);
@@ -6065,13 +6127,14 @@
       return;
     }
     if (libCanFs()) {
-      window.showSaveFilePicker({ id: "tennistracker-library", suggestedName: "tennistracker-library.json", types: [{ description: "JSON file", accept: { "application/json": [".json"] } }] })
+      window.showSaveFilePicker({ id: "tennistracker-library", suggestedName: libOwnerFileName(), types: [{ description: "JSON file", accept: { "application/json": [".json"] } }] })
         .then(function (h) { libRememberHandle(h); return libWriteHandle(h).then(function () { libStatus("Saved the library to " + libFileName + ". Next time, Save Library writes straight back to this file."); }); })
         .catch(function (err) { if (err && err.name === "AbortError") return; libStatus("Could not save the library file.", true); });
       return;
     }
-    libDownload(libExportText(), "tennistracker-library.json");
-    libStatus("Downloaded tennistracker-library.json.");
+    var dlName = libOwnerFileName();
+    libDownload(libExportText(), dlName);
+    libStatus("Downloaded " + dlName + ".");
   }
   function libReadHandle(h) {
     var perm = h.queryPermission ? h.queryPermission({ mode: "read" }).then(function (p) { return p === "granted" ? "granted" : h.requestPermission({ mode: "read" }); }) : Promise.resolve("granted");
@@ -6171,9 +6234,24 @@
       libStartNewMatch("");
     });
     el("btnLibInfo").addEventListener("click", function () { libOpenInfo(); this.blur(); });
+    var ownInp = el("libOwnerInput");
+    if (ownInp) {
+      libRenderOwner();
+      var saveOwner = function () {
+        if (!LIB) return;
+        var v = String(ownInp.value || "").trim().slice(0, 60);
+        if (v === libOwnerValue()) return;
+        if (v) LIB.owner = v; else delete LIB.owner;
+        libSaveStore();
+      };
+      ownInp.addEventListener("input", saveOwner);
+      ownInp.addEventListener("change", function () { saveOwner(); libRenderOwner(); });
+      ownInp.addEventListener("blur", libRenderOwner);
+      ownInp.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === "Escape") { ev.preventDefault(); ownInp.blur(); } });
+    }
     el("btnLibOpenFile").addEventListener("click", function () { libOpenFile(); this.blur(); });
     el("btnLibSaveFile").addEventListener("click", function () { libSaveToFile(); this.blur(); });
-    el("btnLibExport").addEventListener("click", function () { libDownload(libExportText(), "tennistracker-library.json"); libStatus("Downloaded tennistracker-library.json (" + LIB.matches.length + (LIB.matches.length === 1 ? " match)." : " matches).")); this.blur(); });
+    el("btnLibExport").addEventListener("click", function () { var exName = libOwnerFileName(); libDownload(libExportText(), exName); libStatus("Downloaded " + exName + " (" + LIB.matches.length + (LIB.matches.length === 1 ? " match)." : " matches).")); this.blur(); });
     el("libFileInput").addEventListener("change", function () {
       var f = this.files && this.files[0];
       this.value = "";

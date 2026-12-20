@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TennisTracker Stats v0.01</title>
+<title>TennisTracker Stats v0.02</title>
 <!--
-  TennisTracker Stats v0.01
+  TennisTracker Stats v0.02
+  - v0.02: Adds a Deep Dive view (drill-down filters, live numbers, point-by-point table with YouTube
+    timestamp links) beside Overview Stats, plus an editable Owner and saved views (views.stats / views.deepDive)
+    in the Library JSON, with Save View to Library and Export Library JSON.
   Lean multi-match stats page for the TennisTracker WebTagger library.
   - Reads the multi-match Library JSON (schema "tennistracker-library-v1") and older single-match
     WebTagger JSON files (drag and drop, file picker, Chrome/Edge "Open Library File...", or
@@ -90,12 +93,47 @@
   .foot { font-size: 11.5px; color: #5f6368; margin-top: 6px; }
   .empty { color: #80868b; text-align: center; padding: 20px 8px; font-size: 12.5px; }
   @media (max-width: 820px) { .controls { grid-template-columns: 1fr; } .tables { grid-template-columns: 1fr; } }
+
+  /* v0.02: view switcher, owner, Deep Dive */
+  .lib-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid #eceff1; }
+  .lib-tools input[type=text] { height: 28px; padding: 2px 7px; font-size: 12.5px; border: 1px solid #bdc1c6; border-radius: 6px; font-family: inherit; width: 150px; }
+  .lib-tools .spacer { flex: 1 1 auto; }
+  .linked { font-size: 11.5px; color: #5f6368; }
+  .view-switch { display: inline-flex; gap: 4px; padding: 3px; background: #fff; border: 1px solid #dadce0; border-radius: 999px; align-self: flex-start; }
+  .view-switch button { border: 0; background: transparent; font-size: 13px; font-weight: 700; color: #3c4043; padding: 5px 16px; border-radius: 999px; cursor: pointer; }
+  .view-switch button:hover { background: #f1f3f4; }
+  .view-switch button.on { background: #174ea6; color: #fff; }
+  .dd-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .dd-head h2 { margin: 0; }
+  .dd-head .spacer { flex: 1 1 auto; }
+  .dd-scope { font-size: 12px; color: #3c4043; }
+  .dd-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 8px; }
+  .dd-filters .f { min-width: 0; }
+  .dd-filters select, .dd-filters input { width: 100%; height: 27px; }
+  .dd-filters input { padding: 2px 7px; font-size: 12.5px; border: 1px solid #bdc1c6; border-radius: 6px; font-family: inherit; }
+  .dd-filters .f.active select, .dd-filters .f.active input { border-color: #1a73e8; background: #f3f7ff; }
+  .dd-filters .wide { grid-column: span 2; }
+  table.ddt td, table.ddt th { text-align: left; vertical-align: top; }
+  table.ddt td.num, table.ddt th.num { text-align: right; }
+  table.ddt td.sum { white-space: normal; min-width: 260px; }
+  table.ddt td.notes { white-space: normal; min-width: 110px; max-width: 240px; }
+  table.ddt td.mt { white-space: normal; min-width: 120px; }
+  table.ddt td.mt .md { display: block; color: #5f6368; font-size: 11px; }
+  table.ddt tbody tr:nth-child(even) td { background: #fafbfc; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
+  .badge.won { background: #e6f4ea; color: #137333; border: 1px solid #a8dab5; }
+  .badge.lost { background: #fce8e6; color: #c5221f; border: 1px solid #f2b8b5; }
+  .badge.na { background: #f1f3f4; color: #5f6368; border: 1px solid #dadce0; }
+  a.yt { color: #174ea6; font-weight: 600; text-decoration: none; }
+  a.yt:hover { text-decoration: underline; }
+  .dd-more { text-align: center; margin-top: 8px; }
+  @media print { .view-switch, #deepDive { display: none; } }
   @media print { .app-bar { position: static; } .load-card, .controls { display: none; } }
 </style>
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker Stats <small>v0.01</small></div>
+  <div class="brand">TennisTracker Stats <small>v0.02</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Web Tagger</a>
     <a href="./reelbuilder.html">Reel Builder</a>
@@ -114,13 +152,28 @@
         <input type="file" id="fileInput" accept=".json,application/json" class="hidden">
       </div>
       <div class="drop" id="dropZone" tabindex="0">
-        <b>Drag and drop your Library JSON here</b><br>
+        <div id="dropText"><b>Drag and drop your Library JSON here</b><br>
         or a single-match JSON file<br>
-        <span class="note">Works with tennistracker-library.json from Dropbox or Google Drive.</span>
+        <span class="note">Works with tennistracker-library.json from Dropbox or Google Drive.</span></div>
       </div>
     </div>
     <div class="msg" id="loadMsg"></div>
+
+  <div class="lib-tools" id="libTools">
+    <span class="lbl" style="margin:0">Owner</span>
+    <input type="text" id="ownerInput" placeholder="e.g. Ken N" maxlength="60" title="Name of the person whose library this is (saved into the Library JSON)">
+    <span class="linked" id="linkedInfo"></span>
+    <span class="spacer"></span>
+    <button class="btn primary" id="btnSaveView" type="button" title="Save the owner, the chosen player and matches, and the Deep Dive filters into the Library JSON">Save View to Library</button>
+    <button class="btn" id="btnExportLib" type="button" title="Download the Library JSON with the saved view">Export Library JSON</button>
+    <span class="msg" id="saveMsg" style="margin:0;flex-basis:100%"></span>
+  </div>
   </section>
+
+  <div class="view-switch hidden" id="viewSwitch" role="tablist" aria-label="Stats view">
+    <button type="button" class="on" data-view="overview" role="tab">Overview Stats</button>
+    <button type="button" data-view="deep" role="tab">Deep Dive</button>
+  </div>
 
   <section class="card hidden" id="controlsCard">
     <div class="controls">
@@ -154,6 +207,24 @@
   </section>
 
   <div id="results"></div>
+
+  <div id="deepDive" class="hidden" style="display:flex;flex-direction:column;gap:10px">
+    <section class="card">
+      <div class="dd-head">
+        <h2>Deep Dive Filters</h2>
+        <span class="dd-scope" id="ddScope"></span>
+        <span class="spacer"></span>
+        <button class="btn small" type="button" id="btnDdReset">Reset Filters</button>
+      </div>
+      <div class="dd-filters" id="ddFilters"></div>
+    </section>
+    <div class="kpis" id="ddKpis"></div>
+    <section class="card">
+      <h2>Point by Point</h2>
+      <div class="tscroll" id="ddTable"></div>
+      <div class="dd-more" id="ddMore"></div>
+    </section>
+  </div>
 </div>
 
 <script>
@@ -209,7 +280,9 @@
       createdAt: str(meta.createdAt),
       updatedAt: str(meta.updatedAt),
       m: m,
-      idx: i
+      idx: i,
+      payload: payload,
+      youtubeId: ytIdOf(payload.youtubeId)
     };
   }
 
@@ -235,7 +308,7 @@
     return { matches: list, source: source || "" };
   }
 
-  function loadLibraryObject(o, source) {
+  function loadLibraryObject(o, source, isFile) {
     var lib = buildLibrary(o, source);
     if (!lib) { setMsg("That file is not a TennisTracker Library JSON or single-match JSON.", "err"); return false; }
     library = lib;
@@ -249,13 +322,14 @@
     setMsg("Loaded " + lib.matches.length + (lib.matches.length === 1 ? " match" : " matches") + " from " + source + ".", "");
     el("controlsCard").classList.remove("hidden");
     renderAll();
+    afterLibraryLoaded(o, Boolean(isFile));
     return true;
   }
 
-  function readJsonText(text, source) {
+  function readJsonText(text, source, isFile) {
     var o;
     try { o = JSON.parse(text); } catch (e) { setMsg("That file is not valid JSON.", "err"); return; }
-    loadLibraryObject(o, source);
+    loadLibraryObject(o, source, isFile);
   }
 
   function loadFromWebTagger() {
@@ -273,16 +347,17 @@
 
   function openLibraryFile() {
     if (typeof window.showOpenFilePicker !== "function") { el("fileInput").click(); return; }
+    var picked = null;
     window.showOpenFilePicker({ multiple: false, types: [{ description: "TennisTracker JSON", accept: { "application/json": [".json"] } }] })
-      .then(function (handles) { return handles[0].getFile(); })
-      .then(function (file) { return file.text().then(function (t) { readJsonText(t, file.name); }); })
+      .then(function (handles) { picked = handles[0]; return picked.getFile(); })
+      .then(function (file) { return file.text().then(function (t) { libHandle = picked; libFileName = file.name; readJsonText(t, file.name, true); }); })
       .catch(function (err) { if (err && err.name === "AbortError") return; setMsg("Could not open that file.", "err"); });
   }
 
   function readFile(file) {
     if (!file) return;
     var reader = new FileReader();
-    reader.onload = function () { readJsonText(String(reader.result || ""), file.name); };
+    reader.onload = function () { libHandle = null; libFileName = ""; readJsonText(String(reader.result || ""), file.name, true); };
     reader.onerror = function () { setMsg("Could not read that file.", "err"); };
     reader.readAsText(file);
   }
@@ -311,17 +386,20 @@
 
     var points = [], coded = 0, blank = 0, incomplete = 0;
     var marker = null, markerRoles = [], inTb = false, ptInSection = 0, setAds = ads;
+    var setLabel = "", gameLabel = "", setNo = 0, gameNo = 0;
     var tbOrder = [], tbFirst = -1, lastReturnSides = {};
     o.rows.forEach(function (r) {
       if (!r || typeof r !== "object") return;
       var type = rowType(r);
       if (type === "set") {
         marker = null; inTb = false; ptInSection = 0;
+        setNo++; gameNo = 0; setLabel = str(r.label) || ("Set " + setNo);
         if (typeof r.ads === "boolean") setAds = r.ads;
         return;
       }
       if (type === "game" || type === "tb") {
         marker = r; inTb = type === "tb"; ptInSection = 0;
+        gameNo++; gameLabel = str(r.label) || ((inTb ? "Tiebreak " : "Game ") + gameNo);
         markerRoles = Array.isArray(r.roles) ? r.roles.slice(0, 4).map(function (x) { return str(x).toLowerCase(); }) : [];
         while (markerRoles.length < 4) markerRoles.push("");
         tbFirst = markerRoles.indexOf("s");
@@ -376,7 +454,9 @@
         if (returnerIdx < 0 && serverIdx >= 0) returnerIdx = 1 - serverIdx;
       }
       var serverTeam = serverIdx >= 0 ? teamOfIdx(serverIdx, dbl) : -1;
-      points.push({ p: p, roles: roles, court: court, serverIdx: serverIdx, returnerIdx: returnerIdx, serverTeam: serverTeam, dbl: dbl });
+      points.push({ p: p, roles: roles, court: court, serverIdx: serverIdx, returnerIdx: returnerIdx, serverTeam: serverTeam, dbl: dbl,
+        code: codeText, notes: str(r.notes), timestamp: str(r.timestamp), sec: tsSeconds(r),
+        setGame: [setLabel, gameLabel].filter(Boolean).join(" / ") });
     });
     return { dbl: dbl, ads: ads, players: players, points: points, coded: coded, blank: blank, incomplete: incomplete };
   }
@@ -791,13 +871,405 @@
     renderMatchList();
     renderPlayerControls();
     renderResults();
+    if (view === "deep") renderDeepDive();
     savePrefs();
   }
   function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify({ player: player, compare: compare })); } catch (e) {} }
 
+
+  /* ======================= v0.02: Deep Dive + saved views ======================= */
+
+  var rawDoc = null;           // original parsed JSON (kept so saving keeps every field)
+  var rawIsLib = false;
+  var libHandle = null;        // file handle when opened with "Open Library File..."
+  var libFileName = "";
+  var owner = "";
+  var view = "overview";
+  var ddShowAll = false;
+  var DD_ROW_CAP = 200;
+  var DD_DEFAULTS = { matchType: "all", role: "all", serve: "all", returnQuality: "all", rallyLength: "all", outcome: "all",
+    ending: "all", attribution: "all", shotType: "all", missDirection: "all", search: "" };
+  var dd = Object.assign({}, DD_DEFAULTS);
+  var DD_FIELDS = [
+    ["matchType", "ddMatchType", "Match Type", [["all", "All"], ["doubles", "Doubles"], ["singles", "Singles"]]],
+    ["role", "ddRole", "Player Role", [["all", "All"], ["s", "Server (s)"], ["sp", "Server's Partner (sp)"], ["rd", "Returner Deuce (rd)"], ["ra", "Returner Ad (ra)"], ["servingTeam", "Serving Team"], ["returningTeam", "Returning Team"]]],
+    ["serve", "ddServe", "Serve", [["all", "All"], ["first", "1st Serve In"], ["second", "2nd Serve In"], ["ace", "Ace"], ["df", "Double Fault"]]],
+    ["returnQuality", "ddRQ", "Return Quality", [["all", "All"], ["weak", "Weak"], ["avg", "Average"], ["good", "Good"]]],
+    ["rallyLength", "ddRally", "Rally Length", [["all", "All"], ["1-2", "1\u20132"], ["3-4", "3\u20134"], ["5-8", "5\u20138"], ["9+", "9+"]]],
+    ["outcome", "ddOutcome", "Point Outcome", [["all", "All"], ["won", "Won"], ["lost", "Lost"]]],
+    ["ending", "ddEnding", "Point Ending", [["all", "All"], ["winner", "Winner"], ["ue", "Unforced Error"], ["fe", "Forced Error"], ["df", "Double Fault"]]],
+    ["attribution", "ddAttr", "Shot Attribution", [["all", "All"], ["player", "Player's Shot"], ["partner", "Partner's Shot"], ["opponent", "Opponent's Shot"]]],
+    ["shotType", "ddShot", "Shot Type", [["all", "All"], ["fh", "Forehand"], ["bh", "Backhand"], ["volley", "Volley"], ["half", "Half Volley"], ["overhead", "Overhead"], ["lob", "Lob"], ["approach", "Approach"]]],
+    ["missDirection", "ddMiss", "Miss Direction", [["all", "All"], ["net", "Net"], ["wide", "Wide"], ["long", "Long"], ["cod", "COD"]]]
+  ];
+
+  function setSaveMsg(text, kind) { var m = el("saveMsg"); m.textContent = text || ""; m.className = "msg" + (kind ? " " + kind : ""); }
+
+  function buildDdFilters() {
+    var box = el("ddFilters");
+    box.innerHTML = DD_FIELDS.map(function (f) {
+      return '<div class="f" id="wrap_' + f[1] + '"><label class="lbl" for="' + f[1] + '">' + esc(f[2]) + '</label><select id="' + f[1] + '">' +
+        f[3].map(function (o) { return '<option value="' + o[0] + '">' + esc(o[1]) + '</option>'; }).join("") + '</select></div>';
+    }).join("") +
+      '<div class="f wide" id="wrap_ddSearch"><label class="lbl" for="ddSearch">Search (notes, code, or description)</label><input type="search" id="ddSearch" placeholder="e.g. volley, Ken floaty, -rw"></div>';
+    DD_FIELDS.forEach(function (f) {
+      el(f[1]).addEventListener("change", function () { dd[f[0]] = this.value; ddShowAll = false; renderDeepDive(); });
+    });
+    el("ddSearch").addEventListener("input", function () { dd.search = this.value; ddShowAll = false; renderDeepDive(); });
+  }
+  function syncDdControls() {
+    DD_FIELDS.forEach(function (f) {
+      var s = el(f[1]);
+      var ok = f[3].some(function (o) { return o[0] === dd[f[0]]; });
+      if (!ok) dd[f[0]] = "all";
+      s.value = dd[f[0]];
+      el("wrap_" + f[1]).classList.toggle("active", dd[f[0]] !== "all");
+    });
+    if (el("ddSearch").value !== dd.search) el("ddSearch").value = dd.search;
+    el("wrap_ddSearch").classList.toggle("active", Boolean(str(dd.search)));
+  }
+
+  function hasFlag(code, flag) {
+    var raw = str(code), dash = raw.indexOf("-");
+    if (dash < 0) return false;
+    return raw.slice(dash).split(/[^A-Za-z0-9]+/).some(function (f) { return f.toLowerCase() === flag; });
+  }
+
+  function tsSeconds(r) {
+    if (typeof r.tRaw === "number" && isFinite(r.tRaw)) return Math.floor(r.tRaw);
+    var t = str(r.timestamp);
+    if (!t) return null;
+    var parts = t.split(":").map(function (x) { return Number(x); });
+    if (!parts.length || parts.some(function (x) { return !isFinite(x); })) return null;
+    return Math.floor(parts.reduce(function (a, b) { return a * 60 + b; }, 0));
+  }
+  function fmtTs(sec) {
+    if (sec == null) return "";
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    var mm = (h ? (m < 10 ? "0" : "") : "") + m, ss = (s < 10 ? "0" : "") + s;
+    return (h ? h + ":" : "") + mm + ":" + ss;
+  }
+  function ytIdOf(v) {
+    var s = str(v);
+    if (!s) return "";
+    var m = /(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{6,})/.exec(s);
+    if (m) return m[1];
+    return /^[A-Za-z0-9_-]{6,}$/.test(s) ? s : "";
+  }
+
+  var ROLE_NAMES = { s: "Server (s)", sp: "Server's Partner (sp)", rd: "Returner Deuce (rd)", ra: "Returner Ad (ra)", r: "Returner (r)" };
+
+  // Builds one drill-down record per coded point in the chosen matches that include the chosen player.
+  function ddRecords() {
+    var out = [], total = 0;
+    selectedEntries().forEach(function (e) {
+      var pi = playerIndex(e, player);
+      if (pi < 0) return;
+      var m = e.m, dbl = m.dbl, myTeam = teamOfIdx(pi, dbl);
+      m.points.forEach(function (pt) {
+        total++;
+        var p = pt.p;
+        var role = pt.roles[pi] || "";
+        if (!dbl && role === "r") role = pt.court === "ad" ? "ra" : "rd";
+        var winnerTeam = pt.serverTeam < 0 ? -1 : (p.serverWon ? pt.serverTeam : 1 - pt.serverTeam);
+        var won = winnerTeam < 0 ? null : winnerTeam === myTeam;
+        var h = finalHitter(pt);
+        var hitTeam = h.side === "server" ? pt.serverTeam : (pt.serverTeam < 0 ? -1 : 1 - pt.serverTeam);
+        var attr = "";
+        if (h.idx >= 0) attr = h.idx === pi ? "player" : (teamOfIdx(h.idx, dbl) === myTeam ? "partner" : "opponent");
+        else if (hitTeam >= 0 && hitTeam !== myTeam) attr = "opponent";
+        else if (hitTeam === myTeam) attr = "teamUnknown";
+        var fe = !h.isWinner && !p.df && hasFlag(pt.code, "fe");
+        var ending = p.df ? "df" : (h.isWinner ? "winner" : (fe ? "fe" : "ue"));
+        var len = p.df ? 0 : p.shotCount;
+        var rally = len <= 2 ? "1-2" : len <= 4 ? "3-4" : len <= 8 ? "5-8" : "9+";
+        var serve = p.df ? "df" : (p.secondIn ? "second" : "first");
+        var shot = "", miss = "";
+        if (!p.ace && !p.df) {
+          var d = p.desc;
+          if (d.o) shot = "overhead";
+          else if (d.v) shot = "volley";
+          else if (d.h) shot = "half";
+          else if (d.a) shot = "approach";
+          else if (d.f) shot = "fh";
+          else if (d.b) shot = "bh";
+          if (!h.isWinner) {
+            if (d.c) miss = "cod";
+            else if (d.n) miss = "net";
+            else if (d.w) miss = "wide";
+            else if (d.g) miss = "long";
+          }
+        }
+        var rec = { e: e, pt: pt, pi: pi, dbl: dbl, role: role, won: won, attr: attr, h: h, fe: fe, ending: ending, len: len,
+          rally: rally, serve: serve, shot: shot, miss: miss, rq: p.returnQual };
+        rec.summary = ddSummary(rec);
+        var notes = str(pt.notes);
+        rec.hay = (notes + " " + str(pt.code) + " " + rec.summary + " " + e.title).toLowerCase();
+        out.push(rec);
+      });
+    });
+    return { rows: out, total: total };
+  }
+
+  function nameOf(e, idx) { return idx >= 0 && idx < e.m.players.length ? e.m.players[idx] : "Unknown player"; }
+
+  function ddSummary(rec) {
+    var e = rec.e, pt = rec.pt, p = pt.p, h = rec.h;
+    var server = nameOf(e, pt.serverIdx);
+    var parts = [];
+    if (p.df) {
+      parts.push("Double fault by " + server + ".");
+    } else if (p.ace) {
+      parts.push("Ace by " + server + (p.secondIn ? " (2nd serve)" : "") + ".");
+    } else {
+      parts.push((p.secondIn ? "2nd" : "1st") + " serve in by " + server + ".");
+      var shotName = shotType(p, h.n).replace("Half-Volley", "Half volley");
+      var who = h.idx >= 0 ? nameOf(e, h.idx) : (h.untagged ? "a player on " + (h.side === "server" ? "the serving team" : "the returning team") + " (hitter not named)" : "unknown");
+      var endTxt;
+      if (h.isWinner) endTxt = shotName + " winner by " + who;
+      else {
+        var dir = p.desc.c ? " (change of direction)" : p.desc.n ? " into the net" : p.desc.w ? " wide" : p.desc.g ? " long" : "";
+        endTxt = (rec.fe ? "Forced " : "Unforced ") + shotName.toLowerCase().replace(/^bh /, "backhand ").replace(/^fh /, "forehand ") + " error" + dir + " by " + who;
+      }
+      parts.push("Shot " + h.n + ": " + endTxt.charAt(0).toUpperCase() + endTxt.slice(1) + ".");
+    }
+    if (p.returnQual && !p.ace && !p.df) parts.push({ weak: "Weak", avg: "Average", good: "Good", putaway: "Putaway" }[p.returnQual] + " return.");
+    var winTeam = pt.serverTeam < 0 ? -1 : (p.serverWon ? pt.serverTeam : 1 - pt.serverTeam);
+    if (winTeam >= 0) {
+      var names = e.m.players.filter(function (n, i) { return teamOfIdx(i, e.m.dbl) === winTeam; });
+      parts.push("Point to " + names.join(" & ") + ".");
+    }
+    return parts.join(" ");
+  }
+
+  function ddMatches(rec) {
+    var e = rec.e;
+    if (dd.matchType === "doubles" && !e.m.dbl) return false;
+    if (dd.matchType === "singles" && e.m.dbl) return false;
+    if (dd.role !== "all") {
+      if (dd.role === "servingTeam") { if (rec.role !== "s" && rec.role !== "sp") return false; }
+      else if (dd.role === "returningTeam") { if (rec.role !== "rd" && rec.role !== "ra") return false; }
+      else if (rec.role !== dd.role) return false;
+    }
+    if (dd.serve !== "all") {
+      if (dd.serve === "ace") { if (!rec.pt.p.ace) return false; }
+      else if (rec.serve !== dd.serve) return false;
+    }
+    if (dd.returnQuality !== "all" && rec.rq !== dd.returnQuality) return false;
+    if (dd.rallyLength !== "all" && rec.rally !== dd.rallyLength) return false;
+    if (dd.outcome === "won" && rec.won !== true) return false;
+    if (dd.outcome === "lost" && rec.won !== false) return false;
+    if (dd.ending !== "all" && rec.ending !== dd.ending) return false;
+    if (dd.attribution !== "all" && rec.attr !== dd.attribution) return false;
+    if (dd.shotType !== "all" && rec.shot !== dd.shotType) return false;
+    if (dd.missDirection !== "all" && rec.miss !== dd.missDirection) return false;
+    var q = str(dd.search).toLowerCase();
+    if (q && rec.hay.indexOf(q) < 0) return false;
+    return true;
+  }
+
+  function ddVideoCell(rec) {
+    var sec = rec.pt.sec;
+    var label = str(rec.pt.timestamp) || fmtTs(sec);
+    if (!label) return "\u2014";
+    var id = rec.e.youtubeId;
+    if (id && sec != null) return '<a class="yt" href="https://youtu.be/' + esc(id) + '?t=' + sec + '" target="_blank" rel="noopener" title="Open this point on YouTube in a new tab">\u25b6 ' + esc(label) + '</a>';
+    return esc(label);
+  }
+
+  function renderDeepDive() {
+    var box = el("deepDive");
+    if (!library) { box.classList.add("hidden"); return; }
+    syncDdControls();
+    var sel = selectedEntries();
+    el("ddScope").innerHTML = "Player: <b>" + esc(player || "\u2014") + "</b> \u00b7 " + sel.length + " chosen match" + (sel.length === 1 ? "" : "es") +
+      ' <span class="note">(change these in the Matches and Player lists above)</span>';
+    var data = ddRecords();
+    var rows = data.rows.filter(ddMatches);
+    var won = 0, decided = 0, winners = 0, ue = 0, fe = 0, dfs = 0, rallySum = 0, rallyN = 0;
+    rows.forEach(function (r) {
+      if (r.won !== null) { decided++; if (r.won) won++; }
+      if (r.ending === "winner") winners++;
+      else if (r.ending === "ue") ue++;
+      else if (r.ending === "fe") fe++;
+      else if (r.ending === "df") dfs++;
+      rallySum += r.len; rallyN++;
+    });
+    function kpi(k, v, s) { return '<div class="kpi"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + '</div><div class="s">' + esc(s || "") + '</div></div>'; }
+    el("ddKpis").innerHTML =
+      kpi("Filtered Points", String(rows.length), pct(rows.length, data.total) + " of " + data.total + " coded points for " + (player || "player")) +
+      kpi("Win %", pct(won, decided), won + "/" + decided + " won by " + (player || "player") + "'s side") +
+      kpi("Winners", String(winners), "aces not included") +
+      kpi("Errors", String(ue + fe + dfs), ue + " unforced \u00b7 " + fe + " forced" + (dfs ? " \u00b7 " + dfs + " double fault" + (dfs === 1 ? "" : "s") : "")) +
+      kpi("Avg Rally Length", rallyN ? (rallySum / rallyN).toFixed(1) : "\u2014", "shots per point, double faults = 0");
+
+    var shown = ddShowAll ? rows : rows.slice(0, DD_ROW_CAP);
+    var body = shown.map(function (r) {
+      var e = r.e;
+      var serveTxt = r.pt.p.df ? "Double Fault" : r.pt.p.ace ? "Ace" + (r.pt.p.secondIn ? " (2nd)" : "") : (r.serve === "second" ? "2nd Serve In" : "1st Serve In");
+      var outcome = r.won === null ? '<span class="badge na">\u2014</span>' : (r.won ? '<span class="badge won">Won</span>' : '<span class="badge lost">Lost</span>');
+      return '<tr><td class="mt">' + esc(e.title) + '<span class="md">' + esc(fmtDate(e.matchDate)) + (e.m.dbl ? "" : " \u00b7 Singles") + '</span></td>' +
+        '<td>' + esc(r.pt.setGame || "\u2014") + '</td>' +
+        '<td>' + esc(ROLE_NAMES[r.role] || "\u2014") + '</td>' +
+        '<td>' + esc(serveTxt) + '</td>' +
+        '<td class="num">' + r.len + '</td>' +
+        '<td>' + outcome + '</td>' +
+        '<td class="sum" title="Code: ' + esc(str(r.pt.code)) + '">' + esc(r.summary) + '</td>' +
+        '<td class="notes">' + esc(str(r.pt.notes)) + '</td>' +
+        '<td>' + ddVideoCell(r) + '</td></tr>';
+    }).join("");
+    if (!rows.length) body = '<tr><td colspan="9" class="empty">' + (data.total ? "No points match these filters." : "No coded points for " + esc(player || "this player") + " in the chosen matches.") + '</td></tr>';
+    el("ddTable").innerHTML = '<table class="ddt"><thead><tr><th>Match</th><th>Set / Game</th><th>Role</th><th>Serve / Ret</th><th class="num">Rally</th><th>Outcome</th><th>Point Summary</th><th>Notes</th><th>Video</th></tr></thead><tbody>' + body + '</tbody></table>';
+    var more = el("ddMore");
+    if (rows.length > DD_ROW_CAP && !ddShowAll) {
+      more.innerHTML = '<button class="btn" type="button" id="btnDdShowAll">Show all ' + rows.length + ' points</button> <span class="note">Showing the first ' + DD_ROW_CAP + '.</span>';
+      el("btnDdShowAll").addEventListener("click", function () { ddShowAll = true; renderDeepDive(); });
+    } else more.innerHTML = rows.length ? '<span class="note">Showing ' + rows.length + ' point' + (rows.length === 1 ? "" : "s") + '. Hover over a Point Summary to see its code.</span>' : "";
+  }
+
+  function setView(v) {
+    view = v === "deep" ? "deep" : "overview";
+    Array.prototype.forEach.call(document.querySelectorAll("#viewSwitch [data-view]"), function (b) { b.classList.toggle("on", b.getAttribute("data-view") === view); });
+    el("deepDive").classList.toggle("hidden", view !== "deep");
+    el("results").classList.toggle("hidden", view === "deep");
+    if (library && view === "deep") renderDeepDive();
+  }
+
+  /* ---------- Owner + saved views ---------- */
+
+  function ownerSlug(s) {
+    return str(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  }
+  function updateOwnerUI() {
+    if (el("ownerInput").value !== owner) el("ownerInput").value = owner;
+    el("linkedInfo").textContent = libHandle ? "Linked file: " + libFileName + " (Save View writes straight back to it)" :
+      (library ? "No linked file (Save View downloads a copy). Use Open Library File\u2026 to link a file." : "");
+  }
+  function updateDropText() {
+    var box = el("dropText");
+    if (!library) {
+      box.innerHTML = '<b>Drag and drop your Library JSON here</b><br>or a single-match JSON file<br><span class="note">Works with tennistracker-library.json from Dropbox or Google Drive.</span>';
+      return;
+    }
+    var n = library.matches.length;
+    var who = owner ? esc(owner) + (/(s|S)$/.test(owner) ? "'" : "'s") + " library loaded" : "Library loaded";
+    box.innerHTML = "<b>" + who + " (" + n + (n === 1 ? " match" : " matches") + ")</b><br>Drag and drop a file to open a different library<br>" +
+      '<span class="note">or click to choose a different .json file</span>';
+  }
+
+  function currentViews() {
+    return {
+      stats: { player: player, matchType: filter, selectedMatchIds: library ? library.matches.filter(function (e) { return selected[e.id]; }).map(function (e) { return e.id; }) : [], compareAll: compare },
+      deepDive: Object.assign({}, dd)
+    };
+  }
+
+  function applySavedViews(o) {
+    var applied = [];
+    var v = o && o.views && typeof o.views === "object" ? o.views : null;
+    if (!v) return applied;
+    var s = v.stats;
+    if (s && typeof s === "object") {
+      if (s.matchType === "all" || s.matchType === "doubles" || s.matchType === "singles") filter = s.matchType;
+      if (Array.isArray(s.selectedMatchIds)) {
+        var want = {};
+        s.selectedMatchIds.forEach(function (id) { want[str(id)] = true; });
+        library.matches.forEach(function (e) { selected[e.id] = Boolean(want[e.id]); });
+      }
+      if (typeof s.player === "string" && s.player) player = s.player;
+      if (typeof s.compareAll === "boolean") compare = s.compareAll;
+      applied.push("Overview Stats");
+    }
+    var d = v.deepDive;
+    if (d && typeof d === "object") {
+      Object.keys(DD_DEFAULTS).forEach(function (k) { if (typeof d[k] === "string") dd[k] = d[k]; });
+      applied.push("Deep Dive");
+    }
+    return applied;
+  }
+
+  // Builds the Library JSON to save, keeping every existing field and match untouched.
+  function libraryDocForSave() {
+    var doc;
+    if (rawIsLib && rawDoc) doc = JSON.parse(JSON.stringify(rawDoc));
+    else {
+      doc = { schema: LIBRARY_SCHEMA, app: "TennisTracker Stats", matches: [] };
+      if (library) library.matches.forEach(function (e) {
+        doc.matches.push({ id: e.id, title: e.title, matchDate: e.matchDate, createdAt: e.createdAt, updatedAt: e.updatedAt, match: e.payload });
+      });
+    }
+    if (owner) doc.owner = owner; else if ("owner" in doc && !str(doc.owner)) delete doc.owner;
+    doc.views = currentViews();
+    return doc;
+  }
+  function exportName() { var s = ownerSlug(owner); return (s ? s : "tennistracker") + "-library.json"; }
+  function downloadText(text, name) {
+    var blob = new Blob([text], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function syncLocalStorage(text) { try { localStorage.setItem(WT_LIBRARY_KEY, text); return true; } catch (e) { return false; } }
+  function ensureWritePermission(h) {
+    if (!h || !h.queryPermission) return Promise.resolve(true);
+    return h.queryPermission({ mode: "readwrite" }).then(function (p) {
+      if (p === "granted") return true;
+      return h.requestPermission({ mode: "readwrite" }).then(function (q) { return q === "granted"; });
+    });
+  }
+
+  function saveViewToLibrary(forceDownload) {
+    if (!library) { setSaveMsg("Load a library first.", "err"); return; }
+    owner = str(el("ownerInput").value);
+    var doc = libraryDocForSave();
+    var text = JSON.stringify(doc, null, 2);
+    rawDoc = doc; rawIsLib = true;
+    var synced = syncLocalStorage(text);
+    var tail = synced ? " Also saved to this browser's WebTagger library." : "";
+    if (!forceDownload && libHandle && typeof libHandle.createWritable === "function") {
+      ensureWritePermission(libHandle).then(function (ok) {
+        if (!ok) throw new Error("Permission to save to that file was not given.");
+        return libHandle.createWritable();
+      }).then(function (w) { return w.write(text).then(function () { return w.close(); }); })
+        .then(function () { setSaveMsg("Saved the view to " + libFileName + "." + tail, ""); })
+        .catch(function (err) { setSaveMsg("Could not save to " + libFileName + ". " + (err && err.message ? err.message : ""), "err"); });
+    } else {
+      var name = exportName();
+      downloadText(text, name);
+      setSaveMsg("Downloaded " + name + " with the saved view." + tail, "");
+    }
+    updateOwnerUI(); updateDropText();
+  }
+
+  function afterLibraryLoaded(o, isFile) {
+    rawDoc = o;
+    rawIsLib = isLibrary(o);
+    if (!isFile) libHandle = null;
+    owner = str(o && o.owner);
+    dd = Object.assign({}, DD_DEFAULTS);
+    ddShowAll = false;
+    var applied = applySavedViews(o);
+    el("viewSwitch").classList.remove("hidden");
+    updateOwnerUI(); updateDropText();
+    setSaveMsg("", "");
+    if (applied.length) setMsg(el("loadMsg").textContent + " Restored the saved " + applied.join(" and ") + " view" + (applied.length > 1 ? "s" : "") + ".", "");
+    renderAll();
+  }
+
   /* ======================= Events ======================= */
 
-  el("btnLoadWT").addEventListener("click", loadFromWebTagger);
+  el("btnLoadWT").addEventListener("click", function () { libHandle = null; libFileName = ""; loadFromWebTagger(); });
+  buildDdFilters();
+  Array.prototype.forEach.call(document.querySelectorAll("#viewSwitch [data-view]"), function (b) {
+    b.addEventListener("click", function () { setView(b.getAttribute("data-view")); });
+  });
+  el("btnDdReset").addEventListener("click", function () { dd = Object.assign({}, DD_DEFAULTS); ddShowAll = false; renderDeepDive(); });
+  el("ownerInput").addEventListener("input", function () { owner = str(this.value); updateDropText(); });
+  el("btnSaveView").addEventListener("click", function () { saveViewToLibrary(false); });
+  el("btnExportLib").addEventListener("click", function () { saveViewToLibrary(true); });
+  updateOwnerUI();
   el("btnOpenFile").addEventListener("click", openLibraryFile);
   el("btnChoose").addEventListener("click", function () { el("fileInput").click(); });
   el("fileInput").addEventListener("change", function () { readFile(this.files && this.files[0]); this.value = ""; });

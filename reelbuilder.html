@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TennisTracker Reel Builder v0.03</title>
+<title>TennisTracker Reel Builder v0.04</title>
 <!--
-  TennisTracker Reel Builder v0.03
+  TennisTracker Reel Builder v0.04
+  - v0.04: The drop box text now shows when a library is loaded (for example "Library loaded (10 matches) - drag & drop
+    a file to open a different library", or the owner's name when the Library JSON has an "owner"), and goes back to the
+    normal prompt when no library is loaded.
   - v0.03: Added compact suite navigation bar in the top header linking Web Tagger, Reel Builder, and Stats.
   Builds custom coach / highlight reels from a TennisTracker WebTagger Match JSON + local video.
   - v0.02: Reads the multi-match Library JSON (schema "tennistracker-library-v1") from WebTagger v0.13,
@@ -139,7 +142,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker Reel Builder <small>v0.03</small></div>
+  <div class="brand">TennisTracker Reel Builder <small>v0.04</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Web Tagger</a><a href="./reelbuilder.html" class="active">Reel Builder</a><a href="./stats.html">Stats</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -152,8 +155,10 @@
     <div class="load-grid">
       <div>
         <div class="drop" id="dropZone" tabindex="0">
+          <div id="dropText">
           <b>Drag and drop your Match JSON or Library JSON here</b><br>or click to choose the .json file<br>
           <span class="note">(the Match JSON or Library JSON you downloaded from WebTagger, saved in Downloads)</span>
+          </div>
         </div>
         <input type="file" id="jsonFile" accept=".json,application/json" class="hidden">
       </div>
@@ -1082,7 +1087,7 @@
     });
     var latest = str(o.latestMatchId);
     if (!latest || !list.some(function (e) { return e.id === latest; })) latest = list[0].id;
-    return { matches: list, latestMatchId: latest, source: source || "" };
+    return { matches: list, latestMatchId: latest, source: source || "", owner: str(o.owner) };
   }
   function libEntry(id) {
     if (!library) return null;
@@ -1130,6 +1135,7 @@
   }
   function loadLibrary(lib, sourceLabel) {
     library = lib;
+    updateDropText();
     librarySelectedId = null;
     el("pickerSearch").value = "";
     var r = openLibraryMatch(lib.latestMatchId, false, sourceLabel);
@@ -1137,9 +1143,24 @@
   }
   function clearLibrary() {
     library = null;
+    updateDropText();
     librarySelectedId = null;
     renderPicker();
   }
+  // v0.04: drop box text reflects whether a library is loaded.
+  var DROP_TEXT_DEFAULT = null;
+  function updateDropText() {
+    var box = el("dropText");
+    if (!box) return;
+    if (DROP_TEXT_DEFAULT === null) DROP_TEXT_DEFAULT = box.innerHTML;
+    if (!library || !library.matches.length) { box.innerHTML = DROP_TEXT_DEFAULT; return; }
+    var n = library.matches.length;
+    var who = library.owner ? esc(library.owner) + (/(s|S)$/.test(library.owner) ? "'" : "'s") + " library loaded" : "Library loaded";
+    box.innerHTML = "<b>" + who + " (" + n + (n === 1 ? " match" : " matches") + ")</b><br>" +
+      "Drag &amp; drop a file to open a different library<br>" +
+      '<span class="note">or click to choose a different .json file</span>';
+  }
+
   function librarySummary(r) {
     return '"' + r.e.title + '"' + libCountText();
   }
@@ -1761,6 +1782,7 @@
     }
   })();
   updateLatestInfo();
+  updateDropText();
   renderAll();
   renderExportInfo();
   window.addEventListener("storage", function () { updateLatestInfo(); });
