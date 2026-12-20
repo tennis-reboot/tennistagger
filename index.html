@@ -3,9 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TennisTracker Web Tagger v0.11</title>
+<title>TennisTracker Web Tagger v0.12</title>
 <!--
-  TennisTracker Web Tagger  v0.11
+  TennisTracker Web Tagger  v0.12
+  v0.12: Trim tab: the Start and End times in the All Point Clips list can be clicked to jump the video to that cut
+      time (Start - lead-in, End + tail) without changing the selected point. During normal playback, when the video
+      passes the active point's End cut + 2.5s, the next point is selected automatically (playback keeps going).
+      Keyboard S / T / E set Start / End Now without pausing or moving the video; the Set Now and nudge buttons still
+      pause on the exact cut frame. Right-click (when Right-click = Save & Next is checked) or middle-click on the
+      Trim tab goes to the next point. Edit Code keeps the updated Start time in Point Entry. A blank empty point at
+      the very end of the match is hidden on the Trim tab, and a Save button beside Save & New Point saves the last
+      point without adding a new blank one. New Copy PowerShell Command button (runs the .ps1 from Downloads).
+      Match JSON now also saves each point's exact Start / End times, the video file name and the Video folder path,
+      and these are restored when the file is loaded (older files still load as before).
   v0.11: Trim tab: big top-right video overlay now shows a red CUT IN countdown (2.5s -> 0.0s) before each cut, a
       green STARTED timer (+0.0s -> +1.0s) for 1s right after each clip starts, and a green START IN countdown
       (2.5s -> 0.0s) just before a clip start. Trim panel layout locked: the small Cut in pill is removed, the top
@@ -433,13 +443,18 @@
   .trim-row .tr-code { flex: 1 1 auto; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; color: #202124; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .trim-row .tr-span { flex: 0 0 auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; color: #5f6368; }
   .trim-row.missing-end .tr-span { color: #b06000; font-weight: 600; }
+  /* v0.12: clickable Start / End times in the clip list (jump to that cut time, keep the selected point) */
+  .trim-row .tr-ts { cursor: pointer; padding: 0 2px; border-radius: 3px; }
+  .trim-row .tr-ts:hover { background: #d2e3fc; color: #174ea6; text-decoration: underline; }
+  /* v0.12: compact secondary Save button beside Save & New Point */
+  #btnSaveOnly { flex: 0 0 auto; padding: 0 14px; background: #fff; color: #1a73e8; border-color: #aecbfa; }
   .trim-row .tr-dur { flex: 0 0 38px; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 600; color: #1967d2; }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Web Tagger v0.11</small></div>
+  <div class="brand">TennisTracker <small>Web Tagger v0.12</small></div>
   <button type="button" class="setup-toggle" id="btnSetupToggle" title="Show or hide Match Setup"><span id="setupCaret">&#9662;</span> <span>Match Setup</span> <span class="sum" id="setupSummary"></span></button>
   <button type="button" class="btn top-new" id="btnTopNew" title="Start a new match (Set 1, Game 1, Point 1)">New Match</button>
   <div class="trim-opts" id="trimOpts">
@@ -716,7 +731,7 @@
             <span class="trim-status-pill" id="trimPreviewStatus">0 clips</span>
             <button type="button" class="btn-small" id="btnTrimGoExport" title="Open Tight-Cut Video (FFmpeg) export settings" style="margin-left:auto;">FFmpeg Export</button>
           </div>
-          <div class="hint" id="trimPreviewNote" style="margin-top:4px;">Point codes are frozen here so you can focus on trimming. <kbd>Space</kbd>/<kbd>Z</kbd>/<kbd>Left Shift</kbd> play/pause, <kbd>,</kbd>/<kbd>.</kbd> step one frame, <kbd>S</kbd> = Set Start Now, <kbd>T</kbd>/<kbd>E</kbd> = Set End Now, <kbd>Ctrl+Z</kbd> = Undo. Pausing keeps Preview Tight-Cut running so you can resume. The big video overlay counts down in <b style="color:#d93025;">red CUT IN 2.5s</b> before each cut, shows a <b style="color:#137333;">green STARTED +1.0s</b> timer right after each clip starts, and a <b style="color:#137333;">green START IN 2.5s</b> countdown just before a clip start.</div>
+          <div class="hint" id="trimPreviewNote" style="margin-top:4px;">Point codes are frozen here so you can focus on trimming. <kbd>Space</kbd>/<kbd>Z</kbd>/<kbd>Left Shift</kbd> play/pause, <kbd>,</kbd>/<kbd>.</kbd> step one frame, <kbd>S</kbd> = Set Start Now, <kbd>T</kbd>/<kbd>E</kbd> = Set End Now (keys keep the video playing), right-click / middle-click = Next point, <kbd>Ctrl+Z</kbd> = Undo. Pausing keeps Preview Tight-Cut running so you can resume. The big video overlay counts down in <b style="color:#d93025;">red CUT IN 2.5s</b> before each cut, shows a <b style="color:#137333;">green STARTED +1.0s</b> timer right after each clip starts, and a <b style="color:#137333;">green START IN 2.5s</b> countdown just before a clip start.</div>
         </div>
 
         <div class="empty-note hidden" id="trimEmpty">No points yet. Tag points in <b>Point Entry</b> first.</div>
@@ -768,7 +783,7 @@
           </div>
 
           <div class="card">
-            <div class="section-label"><span>All Point Clips</span><span class="hint-pill" id="trimListHint">Click a point to jump</span></div>
+            <div class="section-label"><span>All Point Clips</span><span class="hint-pill" id="trimListHint">Click a point to jump &middot; click a time to check that cut</span></div>
             <div class="trim-list" id="trimClipList"></div>
           </div>
         </div>
@@ -815,6 +830,7 @@
           <div class="ff-summary" id="ffSummary"></div>
           <div class="ff-missing hidden" id="ffMissing"></div>
           <button type="button" class="btn primary" id="btnExportFfmpeg">Export FFmpeg Script</button>
+          <button type="button" class="btn" id="btnCopyPsCmd" title="Copy a PowerShell command that runs the downloaded .ps1 script from your Downloads folder">Copy PowerShell Command</button>
           <div class="exp-msg" id="ffCardMsg"></div>
           <div class="ff-toggle-box hidden" id="ffToggleBox"><span id="ffToggleText"></span><button type="button" class="btn" id="btnFfToggle">Switch back to original</button></div>
         </div>
@@ -844,6 +860,7 @@
     <div class="pe-footer" id="peFooter">
       <button type="button" id="btnDeletePoint" title="Delete this point">Delete Point</button>
       <button type="button" id="btnSaveNext">Save &amp; New Point</button>
+      <button type="button" id="btnSaveOnly" title="Save this point without adding a new point">Save</button>
     </div>
   </div>
 </div>
@@ -901,6 +918,8 @@
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(M));
       if (M.youtubeId) localStorage.setItem(YT_PREFIX + M.youtubeId, JSON.stringify(M));
+      // v0.12: latest match as Match JSON (with videoFolder) for a same-site Reel Builder "Load Latest Match" button.
+      try { localStorage.setItem("tennisTrackerWebTagger.latestMatchJson", exportJson()); } catch (e2) {}
       var d = new Date();
       el("saveNote").textContent = "Saved in this browser " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     } catch (e) {
@@ -3027,6 +3046,16 @@
   }
   var holdPaused = false;
   el("btnSaveNext").addEventListener("click", saveAndAdvance);
+  // v0.12: Save = save this point only (no new blank point, stay on this point).
+  if (el("btnSaveOnly")) el("btnSaveOnly").addEventListener("click", function () {
+    if (activeRow()) {
+      saveActivePoint();
+      renderPointsList();
+      refreshEntryHeader();
+      if (typeof renderTrimTab === "function") renderTrimTab();
+    }
+    this.blur();
+  });
   el("btnDeletePoint").addEventListener("click", function () { var p = activeRow(); if (p) deleteRow(p.id); });
 
   /* Points list events */
@@ -3142,7 +3171,8 @@
     if (currentTab === "trim" && !typing && (lk === "s" || lk === "t" || lk === "e")) {
       ev.preventDefault();
       if (ev.repeat) return;
-      if (activeRow() && (VP.mode === "yt" || VP.mode === "local")) nudgeTrimTime(lk === "s" ? "start" : "end", "now");
+      // v0.12: keyboard Set Now keeps playback running and does not move the video.
+      if (activeRow() && (VP.mode === "yt" || VP.mode === "local")) nudgeTrimTime(lk === "s" ? "start" : "end", "now", true);
       return;
     }
 
@@ -3523,7 +3553,7 @@
     var fullOut = joinWinPath(folderPath, outputFile);
     var hasFolder = Boolean(String(folderPath || "").trim());
     var L = [];
-    L.push("# TennisTracker Web Tagger v0.11 - tight-cut video script");
+    L.push("# TennisTracker Web Tagger v0.12 - tight-cut video script");
     if (hasFolder) {
       L.push("# Right-click this file and choose \"Run with PowerShell\", or run:  .\\" + cleanFileName(outputFile).replace(/\.[^.]*$/, "") + ".ps1");
     } else {
@@ -3940,6 +3970,40 @@
   }
 
   el("btnExportFfmpeg").addEventListener("click", function () { openFfmpegModal(); this.blur(); });
+  /* v0.12: copy the PowerShell command that runs the downloaded .ps1 from the Downloads folder. */
+  function plannedPs1NameV12() {
+    var inputName = cleanFileName(el("ffInputName") ? el("ffInputName").value : "") || defaultInputName();
+    var outputName = cleanFileName(el("ffOutputName") ? el("ffOutputName").value : "") || tightOutputName(inputName);
+    if (outputName.toLowerCase() === inputName.toLowerCase()) outputName = tightOutputName(inputName);
+    if (!/\.[A-Za-z0-9]+$/.test(outputName)) outputName += ".mp4";
+    return outputName.replace(/\.[^.]+$/, "") + ".ps1";
+  }
+  if (el("btnCopyPsCmd")) el("btnCopyPsCmd").addEventListener("click", function () {
+    var btn = this;
+    var name = ffModalScriptName || plannedPs1NameV12();
+    var cmd = 'powershell -ExecutionPolicy Bypass -File "$HOME\\Downloads\\' + name + '"';
+    var msg = el("ffCardMsg");
+    function ok() {
+      var old = btn.textContent;
+      btn.textContent = "Copied!";
+      if (msg) { msg.textContent = "Copied: " + cmd; msg.className = "exp-msg"; }
+      setTimeout(function () { btn.textContent = old; }, 1500);
+    }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = cmd;
+      el("clipFallbackHost").appendChild(ta);
+      ta.select();
+      var done = false;
+      try { done = document.execCommand("copy"); } catch (e) {}
+      el("clipFallbackHost").removeChild(ta);
+      if (done) ok();
+      else if (msg) { msg.textContent = "Copy didn't work in this browser. Command: " + cmd; msg.className = "exp-msg err"; }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(cmd).then(ok, fallback);
+    else fallback();
+    btn.blur();
+  });
   ["ffLead", "ffTail"].forEach(function (id) { el(id).addEventListener("input", function () { renderTightCard(); if (currentTab === "trim") { renderTrimTab(); updateCutCountdown(); } }); }); // v0.09
   el("ffInputName").addEventListener("input", function () { ffInputTouched = true; renderTightCard(); });
   el("ffOutputName").addEventListener("input", function () { ffOutputTouched = true; });
@@ -3997,8 +4061,14 @@
         return o;
       }
       if (r.type === "game" || r.type === "tb") return { type: r.type === "tb" ? "tiebreak" : "game", label: info.label, roles: (r.roles || []).slice(0, playerCount()) };
-      return { type: "point", timestamp: fmtTime(r.t), code: r.code || "", notes: r.notes || "" };
+      // v0.12: exact Start / End times (and 2nd-serve cut marks) saved as optional extra fields.
+      var o = { type: "point", timestamp: fmtTime(r.t), code: r.code || "", notes: r.notes || "" };
+      ["tRaw", "endTime", "endTimeRaw", "faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (k) {
+        if (isNum(r[k])) o[k] = r[k];
+      });
+      return o;
     });
+    var tiJ = tightInputs();
     return JSON.stringify({
       version: "1.1",
       matchNickname: M.matchNickname,
@@ -4006,6 +4076,12 @@
       players: players,
       youtubeId: M.youtubeId || "",
       ads: M.ads !== false,
+      // v0.12: video file name, Video folder path and lead-in / tail for Reel Builder
+      videoFile: (el("ffInputName") && cleanFileName(el("ffInputName").value)) || VP.localFileName || M.localName || "",
+      localName: M.localName || "",
+      videoFolder: el("ffFolderPath") ? String(el("ffFolderPath").value || "").trim() : getSavedVideoFolder(),
+      leadSec: tiJ.lead,
+      tailSec: tiJ.tail,
       rows: rows
     }, null, 2);
   }
@@ -4333,7 +4409,17 @@
             if (g.type === "tb") g.tb = /10/.test(String(r.label || "")) ? "TB10" : "TB7";
             return g;
           }
-          return { id: uid(), type: "point", t: parseTime(r.timestamp) || 0, code: String(r.code || ""), notes: String(r.notes || "") };
+          var lp = { id: uid(), type: "point", t: parseTime(r.timestamp) || 0, code: String(r.code || ""), notes: String(r.notes || "") };
+          if (r && typeof r === "object") {
+            // v0.12: restore exact Start / End times when the file has them (older files simply omit them).
+            if (typeof r.tRaw === "number" && isFinite(r.tRaw)) lp.tRaw = r.tRaw;
+            if (typeof r.endTime === "number" && isFinite(r.endTime)) lp.endTime = r.endTime;
+            if (typeof r.endTimeRaw === "number" && isFinite(r.endTimeRaw)) lp.endTimeRaw = r.endTimeRaw;
+            ["faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (k) {
+              if (typeof r[k] === "number" && isFinite(r[k])) lp[k] = r[k];
+            });
+          }
+          return lp;
         });
         var ap = M.autoPause;
         M = freshMatch();
@@ -4346,6 +4432,19 @@
         }
         M.youtubeId = /^[A-Za-z0-9_-]{11}$/.test(String(o.youtubeId || "")) ? String(o.youtubeId) : "";
         M.rows = rows;
+        // v0.12: restore video file name, Video folder path and lead-in / tail when present.
+        if (typeof o.localName === "string" && o.localName) M.localName = o.localName;
+        else if (typeof o.videoFile === "string" && o.videoFile) M.localName = o.videoFile;
+        if (typeof o.videoFolder === "string") {
+          saveVideoFolder(o.videoFolder);
+          if (el("ffFolderPath")) el("ffFolderPath").value = o.videoFolder.trim();
+        }
+        if (typeof o.videoFile === "string" && o.videoFile && el("ffInputName")) {
+          el("ffInputName").value = cleanFileName(o.videoFile);
+          ffInputTouched = true;
+        }
+        if (typeof o.leadSec === "number" && isFinite(o.leadSec) && o.leadSec >= 0 && el("ffLead")) el("ffLead").value = o.leadSec;
+        if (typeof o.tailSec === "number" && isFinite(o.tailSec) && o.tailSec >= 0 && el("ffTail")) el("ffTail").value = o.tailSec;
         // v0.07: scoring from the file (top-level ads, else Set 1's Ads? setting, else Ads)
         if (typeof o.ads === "boolean") M.ads = o.ads;
         else {
@@ -4762,7 +4861,15 @@
     }
     var ti = tightInputs();
     var plan = computeTightCutPlan(ti.lead, ti.tail);
-    st.textContent = plan.clips.length + (plan.clips.length === 1 ? " clip" : " clips") + " \u00b7 " + fmtDur(plan.totalKeptSec) + " kept";
+    var clipCountV12 = plan.clips.length;
+    var bidV12 = trimBlankTailId();
+    if (bidV12) {
+      clipCountV12 = plan.clips.filter(function (c) {
+        var ids = c.pointIds || [];
+        return !ids.length || ids.some(function (id) { return id !== bidV12; });
+      }).length;
+    }
+    st.textContent = clipCountV12 + (clipCountV12 === 1 ? " clip" : " clips") + " \u00b7 " + fmtDur(plan.totalKeptSec) + " kept";
   }
 
   /* v0.09: "Cut in X.Xs" countdown before each preview clip cut. Driven by clip end - playerTime(), so it
@@ -4954,8 +5061,31 @@
     }, 60);
   }
 
+  /* v0.12: hide a blank trailing placeholder point on the Trim tab (last point, empty code, no End time),
+     as long as there is an earlier point. */
+  function trimBlankTailId() {
+    var all = pointRows();
+    if (all.length < 2) return "";
+    var last = all[all.length - 1];
+    var codeEmpty = !String(last.code || "").trim();
+    var endUnset = !isNum(last.endTime) && !isNum(last.endTimeRaw);
+    return (codeEmpty && endUnset) ? last.id : "";
+  }
+  function trimPointRows() {
+    var all = pointRows();
+    var bid = trimBlankTailId();
+    return bid ? all.filter(function (r) { return r.id !== bid; }) : all;
+  }
+  function ensureTrimActiveVisible() {
+    var bid = trimBlankTailId();
+    if (!bid || M.activeId !== bid) return;
+    var vis = trimPointRows();
+    if (vis.length) M.activeId = vis[vis.length - 1].id;
+  }
+
   function renderTrimTab() {
-    var pts = pointRows();
+    ensureTrimActiveVisible(); // v0.12
+    var pts = trimPointRows(); // v0.12
     var hasPts = pts.length > 0;
     if (el("trimEmpty")) el("trimEmpty").classList.toggle("hidden", hasPts);
     if (el("trimEditorWrap")) el("trimEditorWrap").classList.toggle("hidden", !hasPts);
@@ -5000,11 +5130,16 @@
       var dur = Math.max(0, round1(qEnd - qStart));
       var qCode = (q.code || "").trim() || "(no code)";
       var cls = "trim-row" + (q.id === p.id ? " active" : "") + (!qHasEnd ? " missing-end" : "");
-      var spanTxt = fmtTenth(qStart) + " \u2192 " + (qHasEnd ? fmtTenth(qEnd) : "(no end)");
+      // v0.12: Start / End times are individually clickable (jump to that cut time without changing the selected point).
+      var spanHtml = '<span class="tr-ts" data-trim-seek="start" data-trim-seek-pt="' + q.id + '" title="Jump the video to this Start cut (keeps the selected point)">' + escapeHtmlV6(fmtTenth(qStart)) + '</span>' +
+        ' \u2192 ' +
+        (qHasEnd
+          ? '<span class="tr-ts" data-trim-seek="end" data-trim-seek-pt="' + q.id + '" title="Jump the video to this End cut (keeps the selected point)">' + escapeHtmlV6(fmtTenth(qEnd)) + '</span>'
+          : '(no end)');
       html += '<div class="' + cls + '" data-trim-pt="' + q.id + '">' +
         '<span class="tr-num">#' + (i + 1) + '</span>' +
         '<span class="tr-code">' + escapeHtmlV6(qCode) + '</span>' +
-        '<span class="tr-span">' + escapeHtmlV6(spanTxt) + '</span>' +
+        '<span class="tr-span">' + spanHtml + '</span>' +
         '<span class="tr-dur">' + dur.toFixed(1) + 's</span>' +
         '</div>';
     }
@@ -5043,6 +5178,7 @@
       renderTrimTab();
       renderTightCard();
       renderPointsList();
+      syncEntryTsFromPoint(); // v0.12
       updateCutCountdown();
       setTimeout(updateCutCountdown, 150);
       break;
@@ -5050,11 +5186,11 @@
     updateTrimUndoBtn();
   }
 
-  function nudgeTrimTime(which, delta) {
+  function nudgeTrimTime(which, delta, keepPlaying) {
     var p = activeRow();
     if (!p) return;
     pushTrimUndo(p, which === "start" ? "start" : "end"); // v0.11
-    playerPause(); // v0.09: always pause; no auto-resume (user presses Space)
+    if (!keepPlaying) playerPause(); // v0.09: buttons pause; no auto-resume (user presses Space). v0.12: keyboard S/T/E keep playing.
     var targetVal = 0;
     // v0.10: "-1f" / "1f" move by one frame (1/30 s); everything stored to 3 decimals.
     var dNum = (delta === "-1f") ? -TRIM_FRAME_SEC : (delta === "1f" ? TRIM_FRAME_SEC : Number(delta));
@@ -5069,6 +5205,7 @@
       targetVal = delta === "now" ? Math.max(0, round3(playerTime())) : Math.max(0, round3(baseE + dNum));
       p.endTimeRaw = targetVal;
       p.endTime = Math.floor(targetVal);
+      trimEndSetAt = { id: p.id, t: Math.max(playerTime(), targetVal) }; // v0.12
     }
     save();
     renderTrimTab();
@@ -5077,9 +5214,10 @@
     // v0.09: seek to the exact cut frame that lands in -tight.mp4 (Start - lead-in, End + tail).
     var tiN = tightInputs();
     var cutVal = which === "start" ? Math.max(0, round3(targetVal - tiN.lead)) : Math.max(0, round3(targetVal + tiN.tail));
-    if (VP.mode === "yt" || VP.mode === "local") playerSeek(cutVal);
+    if (!keepPlaying && (VP.mode === "yt" || VP.mode === "local")) playerSeek(cutVal); // v0.12: keyboard Set Now does not jump
     refreshPreviewPlanAfterNudge(p.id, which);
     renderTrimTab();
+    syncEntryTsFromPoint(); // v0.12
     updateCutCountdown();
     setTimeout(updateCutCountdown, 150); // after the seek settles (YouTube reports time asynchronously)
   }
@@ -5132,9 +5270,20 @@
   });
   if (el("btnTrimUndo")) el("btnTrimUndo").addEventListener("click", function () { undoTrimEdit(); this.blur(); }); // v0.11
 
+  function trimGoNextPoint() {
+    stopTightPreview();
+    var pts = trimPointRows(), p = activeRow(), idx = pts.indexOf(p);
+    if (idx < 0 && pts.length) idx = -1;
+    if (idx < pts.length - 1) {
+      var nxtPt = pts[idx + 1];
+      M.activeId = nxtPt.id; save(); renderTrimTab();
+      var st = isNum(nxtPt.tRaw) ? nxtPt.tRaw : (Number(nxtPt.t) || 0);
+      if (VP.mode === "yt" || VP.mode === "local") playerSeek(st);
+    }
+  }
   if (el("btnTrimPrev")) el("btnTrimPrev").addEventListener("click", function () {
     stopTightPreview();
-    var pts = pointRows(), p = activeRow(), idx = pts.indexOf(p);
+    var pts = trimPointRows(), p = activeRow(), idx = pts.indexOf(p);
     if (idx > 0) {
       var prevPt = pts[idx - 1];
       M.activeId = prevPt.id; save(); renderTrimTab();
@@ -5144,20 +5293,30 @@
     this.blur();
   });
   if (el("btnTrimNext")) el("btnTrimNext").addEventListener("click", function () {
-    stopTightPreview();
-    var pts = pointRows(), p = activeRow(), idx = pts.indexOf(p);
-    if (idx >= 0 && idx < pts.length - 1) {
-      var nxtPt = pts[idx + 1];
-      M.activeId = nxtPt.id; save(); renderTrimTab();
-      var st = isNum(nxtPt.tRaw) ? nxtPt.tRaw : (Number(nxtPt.t) || 0);
-      if (VP.mode === "yt" || VP.mode === "local") playerSeek(st);
-    }
+    trimGoNextPoint();
     this.blur();
   });
   if (el("btnTrimEditCode")) el("btnTrimEditCode").addEventListener("click", function () {
     stopTightPreview();
     var p = activeRow();
-    if (p) selectPoint(p.id, true);
+    if (p) {
+      // v0.12: keep the updated Start (t / tRaw) and reload Point Entry's form + timestamp box from the point.
+      var keepT = p.t, keepTRaw = p.tRaw;
+      selectPoint(p.id, true);
+      p = activeRow() || p;
+      p.t = keepT;
+      if (keepTRaw === undefined) delete p.tRaw; else p.tRaw = keepTRaw;
+      el("tsInput").value = fmtTime(p.t);
+      save();
+      refreshEntryHeader();
+      var stE = isNum(p.tRaw) ? p.tRaw : (Number(p.t) || 0);
+      if (VP.mode === "yt" || VP.mode === "local") {
+        var nowE = playerTime();
+        var endE = isNum(p.endTimeRaw) ? p.endTimeRaw : (isNum(p.endTime) ? p.endTime : stE + 15);
+        // Only move the video if it is not already around this point.
+        if (nowE < stE - 3 || nowE > endE + 3) playerSeek(stE);
+      }
+    }
     showTab("entry");
     this.blur();
   });
@@ -5166,6 +5325,24 @@
     if (nb) {
       nudgeTrimTime(nb.getAttribute("data-trim-nudge"), nb.getAttribute("data-delta"));
       if (typeof nb.blur === "function") nb.blur();
+      return;
+    }
+    // v0.12: clicking a Start / End time jumps to that cut time without changing the selected point.
+    var tsEl = closestEl(ev.target, "[data-trim-seek]");
+    if (tsEl) {
+      ev.stopPropagation();
+      var tq = M.rows[rowIndex(tsEl.getAttribute("data-trim-seek-pt"))];
+      if (tq && (VP.mode === "yt" || VP.mode === "local")) {
+        var tiT = tightInputs();
+        var seekTo = null;
+        if (tsEl.getAttribute("data-trim-seek") === "end") {
+          var eT = isNum(tq.endTimeRaw) ? tq.endTimeRaw : (isNum(tq.endTime) ? tq.endTime : null);
+          if (eT != null) seekTo = Math.max(0, round3(eT + tiT.tail));
+        } else {
+          seekTo = Math.max(0, round3((isNum(tq.tRaw) ? tq.tRaw : (Number(tq.t) || 0)) - tiT.lead));
+        }
+        if (seekTo != null) { playerSeek(seekTo); updateCutCountdown(); setTimeout(updateCutCountdown, 150); }
+      }
       return;
     }
     var row = closestEl(ev.target, "[data-trim-pt]");
@@ -5181,6 +5358,70 @@
       }
     }
   });
+
+  /* v0.12: during normal playback on the Trim tab (no preview), once playback passes the active point's
+     End cut + 2.5s, select the next visible point without seeking, so S sets the upcoming point's Start. */
+  var trimAutoAdvLastT = null;
+  var trimEndSetAt = null; // v0.12
+  function trimAutoAdvanceCheck() {
+    if (currentTab !== "trim" || previewState.running || !(VP.mode === "yt" || VP.mode === "local")) { trimAutoAdvLastT = null; return; }
+    var now = playerTime();
+    var prevT = trimAutoAdvLastT;
+    trimAutoAdvLastT = now;
+    if (!playerIsPlaying()) return;
+    var p = activeRow();
+    if (!p || p.id === trimBlankTailId()) return;
+    var hasE = isNum(p.endTimeRaw) || isNum(p.endTime);
+    if (!hasE) return;
+    var ti = tightInputs();
+    var endCut = round3((isNum(p.endTimeRaw) ? p.endTimeRaw : p.endTime) + ti.tail);
+    var thr = endCut + 2.5;
+    if (!(now > thr)) return;
+    // Only when playback crosses the line (not when the user jumps ahead or picks an earlier point).
+    if (prevT == null || prevT > thr || now - prevT > 2) return;
+    // Right after the End was just set (Set Now / nudge), wait until playback moves on past that moment.
+    if (trimEndSetAt && trimEndSetAt.id === p.id && now <= trimEndSetAt.t + 2.5) return;
+    var pts = trimPointRows(), idx = pts.indexOf(p);
+    if (idx < 0 || idx >= pts.length - 1) return;
+    M.activeId = pts[idx + 1].id;
+    save();
+    renderTrimTab();
+    updateCutCountdown();
+  }
+  setInterval(trimAutoAdvanceCheck, 100);
+
+  /* v0.12: right-click (when Right-click = Save & Next is checked) / middle-click on the Trim tab = Next point. */
+  function trimClickNavBlocked(target) {
+    if (isTypingTargetV6(target)) return true;
+    return Boolean(closestEl(target, "[data-trim-seek]"));
+  }
+  if (el("paneTrim")) {
+    el("paneTrim").addEventListener("contextmenu", function (ev) {
+      if (!rightClickSaveOn || currentTab !== "trim") return;
+      if (trimClickNavBlocked(ev.target)) return;
+      ev.preventDefault();
+      if (!trimPointRows().length) return;
+      trimGoNextPoint();
+    });
+    el("paneTrim").addEventListener("mousedown", function (ev) {
+      if (ev.button !== 1) return;
+      if (currentTab !== "trim") return;
+      if (trimClickNavBlocked(ev.target)) return;
+      ev.preventDefault(); // stop middle-click autoscroll
+      if (!trimPointRows().length) return;
+      trimGoNextPoint();
+    });
+    el("paneTrim").addEventListener("auxclick", function (ev) {
+      if (ev.button === 1 && currentTab === "trim" && !trimClickNavBlocked(ev.target)) ev.preventDefault();
+    });
+  }
+
+  /* v0.12: keep Point Entry's timestamp box in step with Trim Start edits, so saving from Point Entry
+     never writes an old whole-second time back over a trimmed Start. */
+  function syncEntryTsFromPoint() {
+    var p = activeRow();
+    if (p && el("tsInput") && document.activeElement !== el("tsInput")) el("tsInput").value = fmtTime(p.t);
+  }
 
   /* =====================================================================
      Start
