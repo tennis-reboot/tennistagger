@@ -3,9 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TennisTracker Web Tagger v0.10</title>
+<title>TennisTracker Web Tagger v0.11</title>
 <!--
-  TennisTracker Web Tagger  v0.10
+  TennisTracker Web Tagger  v0.11
+  v0.11: Trim tab: big top-right video overlay now shows a red CUT IN countdown (2.5s -> 0.0s) before each cut, a
+      green STARTED timer (+0.0s -> +1.0s) for 1s right after each clip starts, and a green START IN countdown
+      (2.5s -> 0.0s) just before a clip start. Trim panel layout locked: the small Cut in pill is removed, the top
+      row never wraps, and the Start/End time readouts are a fixed 2-line height, so the Set Now buttons never move.
+      The last active tab is remembered across reloads. Undo for Trim nudges / Set Now (Ctrl+Z / Cmd+Z or the Undo
+      button beside Prev / Next, up to 50 steps). Trim keyboard shortcuts: S = Set Start Now, T or E = Set End Now.
   v0.10: Trim tab: HUGE scoreboard-style cut countdown overlaid on the top-right ~28% x 25% off-court area of the
       video ("CUT IN" + big 0.5s -> 0.0s number + thick shrinking bar), shown during Preview Tight-Cut / Play This
       Clip and also on the Trim tab without a preview when playback is within 0.5s before the active point's end cut
@@ -386,9 +392,17 @@
   .trim-cut-big-num { font-size: clamp(44px, 5.5vw, 84px); line-height: 0.95; font-weight: 900; font-variant-numeric: tabular-nums; color: #ffffff; text-shadow: 0 2px 10px rgba(0,0,0,0.6); white-space: nowrap; }
   .trim-cut-big-bar { display: block; width: 88%; height: 12px; border-radius: 999px; background: rgba(255,255,255,0.18); overflow: hidden; }
   .trim-cut-big-bar > span { display: block; height: 100%; width: 100%; background: #ef4444; border-radius: 999px; }
+  /* v0.11: green state for STARTED (+0.0s -> +1.0s) and START IN */
+  .trim-cut-badge.is-green { border-color: #22c55e; }
+  .trim-cut-badge.is-green .trim-cut-big-lbl { color: #4ade80; }
+  .trim-cut-badge.is-green .trim-cut-big-bar > span { background: #22c55e; }
+  /* v0.11: Undo button */
+  #btnTrimUndo:disabled { opacity: 0.45; cursor: default; }
   .trim-time-read { flex: 0 0 auto; min-width: 64px; }
   .trim-cut-read { font-family: inherit; font-size: 10.5px; font-weight: 600; color: #5f6368; margin-left: 3px; }
-  .trim-top-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .trim-top-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; } /* v0.11: never wraps */
+  .trim-top-row > button { flex-shrink: 0; }
+  #trimPreviewStatus { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; }
   .trim-status-pill { font-size: 11.5px; font-weight: 600; color: #1967d2; background: #e8f0fe; border: 1px solid #c6dafc; border-radius: 999px; padding: 3px 9px; line-height: 1.2; }
   .trim-status-pill.running { background: #e6f4ea; color: #137333; border-color: #ceead6; }
   .trim-status-pill.warn { background: #fef7e0; color: #b06000; border-color: #fde293; }
@@ -399,7 +413,9 @@
   .trim-code-pill { flex: 1 1 auto; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; font-weight: 700; color: #202124; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .trim-nudge-row { display: flex; align-items: center; gap: 4px; margin-bottom: 5px; flex-wrap: wrap; }
   .trim-nudge-lbl { flex: 0 0 36px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: #5f6368; }
-  .trim-time-read { flex: 0 0 64px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 700; color: #202124; }
+  .trim-time-read { flex: 0 0 auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 700; color: #202124; display: flex; flex-direction: column; justify-content: center; min-width: 78px; line-height: 1.25; white-space: nowrap; } /* v0.11: fixed 2-line height */
+  .trim-time-read .trim-raw-line, .trim-time-read .trim-cut-line { display: block; white-space: nowrap; }
+  .trim-time-read .trim-cut-line { font-family: inherit; font-size: 10.5px; font-weight: 600; color: #5f6368; }
   .trim-time-read.missing { color: #b06000; font-family: inherit; font-weight: 600; font-size: 11px; }
   .trim-nudge-btns { display: flex; flex: 1 1 auto; gap: 3px; min-width: 0; }
   .trim-nudge-btns button { flex: 1 1 0; height: 28px; padding: 0 3px; font-size: 11px; font-weight: 600; border: 1px solid #dadce0; border-radius: 5px; background: #ffffff; color: #202124; cursor: pointer; white-space: nowrap; }
@@ -423,7 +439,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Web Tagger v0.10</small></div>
+  <div class="brand">TennisTracker <small>Web Tagger v0.11</small></div>
   <button type="button" class="setup-toggle" id="btnSetupToggle" title="Show or hide Match Setup"><span id="setupCaret">&#9662;</span> <span>Match Setup</span> <span class="sum" id="setupSummary"></span></button>
   <button type="button" class="btn top-new" id="btnTopNew" title="Start a new match (Set 1, Game 1, Point 1)">New Match</button>
   <div class="trim-opts" id="trimOpts">
@@ -508,7 +524,7 @@
       <div class="video-box hidden" id="videoBox">
         <div id="ytHost"></div>
         <video id="localVideo" class="hidden" controls playsinline preload="metadata"></video>
-        <div class="trim-cut-badge hidden" id="trimCutBadge"><span class="trim-cut-big-lbl">CUT IN</span><span class="trim-cut-big-num" id="trimCutBadgeNum">0.5s</span><span class="trim-cut-big-bar"><span id="trimCutBadgeFill"></span></span></div>
+        <div class="trim-cut-badge hidden" id="trimCutBadge"><span class="trim-cut-big-lbl" id="trimCutBadgeLbl">CUT IN</span><span class="trim-cut-big-num" id="trimCutBadgeNum">0.5s</span><span class="trim-cut-big-bar"><span id="trimCutBadgeFill"></span></span></div>
       </div>
     </div>
 
@@ -698,10 +714,9 @@
           <div class="trim-top-row">
             <button type="button" class="btn primary" id="btnPreviewTight">&#9654; Preview Tight-Cut</button>
             <span class="trim-status-pill" id="trimPreviewStatus">0 clips</span>
-            <span class="trim-cut-count hidden" id="trimCutCount" title="Time left before this clip is cut / jumps to the next clip"><span id="trimCutCountTxt">Cut in 0.5s</span><span class="trim-cut-bar"><span id="trimCutBarFill"></span></span></span>
             <button type="button" class="btn-small" id="btnTrimGoExport" title="Open Tight-Cut Video (FFmpeg) export settings" style="margin-left:auto;">FFmpeg Export</button>
           </div>
-          <div class="hint" id="trimPreviewNote" style="margin-top:4px;">Point codes are frozen here so you can focus on trimming. Video keys (<kbd>Space</kbd>/<kbd>P</kbd>/<kbd>K</kbd>/<kbd>Z</kbd>/<kbd>Left Shift</kbd> play/pause, <kbd>&larr;</kbd>/<kbd>&rarr;</kbd>, <kbd>J</kbd>) still work. Pausing keeps Preview Tight-Cut running so you can resume. A <b>Cut in 0.5s</b> countdown appears before each clip cut and stays frozen while paused.</div>
+          <div class="hint" id="trimPreviewNote" style="margin-top:4px;">Point codes are frozen here so you can focus on trimming. <kbd>Space</kbd>/<kbd>Z</kbd>/<kbd>Left Shift</kbd> play/pause, <kbd>,</kbd>/<kbd>.</kbd> step one frame, <kbd>S</kbd> = Set Start Now, <kbd>T</kbd>/<kbd>E</kbd> = Set End Now, <kbd>Ctrl+Z</kbd> = Undo. Pausing keeps Preview Tight-Cut running so you can resume. The big video overlay counts down in <b style="color:#d93025;">red CUT IN 2.5s</b> before each cut, shows a <b style="color:#137333;">green STARTED +1.0s</b> timer right after each clip starts, and a <b style="color:#137333;">green START IN 2.5s</b> countdown just before a clip start.</div>
         </div>
 
         <div class="empty-note hidden" id="trimEmpty">No points yet. Tag points in <b>Point Entry</b> first.</div>
@@ -711,6 +726,7 @@
             <div class="trim-meta-row">
               <span class="trim-meta-txt" id="trimPtMeta">Point -</span>
               <span style="display:flex; gap:4px; flex:0 0 auto;">
+                <button type="button" class="btn-small" id="btnTrimUndo" title="Undo last trim change (Ctrl+Z)" disabled>Undo</button>
                 <button type="button" class="btn-small" id="btnTrimPrev" title="Previous point">&#9664; Prev</button>
                 <button type="button" class="btn-small" id="btnTrimNext" title="Next point">Next &#9654;</button>
               </span>
@@ -722,7 +738,7 @@
             </div>
             <div class="trim-nudge-row">
               <span class="trim-nudge-lbl">Start</span>
-              <span class="trim-time-read" id="trimStartRead">0:00.0</span>
+              <span class="trim-time-read" id="trimStartRead"><span class="trim-raw-line">0:00.0</span><span class="trim-cut-line">&nbsp;</span></span>
               <div class="trim-nudge-btns">
                 <button type="button" data-trim-nudge="start" data-delta="-0.5">-0.5s</button>
                 <button type="button" data-trim-nudge="start" data-delta="-0.1">-0.1s</button>
@@ -735,7 +751,7 @@
             </div>
             <div class="trim-nudge-row">
               <span class="trim-nudge-lbl">End</span>
-              <span class="trim-time-read" id="trimEndRead">(not set)</span>
+              <span class="trim-time-read" id="trimEndRead"><span class="trim-raw-line">(not set)</span><span class="trim-cut-line">&nbsp;</span></span>
               <div class="trim-nudge-btns">
                 <button type="button" data-trim-nudge="end" data-delta="-0.5">-0.5s</button>
                 <button type="button" data-trim-nudge="end" data-delta="-0.1">-0.1s</button>
@@ -2460,6 +2476,7 @@
   function showTab(name) {
     if (currentTab === "trim" && name !== "trim" && typeof stopTightPreview === "function") stopTightPreview();
     currentTab = name;
+    try { localStorage.setItem("tt_web_last_tab", name); } catch (e) {} // v0.11
     Array.prototype.forEach.call(document.querySelectorAll("#tabs button"), function (b) { b.classList.toggle("on", b.getAttribute("data-tab") === name); });
     el("paneEntry").classList.toggle("hidden", name !== "entry");
     el("panePoints").classList.toggle("hidden", name !== "points");
@@ -3073,6 +3090,15 @@
      Keyboard shortcuts (SideBar v10 stage-aware keys + video keys)
      ===================================================================== */
   document.addEventListener("keydown", function (ev) {
+    // v0.11: Ctrl+Z / Cmd+Z on the Trim tab = undo last trim change.
+    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && typeof ev.key === "string" && ev.key.toLowerCase() === "z") {
+      if (currentTab === "trim" && !(isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement))) {
+        ev.preventDefault();
+        if (el("ffmpegModal") && !el("ffmpegModal").classList.contains("hidden")) return;
+        undoTrimEdit();
+        return;
+      }
+    }
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     if (el("ffmpegModal") && !el("ffmpegModal").classList.contains("hidden")) { if (ev.key === "Escape") closeFfmpegModal(); return; }
     var typing = isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement);
@@ -3109,6 +3135,14 @@
       ev.preventDefault();
       if (typing || ev.repeat) return;
       if (VP.mode === "yt" || VP.mode === "local") playerToggle();
+      return;
+    }
+
+    // v0.11: on the Trim tab, S = Set Start Now, T or E = Set End Now (same as the Set Now buttons).
+    if (currentTab === "trim" && !typing && (lk === "s" || lk === "t" || lk === "e")) {
+      ev.preventDefault();
+      if (ev.repeat) return;
+      if (activeRow() && (VP.mode === "yt" || VP.mode === "local")) nudgeTrimTime(lk === "s" ? "start" : "end", "now");
       return;
     }
 
@@ -3489,7 +3523,7 @@
     var fullOut = joinWinPath(folderPath, outputFile);
     var hasFolder = Boolean(String(folderPath || "").trim());
     var L = [];
-    L.push("# TennisTracker Web Tagger v0.10 - tight-cut video script");
+    L.push("# TennisTracker Web Tagger v0.11 - tight-cut video script");
     if (hasFolder) {
       L.push("# Right-click this file and choose \"Run with PowerShell\", or run:  .\\" + cleanFileName(outputFile).replace(/\.[^.]*$/, "") + ".ps1");
     } else {
@@ -4703,7 +4737,7 @@
   /* =====================================================================
      v0.08: Dedicated Trim tab + Preview Tight-Cut + Start/End nudges
      ===================================================================== */
-  var previewState = { running: false, mode: "", clips: [], clipIdx: 0, timer: null, singleEnd: 0, singlePtNo: 0 };
+  var previewState = { running: false, mode: "", clips: [], clipIdx: 0, timer: null, singleStart: 0, singleEnd: 0, singlePtNo: 0 }; // v0.11: singleStart
 
   function updatePreviewUi(customMsg, kind) {
     var btn = el("btnPreviewTight");
@@ -4743,46 +4777,73 @@
     return null;
   }
 
-  function updateCutCountdown() {
-    var pill = el("trimCutCount"), badge = el("trimCutBadge");
-    var endT = previewClipEndNow();
-    // v0.10: on the Trim tab without a preview, count down to the active point's end cut (end + tail).
-    if (endT == null && currentTab === "trim" && !previewState.running) {
+  /* v0.11: resolve the active clip's cut-in (start) and cut-out (end) for the big video overlay. */
+  function overlayClipBounds() {
+    var res = { start: null, end: null };
+    if (previewState.running) {
+      if (previewState.mode === "full") {
+        var c = previewState.clips[previewState.clipIdx];
+        if (c) { res.start = isNum(c.cStart) ? c.cStart : null; res.end = isNum(c.cEnd) ? c.cEnd : null; }
+      } else if (previewState.mode === "single") {
+        res.start = isNum(previewState.singleStart) ? previewState.singleStart : null;
+        res.end = isNum(previewState.singleEnd) ? previewState.singleEnd : null;
+      }
+      return res;
+    }
+    if (currentTab === "trim") {
       var ap = activeRow();
-      if (ap && isNum(ap.endTimeRaw)) {
-        endT = round3(ap.endTimeRaw + tightInputs().tail);
+      if (ap) {
+        var ti = tightInputs();
+        var rawS = isNum(ap.tRaw) ? ap.tRaw : (Number(ap.t) || 0);
+        res.start = Math.max(0, round3(rawS - ti.lead));
+        res.end = isNum(ap.endTimeRaw) ? round3(ap.endTimeRaw + ti.tail) : (isNum(ap.endTime) ? round3(ap.endTime + ti.tail) : null);
       }
     }
-    var show = false, txt = "", num = "", remaining = 0;
-    if (currentTab === "trim" && endT != null && (VP.mode === "yt" || VP.mode === "local")) {
-      remaining = endT - playerTime();
-      if (remaining >= -0.05 && remaining <= 3.55) {
-        show = true;
-        num = Math.max(0, remaining).toFixed(1) + "s";
-        txt = "Cut in " + num;
+    return res;
+  }
+
+  /* v0.11: big top-right overlay. Red CUT IN (2.5s -> 0.0s) before a cut, green STARTED (+0.0s -> +1.0s) right
+     after a clip starts, green START IN (2.5s -> 0.0s) before a clip start. Stays frozen while paused. */
+  function updateCutCountdown() {
+    var badge = el("trimCutBadge");
+    if (!badge) return;
+    var show = false, green = false, lbl = "CUT IN", num = "", pct = "0%";
+    if (currentTab === "trim" && (VP.mode === "yt" || VP.mode === "local")) {
+      var b = overlayClipBounds();
+      var now = playerTime();
+      var remainingEnd = b.end != null ? (b.end - now) : null;
+      var elapsedStart = b.start != null ? (now - b.start) : null;
+      var remainingStart = b.start != null ? (b.start - now) : null;
+      var inCutIn = remainingEnd != null && remainingEnd >= -0.05 && remainingEnd <= 2.55;
+      var inFinalHalf = remainingEnd != null && remainingEnd >= -0.05 && remainingEnd <= 0.5;
+      var inStarted = elapsedStart != null && elapsedStart >= -0.05 && elapsedStart <= 1.05;
+      var inStartIn = remainingStart != null && remainingStart > 0.05 && remainingStart <= 2.55;
+      if (inStarted && !(inCutIn && inFinalHalf)) {
+        show = true; green = true; lbl = "STARTED";
+        num = "+" + Math.max(0, elapsedStart).toFixed(1) + "s";
+        pct = (Math.max(0, Math.min(1.0, elapsedStart)) / 1.0 * 100).toFixed(0) + "%";
+      } else if (inCutIn) {
+        show = true; green = false; lbl = "CUT IN";
+        num = Math.max(0, remainingEnd).toFixed(1) + "s";
+        pct = (Math.max(0, Math.min(2.5, remainingEnd)) / 2.5 * 100).toFixed(0) + "%";
+      } else if (inStartIn) {
+        show = true; green = true; lbl = "START IN";
+        num = remainingStart.toFixed(1) + "s";
+        pct = (Math.max(0, Math.min(2.5, remainingStart)) / 2.5 * 100).toFixed(0) + "%";
       }
     }
-    var pct = (Math.max(0, Math.min(3.5, remaining)) / 3.5 * 100).toFixed(0) + "%";
-    if (pill) {
-      pill.classList.toggle("hidden", !show);
-      if (show) {
-        var tx = el("trimCutCountTxt");
-        if (tx && tx.textContent !== txt) tx.textContent = txt;
-        var fill = el("trimCutBarFill");
-        if (fill) fill.style.width = pct;
-      }
-    }
-    if (badge) {
-      badge.classList.toggle("hidden", !show);
-      var bn = el("trimCutBadgeNum");
-      if (show && bn && bn.textContent !== num) bn.textContent = num;
-      var bf = el("trimCutBadgeFill");
-      if (show && bf) bf.style.width = pct;
-    }
+    badge.classList.toggle("hidden", !show);
+    badge.classList.toggle("is-green", show && green);
+    if (!show) return;
+    var bl = el("trimCutBadgeLbl");
+    if (bl && bl.textContent !== lbl) bl.textContent = lbl;
+    var bn = el("trimCutBadgeNum");
+    if (bn && bn.textContent !== num) bn.textContent = num;
+    var bf = el("trimCutBadgeFill");
+    if (bf) bf.style.width = pct;
   }
 
   function hideCutCountdown() {
-    if (el("trimCutCount")) el("trimCutCount").classList.add("hidden");
     if (el("trimCutBadge")) el("trimCutBadge").classList.add("hidden");
     updateCutCountdown(); // v0.10: the Trim tab idle end-cut countdown may still apply
   }
@@ -4876,6 +4937,7 @@
     var pts = pointRows();
     previewState.running = true;
     previewState.mode = "single";
+    previewState.singleStart = cStart; // v0.11
     previewState.singleEnd = cEnd;
     previewState.singlePtNo = pts.indexOf(p) + 1;
     playerSeek(cStart);
@@ -4912,11 +4974,10 @@
     var hasEnd = isNum(p.endTimeRaw) || isNum(p.endTime);
     var endVal = hasEnd ? (isNum(p.endTimeRaw) ? p.endTimeRaw : p.endTime) : null;
     var tiR = tightInputs();
-    el("trimStartRead").textContent = fmtTenth(startVal);
-    el("trimStartRead").insertAdjacentHTML("beforeend", ' <span class="trim-cut-read">(cut ' + escapeHtmlV6(fmtTenth(Math.max(0, round3(startVal - tiR.lead)))) + ')</span>'); // v0.09
+    // v0.11: fixed 2-line readouts (raw time on line 1, cut time on line 2) so rows never jump.
+    el("trimStartRead").innerHTML = '<span class="trim-raw-line">' + escapeHtmlV6(fmtTenth(startVal)) + '</span><span class="trim-cut-line">(cut ' + escapeHtmlV6(fmtTenth(Math.max(0, round3(startVal - tiR.lead)))) + ')</span>';
     el("trimStartRead").classList.remove("missing");
-    el("trimEndRead").textContent = hasEnd ? fmtTenth(endVal) : "(not set)";
-    if (hasEnd) el("trimEndRead").insertAdjacentHTML("beforeend", ' <span class="trim-cut-read">(cut ' + escapeHtmlV6(fmtTenth(Math.max(0, round3(endVal + tiR.tail)))) + ')</span>'); // v0.09
+    el("trimEndRead").innerHTML = '<span class="trim-raw-line">' + (hasEnd ? escapeHtmlV6(fmtTenth(endVal)) : "(not set)") + '</span><span class="trim-cut-line">' + (hasEnd ? ('(cut ' + escapeHtmlV6(fmtTenth(Math.max(0, round3(endVal + tiR.tail)))) + ')') : "&nbsp;") + '</span>';
     el("trimEndRead").classList.toggle("missing", !hasEnd);
     var ti = tightInputs();
     var plan = computeTightCutPlan(ti.lead, ti.tail);
@@ -4950,9 +5011,49 @@
     list.innerHTML = html;
   }
 
+  /* v0.11: undo stack for Trim nudges / Set Now. */
+  var trimUndoStack = [];
+  function pushTrimUndo(p, field) {
+    trimUndoStack.push({ id: p.id, field: field, t: p.t, tRaw: p.tRaw, endTime: p.endTime, endTimeRaw: p.endTimeRaw });
+    if (trimUndoStack.length > 50) trimUndoStack.shift();
+    updateTrimUndoBtn();
+  }
+  function updateTrimUndoBtn() {
+    var b = el("btnTrimUndo");
+    if (b) b.disabled = trimUndoStack.length === 0;
+  }
+  function undoTrimEdit() {
+    while (trimUndoStack.length) {
+      var snap = trimUndoStack.pop();
+      var idx = rowIndex(snap.id);
+      if (idx < 0) continue;
+      var p = M.rows[idx];
+      p.t = snap.t; p.tRaw = snap.tRaw; p.endTime = snap.endTime; p.endTimeRaw = snap.endTimeRaw;
+      if (M.activeId !== p.id) { M.activeId = p.id; renderPointsList(); }
+      save();
+      playerPause();
+      var ti = tightInputs();
+      var which = snap.field === "end" ? "end" : "start";
+      var hasE = isNum(p.endTimeRaw) || isNum(p.endTime);
+      var cutVal;
+      if (which === "end" && hasE) cutVal = Math.max(0, round3((isNum(p.endTimeRaw) ? p.endTimeRaw : p.endTime) + ti.tail));
+      else cutVal = Math.max(0, round3((isNum(p.tRaw) ? p.tRaw : (Number(p.t) || 0)) - ti.lead));
+      if (VP.mode === "yt" || VP.mode === "local") playerSeek(cutVal);
+      refreshPreviewPlanAfterNudge(p.id, which);
+      renderTrimTab();
+      renderTightCard();
+      renderPointsList();
+      updateCutCountdown();
+      setTimeout(updateCutCountdown, 150);
+      break;
+    }
+    updateTrimUndoBtn();
+  }
+
   function nudgeTrimTime(which, delta) {
     var p = activeRow();
     if (!p) return;
+    pushTrimUndo(p, which === "start" ? "start" : "end"); // v0.11
     playerPause(); // v0.09: always pause; no auto-resume (user presses Space)
     var targetVal = 0;
     // v0.10: "-1f" / "1f" move by one frame (1/30 s); everything stored to 3 decimals.
@@ -5029,6 +5130,8 @@
     if (el("ffCard") && el("ffCard").scrollIntoView) el("ffCard").scrollIntoView({ behavior: "smooth", block: "start" });
     this.blur();
   });
+  if (el("btnTrimUndo")) el("btnTrimUndo").addEventListener("click", function () { undoTrimEdit(); this.blur(); }); // v0.11
+
   if (el("btnTrimPrev")) el("btnTrimPrev").addEventListener("click", function () {
     stopTightPreview();
     var pts = pointRows(), p = activeRow(), idx = pts.indexOf(p);
@@ -5115,7 +5218,13 @@
   showStage();
   refreshLastLocalHandle(); // v0.06
   selectPoint(M.activeId, true);
-  showTab("entry");
+  // v0.11: restore the last active tab from the previous session.
+  var lastTabV11 = "entry";
+  try {
+    var ltV11 = localStorage.getItem("tt_web_last_tab");
+    if (ltV11 === "entry" || ltV11 === "points" || ltV11 === "trim" || ltV11 === "export") lastTabV11 = ltV11;
+  } catch (e) {}
+  showTab(lastTabV11);
   renderTrimBanner();
   setTimeout(layoutVideo, 50);
 })();
