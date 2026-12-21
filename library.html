@@ -5,7 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.02
+  TennisTracker Library v0.03
+  - v0.03: YouTube links pasted or typed in the YouTube URL / ID box (for example https://youtu.be/gGuSuh2_Pq4?si=...)
+    are stripped down to the 11-character code, same as Tagger. Extra / old video file names (videoFiles 2 and later)
+    show as small removable pills under the Local Video Filename box, with a + Alt button to add another file name;
+    the main box stays the primary file name used by Builder and Tagger, and changing it keeps the extra names.
+    The file-name date question is now a 3-button popup: Use <file date> / Keep <match date> / Cancel (Cancel puts
+    the Local Video Filename back the way it was and changes nothing).
   - v0.02: When a video file is picked with Pick file..., or a file name is typed in the Local Video Filename box,
     and that file name has an explicit 4-digit-year date that differs from the match's current date, Library asks
     "This file's name has date X, which differs from the match date Y. Use X instead?". OK uses the file name date
@@ -77,11 +83,25 @@
   .empty { padding: 18px; text-align: center; color: #5f6368; }
   .hidden { display: none !important; }
   body.dragover::after { content: "Drop the library JSON file here"; position: fixed; inset: 0; background: rgba(23,78,166,.12); border: 3px dashed #174ea6; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700; color: #174ea6; z-index: 9998; pointer-events: none; }
+  /* v0.03 */
+  .alt-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; }
+  .alt-pill { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; background: #e8f0fe; border: 1px solid #c6dafc; color: #1967d2; border-radius: 999px; padding: 0 3px 0 8px; font-size: 11px; line-height: 18px; }
+  .alt-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+  .alt-pill button { border: 0; background: transparent; color: #1967d2; cursor: pointer; font-size: 13px; line-height: 16px; padding: 0 4px; border-radius: 50%; }
+  .alt-pill button:hover { background: #d2e3fc; }
+  button.alt-add { border: 1px dashed #bdc1c6; background: #fff; color: #5f6368; border-radius: 999px; font-size: 11px; padding: 0 7px; line-height: 18px; cursor: pointer; }
+  .yt-hint { font-size: 11px; color: #b06000; margin-top: 2px; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(32,33,36,0.45); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .modal-bg.hidden { display: none; }
+  .modal-box { background: #fff; border-radius: 10px; width: min(500px, 96vw); padding: 14px 18px 16px; box-shadow: 0 8px 28px rgba(0,0,0,0.3); }
+  .modal-box h2 { margin: 0 0 8px; font-size: 16px; }
+  .modal-text { font-size: 13px; color: #3c4043; }
+  .modal-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 14px; }
 </style>
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.02</small></div>
+  <div class="brand">TennisTracker <small>Library v0.03</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html" class="active" aria-current="page">Library</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -120,6 +140,7 @@
       <tbody id="rows"><tr><td colspan="6" class="empty">No library loaded yet. The library saved in this browser opens automatically; otherwise use Open &amp; Link JSON File or Choose JSON..., or drag your library JSON onto this page.</td></tr></tbody>
     </table>
     <input type="file" id="videoPick" accept="video/*" class="hidden">
+  <input type="file" id="altPick" accept="video/*" class="hidden">
   </div>
 </main>
 <script>
@@ -180,11 +201,22 @@
   var fileDirty = false;     // changes not yet written to the linked file
   var fmtFilter = "all";
   var videoPickId = "";
+  var altPickId = "";
 
   function msg(text, err) { var m = el("msg"); m.textContent = text || ""; m.className = "msg" + (err ? " err" : ""); }
   function canFs() { return typeof window.showOpenFilePicker === "function"; }
 
   /* ---------- library helpers ---------- */
+  // v0.03: same rules as Tagger.
+  function extractYouTubeId(input) {
+    var s = String(input || "").trim();
+    if (!s) return "";
+    if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+    var m = s.match(/(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+    if (m) return m[1];
+    m = s.match(/[?&]v=([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : "";
+  }
   function isLibrary(o) { return Boolean(o && typeof o === "object" && Array.isArray(o.matches)); }
   function payloadOf(e) {
     if (!e || typeof e !== "object") return null;
@@ -454,8 +486,8 @@
         '<td class="c-title"><input type="text" data-f="title" value="' + esc(titleOf(e)) + '" placeholder="Match title"></td>' +
         '<td class="c-date"><input type="text" data-f="date" class="' + (!d ? "blank" : (dBad ? "bad" : "")) + '" value="' + esc(fmtDate(d)) + '" placeholder="YYYY-MM-DD" title="Type YYYY-MM-DD or MM-DD-YYYY. Leave empty for no date."></td>' +
         '<td class="c-fmt"><span class="tag' + (dbl ? "" : " s") + '">' + (dbl ? "Dbl" : "Sgl") + '</span><span class="pts">' + n + ' pt' + (n === 1 ? "" : "s") + '</span></td>' +
-        '<td class="c-video"><div class="video-row"><input type="text" data-f="video" class="' + (vid ? "" : "blank") + '" value="' + esc(vid) + '" placeholder="No video file name"><button type="button" class="small" data-act="pick" title="Choose the video file; only its name is used">Pick file...</button></div></td>' +
-        '<td class="c-yt"><input type="text" data-f="yt" value="' + esc(ytOf(e)) + '" placeholder="YouTube link or code"></td>' +
+        '<td class="c-video"><div class="video-row"><input type="text" data-f="video" class="' + (vid ? "" : "blank") + '" value="' + esc(vid) + '" placeholder="No video file name"><button type="button" class="small" data-act="pick" title="Choose the video file; only its name is used">Pick file...</button></div>' + altPillsHtml(e, vid) + '</td>' +
+        '<td class="c-yt"><input type="text" data-f="yt" value="' + esc(ytOf(e)) + '" placeholder="YouTube link or code"><div class="yt-hint hidden"></div></td>' +
         '<td class="c-act"><button type="button" class="small" data-act="tagger" title="Open this match in Tagger">Open in Tagger</button> <button type="button" class="small" data-act="dup" title="Make a copy of this match">Duplicate</button> <button type="button" class="small danger" data-act="del" title="Remove this match from the library">Delete</button></td>' +
         '</tr>';
     }).join("") : '<tr><td colspan="6" class="empty">' + (LIB.matches.length ? "No matches to show." : "This library has no matches yet.") + '</td></tr>';
@@ -464,6 +496,50 @@
     Array.prototype.forEach.call(document.querySelectorAll("#fmtSeg button"), function (b) { b.classList.toggle("on", b.getAttribute("data-fmt") === fmtFilter); });
   }
 
+  // v0.03: extra / old file names (everything in videoFiles after the primary one).
+  function altNames(e, primary) {
+    var out = [], seen = {};
+    var pl = baseName(primary).toLowerCase();
+    if (pl) seen[pl] = true;
+    if (Array.isArray(e.videoFiles)) {
+      e.videoFiles.forEach(function (x) {
+        var b = baseName(x);
+        if (!b || seen[b.toLowerCase()]) return;
+        seen[b.toLowerCase()] = true;
+        out.push(b);
+      });
+    }
+    return out;
+  }
+  function altPillsHtml(e, primary) {
+    var alts = altNames(e, primary);
+    return '<div class="alt-row">' + alts.map(function (n, i) {
+      return '<span class="alt-pill" title="Also linked to this match: ' + esc(n) + '"><span>' + esc(n) + '</span><button type="button" data-act="rmalt" data-alt="' + esc(n) + '" title="Remove this extra file name">&times;</button></span>';
+    }).join("") + '<button type="button" class="alt-add" data-act="addalt" title="Add another file name for this match (the main box stays the primary file name)">+ Alt</button></div>';
+  }
+  function removeAlt(e, name) {
+    if (!Array.isArray(e.videoFiles)) return;
+    var n = baseName(name).toLowerCase();
+    e.videoFiles = e.videoFiles.filter(function (x, i) { return i === 0 || baseName(x).toLowerCase() !== n; });
+    e.updatedAt = nowIso();
+  }
+  function addAlt(e, name) {
+    name = baseName(name);
+    if (!name) return false;
+    var primary = videoOf(e);
+    if (!Array.isArray(e.videoFiles)) e.videoFiles = primary ? [primary] : [];
+    else if (!e.videoFiles.length && primary) e.videoFiles = [primary];
+    if (!e.videoFiles.length) { // no primary yet: this becomes the primary file name
+      e.videoFiles = [name];
+      setVideo(e, name);
+      return true;
+    }
+    var n = name.toLowerCase();
+    if (e.videoFiles.some(function (x) { return baseName(x).toLowerCase() === n; }) || baseName(primary).toLowerCase() === n) return false;
+    e.videoFiles.push(name);
+    e.updatedAt = nowIso();
+    return true;
+  }
   function setTitle(e, v) {
     v = String(v || "").trim().slice(0, 120);
     e.title = v;
@@ -509,17 +585,46 @@
   /* v0.02: a video file name was picked or typed for this match. Blank date: fill it quietly.
      Same date, or no 4-digit-year date in the name: do nothing. Different date: ask first.
      Returns a short note for the message line. */
+  // v0.03: returns a Promise of { note: string, cancel: boolean }.
   function offerDateFromFileName(e, name) {
     var d = extractExplicitDateFromText(name);
-    if (!d) return "";
+    if (!d) return Promise.resolve({ note: "", cancel: false });
     var cur = dateOf(e);
-    if (!cur) { setDate(e, d, false); return " Date filled in from the file name: " + d + "."; }
-    if (cur === d) return "";
-    if (window.confirm("This file's name has date " + d + ", which differs from the match date " + cur + ". Use " + d + " instead?")) {
-      setDate(e, d, true);
-      return " Date changed to " + d + " from the file name.";
-    }
-    return " Date kept as " + cur + ".";
+    if (!cur) { setDate(e, d, false); return Promise.resolve({ note: " Date filled in from the file name: " + d + ".", cancel: false }); }
+    if (cur === d) return Promise.resolve({ note: "", cancel: false });
+    return askDate(d, cur).then(function (choice) {
+      if (choice === "use") { setDate(e, d, true); return { note: " Date changed to " + d + " from the file name.", cancel: false }; }
+      if (choice === "cancel") return { note: "", cancel: true };
+      return { note: " Date kept as " + cur + ".", cancel: false };
+    });
+  }
+  var dateAskResolve = null;
+  function askDate(d, cur) {
+    return new Promise(function (resolve) {
+      dateAskResolve = resolve;
+      el("dateAskText").innerHTML = "This file's name has date <b>" + esc(d) + "</b>, which differs from the match date <b>" + esc(cur) + "</b>.";
+      el("btnDateAskUse").textContent = "Use " + d;
+      el("btnDateAskKeep").textContent = "Keep " + cur;
+      el("dateAskModal").classList.remove("hidden");
+      setTimeout(function () { try { el("btnDateAskUse").focus(); } catch (x) {} }, 0);
+    });
+  }
+  function dateAskDone(choice) {
+    el("dateAskModal").classList.add("hidden");
+    var r = dateAskResolve;
+    dateAskResolve = null;
+    if (r) r(choice);
+  }
+  el("btnDateAskUse").addEventListener("click", function () { dateAskDone("use"); });
+  el("btnDateAskKeep").addEventListener("click", function () { dateAskDone("keep"); });
+  el("btnDateAskCancel").addEventListener("click", function () { dateAskDone("cancel"); });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape" && !el("dateAskModal").classList.contains("hidden")) { ev.preventDefault(); dateAskDone("cancel"); }
+  }, true);
+  function restoreEntry(e, snap) {
+    var i = LIB.matches.indexOf(e);
+    if (i >= 0) LIB.matches[i] = snap; else return e;
+    return snap;
   }
 
   el("rows").addEventListener("change", function (ev) {
@@ -535,15 +640,16 @@
       setDate(e, d, true); changed(); renderTable(); msg(d ? "Date saved: " + d + "." : "Date cleared.");
     }
     else if (f === "video") {
+      var snapV = clone(e);
       setVideo(e, inp.value);
-      var fd = offerDateFromFileName(e, baseName(inp.value)); // v0.02
-      changed(); renderTable();
-      msg("Video file name saved." + fd);
+      offerDateFromFileName(e, baseName(inp.value)).then(function (fd) { // v0.03
+        if (fd.cancel) { restoreEntry(e, snapV); renderTable(); msg("Canceled. The video file name was not changed."); return; }
+        changed(); renderTable();
+        msg("Video file name saved." + fd.note);
+      });
     }
     else if (f === "yt") {
-      var p = payloadOf(e);
-      if (p) { p.youtubeId = String(inp.value || "").trim(); if (e.state && typeof e.state === "object" && typeof e.state.youtubeId === "string") e.state.youtubeId = p.youtubeId; }
-      e.updatedAt = nowIso(); changed(); msg("YouTube link saved.");
+      saveYtInput(e, inp);
     }
   });
   el("rows").addEventListener("keydown", function (ev) {
@@ -557,6 +663,12 @@
     if (!e) return;
     var act = b.getAttribute("data-act");
     if (act === "pick") { videoPickId = id; el("videoPick").click(); }
+    else if (act === "addalt") { altPickId = id; el("altPick").click(); }
+    else if (act === "rmalt") {
+      removeAlt(e, b.getAttribute("data-alt"));
+      changed(); renderTable();
+      msg("Removed extra file name " + b.getAttribute("data-alt") + ".");
+    }
     else if (act === "dup") {
       var c = clone(e);
       c.id = uid();
@@ -582,10 +694,64 @@
     el("videoPick").value = "";
     var e = entryById(videoPickId);
     if (!f || !e) return;
+    var snapP = clone(e);
     setVideo(e, f.name);
-    var fd = offerDateFromFileName(e, f.name); // v0.02
-    changed(); renderTable();
-    msg("Video file name set to " + f.name + "." + fd);
+    offerDateFromFileName(e, f.name).then(function (fd) { // v0.03
+      if (fd.cancel) { restoreEntry(e, snapP); renderTable(); msg("Canceled. The video file name was not changed."); return; }
+      changed(); renderTable();
+      msg("Video file name set to " + f.name + "." + fd.note);
+    });
+  });
+
+  el("altPick").addEventListener("change", function () {
+    var f = el("altPick").files && el("altPick").files[0];
+    el("altPick").value = "";
+    var e = entryById(altPickId);
+    if (!f || !e) return;
+    var hadPrimary = Boolean(videoOf(e));
+    if (addAlt(e, f.name)) {
+      changed(); renderTable();
+      msg(hadPrimary ? "Added extra file name " + f.name + "." : "Video file name set to " + f.name + ".");
+    } else { msg(f.name + " is already linked to this match."); }
+  });
+
+  // v0.03: strip YouTube links to the 11-character code.
+  function saveYtInput(e, inp) {
+    var raw = String(inp.value || "").trim();
+    var id = extractYouTubeId(raw);
+    var val = id || raw;
+    var p = payloadOf(e);
+    var before = p && typeof p.youtubeId === "string" ? p.youtubeId : "";
+    if (p && val !== before) {
+      p.youtubeId = val;
+      if (e.state && typeof e.state === "object" && typeof e.state.youtubeId === "string") e.state.youtubeId = val;
+      e.updatedAt = nowIso(); changed();
+    }
+    inp.value = val;
+    var hint = inp.parentNode.querySelector(".yt-hint");
+    if (hint) {
+      var bad = Boolean(raw) && !id;
+      hint.textContent = bad ? "Not recognized as a YouTube link or code; saved as typed." : "";
+      hint.classList.toggle("hidden", !bad);
+    }
+    if (id && id !== raw) msg("YouTube link saved as code " + id + ".");
+    else msg(val ? "YouTube link saved." : "YouTube link cleared.");
+  }
+  el("rows").addEventListener("paste", function (ev) {
+    var inp = ev.target;
+    if (!inp || inp.getAttribute("data-f") !== "yt") return;
+    setTimeout(function () {
+      var id = extractYouTubeId(inp.value);
+      if (id) inp.value = id;
+    }, 0);
+  });
+  el("rows").addEventListener("focusout", function (ev) {
+    var inp = ev.target;
+    if (!inp || inp.tagName !== "INPUT" || inp.getAttribute("data-f") !== "yt") return;
+    var tr = inp.closest("tr"), e = tr && entryById(tr.getAttribute("data-id"));
+    if (!e) return;
+    var id = extractYouTubeId(inp.value);
+    if (id && id !== String(inp.value || "").trim()) saveYtInput(e, inp);
   });
 
   el("btnFillDates").addEventListener("click", function () {
@@ -890,5 +1056,16 @@
     window.TTTabs = { switchTo: switchToTool, peerAlive: peerAlive, peerBye: peerBye, refs: refs, myTool: MY_TOOL };
   })();
 </script>
+<div class="modal-bg hidden" id="dateAskModal">
+  <div class="modal-box" role="dialog" aria-modal="true">
+    <h2>Different date in the file name</h2>
+    <div class="modal-text" id="dateAskText"></div>
+    <div class="modal-btns">
+      <button type="button" id="btnDateAskCancel">Cancel</button>
+      <button type="button" id="btnDateAskKeep"></button>
+      <button type="button" class="primary" id="btnDateAskUse"></button>
+    </div>
+  </div>
+</div>
 </body>
 </html>
