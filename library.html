@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.03
+  TennisTracker Library v0.04
+  - v0.04: Fixed startup crash (date popup HTML moved ahead of script) and added local video length display under Format & Points when picked via Pick file...
   - v0.03: YouTube links pasted or typed in the YouTube URL / ID box (for example https://youtu.be/gGuSuh2_Pq4?si=...)
     are stripped down to the 11-character code, same as Tagger. Extra / old video file names (videoFiles 2 and later)
     show as small removable pills under the Local Video Filename box, with a + Alt button to add another file name;
@@ -84,6 +85,7 @@
   .hidden { display: none !important; }
   body.dragover::after { content: "Drop the library JSON file here"; position: fixed; inset: 0; background: rgba(23,78,166,.12); border: 3px dashed #174ea6; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700; color: #174ea6; z-index: 9998; pointer-events: none; }
   /* v0.03 */
+  .vdur { font-size: 11px; color: #5f6368; margin-top: 3px; font-variant-numeric: tabular-nums; }
   .alt-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; }
   .alt-pill { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; background: #e8f0fe; border: 1px solid #c6dafc; color: #1967d2; border-radius: 999px; padding: 0 3px 0 8px; font-size: 11px; line-height: 18px; }
   .alt-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
@@ -101,7 +103,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.03</small></div>
+  <div class="brand">TennisTracker <small>Library v0.04</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html" class="active" aria-current="page">Library</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -143,6 +145,17 @@
   <input type="file" id="altPick" accept="video/*" class="hidden">
   </div>
 </main>
+<div class="modal-bg hidden" id="dateAskModal">
+  <div class="modal-box" role="dialog" aria-modal="true">
+    <h2>Different date in the file name</h2>
+    <div class="modal-text" id="dateAskText"></div>
+    <div class="modal-btns">
+      <button type="button" id="btnDateAskCancel">Cancel</button>
+      <button type="button" id="btnDateAskKeep"></button>
+      <button type="button" class="primary" id="btnDateAskUse"></button>
+    </div>
+  </div>
+</div>
 <script>
 (function () {
   "use strict";
@@ -269,6 +282,37 @@
     return rows.filter(function (r) { return r && r.type === "point" && String(r.code || "").trim(); }).length;
   }
   function ytOf(e) { var p = payloadOf(e) || {}; return typeof p.youtubeId === "string" ? p.youtubeId : ""; }
+  function durOf(e) {
+    var p = payloadOf(e) || {};
+    var v = (typeof e.videoDurationSec === "number" && isFinite(e.videoDurationSec) && e.videoDurationSec > 0) ? e.videoDurationSec
+      : ((typeof p.videoDurationSec === "number" && isFinite(p.videoDurationSec) && p.videoDurationSec > 0) ? p.videoDurationSec : 0);
+    return v;
+  }
+  function fmtDur(sec) {
+    sec = Math.round(Number(sec) || 0);
+    if (sec <= 0) return "";
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), sc = sec % 60;
+    return h ? (h + ":" + String(m).padStart(2, "0") + ":" + String(sc).padStart(2, "0")) : (m + ":" + String(sc).padStart(2, "0"));
+  }
+  function readVideoDuration(file) {
+    return new Promise(function (resolve) {
+      if (!file || typeof URL === "undefined" || !URL.createObjectURL) { resolve(0); return; }
+      var url = "", done = false, v = document.createElement("video");
+      function finish(sec) {
+        if (done) return;
+        done = true;
+        try { v.removeAttribute("src"); v.load(); } catch (_) {}
+        if (url) { try { URL.revokeObjectURL(url); } catch (_) {} }
+        resolve(sec > 0 && isFinite(sec) ? Math.round(sec) : 0);
+      }
+      var timer = setTimeout(function () { finish(0); }, 4000);
+      v.preload = "metadata";
+      v.muted = true;
+      v.onloadedmetadata = function () { clearTimeout(timer); finish(v.duration); };
+      v.onerror = function () { clearTimeout(timer); finish(0); };
+      try { url = URL.createObjectURL(file); v.src = url; } catch (_) { clearTimeout(timer); finish(0); }
+    });
+  }
   function normalizeDateInput(v) {
     v = String(v || "").trim();
     if (!v) return "";
@@ -485,7 +529,7 @@
       return '<tr data-id="' + id + '">' +
         '<td class="c-title"><input type="text" data-f="title" value="' + esc(titleOf(e)) + '" placeholder="Match title"></td>' +
         '<td class="c-date"><input type="text" data-f="date" class="' + (!d ? "blank" : (dBad ? "bad" : "")) + '" value="' + esc(fmtDate(d)) + '" placeholder="YYYY-MM-DD" title="Type YYYY-MM-DD or MM-DD-YYYY. Leave empty for no date."></td>' +
-        '<td class="c-fmt"><span class="tag' + (dbl ? "" : " s") + '">' + (dbl ? "Dbl" : "Sgl") + '</span><span class="pts">' + n + ' pt' + (n === 1 ? "" : "s") + '</span></td>' +
+        '<td class="c-fmt"><span class="tag' + (dbl ? "" : " s") + '">' + (dbl ? "Dbl" : "Sgl") + '</span><span class="pts">' + n + ' pt' + (n === 1 ? "" : "s") + '</span>' + (durOf(e) ? '<div class="vdur" title="Length of selected local video">' + esc(fmtDur(durOf(e))) + '</div>' : '') + '</td>' +
         '<td class="c-video"><div class="video-row"><input type="text" data-f="video" class="' + (vid ? "" : "blank") + '" value="' + esc(vid) + '" placeholder="No video file name"><button type="button" class="small" data-act="pick" title="Choose the video file; only its name is used">Pick file...</button></div>' + altPillsHtml(e, vid) + '</td>' +
         '<td class="c-yt"><input type="text" data-f="yt" value="' + esc(ytOf(e)) + '" placeholder="YouTube link or code"><div class="yt-hint hidden"></div></td>' +
         '<td class="c-act"><button type="button" class="small" data-act="tagger" title="Open this match in Tagger">Open in Tagger</button> <button type="button" class="small" data-act="dup" title="Make a copy of this match">Duplicate</button> <button type="button" class="small danger" data-act="del" title="Remove this match from the library">Delete</button></td>' +
@@ -568,6 +612,7 @@
       if (p.trimmedActive && ot && typeof ot === "object" && !p.videoFile && !p.localName && v) ot.localFileName = v;
     }
     if (e.state && typeof e.state === "object" && typeof e.state.localName === "string" && baseName(e.state.localName).toLowerCase() === old.toLowerCase()) e.state.localName = v;
+    if (!v) { delete e.videoDurationSec; if (p) delete p.videoDurationSec; }
     e.updatedAt = nowIso();
   }
   function setDate(e, iso, manual) {
@@ -700,6 +745,13 @@
       if (fd.cancel) { restoreEntry(e, snapP); renderTable(); msg("Canceled. The video file name was not changed."); return; }
       changed(); renderTable();
       msg("Video file name set to " + f.name + "." + fd.note);
+      readVideoDuration(f).then(function (sec) {
+        if (!sec || entryById(e.id) !== e) return;
+        e.videoDurationSec = sec;
+        var p = payloadOf(e);
+        if (p) p.videoDurationSec = sec;
+        changed(); renderTable();
+      });
     });
   });
 
@@ -1056,16 +1108,5 @@
     window.TTTabs = { switchTo: switchToTool, peerAlive: peerAlive, peerBye: peerBye, refs: refs, myTool: MY_TOOL };
   })();
 </script>
-<div class="modal-bg hidden" id="dateAskModal">
-  <div class="modal-box" role="dialog" aria-modal="true">
-    <h2>Different date in the file name</h2>
-    <div class="modal-text" id="dateAskText"></div>
-    <div class="modal-btns">
-      <button type="button" id="btnDateAskCancel">Cancel</button>
-      <button type="button" id="btnDateAskKeep"></button>
-      <button type="button" class="primary" id="btnDateAskUse"></button>
-    </div>
-  </div>
-</div>
 </body>
 </html>
