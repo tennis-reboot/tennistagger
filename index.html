@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.21
+  TennisTracker Tagger  v0.22
+  v0.22: Match date from the video file name, same rules as Library v0.02. When a local video is opened for the
+      active match and its file name has an explicit 4-digit-year date: a blank date is filled in quietly; the same
+      date changes nothing; a different saved date (even an automatic import date) now asks "This file's name has
+      date X, which differs from the match date Y. Use X instead?". OK uses the file name date and keeps it as a
+      typed date; Cancel keeps the current date. Nothing is asked while the "not linked to any saved match"
+      question is open (it is asked after Add as alias or Start new match for this video) or when re-picking an
+      original / trimmed video.
   v0.21: Four-page suite. The top bar now reads Tagger | Builder | Stats | Library (index.html, builder.html,
       stats.html, library.html), and the pseudo-tab switcher reuses each tool's named tab (tt-tagger, tt-builder,
       tt-stats, tt-library). Match date from the video file name: when a local video is opened and the active match
@@ -569,7 +576,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.21</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.22</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -6204,9 +6211,9 @@
   function libEntryHasContent(e) {
     return libPointCount(e && e.match) > 0 && (e.match.rows || []).some(function (r) { return r && r.type === "point" && (String(r.code || "").trim() || String(r.notes || "").trim()); }) || currentHasWork();
   }
-  /* v0.21: fill the active match's date from the opened video's file name when no real date is saved yet.
-     "No real date" = blank, or still the automatic date given when the match was created (today's date for a new
-     match, or the day it was added for an imported match), as long as the date was not typed in Match Info. */
+  /* v0.21 / v0.22: match date from the opened video's file name.
+     v0.22: blank date = fill quietly; same date = nothing; different saved date = ask first (no silent overwrite
+     of automatic dates any more, so Tagger and Library behave the same). */
   function lib21LocalDay(isoText) {
     var d = new Date(String(isoText || ""));
     if (isNaN(d.getTime())) return String(isoText || "").slice(0, 10);
@@ -6219,14 +6226,25 @@
     if (!e) return;
     var fd = extractExplicitDateFromText(name);
     if (!fd) return;
-    var cur = String(e.matchDate || "");
-    var auto = !/^\d{4}-\d{2}-\d{2}$/.test(cur) || (!e.dateManual && (cur === lib21LocalDay(e.createdAt) || cur === String(e.createdAt || "").slice(0, 10)));
-    if (!auto || cur === fd) return;
+    var cur = String(e.matchDate || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cur)) {
+      // v0.22: blank (or no usable) date: fill quietly.
+      e.matchDate = fd;
+      e.updatedAt = libNow();
+      libSaveStore();
+      libRenderBar();
+      libToast("Match date set to " + libShortDate(fd) + " from the video file name.");
+      return;
+    }
+    if (cur === fd) return;
+    // v0.22: the match already has a different date: ask before changing it.
+    if (!window.confirm("This file's name has date " + fd + ", which differs from the match date " + cur + ". Use " + fd + " instead?")) return;
     e.matchDate = fd;
+    e.dateManual = true;
     e.updatedAt = libNow();
     libSaveStore();
     libRenderBar();
-    libToast("Match date set to " + libShortDate(fd) + " from the video file name.");
+    libToast("Match date changed to " + libShortDate(fd) + " from the video file name.");
   }
   function libOnVideoOpened(name) {
     if (!libReady || !LIB || !name) return;
@@ -6579,13 +6597,15 @@
     });
     el("btnLibAlias").addEventListener("click", function () {
       var cur = libEntry(libCurId);
+      var aliasName22 = libPromptFor; // v0.22
       if (cur && libPromptFor) { libAddVideoName(cur, libPromptFor); libSaveStore(); libToast('Linked "' + libPromptFor + '" to "' + (cur.title || "this match") + '".'); }
       libHideVideoPrompt();
+      if (cur && aliasName22) { try { lib21AutoDateFromVideo(aliasName22); } catch (eDate22) {} } // v0.22
     });
     el("btnLibNewForVideo").addEventListener("click", function () {
       var nm = libPromptFor;
       libHideVideoPrompt();
-      if (nm) { libStartNewMatch(nm); libToast('Started a new match for "' + nm + '".'); }
+      if (nm) { libStartNewMatch(nm); libToast('Started a new match for "' + nm + '".'); try { lib21AutoDateFromVideo(nm); } catch (eDate22) {} } // v0.22
     });
     el("btnLibPromptClose").addEventListener("click", libHideVideoPrompt);
     libRenderFileNote();

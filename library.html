@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.01
+  TennisTracker Library v0.02
+  - v0.02: When a video file is picked with Pick file..., or a file name is typed in the Local Video Filename box,
+    and that file name has an explicit 4-digit-year date that differs from the match's current date, Library asks
+    "This file's name has date X, which differs from the match date Y. Use X instead?". OK uses the file name date
+    (kept as a typed date) and the row moves to its newest-first spot; Cancel keeps the current date. A blank date
+    is still filled in quietly, and Fill Dates from Filenames still only fills blank dates.
   - v0.01: New Library page for the TennisTracker web suite. One table to look after every match in the
     library JSON (schema "tennistracker-library-v1", saved in this browser as tennisTrackerWebTagger.libraryV1):
     edit Match Title, Date, Local Video Filename and YouTube URL / ID right in the table; fill blank dates from
@@ -76,7 +81,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.01</small></div>
+  <div class="brand">TennisTracker <small>Library v0.02</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html" class="active" aria-current="page">Library</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -501,6 +506,21 @@
     setDate(e, d, false);
     return d;
   }
+  /* v0.02: a video file name was picked or typed for this match. Blank date: fill it quietly.
+     Same date, or no 4-digit-year date in the name: do nothing. Different date: ask first.
+     Returns a short note for the message line. */
+  function offerDateFromFileName(e, name) {
+    var d = extractExplicitDateFromText(name);
+    if (!d) return "";
+    var cur = dateOf(e);
+    if (!cur) { setDate(e, d, false); return " Date filled in from the file name: " + d + "."; }
+    if (cur === d) return "";
+    if (window.confirm("This file's name has date " + d + ", which differs from the match date " + cur + ". Use " + d + " instead?")) {
+      setDate(e, d, true);
+      return " Date changed to " + d + " from the file name.";
+    }
+    return " Date kept as " + cur + ".";
+  }
 
   el("rows").addEventListener("change", function (ev) {
     var inp = ev.target;
@@ -516,9 +536,9 @@
     }
     else if (f === "video") {
       setVideo(e, inp.value);
-      var fd = fillDateIfBlank(e, baseName(inp.value));
+      var fd = offerDateFromFileName(e, baseName(inp.value)); // v0.02
       changed(); renderTable();
-      msg("Video file name saved." + (fd ? " Date filled in from the file name: " + fd + "." : ""));
+      msg("Video file name saved." + fd);
     }
     else if (f === "yt") {
       var p = payloadOf(e);
@@ -563,9 +583,9 @@
     var e = entryById(videoPickId);
     if (!f || !e) return;
     setVideo(e, f.name);
-    var fd = fillDateIfBlank(e, f.name);
+    var fd = offerDateFromFileName(e, f.name); // v0.02
     changed(); renderTable();
-    msg("Video file name set to " + f.name + "." + (fd ? " Date filled in from the file name: " + fd + "." : ""));
+    msg("Video file name set to " + f.name + "." + fd);
   });
 
   el("btnFillDates").addEventListener("click", function () {
