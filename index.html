@@ -3,9 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TennisTracker Web Tagger v0.15</title>
+<title>TT - Web Tagger</title>
 <!--
-  TennisTracker Web Tagger  v0.15
+  TennisTracker Web Tagger  v0.20
+  v0.20: Playback speed slider (0.5x to 4x in 0.5x increments) replacing the 0.5x-2x speed buttons.
+      Local video plays up to 4x; YouTube embeds cap automatically at YouTube's 2x maximum.
+  v0.19: Excel import. Open Library File and Load Match / Library JSON also accept a Google Sheets Excel file
+      (.xlsx, from File > Download > Microsoft Excel). Every match tab in the workbook is added to the Match Library
+      as its own match (singles or doubles, player names, YouTube code, set / game / tiebreak rows, point times,
+      entered codes and notes). Guide, stats, settings, utilities and other non-match tabs are skipped. Existing
+      matches are never overwritten: a tab already in the library with the same points is not added again, and a tab
+      with the same name but different points is added as a separate "(Excel copy)" match. The .xlsx file is read
+      inside the page (no internet needed).
+  v0.18: Serve-gap trim. New per-match checkbox on the Trim tab, "Cut space between 1st & 2nd serve" (saved in the
+      match JSON as cutBetweenServes, on by default for older matches). When it is unchecked, Preview Tight-Cut and
+      FFmpeg Export keep every point as one continuous clip from Start to End, and the saved 1st-fault / 2nd-serve
+      marks stay in the JSON so checking it again brings the serve cuts back. The Trim tab also gets 1st Fault and
+      2nd Serve nudge rows (same buttons as Start / End, plus Clear) with Undo (Ctrl+Z), shown for 2nd-serve and
+      double-fault points or any point that already has one of those marks.
+  v0.17: Pseudo-tab top bar. The Web Tagger, Reel Builder and Stats links in the top bar jump to that tool's
+      already open browser tab without reloading it (loaded videos and linked files stay as they are), or open it
+      once in its own named tab (tt-webtagger, tt-reelbuilder, tt-stats) if it is not open yet. Clicking the link of
+      the page you are already on does nothing, so the page never reloads. Ctrl / Cmd / Shift click and middle click
+      keep the browser's normal behavior. Before jumping to another tool, the open point is saved. Tabs tell each
+      other they are open over BroadcastChannel "tt-sync" (tool-here / ping / focus-tool / tool-bye).
+  v0.16: Deep Dive jump: clicking a match title in Stats Deep Dive opens that match and point here, in one
+      reused Web Tagger tab (named tt-webtagger). A Stats click asks this tab over BroadcastChannel "tt-sync" to save
+      the open match, switch to the requested match and point without reloading (the linked library file stays
+      connected), and answer back. A newly opened tab reads ?match=&point= from the address and then clears it.
+      Multi-tab safety: when another Web Tagger tab saves the library, this tab takes the newer copies of the other
+      matches. If the open match changed in the other tab, it is reloaded here when nothing is half-typed; if a point
+      is being typed here, a yellow notice with a "Reload latest" button appears instead, and saving here first copies
+      the other tab's version of that match into the library as a separate "(kept copy ...)" match so nothing is lost.
+      Short browser tab title (TT - Web Tagger).
   v0.15: Clean top bar with only the brand, the suite navigation links and the save status. The Match Setup
       show / hide button moved to the Match Library row, and the extra New Match button was removed from the top
       bar (+ New Match on the Match Library row still works). The Video Trim Mode checkbox is gone: trim mode is
@@ -479,6 +509,9 @@
   .prow .peng.blank { color: #bdc1c6; font-style: italic; }
   .prow.point.eng { align-items: center; }
   /* v0.13: Match Library bar */
+  /* v0.16: notice when another Web Tagger tab changed the open match */
+  .lib-sync-banner { flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 6px 12px; background: #fef7e0; border-bottom: 1px solid #f9ab00; color: #5f4700; font-size: 12.5px; }
+  .lib-sync-banner.hidden { display: none; }
   .lib-bar { flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 4px 12px; background: #f8f9fa; border-bottom: 1px solid #dadce0; font-size: 12px; }
   .lib-bar .lib-lbl { font-weight: 700; color: #3c4043; }
   .lib-bar select { max-width: 420px; min-width: 180px; height: 26px; font-size: 12px; border: 1px solid #bdc1c6; border-radius: 6px; background: #fff; }
@@ -516,12 +549,21 @@
   .setup .video-stack .local-row .btn { flex: 0 0 auto; }
   .setup .video-stack #localName { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #paneTrim .trim-top-row .trim-opt.sub { margin-left: 6px; }
+  /* v0.18: serve-gap rows in the Trim tab */
+  #trimServeGapWrap { border-top: 1px dashed #dadce0; padding-top: 5px; margin-top: 2px; }
+  #trimServeGapWrap .trim-nudge-lbl { flex-basis: 58px; }
+  #trimServeGapWrap .trim-nudge-btns button.trim-clear-btn { flex: 0 0 auto; padding: 0 7px; color: #b3261e; }
+  #trimServeGapWrap.serve-gap-off .trim-nudge-row { opacity: 0.55; }
+  #trimServeGapNote { font-size: 11px; color: #b06000; font-weight: 600; margin: 0 0 4px; }
+  .speed-wrap { display: inline-flex; align-items: center; gap: 6px; }
+  .speed-slider { width: 108px; accent-color: #1a73e8; cursor: pointer; margin: 0; }
+  .speed-val { font-size: 12px; font-weight: 700; color: #1a73e8; min-width: 34px; font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Web Tagger v0.15</small></div>
+  <div class="brand">TennisTracker <small>Web Tagger v0.20</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Web Tagger</a><a href="./reelbuilder.html">Reel Builder</a><a href="./stats.html">Stats</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -533,16 +575,17 @@
   <button type="button" class="btn-small" id="btnLibNew" title="Start a new match. Your current match stays saved in the Match Library.">+ New Match</button>
   <button type="button" class="btn-small" id="btnLibInfo" title="Change this match's title and date, and the video file names linked to it">Match Info / Rename</button>
   <span class="lib-sep"></span>
-  <button type="button" class="btn-small" id="btnLibOpenFile" title="Open a library file (or an older Match JSON file). In Chrome or Edge, Save Library can then write straight back to this file.">Open Library File&hellip;</button>
+  <button type="button" class="btn-small" id="btnLibOpenFile" title="Open a library file (or an older Match JSON file), or a Google Sheets Excel file (.xlsx) to add all its match tabs. In Chrome or Edge, Save Library can then write straight back to a library file.">Open Library / Excel File&hellip;</button>
   <button type="button" class="btn-small" id="btnLibSaveFile" title="Save all matches to the linked library file">Save Library</button>
   <button type="button" class="btn-small" id="btnLibExport" title="Download a copy of the library file with all matches">Export Library JSON</button>
-  <input type="file" id="libFileInput" accept=".json,application/json" class="hidden">
+  <input type="file" id="libFileInput" accept=".json,.xlsx,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden">
   <span class="lib-file-note" id="libFileNote"></span>
   <span class="lib-msg" id="libMsg"></span>
   <span class="lib-sep"></span>
   <button type="button" class="setup-toggle lib-setup-toggle" id="btnSetupToggle" title="Show or hide Match Setup"><span id="setupCaret">&#9662;</span> <span>Match Setup</span> <span class="sum" id="setupSummary"></span></button>
   <label class="lib-owner" title="Optional: whose library this is. Used for the suggested library file name, for example ken-n-library.json.">Owner <input type="text" id="libOwnerInput" maxlength="60" placeholder="e.g. Ken N" autocomplete="off" spellcheck="false"></label>
 </div>
+<div class="lib-sync-banner hidden" id="libSyncBanner"><span id="libSyncText"></span><button type="button" class="btn-small" id="btnLibSyncReload">Reload latest</button><button type="button" class="btn-small" id="btnLibSyncHide" title="Hide this notice for now">Hide</button></div>
 
 <div class="resume-banner hidden" id="libVideoPrompt"><span id="libVideoPromptText"></span><button type="button" id="btnLibAlias" title="Remember this file name for the match that is open now">Add as alias</button><button type="button" id="btnLibNewForVideo" title="Keep the current match saved and start a new match for this video">Start new match for this video</button><button type="button" class="x" id="btnLibPromptClose" title="Do nothing">&times;</button></div>
 
@@ -632,12 +675,10 @@
       <div class="crow">
         <button type="button" class="cbtn" id="btnPlay" disabled>&#9654; Play</button>
         <span class="lbl">Speed</span>
-        <button type="button" class="cbtn spd" data-rate="0.5">0.5x Slomo</button>
-        <button type="button" class="cbtn spd" data-rate="0.75">0.75x</button>
-        <button type="button" class="cbtn spd on" data-rate="1">1x</button>
-        <button type="button" class="cbtn spd" data-rate="1.25">1.25x</button>
-        <button type="button" class="cbtn spd" data-rate="1.5">1.5x</button>
-        <button type="button" class="cbtn spd" data-rate="2">2x</button>
+        <span class="speed-wrap" title="Playback speed (0.5x to 4x in 0.5x steps; YouTube caps at 2x). Click the number to reset to 1x.">
+          <input type="range" class="speed-slider" id="speedSlider" min="0.5" max="4" step="0.5" value="1" aria-label="Playback speed">
+          <span class="speed-val" id="speedVal" title="Click to reset to 1x">1x</span>
+        </span>
         <span class="lbl">Skip</span>
         <button type="button" class="cbtn seekb" data-seek="-10" disabled>-10s</button>
         <button type="button" class="cbtn seekb" data-seek="-5" disabled>-5s</button>
@@ -815,6 +856,7 @@
             <button type="button" class="btn primary" id="btnPreviewTight">&#9654; Preview Tight-Cut</button>
             <span class="trim-status-pill" id="trimPreviewStatus">0 clips</span>
             <label class="trim-opt sub" id="tag2ndWrap" title="When checked, while you enter points in Point Entry, after a 1st-serve fault the next Space marks when the 2nd serve starts, so the dead time between serves can be cut"><input type="checkbox" id="chkTag2nd"> Tag 2nd serve start?</label>
+            <label class="trim-opt sub" id="cutBetweenWrap" title="When checked, Preview Tight-Cut and FFmpeg Export cut out the dead time between a 1st-serve fault and the 2nd serve (saved per match in the JSON). Unchecking keeps the point as one continuous clip without erasing your saved marks."><input type="checkbox" id="chkCutBetweenServes" checked> Cut space between 1st &amp; 2nd serve</label>
             <button type="button" class="btn-small" id="btnTrimGoExport" title="Open Tight-Cut Video (FFmpeg) export settings" style="margin-left:auto;">FFmpeg Export</button>
           </div>
           <div class="hint" id="trimPreviewNote" style="margin-top:4px;">Point codes are frozen here so you can focus on trimming. <kbd>Space</kbd>/<kbd>Z</kbd>/<kbd>Left Shift</kbd> play/pause, <kbd>,</kbd>/<kbd>.</kbd> step one frame, <kbd>S</kbd> = Set Start Now, <kbd>T</kbd>/<kbd>E</kbd> = Set End Now (keys keep the video playing), right-click / middle-click = Next point, <kbd>Ctrl+Z</kbd> = Undo. Pausing keeps Preview Tight-Cut running so you can resume. The big video overlay counts down in <b style="color:#d93025;">red CUT IN 2.5s</b> before each cut, shows a <b style="color:#137333;">green STARTED +1.0s</b> timer right after each clip starts, and a <b style="color:#137333;">green START IN 2.5s</b> countdown just before a clip start.</div>
@@ -861,6 +903,37 @@
                 <button type="button" data-trim-nudge="end" data-delta="1f" title="Forward 1 frame (1/30 s)">+1f</button>
                 <button type="button" data-trim-nudge="end" data-delta="0.1">+0.1s</button>
                 <button type="button" data-trim-nudge="end" data-delta="0.5">+0.5s</button>
+              </div>
+            </div>
+            <div id="trimServeGapWrap" class="hidden">
+              <div class="hidden" id="trimServeGapNote">Serve-gap cutting is off for this match</div>
+              <div class="trim-nudge-row">
+                <span class="trim-nudge-lbl">1st Fault</span>
+                <span class="trim-time-read" id="trimFaultRead"><span class="trim-raw-line">(not set)</span><span class="trim-cut-line">&nbsp;</span></span>
+                <div class="trim-nudge-btns">
+                  <button type="button" data-trim-nudge="fault" data-delta="-0.5">-0.5s</button>
+                  <button type="button" data-trim-nudge="fault" data-delta="-0.1">-0.1s</button>
+                  <button type="button" data-trim-nudge="fault" data-delta="-1f" title="Back 1 frame (1/30 s)">-1f</button>
+                  <button type="button" class="set-now" data-trim-nudge="fault" data-delta="now">Set Now</button>
+                  <button type="button" data-trim-nudge="fault" data-delta="1f" title="Forward 1 frame (1/30 s)">+1f</button>
+                  <button type="button" data-trim-nudge="fault" data-delta="0.1">+0.1s</button>
+                  <button type="button" data-trim-nudge="fault" data-delta="0.5">+0.5s</button>
+                  <button type="button" class="trim-clear-btn hidden" id="btnTrimClearFault" data-trim-clear="fault" title="Remove the 1st-fault mark for this point (Ctrl+Z undoes)">Clear</button>
+                </div>
+              </div>
+              <div class="trim-nudge-row">
+                <span class="trim-nudge-lbl">2nd Serve</span>
+                <span class="trim-time-read" id="trimS2Read"><span class="trim-raw-line">(not set)</span><span class="trim-cut-line">&nbsp;</span></span>
+                <div class="trim-nudge-btns">
+                  <button type="button" data-trim-nudge="s2" data-delta="-0.5">-0.5s</button>
+                  <button type="button" data-trim-nudge="s2" data-delta="-0.1">-0.1s</button>
+                  <button type="button" data-trim-nudge="s2" data-delta="-1f" title="Back 1 frame (1/30 s)">-1f</button>
+                  <button type="button" class="set-now" data-trim-nudge="s2" data-delta="now">Set Now</button>
+                  <button type="button" data-trim-nudge="s2" data-delta="1f" title="Forward 1 frame (1/30 s)">+1f</button>
+                  <button type="button" data-trim-nudge="s2" data-delta="0.1">+0.1s</button>
+                  <button type="button" data-trim-nudge="s2" data-delta="0.5">+0.5s</button>
+                  <button type="button" class="trim-clear-btn hidden" id="btnTrimClearS2" data-trim-clear="s2" title="Remove the 2nd-serve start mark for this point (Ctrl+Z undoes)">Clear</button>
+                </div>
               </div>
             </div>
             <div class="trim-play-row">
@@ -934,10 +1007,11 @@
           <button type="button" class="btn danger" id="btnReset">New / Reset Match</button>
         </div>
         <div class="card exp-step">
-          <h3>Load a saved Match JSON or Library JSON</h3>
+          <h3>Load a saved Match JSON, Library JSON or Excel file</h3>
           <p>Open a Match JSON file you downloaded earlier, or a Library JSON file with many matches. A single Match JSON is added to the Match Library as its own match, and the match that is open now stays saved in the library.</p>
-          <button type="button" class="btn" id="btnLoadJson">Load Match / Library JSON&hellip;</button>
-          <input type="file" id="jsonFile" accept=".json,application/json" class="hidden">
+          <p>You can also pick a Google Sheets Excel file (.xlsx). In Google Sheets use File &gt; Download &gt; Microsoft Excel (.xlsx). Every match tab in that file is added to the Match Library, and guide, stats and settings tabs are skipped. Matches already in the library are not overwritten.</p>
+          <button type="button" class="btn" id="btnLoadJson">Load Match / Library JSON or Excel&hellip;</button>
+          <input type="file" id="jsonFile" accept=".json,.xlsx,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden">
           <div class="exp-msg" id="msgLoadJson"></div>
         </div>
       </div>
@@ -1013,7 +1087,8 @@
       setupCollapsed: false,
       autoPause: true,
       ads: true,            // v0.07: match-wide scoring (true = Ads, false = No-Ad)
-      g1ReminderDone: false // v0.07: Game 1 of Set 1 Ads / No-Ad check answered
+      g1ReminderDone: false, // v0.07: Game 1 of Set 1 Ads / No-Ad check answered
+      cutBetweenServes: true // v0.18: cut dead time between 1st-serve fault and 2nd serve
     };
   }
   var M = freshMatch();
@@ -1057,6 +1132,7 @@
         M.ads = s1 ? s1.ads !== false : true;
       }
       M.g1ReminderDone = Boolean(o.g1ReminderDone);
+      M.cutBetweenServes = o.cutBetweenServes === undefined ? true : Boolean(o.cutBetweenServes); // v0.18
       if (Array.isArray(o.rows)) {
         M.rows = o.rows.filter(function (r) { return r && (r.type === "set" || r.type === "game" || r.type === "tb" || r.type === "point"); })
           .map(function (r) {
@@ -1560,7 +1636,7 @@
   function createYt(id) {
     if (!(window.YT && window.YT.Player)) { ytApiLoad(); return; }
     if (VP.yt && VP.ytReady) {
-      try { VP.yt.cueVideoById(id); VP.yt.setPlaybackRate(VP.rate); return; } catch (e) {}
+      try { VP.yt.cueVideoById(id); VP.yt.setPlaybackRate(Math.min(VP.rate, 2)); updateSpeedUi(); return; } catch (e) {}
     }
     if (VP.yt) return;
     var host = el("ytHost");
@@ -1570,7 +1646,7 @@
       videoId: id,
       playerVars: { rel: 0, modestbranding: 1, playsinline: 1, origin: location.origin && location.origin !== "null" ? location.origin : undefined },
       events: {
-        onReady: function () { VP.ytReady = true; try { VP.yt.setPlaybackRate(VP.rate); } catch (e) {} if (VP.pendingSeek != null) { playerSeek(VP.pendingSeek); VP.pendingSeek = null; } else autoSeekOnVideoLoad(); updateTimeUi(); },
+        onReady: function () { VP.ytReady = true; try { VP.yt.setPlaybackRate(Math.min(VP.rate, 2)); } catch (e) {} updateSpeedUi(); if (VP.pendingSeek != null) { playerSeek(VP.pendingSeek); VP.pendingSeek = null; } else autoSeekOnVideoLoad(); updateTimeUi(); },
         onStateChange: function () { updatePlayBtn(); },
         onError: function () { el("ytHint").textContent = "YouTube could not play this video here (it may block embedding). Try a local video file."; el("ytHint").className = "hint err"; }
       }
@@ -1640,11 +1716,18 @@
     else if (VP.mode === "local") { if (localVideo.paused) localVideo.play(); else localVideo.pause(); }
     setTimeout(updatePlayBtn, 80);
   }
+  function updateSpeedUi() {
+    var sl = el("speedSlider"), val = el("speedVal");
+    if (sl) sl.value = String(VP.rate);
+    if (val) val.textContent = (VP.mode === "yt" && VP.rate > 2) ? (VP.rate + "x (YT 2x)") : (VP.rate + "x");
+  }
   function playerSetRate(r) {
+    r = Math.max(0.5, Math.min(4, Math.round(Number(r) * 2) / 2));
+    if (!isFinite(r)) r = 1;
     VP.rate = r;
-    if (VP.mode === "yt" && VP.yt && VP.ytReady) { try { VP.yt.setPlaybackRate(r); } catch (e) {} }
+    if (VP.mode === "yt" && VP.yt && VP.ytReady) { try { VP.yt.setPlaybackRate(Math.min(r, 2)); } catch (e) {} }
     localVideo.playbackRate = r;
-    Array.prototype.forEach.call(document.querySelectorAll(".spd"), function (b) { b.classList.toggle("on", Number(b.getAttribute("data-rate")) === r); });
+    updateSpeedUi();
   }
   function updatePlayBtn() { el("btnPlay").innerHTML = playerIsPlaying() ? "&#10074;&#10074; Pause" : "&#9654; Play"; }
   var seeking = false;
@@ -3009,9 +3092,9 @@
      Video controls
      ===================================================================== */
   el("btnPlay").addEventListener("click", function () { playerToggle(); this.blur(); });
-  Array.prototype.forEach.call(document.querySelectorAll(".spd"), function (b) {
-    b.addEventListener("click", function () { playerSetRate(Number(b.getAttribute("data-rate"))); b.blur(); });
-  });
+  el("speedSlider").addEventListener("input", function () { playerSetRate(Number(this.value)); });
+  el("speedSlider").addEventListener("change", function () { playerSetRate(Number(this.value)); this.blur(); });
+  el("speedVal").addEventListener("click", function () { playerSetRate(1); });
   Array.prototype.forEach.call(document.querySelectorAll(".seekb"), function (b) {
     b.addEventListener("click", function () { playerSeek(playerTime() + Number(b.getAttribute("data-seek"))); b.blur(); });
   });
@@ -3602,7 +3685,7 @@
       var fault = isNum(p.faultTimeRaw) ? p.faultTimeRaw : (isNum(p.faultTime) ? p.faultTime : null);
       var t2 = isNum(p.secondServeStartRaw) ? p.secondServeStartRaw : (isNum(p.secondServeStart) ? p.secondServeStart : null);
       var sk = serveKindOf(p.code);
-      var split = fault != null && t2 != null && (sk === "12" || sk === "df") &&
+      var split = M.cutBetweenServes !== false && fault != null && t2 != null && (sk === "12" || sk === "df") && // v0.18
         fault >= start - 0.05 && t2 > fault + 0.1 && t2 < end;
       if (split) {
         // Count it as a cut only if the two pieces do not touch (otherwise they merge, nothing is cut).
@@ -4209,6 +4292,7 @@
       videoFolder: el("ffFolderPath") ? String(el("ffFolderPath").value || "").trim() : getSavedVideoFolder(),
       leadSec: tiJ.lead,
       tailSec: tiJ.tail,
+      cutBetweenServes: M.cutBetweenServes !== false, // v0.18
       rows: rows
     }, null, 2);
   }
@@ -4514,6 +4598,10 @@
     var f = el("jsonFile").files && el("jsonFile").files[0];
     el("jsonFile").value = "";
     if (!f) return;
+    if (xlsx19IsXlsxFile(f)) { // v0.19
+      xlsx19ImportFile(f, function (m, err) { var mm = el("msgLoadJson"); mm.textContent = m; mm.className = "exp-msg" + (err ? " err" : ""); });
+      return;
+    }
     var rd = new FileReader();
     rd.onload = function () {
       var msg = el("msgLoadJson");
@@ -4561,6 +4649,7 @@
         }
         M.youtubeId = /^[A-Za-z0-9_-]{11}$/.test(String(o.youtubeId || "")) ? String(o.youtubeId) : "";
         M.rows = rows;
+        M.cutBetweenServes = o.cutBetweenServes === undefined ? true : Boolean(o.cutBetweenServes); // v0.18
         // v0.12: restore video file name, Video folder path and lead-in / tail when present.
         if (typeof o.localName === "string" && o.localName) M.localName = o.localName;
         else if (typeof o.videoFile === "string" && o.videoFile) M.localName = o.videoFile;
@@ -5219,6 +5308,7 @@
     if (el("trimEmpty")) el("trimEmpty").classList.toggle("hidden", hasPts);
     if (el("trimEditorWrap")) el("trimEditorWrap").classList.toggle("hidden", !hasPts);
     updatePreviewUi();
+    syncCutBetweenCheckbox(); // v0.18
     if (!hasPts) return;
     var p = activeRow();
     if (!p) { p = pts[0]; M.activeId = p.id; }
@@ -5247,6 +5337,7 @@
       var we = round3(pInfo.end + ti.tail);
       el("btnTrimPlayClip").textContent = "\u25b6 Play This Clip (" + fmtTenth(ws) + " \u2192 " + fmtTenth(we) + ")";
     }
+    renderTrimServeGap(p, ti, pInfo); // v0.18
     var list = el("trimClipList");
     if (!list) return;
     var html = "";
@@ -5275,10 +5366,127 @@
     list.innerHTML = html;
   }
 
+  /* v0.18: per-match "Cut space between 1st & 2nd serve" (saved in the match JSON). */
+  function cutBetweenServesOn() { return M.cutBetweenServes !== false; }
+  function syncCutBetweenCheckbox() {
+    var c = el("chkCutBetweenServes");
+    if (c) c.checked = cutBetweenServesOn();
+  }
+  if (el("chkCutBetweenServes")) el("chkCutBetweenServes").addEventListener("change", function () {
+    M.cutBetweenServes = this.checked;
+    save();
+    renderTrimTab();
+    renderTightCard();
+    if (previewState.running) {
+      var ap18 = activeRow();
+      refreshPreviewPlanAfterNudge(ap18 ? ap18.id : "", "start");
+    }
+    updateCutCountdown();
+    this.blur();
+  });
+
+  function trimServeMarkVal(p, which) {
+    if (!p) return null;
+    if (which === "fault") return isNum(p.faultTimeRaw) ? p.faultTimeRaw : (isNum(p.faultTime) ? p.faultTime : null);
+    return isNum(p.secondServeStartRaw) ? p.secondServeStartRaw : (isNum(p.secondServeStart) ? p.secondServeStart : null);
+  }
+  function trimPointBounds(p) {
+    var pts = pointRows();
+    var i = pts.indexOf(p);
+    var start = Math.max(0, isNum(p.tRaw) ? p.tRaw : (Number(p.t) || 0));
+    var hasEnd = isNum(p.endTimeRaw) || isNum(p.endTime);
+    var end;
+    if (hasEnd) end = isNum(p.endTimeRaw) ? p.endTimeRaw : p.endTime;
+    else {
+      var nextStart = null;
+      for (var j = i + 1; j < pts.length; j++) {
+        var ns = isNum(pts[j].tRaw) ? pts[j].tRaw : (Number(pts[j].t) || 0);
+        if (ns > start) { nextStart = ns; break; }
+      }
+      end = nextStart != null ? Math.min(nextStart, start + 15) : start + 15;
+    }
+    if (end < start) end = start;
+    return { start: start, end: end, hasEnd: hasEnd };
+  }
+  function renderTrimServeGap(p, ti, pInfo) {
+    var wrap = el("trimServeGapWrap");
+    if (!wrap) return;
+    var fault = trimServeMarkVal(p, "fault"), s2 = trimServeMarkVal(p, "s2");
+    var sk = serveKindOf(p.code);
+    var show = sk === "12" || sk === "df" || fault != null || s2 != null;
+    wrap.classList.toggle("hidden", !show);
+    if (!show) return;
+    var off = !cutBetweenServesOn();
+    wrap.classList.toggle("serve-gap-off", off);
+    el("trimServeGapNote").classList.toggle("hidden", !off);
+    function readHtml(v, cutAdd) {
+      if (v == null) return '<span class="trim-raw-line">(not set)</span><span class="trim-cut-line">&nbsp;</span>';
+      return '<span class="trim-raw-line">' + escapeHtmlV6(fmtTenth(v)) + '</span><span class="trim-cut-line">(cut ' + escapeHtmlV6(fmtTenth(Math.max(0, round3(v + cutAdd)))) + ')</span>';
+    }
+    el("trimFaultRead").innerHTML = readHtml(fault, ti.tail);
+    el("trimFaultRead").classList.toggle("missing", fault == null);
+    el("trimS2Read").innerHTML = readHtml(s2, -ti.lead);
+    el("trimS2Read").classList.toggle("missing", s2 == null);
+    el("btnTrimClearFault").classList.toggle("hidden", fault == null);
+    el("btnTrimClearS2").classList.toggle("hidden", s2 == null);
+  }
+  function afterTrimServeChange(p, which, seekVal) {
+    save();
+    renderTrimTab();
+    renderTightCard();
+    renderPointsList();
+    if (seekVal != null && (VP.mode === "yt" || VP.mode === "local")) playerSeek(seekVal);
+    refreshPreviewPlanAfterNudge(p.id, which);
+    renderTrimTab();
+    syncEntryTsFromPoint();
+    if (typeof syncButtonHighlights === "function") syncButtonHighlights();
+    updateCutCountdown();
+    setTimeout(updateCutCountdown, 150);
+  }
+  function nudgeTrimServeMark(which, delta) {
+    var p = activeRow();
+    if (!p) return;
+    pushTrimUndo(p, which);
+    playerPause();
+    var ti = tightInputs();
+    var b = trimPointBounds(p);
+    var fault = trimServeMarkVal(p, "fault");
+    var cur = trimServeMarkVal(p, which);
+    var dNum = (delta === "-1f") ? -TRIM_FRAME_SEC : (delta === "1f" ? TRIM_FRAME_SEC : Number(delta));
+    var now = Math.max(0, round3(playerTime()));
+    var lo, hi;
+    if (which === "fault") { lo = b.start; hi = b.end; }
+    else { lo = fault != null ? Math.max(b.start, fault) : b.start; hi = b.end; }
+    var target;
+    if (cur != null) target = delta === "now" ? now : round3(cur + dNum);
+    else if (delta === "now") target = now;
+    else {
+      // Not marked yet: start from the current video time if it is inside the point, else from a sensible spot.
+      var inside = now >= lo && now <= hi;
+      target = inside ? round3(now + dNum) : (which === "fault" ? round3(lo + 1 + dNum) : round3((fault != null ? fault + 2 : lo + 2) + dNum));
+    }
+    target = Math.max(0, round3(Math.min(hi, Math.max(lo, target))));
+    if (which === "fault") { p.faultTimeRaw = target; p.faultTime = Math.floor(target); }
+    else { p.secondServeStartRaw = target; p.secondServeStart = Math.floor(target); }
+    var seekVal = which === "fault" ? Math.max(0, round3(target + ti.tail)) : Math.max(0, round3(target - ti.lead));
+    afterTrimServeChange(p, which, seekVal);
+  }
+  function clearTrimServeMark(which) {
+    var p = activeRow();
+    if (!p) return;
+    if (trimServeMarkVal(p, which) == null) return;
+    pushTrimUndo(p, which);
+    if (which === "fault") { delete p.faultTime; delete p.faultTimeRaw; }
+    else { delete p.secondServeStart; delete p.secondServeStartRaw; }
+    afterTrimServeChange(p, which, null);
+  }
+
   /* v0.11: undo stack for Trim nudges / Set Now. */
   var trimUndoStack = [];
   function pushTrimUndo(p, field) {
-    trimUndoStack.push({ id: p.id, field: field, t: p.t, tRaw: p.tRaw, endTime: p.endTime, endTimeRaw: p.endTimeRaw });
+    var snapU = { id: p.id, field: field, t: p.t, tRaw: p.tRaw, endTime: p.endTime, endTimeRaw: p.endTimeRaw };
+    S2_FIELDS.forEach(function (k) { if (isNum(p[k])) snapU[k] = p[k]; }); // v0.18
+    trimUndoStack.push(snapU);
     if (trimUndoStack.length > 50) trimUndoStack.shift();
     updateTrimUndoBtn();
   }
@@ -5293,16 +5501,22 @@
       if (idx < 0) continue;
       var p = M.rows[idx];
       p.t = snap.t; p.tRaw = snap.tRaw; p.endTime = snap.endTime; p.endTimeRaw = snap.endTimeRaw;
+      S2_FIELDS.forEach(function (k) { if (isNum(snap[k])) p[k] = snap[k]; else delete p[k]; }); // v0.18
       if (M.activeId !== p.id) { M.activeId = p.id; renderPointsList(); }
       save();
       playerPause();
       var ti = tightInputs();
-      var which = snap.field === "end" ? "end" : "start";
+      var which = (snap.field === "end" || snap.field === "fault" || snap.field === "s2") ? snap.field : "start"; // v0.18
       var hasE = isNum(p.endTimeRaw) || isNum(p.endTime);
       var cutVal;
       if (which === "end" && hasE) cutVal = Math.max(0, round3((isNum(p.endTimeRaw) ? p.endTimeRaw : p.endTime) + ti.tail));
+      else if (which === "fault" || which === "s2") { // v0.18
+        var mkU = which === "fault" ? (isNum(p.faultTimeRaw) ? p.faultTimeRaw : (isNum(p.faultTime) ? p.faultTime : null))
+          : (isNum(p.secondServeStartRaw) ? p.secondServeStartRaw : (isNum(p.secondServeStart) ? p.secondServeStart : null));
+        cutVal = mkU != null ? Math.max(0, round3(which === "fault" ? mkU + ti.tail : mkU - ti.lead)) : null;
+      }
       else cutVal = Math.max(0, round3((isNum(p.tRaw) ? p.tRaw : (Number(p.t) || 0)) - ti.lead));
-      if (VP.mode === "yt" || VP.mode === "local") playerSeek(cutVal);
+      if (cutVal != null && (VP.mode === "yt" || VP.mode === "local")) playerSeek(cutVal);
       refreshPreviewPlanAfterNudge(p.id, which);
       renderTrimTab();
       renderTightCard();
@@ -5450,9 +5664,13 @@
     this.blur();
   });
   if (el("paneTrim")) el("paneTrim").addEventListener("click", function (ev) {
+    var cb18 = closestEl(ev.target, "[data-trim-clear]"); // v0.18
+    if (cb18) { clearTrimServeMark(cb18.getAttribute("data-trim-clear")); if (typeof cb18.blur === "function") cb18.blur(); return; }
     var nb = closestEl(ev.target, "[data-trim-nudge]");
     if (nb) {
-      nudgeTrimTime(nb.getAttribute("data-trim-nudge"), nb.getAttribute("data-delta"));
+      var wN18 = nb.getAttribute("data-trim-nudge");
+      if (wN18 === "fault" || wN18 === "s2") nudgeTrimServeMark(wN18, nb.getAttribute("data-delta")); // v0.18
+      else nudgeTrimTime(wN18, nb.getAttribute("data-delta"));
       if (typeof nb.blur === "function") nb.blur();
       return;
     }
@@ -5686,10 +5904,13 @@
   }
   function libSaveStore() {
     if (!LIB) return;
+    lib16BeforeStoreWrite(); // v0.16: multi-tab safety
     LIB.schema = LIB_SCHEMA; LIB.app = "TennisTracker";
     LIB.latestMatchId = libCurId;
     LIB.updatedAt = libNow();
-    try { localStorage.setItem(LIB_KEY, JSON.stringify(LIB)); } catch (e) {}
+    var libText16 = JSON.stringify(LIB);
+    try { localStorage.setItem(LIB_KEY, libText16); } catch (e) {}
+    lib16AfterStoreWrite(libText16); // v0.16
   }
   /* Called from save(): copy the open match into its library entry. */
   function libSyncCurrent() {
@@ -5818,6 +6039,7 @@
     }
     M.youtubeId = /^[A-Za-z0-9_-]{11}$/.test(String(o.youtubeId || "")) ? String(o.youtubeId) : "";
     M.rows = rows;
+    M.cutBetweenServes = o.cutBetweenServes === undefined ? true : Boolean(o.cutBetweenServes); // v0.18
     if (typeof o.localName === "string" && o.localName) M.localName = o.localName;
     else if (typeof o.videoFile === "string" && o.videoFile) M.localName = o.videoFile;
     if (typeof o.ads === "boolean") M.ads = o.ads;
@@ -6145,14 +6367,21 @@
   }
   function libOpenFile() {
     if (libCanFs()) {
-      window.showOpenFilePicker({ id: "tennistracker-library", multiple: false, types: [{ description: "JSON file", accept: { "application/json": [".json"] } }] })
+      window.showOpenFilePicker({ id: "tennistracker-library", multiple: false, types: [{ description: "Library JSON or Excel (.xlsx) file", accept: { "application/json": [".json"], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] } }] })
         .then(function (hs) {
           var h = hs && hs[0];
           if (!h) return;
-          return libReadHandle(h).then(function (res) {
-            var msg = libImportObject(JSON.parse(res.text), res.name);
-            libRememberHandle(h);
-            libStatus(msg + " Save Library now writes straight back to " + res.name + ".");
+          return h.getFile().then(function (f) {
+            if (xlsx19IsXlsxFile(f)) {
+              // v0.19: Excel file: add its match tabs. Do not link it, so Save Library never writes JSON into an .xlsx.
+              xlsx19ImportFile(f, function (m, err) { libStatus(m, err); });
+              return;
+            }
+            return libReadHandle(h).then(function (res) {
+              var msg = libImportObject(JSON.parse(res.text), res.name);
+              libRememberHandle(h);
+              libStatus(msg + " Save Library now writes straight back to " + res.name + ".");
+            });
           });
         })
         .catch(function (err) {
@@ -6256,6 +6485,7 @@
       var f = this.files && this.files[0];
       this.value = "";
       if (!f) return;
+      if (xlsx19IsXlsxFile(f)) { xlsx19ImportFile(f, function (m, err) { libStatus(m, err); }); return; } // v0.19
       var rd = new FileReader();
       rd.onload = function () {
         try { libStatus(libImportObject(JSON.parse(String(rd.result || "")), f.name)); }
@@ -6489,9 +6719,1196 @@
   } catch (e) {}
   showTab(lastTabV11);
   libInit(); // v0.13
+
+  /* =====================================================================
+     v0.16: Deep Dive jump from Stats + multi-tab safety
+     ===================================================================== */
+  try { window.name = "tt-webtagger"; } catch (_) {}
+  var LIB16_MARK = "tennisTrackerWebTagger.libraryV1.tabMark";
+  var lib16LastWritten = null;   // text this tab last wrote to LIB_KEY
+  var lib16LastSeen = null;      // text of LIB_KEY as this tab last knows it
+  var lib16LastSig = "";         // signature of this tab's last saved library (without updatedAt / latestMatchId)
+  var lib16TabId = Math.random().toString(36).slice(2, 10);
+  var lib16Pending = null;       // other tab's version waiting for "Reload latest"
+  var lib16Syncing = false;
+  function lib16Sig(text) {
+    try { var o = JSON.parse(text); delete o.updatedAt; delete o.latestMatchId; return JSON.stringify(o); } catch (e) { return String(text); }
+  }
+  function lib16EntrySig(e) {
+    if (!e) return "";
+    try { var c = JSON.parse(JSON.stringify(e)); delete c.updatedAt; return JSON.stringify(c); } catch (x) { return ""; }
+  }
+  function lib16ReadStore() { try { return localStorage.getItem(LIB_KEY); } catch (e) { return null; } }
+  function lib16ReadMark() { try { return JSON.parse(localStorage.getItem(LIB16_MARK) || "null"); } catch (e) { return null; } }
+  function lib16BeforeStoreWrite() {
+    // If the stored library changed since this tab last read or wrote it, and this tab did not make that change,
+    // bring in the other tab's changes before writing, so they are not overwritten.
+    if (!libReady || !LIB || lib16Syncing) return;
+    var cur = lib16ReadStore();
+    if (cur == null || cur === lib16LastSeen || cur === lib16LastWritten) return;
+    var mk = lib16ReadMark();
+    if (mk && mk.tab === lib16TabId) { lib16LastSeen = cur; return; }
+    lib16ApplyExternal(cur);
+    lib16KeepPendingOtherCopy(); // v0.16
+  }
+  function lib16KeepPendingOtherCopy() {
+    // Saving while the notice is showing: keep the other tab's version of this match as a separate copy so it is not lost.
+    if (!lib16Pending) return;
+    try {
+      var po = JSON.parse(lib16Pending.text);
+      (po.matches || []).forEach(function (x) {
+        if (x && x.id === libCurId) { var n = libNormEntry(x); if (n && lib16EntrySig(n) !== lib16EntrySig(libEntry(libCurId))) lib16KeepCopy(n, "kept copy from other tab"); }
+      });
+    } catch (e) {}
+    lib16Pending = null;
+    lib16HideBanner();
+  }
+  function lib16AfterStoreWrite(text) {
+    lib16LastWritten = text; lib16LastSeen = text; lib16LastSig = lib16Sig(text);
+    try { localStorage.setItem(LIB16_MARK, JSON.stringify({ tab: lib16TabId, at: Date.now() })); } catch (e) {}
+  }
+  function lib16MidEdit() {
+    if (pointDirty) return true;
+    var p = activeRow();
+    if (!p) return false;
+    try {
+      if (elCodeInput && String(elCodeInput.value || "").trim() !== String(p.code || "").trim()) return true;
+      if (el("notesInput") && String(el("notesInput").value || "") !== String(p.notes || "")) return true;
+      var ts = el("tsInput") && parseTime(el("tsInput").value);
+      if (ts != null && ts !== p.t) return true;
+    } catch (e) {}
+    return false;
+  }
+  function lib16ShowBanner(text) {
+    var b = el("libSyncBanner"); if (!b) return;
+    if (text) el("libSyncText").textContent = text;
+    b.classList.remove("hidden");
+  }
+  function lib16HideBanner() { var b = el("libSyncBanner"); if (b) b.classList.add("hidden"); }
+  function lib16NormLib(o) {
+    var lib = libFresh();
+    var keep = LIB;
+    LIB = lib;
+    try { libAdoptTopLevel(o); } catch (e) {}
+    (o.matches || []).forEach(function (x) { var n = libNormEntry(x); if (n) lib.matches.push(n); });
+    LIB = keep;
+    return lib;
+  }
+  function lib16ReloadOpenMatch(e) {
+    libLoadEntry(e);
+    hideResumeBanner();
+    libDetachVideoIfOther(e);
+    if (M.youtubeId && VP.mode !== "local") { VP.mode = "yt"; loadYouTube(M.youtubeId); }
+    renderSetup();
+    showStage();
+    selectPoint(M.activeId, true);
+    renderPointsList();
+    if (currentTab === "trim" && typeof renderTrimTab === "function") renderTrimTab();
+  }
+  function lib16ApplyExternal(text) {
+    if (!LIB || !libReady || !text) return;
+    var o = null;
+    try { o = JSON.parse(text); } catch (e) { return; }
+    if (!o || o.schema !== LIB_SCHEMA || !Array.isArray(o.matches)) return;
+    if (lib16Sig(text) === lib16LastSig) { lib16LastSeen = text; return; } // only the open-match marker / time changed
+    lib16Syncing = true;
+    try {
+      var other = lib16NormLib(o);
+      var myCur = libEntry(libCurId);
+      var theirCur = null;
+      for (var i = 0; i < other.matches.length; i++) if (other.matches[i].id === libCurId) theirCur = other.matches[i];
+      var curChanged = false;
+      if (myCur && theirCur) curChanged = lib16EntrySig(theirCur) !== lib16EntrySig(myCur);
+      else if (myCur && !theirCur) curChanged = true; // deleted in the other tab
+      var mid = curChanged && theirCur ? lib16MidEdit() : false;
+      var merged = [];
+      other.matches.forEach(function (t) {
+        if (t.id === libCurId && myCur) { merged.push(curChanged ? (mid || !theirCur ? myCur : theirCur) : myCur); return; }
+        merged.push(t);
+      });
+      if (myCur && !theirCur) merged.push(myCur);
+      LIB.matches.forEach(function (m) {
+        if (m.id === libCurId) return;
+        var found = false;
+        for (var k = 0; k < other.matches.length; k++) if (other.matches[k].id === m.id) found = true;
+        if (!found) merged.push(m);
+      });
+      // Owner / views / extra keys from the other tab.
+      var adopted = libFresh();
+      var mine = LIB;
+      LIB = adopted; libAdoptTopLevel(o); LIB = mine;
+      if (typeof o.owner === "string") { if (o.owner.trim()) LIB.owner = o.owner.trim(); else delete LIB.owner; }
+      else if ("owner" in adopted) LIB.owner = adopted.owner;
+      if (o.views && typeof o.views === "object") LIB.views = adopted.views;
+      for (var kk in adopted) if (Object.prototype.hasOwnProperty.call(adopted, kk) && LIB_KNOWN_TOP.indexOf(kk) < 0) LIB[kk] = adopted[kk];
+      LIB.matches = merged;
+      lib16LastSeen = text;
+      if (mid) {
+        lib16Pending = { text: text };
+        lib16ShowBanner("Another Web Tagger tab changed this match while you were typing a point here. Your typing is kept for now. Click Reload latest to pull the other tab's version (your typed point is saved first, and this tab's version of the match is kept in the library as a separate copy).");
+      } else if (curChanged && theirCur) {
+        lib16Pending = null; lib16HideBanner();
+        lib16ReloadOpenMatch(theirCur);
+        libToast("Another Web Tagger tab updated this match. The latest version is now open.");
+      } else if (curChanged && !theirCur) {
+        lib16ShowBanner("Another Web Tagger tab removed this match from the library. It is still open here; saving keeps it in the library.");
+      }
+      libRenderBar();
+      libRenderOwner();
+    } finally { lib16Syncing = false; }
+  }
+  function lib16KeepCopy(entry, label) {
+    if (!entry) return;
+    try {
+      var copy = JSON.parse(JSON.stringify(entry));
+      copy.id = libUid();
+      var d = new Date();
+      copy.title = (entry.title || "Untitled match") + " (" + label + " " + d.toLocaleDateString([], { month: "short", day: "numeric" }) + " " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ")";
+      copy.titleAuto = false;
+      copy.updatedAt = libNow();
+      LIB.matches.push(copy);
+    } catch (e) {}
+  }
+  function lib16ReloadLatest() {
+    if (!lib16Pending) { lib16HideBanner(); return; }
+    var text = lib16Pending.text;
+    var o = null; try { o = JSON.parse(text); } catch (e) {}
+    lib16Pending = null;
+    lib16HideBanner();
+    if (!o) return;
+    try { saveActivePoint(); } catch (e) {}
+    var myCur = libEntry(libCurId);
+    lib16KeepCopy(myCur, "kept copy");
+    var other = lib16NormLib(o);
+    var theirCur = null;
+    for (var i = 0; i < other.matches.length; i++) if (other.matches[i].id === libCurId) theirCur = other.matches[i];
+    if (theirCur && myCur) {
+      var idx = LIB.matches.indexOf(myCur);
+      if (idx >= 0) LIB.matches[idx] = theirCur;
+      lib16ReloadOpenMatch(theirCur);
+    }
+    libSaveStore();
+    libRenderBar();
+    libToast("Reloaded the latest version of this match. Your earlier version is kept in the Match Library as a separate copy.");
+  }
+  window.addEventListener("storage", function (ev) {
+    if (!ev || ev.key !== LIB_KEY || !ev.newValue) return;
+    if (ev.newValue === lib16LastWritten) return;
+    lib16ApplyExternal(ev.newValue);
+  });
+  if (el("btnLibSyncReload")) el("btnLibSyncReload").addEventListener("click", function () { lib16ReloadLatest(); this.blur(); });
+  if (el("btnLibSyncHide")) el("btnLibSyncHide").addEventListener("click", function () { lib16HideBanner(); this.blur(); });
+
+  function lib16QuietFileSave() {
+    // Write the linked library file only if permission is already granted (never pop up a permission question here).
+    var h = libFileHandle;
+    if (!h || typeof h.createWritable !== "function") return;
+    var go = function () { return h.createWritable().then(function (w) { return w.write(libExportText()).then(function () { return w.close(); }); }); };
+    try {
+      if (h.queryPermission) h.queryPermission({ mode: "readwrite" }).then(function (p) { if (p === "granted") return go(); }).catch(function () {});
+      else go().catch(function () {});
+    } catch (e) {}
+  }
+  function lib16FindMatch(matchId, matchTitle) {
+    if (!LIB) return null;
+    var id = String(matchId == null ? "" : matchId).trim();
+    var e = id ? libEntry(id) : null;
+    if (e) return e;
+    var wants = [id, String(matchTitle == null ? "" : matchTitle).trim()].filter(Boolean).map(function (x) { return x.toLowerCase(); });
+    for (var w = 0; w < wants.length; w++) {
+      for (var i = 0; i < LIB.matches.length; i++) {
+        var m = LIB.matches[i];
+        var t = String(m.title || "").trim().toLowerCase();
+        var nick = String((m.match && m.match.matchNickname) || (m.state && m.state.matchNickname) || "").trim().toLowerCase();
+        if (t === wants[w] || nick === wants[w]) return m;
+      }
+    }
+    return null;
+  }
+  function openMatchAndPointFromExternal(matchId, matchTitle, pointIndex) {
+    if (!LIB || !libReady) return false;
+    // 1. Save whatever is open now (typed code, notes and time included).
+    try { saveActivePoint(); } catch (e) {}
+    try { save(); } catch (e2) {}
+    lib16QuietFileSave();
+    // If another tab changed this same match and the notice is showing, keep the other tab's version as a copy first.
+    if (lib16Pending) {
+      try {
+        var po = JSON.parse(lib16Pending.text);
+        (po.matches || []).forEach(function (x) { if (x && x.id === libCurId) { var n = libNormEntry(x); if (n && lib16EntrySig(n) !== lib16EntrySig(libEntry(libCurId))) lib16KeepCopy(n, "kept copy from other tab"); } });
+      } catch (e3) {}
+      lib16Pending = null; lib16HideBanner();
+      libSaveStore();
+    }
+    // 2. Find the match: by id first, then by title or Match Nickname.
+    var e = lib16FindMatch(matchId, matchTitle);
+    if (!e) { libToast("Could not find that match in the Match Library."); return false; }
+    // 3. Switch without reloading the page, so the linked library file stays connected.
+    if (e.id !== libCurId) libSwitchTo(e.id);
+    var pts = pointRows();
+    var idx = Number(pointIndex);
+    var title = e.title || "this match";
+    if (pointIndex === null || pointIndex === undefined || pointIndex === "" || !isFinite(idx) || idx < 0 || idx >= pts.length || Math.floor(idx) !== idx) {
+      libToast("Opened " + title + ".");
+      return true;
+    }
+    var p = pts[idx];
+    // 4. Open that point in Point Entry, highlight its row on the Points tab, and move the video there.
+    selectPoint(p.id, true);
+    if (currentTab !== "entry") showTab("entry");
+    setTimeout(function () {
+      var row = document.querySelector('#pointsList .prow.point[data-id="' + p.id + '"]');
+      if (row && row.scrollIntoView) { try { row.scrollIntoView({ block: "center" }); } catch (x) { row.scrollIntoView(); } }
+      if ((VP.mode === "yt" || VP.mode === "local") && isNum(p.t) && p.t > 0) { try { seekWhenReady(p.t); } catch (x2) {} }
+    }, 60);
+    var info = infoForRow(p.id) || {};
+    libToast("Jumped to " + title + " \u00b7 Point #" + (info.pointNo || (idx + 1)));
+    return true;
+  }
+
+  var ttSync16 = null;
+  if (typeof BroadcastChannel === "function") {
+    try {
+      ttSync16 = new BroadcastChannel("tt-sync");
+      ttSync16.onmessage = function (ev) {
+        var d = ev && ev.data;
+        if (!d || typeof d !== "object") return;
+        if (d.type === "ping") { try { ttSync16.postMessage({ type: "webtagger-here" }); } catch (_) {} return; }
+        if (d.type !== "open-match") return;
+        var ok = false;
+        try { ok = openMatchAndPointFromExternal(d.matchId, d.matchTitle, d.pointIndex); } catch (e) { ok = false; }
+        try { window.focus(); } catch (_) {}
+        try { ttSync16.postMessage({ type: "open-match-ack", requestId: d.requestId, ok: ok }); } catch (_) {}
+      };
+      ttSync16.postMessage({ type: "webtagger-here" });
+      document.addEventListener("visibilitychange", function () { if (!document.hidden && ttSync16) { try { ttSync16.postMessage({ type: "webtagger-here" }); } catch (_) {} } });
+    } catch (_) { ttSync16 = null; }
+  }
+  lib16LastSeen = lib16ReadStore();
+  lib16LastSig = lib16Sig(lib16LastSeen || "");
+  // v0.16: opened from Stats Deep Dive with ?match=<id or title>&point=<0-based point index>
+  try {
+    var q16 = new URLSearchParams(window.location.search);
+    var qm16 = q16.get("match");
+    if (qm16) {
+      var qp16 = q16.get("point");
+      var pi16 = (qp16 == null || qp16 === "") ? -1 : Number(qp16);
+      openMatchAndPointFromExternal(qm16, "", isFinite(pi16) ? pi16 : -1);
+      try { history.replaceState(null, "", window.location.pathname + window.location.hash); } catch (_) {}
+    }
+  } catch (_) {}
   renderPointsList();
   renderTrimBanner();
   setTimeout(layoutVideo, 50);
+  /* =====================================================================
+     v0.17: pseudo-tab switcher shared by Web Tagger, Reel Builder and Stats.
+     Each tool lives in one named browser tab (tt-webtagger, tt-reelbuilder, tt-stats).
+     Clicking a tool link in the top bar jumps to that tool's already open tab without
+     reloading it (so loaded videos and linked files stay as they are), or opens it
+     once in its named tab if it is not open yet. Tabs tell each other they are open
+     over BroadcastChannel "tt-sync".
+     ===================================================================== */
+  (function () {
+    var MY_TOOL = "webtagger";
+    var TOOLS = {
+      webtagger: { name: "tt-webtagger", url: "./index.html", label: "Web Tagger" },
+      reelbuilder: { name: "tt-reelbuilder", url: "./reelbuilder.html", label: "Reel Builder" },
+      stats: { name: "tt-stats", url: "./stats.html", label: "Stats" }
+    };
+    try { window.name = TOOLS[MY_TOOL].name; } catch (_) {}
+
+    var chan = null;
+    var peerAlive = {};     // tool -> time last heard from it
+    var refs = {};          // tool -> tab reference this page opened or reached (used to focus it)
+    var peerBye = {};       // tool -> time it last said it closed
+    var waiting = {};       // requestId -> function(message)
+    function post(msg) { if (chan) { try { chan.postMessage(msg); } catch (_) {} } }
+    function announce() {
+      post({ type: "tool-here", tool: MY_TOOL });
+      if (MY_TOOL === "webtagger") post({ type: "webtagger-here" });
+    }
+    function heard(tool) { if (tool && TOOLS[tool] && tool !== MY_TOOL) { peerAlive[tool] = Date.now(); delete peerBye[tool]; } }
+    if (typeof BroadcastChannel === "function") {
+      try {
+        chan = new BroadcastChannel("tt-sync");
+        chan.onmessage = function (ev) {
+          var d = ev && ev.data;
+          if (!d || typeof d !== "object") return;
+          if (d.type === "ping") { announce(); return; }
+          if (d.type === "tool-here") { heard(d.tool); return; }
+          if (d.type === "webtagger-here") { heard("webtagger"); return; }
+          if (d.type === "tool-bye") { if (d.tool && d.tool !== MY_TOOL) { delete peerAlive[d.tool]; delete refs[d.tool]; peerBye[d.tool] = Date.now(); } return; }
+          if (d.type === "open-match-ack") { heard("webtagger"); return; }
+          if (d.type === "focus-tool" && d.tool === MY_TOOL) {
+            try { window.focus(); } catch (_) {}
+            post({ type: "focus-tool-ack", tool: MY_TOOL, requestId: d.requestId, ok: true });
+            return;
+          }
+          if (d.type === "focus-tool-ack" && waiting[d.requestId]) {
+            var fn = waiting[d.requestId];
+            delete waiting[d.requestId];
+            heard(d.tool);
+            fn(d);
+          }
+        };
+      } catch (_) { chan = null; }
+    }
+    function refreshPeers() { announce(); post({ type: "ping" }); }
+    refreshPeers();
+    window.addEventListener("focus", refreshPeers);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) refreshPeers(); });
+    var saidBye = false;
+    function sayBye() { if (saidBye) return; saidBye = true; post({ type: "tool-bye", tool: MY_TOOL }); }
+    window.addEventListener("pagehide", sayBye);
+    window.addEventListener("beforeunload", sayBye);
+    window.addEventListener("pageshow", function () { saidBye = false; refreshPeers(); });
+
+    function toast(text) {
+      try {
+        var t = document.getElementById("ttTabToast");
+        if (!t) {
+          t = document.createElement("div");
+          t.id = "ttTabToast";
+          t.setAttribute("aria-live", "polite");
+          t.style.cssText = "position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;background:#202124;color:#fff;padding:8px 14px;border-radius:8px;font:13px/1.4 system-ui,-apple-system,'Segoe UI',Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);max-width:80vw;pointer-events:none;transition:opacity .4s;opacity:1;";
+          document.body.appendChild(t);
+        }
+        t.textContent = text;
+        t.style.opacity = "1";
+        t.style.display = "";
+        clearTimeout(toast.t1); clearTimeout(toast.t2);
+        toast.t1 = setTimeout(function () { t.style.opacity = "0"; }, 3600);
+        toast.t2 = setTimeout(function () { t.style.display = "none"; }, 4000);
+      } catch (_) {}
+    }
+    function isBlank(w) {
+      try { return Boolean(w && !w.closed && w.location && w.location.href === "about:blank"); } catch (_) { return false; }
+    }
+    function isOpen(w) { try { return Boolean(w && !w.closed); } catch (_) { return false; } }
+    function focusWin(w) { try { if (w) w.focus(); } catch (_) {} }
+    function tabHasFocus(w) {
+      // true = that tab is in front, false = it is not, null = cannot tell
+      try {
+        if (!w || w.closed) return null;
+        if (w.document && typeof w.document.hasFocus === "function") return Boolean(w.document.hasFocus());
+      } catch (_) {}
+      return null;
+    }
+    function saveHereBeforeLeaving() {
+      if (MY_TOOL !== "webtagger") return;
+      try { if (typeof saveActivePoint === "function") saveActivePoint(); } catch (_) {}
+      try { if (typeof save === "function") save(); } catch (_) {}
+      try { if (typeof lib16QuietFileSave === "function") lib16QuietFileSave(); } catch (_) {}
+    }
+    function toolForHref(href) {
+      var file = String(href || "").split("#")[0].split("?")[0].split("/").pop().toLowerCase();
+      if (file === "index.html") return "webtagger";
+      if (file === "reelbuilder.html") return "reelbuilder";
+      if (file === "stats.html") return "stats";
+      return "";
+    }
+
+    function switchToTool(target) {
+      var T = TOOLS[target];
+      if (!T) return;
+      saveHereBeforeLeaving();
+      var alive = Boolean(chan && peerAlive[target]);
+      if (!alive) {
+        // Not known to be open: open it once in its named tab (later clicks reuse that tab).
+        var w0 = null;
+        try { w0 = window.open(T.url, T.name); } catch (_) { w0 = null; }
+        if (!w0) { window.location.href = T.url; return; }
+        refs[target] = w0;
+        if (chan) peerAlive[target] = Date.now();
+        focusWin(w0);
+        return;
+      }
+      // Known to be open: bring that same tab forward without reloading it.
+      var requestId = "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      var ref = refs[target];
+      if (!isOpen(ref)) { try { ref = window.open("", T.name); } catch (_) { ref = null; } }
+      refs[target] = ref;
+      if (isBlank(ref)) {
+        // The old tab was closed: this made a new empty tab, so load the tool into it.
+        try { ref.location.href = T.url; } catch (_) {}
+        focusWin(ref);
+        return;
+      }
+      var done = false;
+      function switched() {
+        focusWin(ref);
+        setTimeout(function () {
+          if (tabHasFocus(ref) === false) toast("Switched to " + T.label + " tab \u2014 click it if your browser kept this tab in front");
+        }, 150);
+      }
+      waiting[requestId] = function () {
+        if (done) return;
+        done = true;
+        switched();
+      };
+      post({ type: "focus-tool", tool: target, requestId: requestId });
+      focusWin(ref);
+      setTimeout(function () {
+        if (done) return;
+        done = true;
+        delete waiting[requestId];
+        if (target === "webtagger" && peerAlive.webtagger && Date.now() - peerAlive.webtagger < 1500) {
+          // An older Web Tagger tab answered the ping but does not know "focus-tool": it is open, so do not reload it.
+          switched();
+          return;
+        }
+        delete peerAlive[target];
+        // No answer (for example the tab was closed without saying goodbye): open the tool in the named tab.
+        // Loading the same address into a tab that turns out to be open would reload it, so only load a blank tab.
+        if (isBlank(ref)) { try { ref.location.href = T.url; } catch (_) {} focusWin(ref); return; }
+        if (isOpen(ref)) { switched(); return; }
+        var w2 = null;
+        try { w2 = window.open(T.url, T.name); } catch (_) { w2 = null; }
+        refs[target] = w2;
+      }, 400);
+    }
+
+    function onLink(ev) {
+      if (ev.defaultPrevented) return;
+      if (ev.type === "click" && ev.button !== 0) return;
+      if (ev.type === "auxclick") return; // middle click: normal browser behavior
+      if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return; // let the browser open a new tab / window as usual
+      var a = ev.target && ev.target.closest ? ev.target.closest("a[href]") : null;
+      if (!a || a.hasAttribute("download")) return;
+      var tgt = a.getAttribute("target");
+      if (tgt && tgt !== "_self") return;
+      var tool = toolForHref(a.getAttribute("href"));
+      if (!tool) return;
+      ev.preventDefault();
+      if (tool === MY_TOOL) return; // already on this tool: never reload it
+      switchToTool(tool);
+    }
+    document.addEventListener("click", onLink, false);
+    document.addEventListener("auxclick", onLink, false);
+
+    window.TTTabs = { switchTo: switchToTool, peerAlive: peerAlive, peerBye: peerBye, refs: refs, myTool: MY_TOOL };
+  })();
+
+
+  /* =====================================================================
+     v0.19: Import a Google Sheets Excel file (.xlsx) straight into the Match Library.
+     Self-contained: reads the .xlsx ZIP with a small Central Directory reader
+     (stored + deflate via the browser's DecompressionStream) and parses the XML
+     with DOMParser. No internet / CDN needed; works offline and on GitHub Pages.
+     ===================================================================== */
+  var XLSX19_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+  function xlsx19IsXlsxFile(f) {
+    if (!f) return false;
+    var n = String(f.name || "").toLowerCase();
+    return /\.xlsx$/.test(n) || (String(f.type || "") === XLSX19_MIME && !/\.json$/.test(n));
+  }
+  function xlsx19LooksLikeZip(buf) {
+    var u = new Uint8Array(buf);
+    return u.length > 4 && u[0] === 0x50 && u[1] === 0x4b && (u[2] === 0x03 || u[2] === 0x05 || u[2] === 0x07);
+  }
+  function xlsx19InflateRaw(u8) {
+    if (typeof DecompressionStream !== "function") return Promise.reject(new Error("This browser is too old to open Excel files. Please use a recent Chrome, Edge or Firefox."));
+    var ds = new DecompressionStream("deflate-raw");
+    var stream = new Blob([u8]).stream().pipeThrough(ds);
+    return new Response(stream).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+  }
+  /* Returns Promise<{ names: [..], read: function(name) -> Promise<string|null> }> */
+  function xlsx19OpenZip(buf) {
+    var u8 = new Uint8Array(buf);
+    var dv = new DataView(buf);
+    var len = u8.length;
+    var eocd = -1;
+    for (var i = len - 22; i >= Math.max(0, len - 22 - 65535); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) return Promise.reject(new Error("not a zip"));
+    var count = dv.getUint16(eocd + 10, true);
+    var cdOff = dv.getUint32(eocd + 16, true);
+    if (count === 0xffff || cdOff === 0xffffffff) return Promise.reject(new Error("zip64"));
+    var entries = {};
+    var names = [];
+    var p = cdOff;
+    var dec = new TextDecoder("utf-8");
+    for (var k = 0; k < count; k++) {
+      if (p + 46 > len || dv.getUint32(p, true) !== 0x02014b50) break;
+      var method = dv.getUint16(p + 10, true);
+      var csize = dv.getUint32(p + 20, true);
+      var nlen = dv.getUint16(p + 28, true);
+      var xlen = dv.getUint16(p + 30, true);
+      var clen = dv.getUint16(p + 32, true);
+      var lho = dv.getUint32(p + 42, true);
+      var name = dec.decode(u8.subarray(p + 46, p + 46 + nlen)).replace(/^\/+/, "");
+      entries[name] = { method: method, csize: csize, lho: lho };
+      names.push(name);
+      p += 46 + nlen + xlen + clen;
+    }
+    function readBytes(name) {
+      var e = entries[name];
+      if (!e) return Promise.resolve(null);
+      var lh = e.lho;
+      if (lh + 30 > len || dv.getUint32(lh, true) !== 0x04034b50) return Promise.reject(new Error("bad local header"));
+      var start = lh + 30 + dv.getUint16(lh + 26, true) + dv.getUint16(lh + 28, true);
+      var data = u8.subarray(start, start + e.csize);
+      if (e.method === 0) return Promise.resolve(data);
+      if (e.method === 8) return xlsx19InflateRaw(data);
+      return Promise.reject(new Error("unsupported compression"));
+    }
+    return Promise.resolve({
+      names: names,
+      has: function (n) { return !!entries[n]; },
+      read: function (n) { return readBytes(n).then(function (b) { return b ? dec.decode(b) : null; }); }
+    });
+  }
+  function xlsx19ParseXml(text) {
+    var doc = new DOMParser().parseFromString(String(text || ""), "application/xml");
+    if (doc.getElementsByTagName("parsererror").length) throw new Error("bad xml");
+    return doc;
+  }
+  function xlsx19Kids(node, local) {
+    var out = [];
+    if (!node) return out;
+    for (var c = node.firstChild; c; c = c.nextSibling) if (c.nodeType === 1 && c.localName === local) out.push(c);
+    return out;
+  }
+  function xlsx19All(node, local) {
+    var list = node.getElementsByTagNameNS("*", local);
+    return Array.prototype.slice.call(list);
+  }
+  function xlsx19Attr(node, local) {
+    if (!node || !node.attributes) return null;
+    for (var i = 0; i < node.attributes.length; i++) {
+      var a = node.attributes[i];
+      if (a.localName === local && (a.prefix === "r" || local !== "id" || a.namespaceURI)) return a.value;
+    }
+    return node.getAttribute(local);
+  }
+  function xlsx19Resolve(base, target) {
+    target = String(target || "");
+    if (/^\//.test(target)) return target.replace(/^\/+/, "");
+    var parts = base.split("/"); parts.pop();
+    target.split("/").forEach(function (seg) {
+      if (seg === "..") parts.pop();
+      else if (seg !== "." && seg !== "") parts.push(seg);
+    });
+    return parts.join("/");
+  }
+  function xlsx19Rels(zip, path) {
+    var parts = path.split("/");
+    var file = parts.pop();
+    var relPath = parts.concat(["_rels", file + ".rels"]).join("/");
+    return zip.read(relPath).then(function (t) {
+      var map = {};
+      if (!t) return map;
+      var doc = xlsx19ParseXml(t);
+      xlsx19All(doc, "Relationship").forEach(function (r) {
+        map[r.getAttribute("Id")] = { target: r.getAttribute("Target") || "", external: /external/i.test(r.getAttribute("TargetMode") || "") };
+      });
+      return map;
+    });
+  }
+  function xlsx19TextOfSi(si) {
+    var s = "";
+    (function walk(n) {
+      for (var c = n.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType !== 1) continue;
+        if (c.localName === "t") s += c.textContent;
+        else if (c.localName === "rPh") continue;
+        else walk(c);
+      }
+    })(si);
+    return s;
+  }
+  function xlsx19ColOf(ref) {
+    var m = String(ref || "").match(/^([A-Z]+)/i);
+    if (!m) return 0;
+    var s = m[1].toUpperCase(), n = 0;
+    for (var i = 0; i < s.length; i++) n = n * 26 + (s.charCodeAt(i) - 64);
+    return n;
+  }
+  function xlsx19RowOf(ref) {
+    var m = String(ref || "").match(/(\d+)$/);
+    return m ? Number(m[1]) : 0;
+  }
+  function xlsx19ColLetters(n) {
+    var s = "";
+    while (n > 0) { var r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
+    return s;
+  }
+  function xlsx19RefInRange(ref, range) {
+    var parts = String(range || "").split(":");
+    var c = xlsx19ColOf(ref), r = xlsx19RowOf(ref);
+    var c1 = xlsx19ColOf(parts[0]), r1 = xlsx19RowOf(parts[0]);
+    var c2 = parts[1] ? xlsx19ColOf(parts[1]) : c1, r2 = parts[1] ? xlsx19RowOf(parts[1]) : r1;
+    return c >= Math.min(c1, c2) && c <= Math.max(c1, c2) && r >= Math.min(r1, r2) && r <= Math.max(r1, r2);
+  }
+  function xlsx19UnquoteFormulaText(s) {
+    s = String(s || "").trim();
+    if (s.length >= 2 && s[0] === '"' && s[s.length - 1] === '"') return s.slice(1, -1).replace(/""/g, '"');
+    return s;
+  }
+  function xlsx19HyperlinkFormula(f) {
+    var m = String(f || "").match(/^\s*(?:_xlfn\.)?HYPERLINK\s*\(\s*("(?:[^"]|"")*")\s*(?:[,;]\s*("(?:[^"]|"")*"|[^)]*))?\s*\)\s*$/i);
+    if (!m) return null;
+    return { url: xlsx19UnquoteFormulaText(m[1]), label: m[2] != null ? xlsx19UnquoteFormulaText(m[2]) : "" };
+  }
+
+  /* Read the whole workbook. Resolves to { sheets: [{ name, state, cells: {row: {col: cell}} }], date1904 } */
+  function xlsx19ReadWorkbook(buf) {
+    return xlsx19OpenZip(buf).then(function (zip) {
+      var wbPath = zip.has("xl/workbook.xml") ? "xl/workbook.xml" : null;
+      if (!wbPath) {
+        var cand = zip.names.filter(function (n) { return /(^|\/)workbook\.xml$/i.test(n); })[0];
+        if (!cand) throw new Error("no workbook");
+        wbPath = cand;
+      }
+      return Promise.all([zip.read(wbPath), xlsx19Rels(zip, wbPath)]).then(function (res) {
+        var wbDoc = xlsx19ParseXml(res[0]);
+        var wbRels = res[1];
+        var pr = xlsx19All(wbDoc, "workbookPr")[0];
+        var date1904 = !!pr && /^(1|true)$/i.test(pr.getAttribute("date1904") || "");
+        var base = wbPath.replace(/[^\/]*$/, "");
+        var ssRel = null;
+        for (var id in wbRels) if (/sharedStrings/i.test(wbRels[id].target)) ssRel = wbRels[id];
+        var ssPath = ssRel ? xlsx19Resolve(wbPath, ssRel.target) : base + "sharedStrings.xml";
+        var stRel = null;
+        for (var id2 in wbRels) if (/styles\.xml$/i.test(wbRels[id2].target)) stRel = wbRels[id2];
+        var stPath = stRel ? xlsx19Resolve(wbPath, stRel.target) : base + "styles.xml";
+        return Promise.all([zip.read(ssPath), zip.read(stPath)]).then(function (r2) {
+          var shared = [];
+          if (r2[0]) xlsx19All(xlsx19ParseXml(r2[0]), "si").forEach(function (si) { shared.push(xlsx19TextOfSi(si)); });
+          var dateStyles = {};
+          if (r2[1]) {
+            var stDoc = xlsx19ParseXml(r2[1]);
+            var fmts = {};
+            xlsx19All(stDoc, "numFmt").forEach(function (nf) { fmts[nf.getAttribute("numFmtId")] = nf.getAttribute("formatCode") || ""; });
+            var xfs = xlsx19Kids(xlsx19All(stDoc, "cellXfs")[0], "xf");
+            xfs.forEach(function (xf, i) {
+              var fid = Number(xf.getAttribute("numFmtId") || 0);
+              var code = fmts[String(fid)];
+              var isDate = (fid >= 14 && fid <= 22) || (fid >= 45 && fid <= 47);
+              // Clock formats that show hours:minutes (h:mm, h:mm:ss, [h]:mm:ss): a typed "0:13" becomes 0 h 13 min.
+              var hm = fid === 20 || fid === 21 || fid === 46;
+              if (code != null) {
+                var clean = code.replace(/"[^"]*"/g, "").replace(/\[[^\]]*\]/g, function (b) { return /^\[(h+|m+|s+)\]$/i.test(b) ? b.slice(1, -1) : ""; }).replace(/\\./g, "");
+                isDate = /[hms]/i.test(clean) || /[dmy]/i.test(clean);
+                hm = /h/i.test(clean) && /m/i.test(clean);
+              }
+              if (isDate) dateStyles[i] = true;
+              if (hm) dateStyles["hm" + i] = true;
+            });
+          }
+          var sheetEls = xlsx19All(wbDoc, "sheet");
+          var jobs = sheetEls.map(function (sh) {
+            var rid = xlsx19Attr(sh, "id");
+            var rel = wbRels[rid];
+            var path = rel ? xlsx19Resolve(wbPath, rel.target) : "";
+            var info = { name: sh.getAttribute("name") || "", state: (sh.getAttribute("state") || "visible").toLowerCase(), cells: {}, path: path };
+            if (!path) return Promise.resolve(info);
+            return Promise.all([zip.read(path), xlsx19Rels(zip, path)]).then(function (r3) {
+              if (!r3[0]) return info;
+              var sdoc = xlsx19ParseXml(r3[0]);
+              var srels = r3[1];
+              var links = [];
+              xlsx19All(sdoc, "hyperlink").forEach(function (h) {
+                var hr = xlsx19Attr(h, "id");
+                var url = hr && srels[hr] ? srels[hr].target : "";
+                if (!url && h.getAttribute("location")) url = "#" + h.getAttribute("location");
+                links.push({ ref: h.getAttribute("ref") || "", url: url });
+              });
+              xlsx19All(sdoc, "c").forEach(function (c) {
+                var ref = c.getAttribute("r") || "";
+                var row = xlsx19RowOf(ref), col = xlsx19ColOf(ref);
+                if (!row || !col) return;
+                var t = c.getAttribute("t") || "n";
+                var vEl = xlsx19Kids(c, "v")[0];
+                var fEl = xlsx19Kids(c, "f")[0];
+                var v = vEl ? vEl.textContent : null;
+                var cell = { v: null, text: "", type: t, formula: fEl ? fEl.textContent : "", link: "", isDate: !!dateStyles[Number(c.getAttribute("s") || 0)], hmFmt: !!dateStyles["hm" + Number(c.getAttribute("s") || 0)] };
+                if (t === "s") { cell.text = shared[Number(v)] != null ? shared[Number(v)] : ""; }
+                else if (t === "inlineStr") { var is = xlsx19Kids(c, "is")[0]; cell.text = is ? xlsx19TextOfSi(is) : ""; }
+                else if (t === "str") { cell.text = v != null ? v : ""; }
+                else if (t === "b") { cell.v = v === "1" || /^true$/i.test(v || ""); cell.text = cell.v ? "TRUE" : "FALSE"; }
+                else if (t === "e") { cell.text = ""; }
+                else if (v != null && v !== "") { var num = Number(v); cell.v = isFinite(num) ? num : null; cell.text = v; }
+                if (cell.formula) {
+                  var hf = xlsx19HyperlinkFormula(cell.formula);
+                  if (hf) { cell.link = hf.url; if (!cell.text && hf.label) cell.text = hf.label; }
+                }
+                if (!info.cells[row]) info.cells[row] = {};
+                info.cells[row][col] = cell;
+              });
+              links.forEach(function (lk) {
+                if (!lk.url || !lk.ref) return;
+                var r1 = xlsx19RowOf(lk.ref.split(":")[0]), c1 = xlsx19ColOf(lk.ref.split(":")[0]);
+                var r2b = xlsx19RowOf((lk.ref.split(":")[1] || lk.ref.split(":")[0])), c2b = xlsx19ColOf((lk.ref.split(":")[1] || lk.ref.split(":")[0]));
+                for (var rr = r1; rr <= r2b; rr++) for (var cc = c1; cc <= c2b; cc++) {
+                  if (!info.cells[rr]) info.cells[rr] = {};
+                  if (!info.cells[rr][cc]) info.cells[rr][cc] = { v: null, text: "", type: "n", formula: "", link: "", isDate: false, hmFmt: false };
+                  if (!info.cells[rr][cc].link) info.cells[rr][cc].link = lk.url;
+                }
+              });
+              return info;
+            });
+          });
+          return Promise.all(jobs).then(function (sheets) { return { sheets: sheets, date1904: date1904 }; });
+        });
+      });
+    });
+  }
+
+  /* ---- cell helpers ---- */
+  function xlsx19Cell(sh, r, c) { return (sh.cells[r] && sh.cells[r][c]) || null; }
+  function xlsx19Text(sh, r, c) {
+    var cell = xlsx19Cell(sh, r, c);
+    if (!cell) return "";
+    if (cell.type === "b") return cell.v ? "TRUE" : "FALSE";
+    return String(cell.text == null ? "" : cell.text).trim();
+  }
+  function xlsx19Bool(sh, r, c) {
+    var cell = xlsx19Cell(sh, r, c);
+    if (!cell) return null;
+    if (cell.type === "b") return cell.v;
+    var t = String(cell.text || "").trim().toLowerCase();
+    if (t === "true") return true;
+    if (t === "false") return false;
+    return null;
+  }
+  function xlsx19RowCols(sh, r) {
+    var row = sh.cells[r] || {};
+    return Object.keys(row).map(Number).sort(function (a, b) { return a - b; });
+  }
+  function xlsx19MaxRow(sh) {
+    var m = 0;
+    for (var k in sh.cells) if (Number(k) > m) m = Number(k);
+    return m;
+  }
+
+  /* Seconds from a YouTube time value: "90", "90s", "1m30s", "1h2m3s" */
+  function xlsx19YtTimeValue(s) {
+    s = String(s || "").trim();
+    if (!s) return null;
+    if (/^\d+$/.test(s)) return Number(s);
+    var m = s.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i);
+    if (m && (m[1] || m[2] || m[3])) return (Number(m[1] || 0)) * 3600 + (Number(m[2] || 0)) * 60 + Number(m[3] || 0);
+    if (/^\d+:\d{1,2}(:\d{1,2})?$/.test(s)) return xlsx19ClockToSec(s);
+    return null;
+  }
+  function xlsx19ClockToSec(s) {
+    var p = String(s).split(":").map(Number);
+    if (p.some(function (x) { return !isFinite(x); })) return null;
+    if (p.length === 3) return p[0] * 3600 + p[1] * 60 + p[2];
+    if (p.length === 2) return p[0] * 60 + p[1];
+    return null;
+  }
+  function xlsx19YtTimeFromUrl(url) {
+    var m = String(url || "").match(/[?&#](?:t|start|time_continue)=([^&#]+)/i);
+    return m ? xlsx19YtTimeValue(decodeURIComponent(m[1])) : null;
+  }
+  function xlsx19YoutubeId(s) {
+    s = String(s || "").trim();
+    if (!s) return "";
+    if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+    var m = s.match(/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+    if (m) return m[1];
+    m = s.match(/[?&]v=([A-Za-z0-9_-]{11})/i);
+    return m ? m[1] : "";
+  }
+  /* Timestamp cell -> { sec, shifted } or null */
+  function xlsx19TimeSeconds(cell, date1904) {
+    if (!cell) return null;
+    if (cell.type !== "s" && cell.type !== "inlineStr" && cell.type !== "str" && typeof cell.v === "number") {
+      var days = cell.v;
+      if (days < 0) return null;
+      var sec = Math.round(days * 86400 * 1000) / 1000;
+      return { sec: sec, shifted: false, numeric: true, hm: !!cell.hmFmt };
+    }
+    var t = String(cell.text || "").trim();
+    if (cell.link) { var yt = xlsx19YtTimeFromUrl(cell.link); if (yt != null && (!t || /^https?:/i.test(t))) return { sec: yt, shifted: false }; }
+    if (!t) return null;
+    if (/^https?:/i.test(t)) { var yt2 = xlsx19YtTimeFromUrl(t); return yt2 != null ? { sec: yt2, shifted: false } : null; }
+    var m = t.match(/^(\d+):(\d{1,2}):(\d{1,2})(?:\.(\d+))?$/);
+    if (m) {
+      var s3 = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + (m[4] ? Number("0." + m[4]) : 0);
+      return { sec: s3, shifted: false };
+    }
+    m = t.match(/^(\d+):(\d{1,2})(?:\.(\d+))?$/);
+    if (m) return { sec: (+m[1]) * 60 + (+m[2]) + (m[3] ? Number("0." + m[3]) : 0), shifted: false };
+    m = t.match(/^(\d+)(?:\.(\d+))?$/);
+    if (m) return { sec: Number(t), shifted: false };
+    return null;
+  }
+  function xlsx19FmtTime(sec) {
+    sec = Math.max(0, Math.floor(Number(sec) || 0));
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    var ss = (s < 10 ? "0" : "") + s;
+    if (h > 0) return h + ":" + (m < 10 ? "0" : "") + m + ":" + ss;
+    return m + ":" + ss;
+  }
+  function xlsx19DateFromText(s) {
+    s = String(s || "");
+    var m = s.match(/(20\d{2})[-_.\/](\d{1,2})[-_.\/](\d{1,2})(?!\d)/);
+    var y, mo, d;
+    if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else {
+      m = s.match(/(?:^|[^\d])(\d{1,2})[-_.\/](\d{1,2})[-_.\/](20\d{2}|\d{2})(?!\d)/);
+      if (m) { mo = +m[1]; d = +m[2]; y = +m[3]; if (y < 100) y += 2000; }
+      else {
+        m = s.match(/(?:^|[^\d])(\d{2})(\d{2})(20\d{2})(?!\d)/);
+        if (m) { mo = +m[1]; d = +m[2]; y = +m[3]; }
+        else {
+          var MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+          m = s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d{2})\b/i);
+          if (!m) return "";
+          mo = MON[m[1].toLowerCase()]; d = +m[2]; y = +m[3];
+        }
+      }
+    }
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return "";
+    return y + "-" + (mo < 10 ? "0" : "") + mo + "-" + (d < 10 ? "0" : "") + d;
+  }
+
+  var XLSX19_SKIP_NAME = /how[\s-]*to|guide|utilit|stats|statistic|setting|template|homework|deep\s*dive|multi[\s-]*match|single\s*match|match\s*analysis|analysis|instruction|index|readme|coach|dashboard|summary|comparison/i;
+  var XLSX19_ROLE = /^(s|sp|r|rd|ra)$/i;
+
+  /* Turn one sheet into a library match object, or return { skip: reason }. */
+  function xlsx19SheetToMatch(sh, date1904) {
+    if (sh.state && sh.state !== "visible") return { skip: "hidden" };
+    if (XLSX19_SKIP_NAME.test(sh.name)) return { skip: "name" };
+    var maxR = xlsx19MaxRow(sh);
+    if (!maxR) return { skip: "empty" };
+    // Header row: column A says "Set/Game/Timestamp" (within the first 6 rows).
+    var hr = 0;
+    for (var r = 1; r <= Math.min(6, maxR); r++) {
+      if (/set\s*\/\s*game\s*\/\s*time/i.test(xlsx19Text(sh, r, 1))) { hr = r; break; }
+    }
+    if (!hr) {
+      // Older layout: column A header left blank, but B1 says "Role" and A2 says "Names".
+      for (var r0 = 1; r0 <= Math.min(6, maxR) && !hr; r0++) {
+        if (/^roles?$/i.test(xlsx19Text(sh, r0, 2)) && /^names?$/i.test(xlsx19Text(sh, r0 + 1, 1))) hr = r0;
+      }
+    }
+    if (!hr) return { skip: "noheader" };
+    var head = {};
+    xlsx19RowCols(sh, hr).forEach(function (c) { head[c] = xlsx19Text(sh, hr, c).toLowerCase(); });
+    var cols = xlsx19RowCols(sh, hr);
+    var maxC = cols.length ? cols[cols.length - 1] : 5;
+    for (var rr0 in sh.cells) xlsx19RowCols(sh, Number(rr0)).forEach(function (c) { if (c > maxC) maxC = c; });
+    function findHead(re, not) {
+      for (var c = 1; c <= maxC; c++) if (head[c] && re.test(head[c]) && !(not && not.test(head[c]))) return c;
+      return 0;
+    }
+    var codeC = findHead(/^entered\s*code|^code$|point\s*code/);
+    var notesC = findHead(/^notes?$|^notes\b/);
+    var detailsC = findHead(/^details?$/);
+    var validC = findHead(/^validation/);
+    // Legacy sheets without an Entered Code column: use Details if present, otherwise no codes.
+    // Singles / doubles detection
+    var b1 = head[2] || "", c1 = head[3] || "", d1 = head[4] || "", e1 = head[5] || "";
+    var dbl = null;
+    if (/team\s*1|team\s*2|\bt1\b|\bt2\b/.test(b1 + " " + d1)) dbl = true;
+    else if (/^role/.test(b1) && (/^role/.test(d1) || /^role/.test(e1))) dbl = true;
+    else if (/^role/.test(b1) && /^ace/.test(d1)) dbl = false;
+    else if (/^role/.test(b1) && (/^ace/.test(c1) || /^1st/.test(d1))) dbl = false;
+    // Names row
+    var namesRow = 0;
+    for (var rn = hr + 1; rn <= Math.min(hr + 3, maxR); rn++) {
+      if (/^names?$/i.test(xlsx19Text(sh, rn, 1))) { namesRow = rn; break; }
+    }
+    var players = ["", "", "", ""];
+    if (namesRow) for (var pc = 0; pc < 4; pc++) players[pc] = xlsx19Text(sh, namesRow, 2 + pc);
+    // Legacy doubles: names on the Set 1 row (B2:E2)
+    var legacyNames = false;
+    if (!namesRow) {
+      for (var rs = hr + 1; rs <= Math.min(hr + 3, maxR); rs++) {
+        if (/^set\b/i.test(xlsx19Text(sh, rs, 1)) && /^role/.test(b1)) {
+          var any = false;
+          for (var pc2 = 0; pc2 < 4; pc2++) { var nv = xlsx19Text(sh, rs, 2 + pc2); if (nv && !XLSX19_ROLE.test(nv)) { players[pc2] = nv; any = true; } }
+          if (any) legacyNames = true;
+          break;
+        }
+      }
+    }
+    if (dbl === null) {
+      var roleHits = { sp: 0, four: 0 };
+      for (var rg = hr + 1; rg <= maxR; rg++) {
+        var a = xlsx19Text(sh, rg, 1);
+        if (/^(game|tb|tie)/i.test(a)) {
+          var vals = [2, 3, 4, 5].map(function (c) { return xlsx19Text(sh, rg, c).toLowerCase(); });
+          if (vals.indexOf("sp") >= 0 || vals.indexOf("rd") >= 0 || vals.indexOf("ra") >= 0) roleHits.sp++;
+          if (vals[2] && vals[3]) roleHits.four++;
+        }
+      }
+      dbl = roleHits.sp > 0 || roleHits.four > 0 || !!(players[2] || players[3]);
+    }
+    var nPlayers = dbl ? 4 : 2;
+    players = players.slice(0, nPlayers);
+    if (!dbl) players = players.slice(0, 2);
+
+    // YouTube: row 2 code cell (doubles W2 / singles U2), or any YouTube link / code near the top.
+    var yt = "";
+    var ytCol = dbl ? 23 : 21;
+    var topEnd = hr + 3;
+    for (var ry = hr; ry <= topEnd && !yt; ry++) {
+      var direct = xlsx19Cell(sh, ry, ytCol);
+      if (direct) yt = xlsx19YoutubeId(direct.link || "") || xlsx19YoutubeId(direct.text || "");
+    }
+    for (var ry2 = 1; ry2 <= topEnd && !yt; ry2++) {
+      var rc = xlsx19RowCols(sh, ry2);
+      for (var qi = 0; qi < rc.length && !yt; qi++) {
+        var cc = xlsx19Cell(sh, ry2, rc[qi]);
+        if (cc.link && /youtu/i.test(cc.link)) yt = xlsx19YoutubeId(cc.link);
+        if (!yt && /youtu/i.test(cc.text || "")) yt = xlsx19YoutubeId(cc.text);
+      }
+    }
+    // Label column "<= YouTube code": take the cell to its left.
+    for (var ry3 = 1; ry3 <= topEnd && !yt; ry3++) {
+      var rc3 = xlsx19RowCols(sh, ry3);
+      for (var q3 = 0; q3 < rc3.length && !yt; q3++) {
+        if (/youtube/i.test(xlsx19Text(sh, ry3, rc3[q3])) && /^<=/.test(xlsx19Text(sh, ry3, rc3[q3])) && rc3[q3] > 1) {
+          var left = xlsx19Cell(sh, ry3, rc3[q3] - 1);
+          if (left) yt = xlsx19YoutubeId(left.link || "") || xlsx19YoutubeId(left.text || "");
+        }
+      }
+    }
+
+    // Rows
+    var rows = [];
+    var ptTs = [];
+    var setNo = 0, gameNo = 0, nPts = 0, shifted = [];
+    var ads = true, adsSeen = false;
+    var start = (namesRow || hr) + 1;
+    var lastContent = 0;
+    for (var rl = start; rl <= maxR; rl++) {
+      var aL = xlsx19Cell(sh, rl, 1);
+      var hasA = aL && (aL.v != null || String(aL.text || "").trim() || aL.link);
+      var hasCN = (codeC && xlsx19Text(sh, rl, codeC)) || (notesC && xlsx19Text(sh, rl, notesC)) || (!codeC && detailsC && xlsx19Text(sh, rl, detailsC));
+      if (hasA || hasCN) lastContent = rl;
+    }
+    for (var r2 = start; r2 <= lastContent; r2++) {
+      var aCell = xlsx19Cell(sh, r2, 1);
+      var aTxt = xlsx19Text(sh, r2, 1);
+      var isText = aCell && (aCell.type === "s" || aCell.type === "inlineStr" || aCell.type === "str" || (aCell.v == null && aTxt));
+      if (isText && aTxt) {
+        if (/^set\b/i.test(aTxt)) {
+          setNo++; gameNo = 0;
+          if (!adsSeen) {
+            for (var ac = 2; ac <= 4; ac++) {
+              if (/^ads\??$/i.test(xlsx19Text(sh, r2, ac))) {
+                var bv = xlsx19Bool(sh, r2, ac + 1);
+                ads = bv !== false; adsSeen = true;
+                break;
+              }
+            }
+          }
+          rows.push({ type: "set", label: "Set " + setNo, ads: ads });
+          continue;
+        }
+        if (/^game\b/i.test(aTxt) || /^tb|^tie[\s-]*break|^match\s*tie/i.test(aTxt)) {
+          var isTb = !/^game\b/i.test(aTxt);
+          if (!setNo) { setNo = 1; rows.push({ type: "set", label: "Set 1", ads: ads }); }
+          var roles = [];
+          for (var k = 0; k < nPlayers; k++) roles.push(xlsx19Text(sh, r2, 2 + k).toLowerCase());
+          if (isTb) rows.push({ type: "tiebreak", label: aTxt, roles: roles });
+          else { gameNo++; rows.push({ type: "game", label: "Game " + gameNo, roles: roles }); }
+          continue;
+        }
+        // Other text in column A (e.g. a typed time) falls through to the timestamp reader.
+      }
+      var ts = xlsx19TimeSeconds(aCell, date1904);
+      if (!ts && aCell && aCell.link) { var ytv = xlsx19YtTimeFromUrl(aCell.link); if (ytv != null) ts = { sec: ytv, shifted: false }; }
+      var code = codeC ? xlsx19Text(sh, r2, codeC) : "";
+      var note = notesC ? xlsx19Text(sh, r2, notesC) : "";
+      if (!codeC && detailsC) {
+        // Legacy sheet without Entered Code: Notes holds a short label, Details the longer note.
+        var det = xlsx19Text(sh, r2, detailsC);
+        note = note && det ? note + " | " + det : (note || det);
+      }
+      // Extra note typed to the right of Validation (e.g. column Y)
+      if (validC) {
+        var extra = [];
+        xlsx19RowCols(sh, r2).forEach(function (c) { if (c > validC) { var t = xlsx19Text(sh, r2, c); if (t && t !== "TRUE" && t !== "FALSE") extra.push(t); } });
+        if (extra.length) note = note ? note.replace(/\s+$/, "") + " | " + extra.join(" | ") : extra.join(" | ");
+      }
+      if (!ts) {
+        if (!aTxt && !code && !note) continue;
+        if (!code && !note) continue;
+        ts = { sec: null, shifted: false };
+      }
+      if (!setNo) { setNo = 1; rows.push({ type: "set", label: "Set 1", ads: ads }); }
+      var pr;
+      if (ts.sec == null) pr = { type: "point", timestamp: "", code: code, notes: note };
+      else {
+        pr = { type: "point", timestamp: xlsx19FmtTime(ts.sec), code: code, notes: note };
+        if (Math.abs(ts.sec - Math.floor(ts.sec)) > 1e-9) pr.tRaw = Math.round(ts.sec * 1000) / 1000;
+        if (ts.shifted) shifted.push(r2);
+      }
+      rows.push(pr);
+      ptTs.push({ row: pr, ts: ts, sheetRow: r2 });
+      nPts++;
+    }
+    if (!nPts) return { skip: "nopoints" };
+    // Hours:minutes mix-ups (a typed "0:13" stored as 0 h 13 min, i.e. 60x too big):
+    //  (a) cells formatted h:mm / h:mm:ss / [h]:mm:ss whose value is a whole number of minutes;
+    //  (b) a whole tab where every time is a whole number of minutes and neighbours are 5+ minutes apart;
+    //  (c) one cell far ahead of the point before it, which fits once divided by 60.
+    function x19fix(x, why) {
+      var ns = Math.round(x.ts.sec / 60 * 1000) / 1000;
+      x.row.timestamp = xlsx19FmtTime(ns);
+      if (Math.abs(ns - Math.floor(ns)) > 1e-9) x.row.tRaw = ns; else delete x.row.tRaw;
+      x.ts.sec = ns;
+      shifted.push(why === "tab" ? -1 : x.sheetRow);
+    }
+    function x19wholeMin(v) { return Math.abs(v / 60 - Math.round(v / 60)) < 1e-6; }
+    var numericTs = ptTs.filter(function (x) { return x.ts.sec != null && x.ts.numeric; });
+    numericTs.forEach(function (x) { if (x.ts.hm && x.ts.sec > 0 && x19wholeMin(x.ts.sec)) x19fix(x, "cell"); });
+    var rest = numericTs.filter(function (x) { return shifted.indexOf(x.sheetRow) < 0; });
+    var nonZero = rest.filter(function (x) { return x.ts.sec > 0; });
+    var gaps = [];
+    for (var gi = 1; gi < nonZero.length; gi++) gaps.push(Math.abs(nonZero[gi].ts.sec - nonZero[gi - 1].ts.sec));
+    gaps.sort(function (a, b) { return a - b; });
+    var medGap = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 0;
+    if (nonZero.length >= 3 && medGap >= 300 && nonZero.every(function (x) { return x19wholeMin(x.ts.sec); })) {
+      rest.forEach(function (x) { x19fix(x, "tab"); });
+      shifted = [-1];
+    } else {
+      var prev = null;
+      ptTs.forEach(function (x) {
+        if (x.ts.sec == null) return;
+        var v = x.ts.sec;
+        if (prev != null && shifted.indexOf(x.sheetRow) < 0 && v >= 3600 && x19wholeMin(v) && v > prev + 1800 && (v / 60) >= prev - 5 && (v / 60) <= prev + 1800) {
+          x19fix(x, "cell");
+          v = x.ts.sec;
+        }
+        prev = v;
+      });
+    }
+    if (!rows.length || rows[0].type !== "set") rows.unshift({ type: "set", label: "Set 1", ads: ads });
+    rows.forEach(function (x) { if (x.type === "set") x.ads = ads; });
+    var title = String(sh.name || "").trim() || "Imported match";
+    var match = {
+      version: "1.1",
+      matchNickname: title.replace(BAD_TAB_CHARS, "").trim().slice(0, 100),
+      matchType: dbl ? "doubles" : "singles",
+      players: players,
+      youtubeId: yt,
+      ads: ads,
+      videoFile: "", localName: "", videoFolder: "",
+      leadSec: 1.5, tailSec: 0.5,
+      rows: rows
+    };
+    var date = xlsx19DateFromText(sh.name);
+    if (!date) {
+      for (var rd = 1; rd <= topEnd && !date; rd++) {
+        var rcd = xlsx19RowCols(sh, rd);
+        for (var qd = 0; qd < rcd.length && !date; qd++) {
+          var tv = xlsx19Text(sh, rd, rcd[qd]);
+          if (/\bdate\b/i.test(tv) || /\d{1,2}[-_.\/]\d{1,2}[-_.\/]\d{2,4}/.test(tv) || /20\d{2}[-_.\/]\d{1,2}[-_.\/]\d{1,2}/.test(tv)) date = xlsx19DateFromText(tv);
+        }
+      }
+    }
+    return { title: title, matchDate: date, match: match, points: nPts, shifted: shifted, legacyNames: legacyNames };
+  }
+
+  /* Workbook -> list of matches + skipped tab names */
+  function xlsx19WorkbookToMatches(buf) {
+    return xlsx19ReadWorkbook(buf).then(function (wb) {
+      var out = [], skipped = [];
+      wb.sheets.forEach(function (sh) {
+        var res;
+        try { res = xlsx19SheetToMatch(sh, wb.date1904); } catch (e) { res = { skip: "error" }; }
+        if (res.skip) skipped.push(sh.name);
+        else out.push(res);
+      });
+      return { matches: out, skipped: skipped, sheetCount: wb.sheets.length };
+    });
+  }
+
+  function xlsx19Sig(m) {
+    try {
+      return JSON.stringify([m.matchType, (m.players || []).map(function (p) { return String(p || "").trim(); }), (m.rows || []).map(function (r) {
+        if (r.type === "point") return ["p", String(r.timestamp || ""), String(r.code || "").trim(), String(r.notes || "").trim()];
+        return [r.type === "tb" ? "tiebreak" : r.type, (r.roles || []).join(",")];
+      })]);
+    } catch (e) { return ""; }
+  }
+  function xlsx19EntryTitle(e) {
+    return String((e && e.title) || (e && e.match && e.match.matchNickname) || "").trim().toLowerCase();
+  }
+  /* Add the workbook's matches to the library. Never overwrites an existing match. Returns a message. */
+  function xlsx19ImportParsed(parsed, fname) {
+    saveActivePoint();
+    save();
+    var added = [], same = [], copies = [], shiftedTabs = [];
+    var firstId = "";
+    parsed.matches.forEach(function (pm) {
+      var titleKey = pm.title.trim().toLowerCase();
+      var sig = xlsx19Sig(pm.match);
+      var sameTitle = LIB.matches.filter(function (e) {
+        var t = xlsx19EntryTitle(e);
+        var nick = String((e.match && e.match.matchNickname) || "").trim().toLowerCase();
+        return t === titleKey || nick === titleKey || t.indexOf(titleKey + " (excel copy") === 0;
+      });
+      var identical = sameTitle.some(function (e) { return e.match && xlsx19Sig(e.match) === sig; });
+      if (identical) { same.push(pm.title); return; }
+      var e = libEntryNew();
+      var title = pm.title;
+      if (sameTitle.length) {
+        var n = 1, cand;
+        do { cand = pm.title + " (Excel copy" + (n > 1 ? " " + n : "") + ")"; n++; }
+        while (LIB.matches.some(function (x) { return xlsx19EntryTitle(x) === cand.toLowerCase(); }));
+        title = cand;
+        copies.push(pm.title);
+      }
+      e.title = title;
+      e.titleAuto = false;
+      e.matchDate = pm.matchDate || "";
+      e.match = pm.match;
+      if (title !== pm.title) e.match = JSON.parse(JSON.stringify(pm.match));
+      e.videoFiles = [];
+      e.videoFolder = "";
+      LIB.matches.push(e);
+      added.push(e);
+      if (!firstId) firstId = e.id;
+      if (pm.shifted && pm.shifted.length) shiftedTabs.push(pm.shifted[0] === -1 ? pm.title + " (whole tab)" : pm.shifted.length > 6 ? pm.title + " (" + pm.shifted.length + " timestamps)" : pm.title + " (sheet row" + (pm.shifted.length === 1 ? " " : "s ") + pm.shifted.join(", ") + ")");
+    });
+    if (added.length) {
+      libSaveStore();
+      if (firstId && firstId !== libCurId) libSwitchTo(firstId);
+      libSaveStore();
+      try { if (typeof lib16QuietFileSave === "function") lib16QuietFileSave(); } catch (x) {}
+      libRenderBar();
+    }
+    var sk = parsed.skipped.length;
+    var parts = [];
+    if (added.length) parts.push("Imported " + added.length + (added.length === 1 ? " match" : " matches") + " from " + fname);
+    else parts.push("No new matches imported from " + fname);
+    if (sk) parts.push("skipped " + sk + " non-match tab" + (sk === 1 ? "" : "s"));
+    var msg = parts.join(" (") + (sk ? ")" : "") + ".";
+    if (same.length) msg += " " + same.length + (same.length === 1 ? " tab was" : " tabs were") + " already in the library with the same points, so " + (same.length === 1 ? "it was" : "they were") + " not added again: " + same.join(", ") + ".";
+    if (copies.length) msg += " Already in the library with different points, so added as a separate copy: " + copies.join(", ") + ".";
+    if (shiftedTabs.length) msg += " Note: some timestamps looked like hours:minutes instead of minutes:seconds and were converted in " + shiftedTabs.join("; ") + ".";
+    if (added.length) msg += " Library now has " + LIB.matches.length + (LIB.matches.length === 1 ? " match." : " matches.");
+    return { message: msg, error: !added.length && !same.length };
+  }
+  function xlsx19ImportFile(f, done) {
+    if (!libReady || !LIB) { done("The Match Library is not ready yet. Try again in a moment.", true); return; }
+    if (/\.xls$/i.test(f.name || "")) { done("Old .xls files can't be opened. In Google Sheets use File > Download > Microsoft Excel (.xlsx).", true); return; }
+    f.arrayBuffer().then(function (buf) {
+      if (!xlsx19LooksLikeZip(buf)) throw new Error("not xlsx");
+      return xlsx19WorkbookToMatches(buf);
+    }).then(function (parsed) {
+      if (!parsed.matches.length) {
+        done("No match tabs were found in " + f.name + (parsed.skipped.length ? " (skipped " + parsed.skipped.length + " non-match tab" + (parsed.skipped.length === 1 ? "" : "s") + ")" : "") + ". Make sure it is a TennisTracker Google Sheet downloaded as Excel (.xlsx).", true);
+        return;
+      }
+      var r = xlsx19ImportParsed(parsed, f.name);
+      done(r.message, r.error);
+    }).catch(function (err) {
+      done("Could not open " + f.name + " as an Excel (.xlsx) file. In Google Sheets use File > Download > Microsoft Excel (.xlsx)." + (err && err.message && /too old/.test(err.message) ? " " + err.message : ""), true);
+    });
+  }
+
 })();
 </script>
 </body>
