@@ -5,7 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.08
+  TennisTracker Stats v0.09
+  - v0.09: Four-page suite. The top bar now reads Tagger | Builder | Stats | Library (index.html, builder.html,
+    stats.html, library.html), and the pseudo-tab switcher reuses each tool's named tab (tt-tagger, tt-builder,
+    tt-stats, tt-library). The Deep Dive match-title jump opens the Tagger tab (tt-tagger). Match dates: when a
+    match has no saved date, the date is read from its video file name(s) or match title (only when an explicit
+    4-digit year is there) and shown; the match list is newest first by date, with matches that have no date at
+    the end. The saved JSON is not changed by this.
   - v0.08: Keep the Overview stat cards in a balanced 2x2 grid on all desktop/wide screens (>900px)
     for cleaner readability, collapsing to 1 column on narrow/mobile screens (<=900px).
   - v0.07: Balanced responsive Overview card grid: 4 columns on wide screens (>=1750px),
@@ -255,11 +261,12 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker Stats <small>v0.08</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.09</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
-    <a href="./index.html">Web Tagger</a>
-    <a href="./reelbuilder.html">Reel Builder</a>
+    <a href="./index.html">Tagger</a>
+    <a href="./builder.html">Builder</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
+    <a href="./library.html">Library</a>
   </nav>
   <div class="bar-note" id="libInfo">No library loaded yet</div>
 </header>
@@ -392,6 +399,61 @@
     return null;
   }
 
+  /* Date from a file name or title, ONLY when it has an explicit 4-digit year (2000-2099).
+     Never guesses a year. Understands 2026-09-06, 2026/09/06, 2026.09.06, 2026_09_06, 2026 09 06,
+     20260906, 9-6-2026, 09-06-2026, 9/6/2026, 9.6.2026, 9_6_2026, 9 6 2026 and 09062026.
+     Returns "YYYY-MM-DD", or "" when no valid date is found. */
+  function extractExplicitDateFromText(text) {
+    var s = String(text || "");
+    if (!s) return "";
+    function iso(y, m, d) {
+      y = Number(y); m = Number(m); d = Number(d);
+      if (!(y >= 2000 && y <= 2099) || !(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return "";
+      var dt = new Date(y, m - 1, d);
+      if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return "";
+      return y + "-" + (m < 10 ? "0" : "") + m + "-" + (d < 10 ? "0" : "") + d;
+    }
+    var tries = [
+      [/(?:^|[^\d])(20\d{2})([-_./ ])(\d{1,2})\2(\d{1,2})(?!\d)/, "ymd"],
+      [/(?:^|[^\d])(\d{1,2})([-_./ ])(\d{1,2})\2(20\d{2})(?!\d)/, "mdy"],
+      [/(?:^|[^\d])(20\d{2})(\d{2})(\d{2})(?!\d)/, "ymd8"],
+      [/(?:^|[^\d])(\d{2})(\d{2})(20\d{2})(?!\d)/, "mdy8"]
+    ];
+    var best = null;
+    for (var t = 0; t < tries.length; t++) {
+      var re = new RegExp(tries[t][0].source, "g"), kind = tries[t][1], mm;
+      while ((mm = re.exec(s))) {
+        var got = "";
+        if (kind === "ymd") got = iso(mm[1], mm[3], mm[4]);
+        else if (kind === "mdy") got = iso(mm[4], mm[1], mm[3]);
+        else if (kind === "ymd8") got = iso(mm[1], mm[2], mm[3]);
+        else got = iso(mm[3], mm[1], mm[2]);
+        if (got) {
+          var at = mm.index + (/^\d/.test(mm[0]) ? 0 : 1);
+          if (!best || at < best.at) best = { at: at, iso: got };
+          break;
+        }
+        re.lastIndex = mm.index + 1;
+      }
+    }
+    return best ? best.iso : "";
+  }
+  // v0.09: saved date if valid, else a date read from the video file name(s) or the title.
+  function dateForStats(saved, meta, payload, title) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(saved || "")) return saved;
+    var names = [];
+    function add(x) { if (typeof x === "string" && x.trim()) names.push(x); }
+    if (meta) {
+      if (Array.isArray(meta.videoFiles)) meta.videoFiles.forEach(add); else add(meta.videoFiles);
+    }
+    var o = payload || {};
+    add(o.videoFile); add(o.localName);
+    if (o.video && typeof o.video === "object") add(o.video.localName); else add(o.video);
+    if (o.originalTimeline && typeof o.originalTimeline === "object") add(o.originalTimeline.localFileName);
+    for (var i = 0; i < names.length; i++) { var d = extractExplicitDateFromText(names[i]); if (d) return d; }
+    return extractExplicitDateFromText(title || "") || extractExplicitDateFromText(o.matchNickname || "");
+  }
+
   function makeEntry(payload, meta, i) {
     var m = normalizeMatch(payload);
     return {
@@ -402,6 +464,7 @@
       updatedAt: str(meta.updatedAt),
       m: m,
       idx: i,
+      dateShow: "",
       payload: payload,
       youtubeId: ytIdOf(payload.youtubeId)
     };
@@ -413,14 +476,14 @@
       o.matches.forEach(function (e, i) {
         var p = payloadOf(e);
         if (!p) return;
-        try { list.push(makeEntry(p, e && typeof e === "object" ? e : {}, i)); } catch (err) {}
+        try { var en9 = makeEntry(p, e && typeof e === "object" ? e : {}, i); en9.dateShow = dateForStats(en9.matchDate, e, p, en9.title); list.push(en9); } catch (err) {}
       });
     } else if (isSingle(o)) {
-      var se16 = makeEntry(o, { id: "single_1" }, 0); se16.fromSingle = true; list.push(se16);
+      var se16 = makeEntry(o, { id: "single_1" }, 0); se16.fromSingle = true; se16.dateShow = dateForStats(se16.matchDate, null, o, se16.title); list.push(se16);
     }
     if (!list.length) return null;
     list.sort(function (a, b) {
-      var ad = a.matchDate, bd = b.matchDate;
+      var ad = a.dateShow || "", bd = b.dateShow || "";
       if (ad !== bd) { if (!ad) return 1; if (!bd) return -1; return ad < bd ? 1 : -1; }
       var au = a.updatedAt || a.createdAt, bu = b.updatedAt || b.createdAt;
       if (au !== bu) return au < bu ? 1 : -1;
@@ -797,7 +860,7 @@
     el("matchList").innerHTML = vis.length ? vis.map(function (e) {
       var fmt = e.m.dbl ? "Dbl" : "Sgl";
       return '<label class="mrow"><input type="checkbox" data-id="' + esc(e.id) + '"' + (selected[e.id] ? " checked" : "") + '>' +
-        '<span class="md">' + esc(fmtDate(e.matchDate)) + '</span>' +
+        '<span class="md">' + esc(fmtDate(e.dateShow)) + '</span>' +
         '<span class="mt" title="' + esc(e.m.players.join(", ")) + '">' + esc(e.title) + '</span>' +
         '<span class="tag' + (e.m.dbl ? "" : " s") + '">' + fmt + (e.m.dbl && !e.m.ads ? " No-Ad" : "") + '</span>' +
         '<span class="mc">' + e.m.coded + ' pt' + (e.m.coded === 1 ? "" : "s") + '</span></label>';
@@ -983,7 +1046,7 @@
       if (pi < 0) return;
       var st = newStats(); addMatchForPlayer(e, pi, st);
       var who = comparing ? e.m.players[pi] : player;
-      perRows += '<tr class="clickable" data-focus="' + esc(e.id) + '" title="Show only this match"><td>' + esc(fmtDate(e.matchDate)) + '</td><td style="text-align:left">' + esc(e.title) + '</td><td>' + (e.m.dbl ? "Doubles" : "Singles") + '</td>' +
+      perRows += '<tr class="clickable" data-focus="' + esc(e.id) + '" title="Show only this match"><td>' + esc(fmtDate(e.dateShow)) + '</td><td style="text-align:left">' + esc(e.title) + '</td><td>' + (e.m.dbl ? "Doubles" : "Singles") + '</td>' +
         (comparing ? '<td style="text-align:left">' + esc(who) + '</td>' : "") +
         '<td>' + st.points + '</td><td>' + pct(st.won, st.teamPts) + '</td><td>' + pct(st.firstIn, st.srvPts) + '</td><td>' + pct(st.srvWon, st.srvPts) + '</td><td>' + pct(st.retWon, st.retPts) + '</td><td>' + st.winners + '</td><td>' + st.errors + '</td></tr>';
     });
@@ -1253,7 +1316,7 @@
       var serveTxt = r.pt.p.df ? "Double Fault" : r.pt.p.ace ? "Ace" + (r.pt.p.secondIn ? " (2nd)" : "") : (r.serve === "second" ? "2nd Serve In" : "1st Serve In");
       var outcome = r.won === null ? '<span class="badge na">\u2014</span>' : (r.won ? '<span class="badge won">Won</span>' : '<span class="badge lost">Lost</span>');
       var linkId16 = e.fromSingle ? "" : e.id; // v0.05
-      return '<tr><td class="mt"><button type="button" class="dd-match-link" data-wt-match="' + esc(linkId16) + '" data-wt-title="' + esc(e.title) + '" data-wt-point="' + (typeof r.pt.pointIndex === "number" ? r.pt.pointIndex : "") + '" title="Open this match and point in Web Tagger">' + esc(e.title) + '</button><span class="md">' + esc(fmtDate(e.matchDate)) + (e.m.dbl ? "" : " \u00b7 Singles") + '</span></td>' +
+      return '<tr><td class="mt"><button type="button" class="dd-match-link" data-wt-match="' + esc(linkId16) + '" data-wt-title="' + esc(e.title) + '" data-wt-point="' + (typeof r.pt.pointIndex === "number" ? r.pt.pointIndex : "") + '" title="Open this match and point in Web Tagger">' + esc(e.title) + '</button><span class="md">' + esc(fmtDate(e.dateShow)) + (e.m.dbl ? "" : " \u00b7 Singles") + '</span></td>' +
         '<td>' + esc(r.pt.setGame || "\u2014") + '</td>' +
         '<td>' + esc(ROLE_NAMES[r.role] || "\u2014") + '</td>' +
         '<td>' + esc(serveTxt) + '</td>' +
@@ -1306,7 +1369,7 @@
   }
   function wt16OpenUrl(url) {
     var w = null;
-    try { w = window.open(url, "tt-webtagger"); } catch (e) { w = null; }
+    try { w = window.open(url, "tt-tagger"); } catch (e) { w = null; }
     return w;
   }
   function openInWebTagger(matchId, matchTitle, pointIndex) {
@@ -1319,8 +1382,8 @@
       return;
     }
     var alive = wt16SeenAt && (Date.now() - wt16SeenAt < 10 * 60 * 1000);
-    if (window.TTTabs && window.TTTabs.peerAlive && window.TTTabs.peerAlive.webtagger) alive = true; // v0.06: switcher heard Web Tagger
-    if (window.TTTabs && window.TTTabs.peerBye && window.TTTabs.peerBye.webtagger && window.TTTabs.peerBye.webtagger >= wt16SeenAt) alive = false; // v0.06: Web Tagger said it closed
+    if (window.TTTabs && window.TTTabs.peerAlive && window.TTTabs.peerAlive.tagger) alive = true; // v0.06: switcher heard Tagger
+    if (window.TTTabs && window.TTTabs.peerBye && window.TTTabs.peerBye.tagger && window.TTTabs.peerBye.tagger >= wt16SeenAt) alive = false; // v0.06: Web Tagger said it closed
     if (!alive) {
       // No Web Tagger tab known: open it right away in the named tab (reused on later clicks).
       if (!wt16OpenUrl(url)) wt16Note("Your browser did not allow Web Tagger to open. Allow pop-ups for this site and try again.", true);
@@ -1330,7 +1393,7 @@
     // A Web Tagger tab looks open: ask it to save and switch, and try to bring it to the front.
     var requestId = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     var ref = null;
-    try { ref = window.open("", "tt-webtagger"); } catch (e) { ref = null; }
+    try { ref = window.open("", "tt-tagger"); } catch (e) { ref = null; }
     var blankNew = false;
     try { blankNew = Boolean(ref && ref.location && ref.location.href === "about:blank"); } catch (e) { blankNew = false; }
     if (blankNew) {
@@ -1659,8 +1722,8 @@
     } catch (e) {}
   })();
   /* =====================================================================
-     v0.06: pseudo-tab switcher shared by Web Tagger, Reel Builder and Stats.
-     Each tool lives in one named browser tab (tt-webtagger, tt-reelbuilder, tt-stats).
+     v0.06: pseudo-tab switcher shared by Tagger, Builder, Stats and Library.
+     Each tool lives in one named browser tab (tt-tagger, tt-builder, tt-stats, tt-library).
      Clicking a tool link in the top bar jumps to that tool's already open tab without
      reloading it (so loaded videos and linked files stay as they are), or opens it
      once in its named tab if it is not open yet. Tabs tell each other they are open
@@ -1669,10 +1732,13 @@
   (function () {
     var MY_TOOL = "stats";
     var TOOLS = {
-      webtagger: { name: "tt-webtagger", url: "./index.html", label: "Web Tagger" },
-      reelbuilder: { name: "tt-reelbuilder", url: "./reelbuilder.html", label: "Reel Builder" },
-      stats: { name: "tt-stats", url: "./stats.html", label: "Stats" }
+      tagger: { name: "tt-tagger", url: "./index.html", label: "Tagger" },
+      builder: { name: "tt-builder", url: "./builder.html", label: "Builder" },
+      stats: { name: "tt-stats", url: "./stats.html", label: "Stats" },
+      library: { name: "tt-library", url: "./library.html", label: "Library" }
     };
+    // Older pages used the names webtagger / reelbuilder; treat those as Tagger / Builder.
+    function canonTool(t) { return t === "webtagger" ? "tagger" : (t === "reelbuilder" ? "builder" : t); }
     try { window.name = TOOLS[MY_TOOL].name; } catch (_) {}
 
     var chan = null;
@@ -1683,9 +1749,9 @@
     function post(msg) { if (chan) { try { chan.postMessage(msg); } catch (_) {} } }
     function announce() {
       post({ type: "tool-here", tool: MY_TOOL });
-      if (MY_TOOL === "webtagger") post({ type: "webtagger-here" });
+      if (MY_TOOL === "tagger") post({ type: "webtagger-here" });
     }
-    function heard(tool) { if (tool && TOOLS[tool] && tool !== MY_TOOL) { peerAlive[tool] = Date.now(); delete peerBye[tool]; } }
+    function heard(tool) { tool = canonTool(tool); if (tool && TOOLS[tool] && tool !== MY_TOOL) { peerAlive[tool] = Date.now(); delete peerBye[tool]; } }
     if (typeof BroadcastChannel === "function") {
       try {
         chan = new BroadcastChannel("tt-sync");
@@ -1695,9 +1761,9 @@
           if (d.type === "ping") { announce(); return; }
           if (d.type === "tool-here") { heard(d.tool); return; }
           if (d.type === "webtagger-here") { heard("webtagger"); return; }
-          if (d.type === "tool-bye") { if (d.tool && d.tool !== MY_TOOL) { delete peerAlive[d.tool]; delete refs[d.tool]; peerBye[d.tool] = Date.now(); } return; }
-          if (d.type === "open-match-ack") { heard("webtagger"); return; }
-          if (d.type === "focus-tool" && d.tool === MY_TOOL) {
+          if (d.type === "tool-bye") { var bt = canonTool(d.tool); if (bt && bt !== MY_TOOL) { delete peerAlive[bt]; delete refs[bt]; peerBye[bt] = Date.now(); } return; }
+          if (d.type === "open-match-ack") { heard("tagger"); return; }
+          if (d.type === "focus-tool" && canonTool(d.tool) === MY_TOOL) {
             try { window.focus(); } catch (_) {}
             post({ type: "focus-tool-ack", tool: MY_TOOL, requestId: d.requestId, ok: true });
             return;
@@ -1753,16 +1819,17 @@
       return null;
     }
     function saveHereBeforeLeaving() {
-      if (MY_TOOL !== "webtagger") return;
+      if (MY_TOOL !== "tagger") return;
       try { if (typeof saveActivePoint === "function") saveActivePoint(); } catch (_) {}
       try { if (typeof save === "function") save(); } catch (_) {}
       try { if (typeof lib16QuietFileSave === "function") lib16QuietFileSave(); } catch (_) {}
     }
     function toolForHref(href) {
       var file = String(href || "").split("#")[0].split("?")[0].split("/").pop().toLowerCase();
-      if (file === "index.html") return "webtagger";
-      if (file === "reelbuilder.html") return "reelbuilder";
+      if (file === "index.html") return "tagger";
+      if (file === "builder.html" || file === "reelbuilder.html") return "builder";
       if (file === "stats.html") return "stats";
+      if (file === "library.html") return "library";
       return "";
     }
 
@@ -1810,7 +1877,7 @@
         if (done) return;
         done = true;
         delete waiting[requestId];
-        if (target === "webtagger" && peerAlive.webtagger && Date.now() - peerAlive.webtagger < 1500) {
+        if (target === "tagger" && peerAlive.tagger && Date.now() - peerAlive.tagger < 1500) {
           // An older Web Tagger tab answered the ping but does not know "focus-tool": it is open, so do not reload it.
           switched();
           return;

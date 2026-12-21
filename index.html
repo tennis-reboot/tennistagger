@@ -3,9 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TT - Web Tagger</title>
+<title>TT - Tagger</title>
 <!--
-  TennisTracker Web Tagger  v0.20
+  TennisTracker Tagger  v0.21
+  v0.21: Four-page suite. The top bar now reads Tagger | Builder | Stats | Library (index.html, builder.html,
+      stats.html, library.html), and the pseudo-tab switcher reuses each tool's named tab (tt-tagger, tt-builder,
+      tt-stats, tt-library). Match date from the video file name: when a local video is opened and the active match
+      has no saved date yet, or still has the automatic date Tagger gave it when the match was created, the date is
+      read from the video file name (only when the name has an explicit 4-digit year) and saved as the match date in
+      the library. A date you typed yourself is never changed.
   v0.20: Playback speed slider (0.5x to 4x in 0.5x increments) replacing the 0.5x-2x speed buttons.
       Local video plays up to 4x; YouTube embeds cap automatically at YouTube's 2x maximum.
   v0.19: Excel import. Open Library File and Load Match / Library JSON also accept a Google Sheets Excel file
@@ -563,8 +569,8 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Web Tagger v0.20</small></div>
-  <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Web Tagger</a><a href="./reelbuilder.html">Reel Builder</a><a href="./stats.html">Stats</a></nav>
+  <div class="brand">TennisTracker <small>Tagger v0.21</small></div>
+  <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
 
@@ -1770,6 +1776,7 @@
     }
     if (M.originalTimeline && M.trimmedActive && !VP.trimmedVideo) VP.trimmedVideo = { mode: "local", youtubeId: "", localUrl: VP.localUrl, localFileName: VP.localFileName };
     save();
+    try { lib21AutoDateFromVideo(file.name || ""); } catch (eDate21) {} // v0.21
     showStage();
   }
   function loadYouTube(id) {
@@ -5790,6 +5797,45 @@
   function libUid() { return "m_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8); }
   function libBaseName(p) { return String(p || "").split(/[\\\/]/).pop().trim(); }
   function libNormName(p) { return libBaseName(p).toLowerCase(); }
+  /* Date from a file name or title, ONLY when it has an explicit 4-digit year (2000-2099).
+     Never guesses a year. Understands 2026-09-06, 2026/09/06, 2026.09.06, 2026_09_06, 2026 09 06,
+     20260906, 9-6-2026, 09-06-2026, 9/6/2026, 9.6.2026, 9_6_2026, 9 6 2026 and 09062026.
+     Returns "YYYY-MM-DD", or "" when no valid date is found. */
+  function extractExplicitDateFromText(text) {
+    var s = String(text || "");
+    if (!s) return "";
+    function iso(y, m, d) {
+      y = Number(y); m = Number(m); d = Number(d);
+      if (!(y >= 2000 && y <= 2099) || !(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return "";
+      var dt = new Date(y, m - 1, d);
+      if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return "";
+      return y + "-" + (m < 10 ? "0" : "") + m + "-" + (d < 10 ? "0" : "") + d;
+    }
+    var tries = [
+      [/(?:^|[^\d])(20\d{2})([-_./ ])(\d{1,2})\2(\d{1,2})(?!\d)/, "ymd"],
+      [/(?:^|[^\d])(\d{1,2})([-_./ ])(\d{1,2})\2(20\d{2})(?!\d)/, "mdy"],
+      [/(?:^|[^\d])(20\d{2})(\d{2})(\d{2})(?!\d)/, "ymd8"],
+      [/(?:^|[^\d])(\d{2})(\d{2})(20\d{2})(?!\d)/, "mdy8"]
+    ];
+    var best = null;
+    for (var t = 0; t < tries.length; t++) {
+      var re = new RegExp(tries[t][0].source, "g"), kind = tries[t][1], mm;
+      while ((mm = re.exec(s))) {
+        var got = "";
+        if (kind === "ymd") got = iso(mm[1], mm[3], mm[4]);
+        else if (kind === "mdy") got = iso(mm[4], mm[1], mm[3]);
+        else if (kind === "ymd8") got = iso(mm[1], mm[2], mm[3]);
+        else got = iso(mm[3], mm[1], mm[2]);
+        if (got) {
+          var at = mm.index + (/^\d/.test(mm[0]) ? 0 : 1);
+          if (!best || at < best.at) best = { at: at, iso: got };
+          break;
+        }
+        re.lastIndex = mm.index + 1;
+      }
+    }
+    return best ? best.iso : "";
+  }
   function libDateFromName(name) {
     var m = String(name || "").match(/(20\d{2})[-_]?(\d{2})[-_]?(\d{2})/);
     if (!m) return "";
@@ -5875,6 +5921,7 @@
     };
     vf.forEach(function (v) { libAddVideoName(out, v); });
     if (e.state && typeof e.state === "object") out.state = e.state;
+    if (e.dateManual === true) out.dateManual = true; // v0.21: date typed in Match Info / Library
     if (!out.title.trim()) out.title = String(m.matchNickname || "").trim() || (out.videoFiles[0] ? out.videoFiles[0].replace(/\.[^.]+$/, "") : "") || (out.matchDate + " Match");
     return out;
   }
@@ -6157,6 +6204,30 @@
   function libEntryHasContent(e) {
     return libPointCount(e && e.match) > 0 && (e.match.rows || []).some(function (r) { return r && r.type === "point" && (String(r.code || "").trim() || String(r.notes || "").trim()); }) || currentHasWork();
   }
+  /* v0.21: fill the active match's date from the opened video's file name when no real date is saved yet.
+     "No real date" = blank, or still the automatic date given when the match was created (today's date for a new
+     match, or the day it was added for an imported match), as long as the date was not typed in Match Info. */
+  function lib21LocalDay(isoText) {
+    var d = new Date(String(isoText || ""));
+    if (isNaN(d.getTime())) return String(isoText || "").slice(0, 10);
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  }
+  function lib21AutoDateFromVideo(name) {
+    if (!libReady || !LIB || !name) return;
+    if (libPromptFor) return; // the "not linked to any saved match" question is still open
+    var e = libEntry(libCurId);
+    if (!e) return;
+    var fd = extractExplicitDateFromText(name);
+    if (!fd) return;
+    var cur = String(e.matchDate || "");
+    var auto = !/^\d{4}-\d{2}-\d{2}$/.test(cur) || (!e.dateManual && (cur === lib21LocalDay(e.createdAt) || cur === String(e.createdAt || "").slice(0, 10)));
+    if (!auto || cur === fd) return;
+    e.matchDate = fd;
+    e.updatedAt = libNow();
+    libSaveStore();
+    libRenderBar();
+    libToast("Match date set to " + libShortDate(fd) + " from the video file name.");
+  }
   function libOnVideoOpened(name) {
     if (!libReady || !LIB || !name) return;
     libHideVideoPrompt();
@@ -6215,6 +6286,7 @@
         videoFiles: (e.videoFiles || []).slice(), videoFolder: e.videoFolder || "", match: e.match };
       if (e.titleAuto) o.titleAuto = true;
       if (e.state) o.state = e.state;
+      if (e.dateManual === true) o.dateManual = true; // v0.21
       out.matches.push(o);
     });
     return out;
@@ -6431,7 +6503,7 @@
     if (t && t !== e.title) { e.title = t; e.titleAuto = false; }
     else if (!t) { e.titleAuto = true; e.title = libAutoTitle(e); }
     var d = String(el("libInfoDate").value || "");
-    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) e.matchDate = d;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) { if (d !== e.matchDate) e.dateManual = true; e.matchDate = d; } // v0.21: a typed date is kept
     e.videoFiles = libInfoFiles.slice();
     e.updatedAt = libNow();
     libSaveStore();
@@ -6723,7 +6795,7 @@
   /* =====================================================================
      v0.16: Deep Dive jump from Stats + multi-tab safety
      ===================================================================== */
-  try { window.name = "tt-webtagger"; } catch (_) {}
+  try { window.name = "tt-tagger"; } catch (_) {}
   var LIB16_MARK = "tennisTrackerWebTagger.libraryV1.tabMark";
   var lib16LastWritten = null;   // text this tab last wrote to LIB_KEY
   var lib16LastSeen = null;      // text of LIB_KEY as this tab last knows it
@@ -7001,20 +7073,23 @@
   renderTrimBanner();
   setTimeout(layoutVideo, 50);
   /* =====================================================================
-     v0.17: pseudo-tab switcher shared by Web Tagger, Reel Builder and Stats.
-     Each tool lives in one named browser tab (tt-webtagger, tt-reelbuilder, tt-stats).
+     v0.17: pseudo-tab switcher shared by Tagger, Builder, Stats and Library.
+     Each tool lives in one named browser tab (tt-tagger, tt-builder, tt-stats, tt-library).
      Clicking a tool link in the top bar jumps to that tool's already open tab without
      reloading it (so loaded videos and linked files stay as they are), or opens it
      once in its named tab if it is not open yet. Tabs tell each other they are open
      over BroadcastChannel "tt-sync".
      ===================================================================== */
   (function () {
-    var MY_TOOL = "webtagger";
+    var MY_TOOL = "tagger";
     var TOOLS = {
-      webtagger: { name: "tt-webtagger", url: "./index.html", label: "Web Tagger" },
-      reelbuilder: { name: "tt-reelbuilder", url: "./reelbuilder.html", label: "Reel Builder" },
-      stats: { name: "tt-stats", url: "./stats.html", label: "Stats" }
+      tagger: { name: "tt-tagger", url: "./index.html", label: "Tagger" },
+      builder: { name: "tt-builder", url: "./builder.html", label: "Builder" },
+      stats: { name: "tt-stats", url: "./stats.html", label: "Stats" },
+      library: { name: "tt-library", url: "./library.html", label: "Library" }
     };
+    // Older pages used the names webtagger / reelbuilder; treat those as Tagger / Builder.
+    function canonTool(t) { return t === "webtagger" ? "tagger" : (t === "reelbuilder" ? "builder" : t); }
     try { window.name = TOOLS[MY_TOOL].name; } catch (_) {}
 
     var chan = null;
@@ -7025,9 +7100,9 @@
     function post(msg) { if (chan) { try { chan.postMessage(msg); } catch (_) {} } }
     function announce() {
       post({ type: "tool-here", tool: MY_TOOL });
-      if (MY_TOOL === "webtagger") post({ type: "webtagger-here" });
+      if (MY_TOOL === "tagger") post({ type: "webtagger-here" });
     }
-    function heard(tool) { if (tool && TOOLS[tool] && tool !== MY_TOOL) { peerAlive[tool] = Date.now(); delete peerBye[tool]; } }
+    function heard(tool) { tool = canonTool(tool); if (tool && TOOLS[tool] && tool !== MY_TOOL) { peerAlive[tool] = Date.now(); delete peerBye[tool]; } }
     if (typeof BroadcastChannel === "function") {
       try {
         chan = new BroadcastChannel("tt-sync");
@@ -7037,9 +7112,9 @@
           if (d.type === "ping") { announce(); return; }
           if (d.type === "tool-here") { heard(d.tool); return; }
           if (d.type === "webtagger-here") { heard("webtagger"); return; }
-          if (d.type === "tool-bye") { if (d.tool && d.tool !== MY_TOOL) { delete peerAlive[d.tool]; delete refs[d.tool]; peerBye[d.tool] = Date.now(); } return; }
-          if (d.type === "open-match-ack") { heard("webtagger"); return; }
-          if (d.type === "focus-tool" && d.tool === MY_TOOL) {
+          if (d.type === "tool-bye") { var bt = canonTool(d.tool); if (bt && bt !== MY_TOOL) { delete peerAlive[bt]; delete refs[bt]; peerBye[bt] = Date.now(); } return; }
+          if (d.type === "open-match-ack") { heard("tagger"); return; }
+          if (d.type === "focus-tool" && canonTool(d.tool) === MY_TOOL) {
             try { window.focus(); } catch (_) {}
             post({ type: "focus-tool-ack", tool: MY_TOOL, requestId: d.requestId, ok: true });
             return;
@@ -7095,16 +7170,17 @@
       return null;
     }
     function saveHereBeforeLeaving() {
-      if (MY_TOOL !== "webtagger") return;
+      if (MY_TOOL !== "tagger") return;
       try { if (typeof saveActivePoint === "function") saveActivePoint(); } catch (_) {}
       try { if (typeof save === "function") save(); } catch (_) {}
       try { if (typeof lib16QuietFileSave === "function") lib16QuietFileSave(); } catch (_) {}
     }
     function toolForHref(href) {
       var file = String(href || "").split("#")[0].split("?")[0].split("/").pop().toLowerCase();
-      if (file === "index.html") return "webtagger";
-      if (file === "reelbuilder.html") return "reelbuilder";
+      if (file === "index.html") return "tagger";
+      if (file === "builder.html" || file === "reelbuilder.html") return "builder";
       if (file === "stats.html") return "stats";
+      if (file === "library.html") return "library";
       return "";
     }
 
@@ -7152,7 +7228,7 @@
         if (done) return;
         done = true;
         delete waiting[requestId];
-        if (target === "webtagger" && peerAlive.webtagger && Date.now() - peerAlive.webtagger < 1500) {
+        if (target === "tagger" && peerAlive.tagger && Date.now() - peerAlive.tagger < 1500) {
           // An older Web Tagger tab answered the ping but does not know "focus-tool": it is open, so do not reload it.
           switched();
           return;

@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TT - Library</title>
+<!--
+  TennisTracker Library v0.01
+  - v0.01: New Library page for the TennisTracker web suite. One table to look after every match in the
+    library JSON (schema "tennistracker-library-v1", saved in this browser as tennisTrackerWebTagger.libraryV1):
+    edit Match Title, Date, Local Video Filename and YouTube URL / ID right in the table; fill blank dates from
+    video file names or titles in one click (only when an explicit 4-digit year is there); pick a video file to
+    copy its name; open a match in Tagger, duplicate or delete a match; change the owner; save straight back to
+    the linked Dropbox library JSON in Chrome / Edge, or export a JSON file. Every other field on every match
+    (points, originalTimeline, saved views, owner and anything else) is kept exactly as it was.
+    Top bar: Tagger | Builder | Stats | Library, with the pseudo-tab switcher (tt-tagger, tt-builder, tt-stats,
+    tt-library) over BroadcastChannel "tt-sync".
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #202124; background: #f8f9fa; }
+  .app-bar { display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: #ffffff; border-bottom: 1px solid #dadce0; flex-wrap: wrap; }
+  .brand { font-weight: 700; font-size: 15px; white-space: nowrap; }
+  .brand small { font-weight: 600; color: #5f6368; margin-left: 4px; }
+  .tt-suite-nav { display: inline-flex; align-items: center; gap: 4px; background: #f1f3f4; border: 1px solid #dadce0; padding: 2px; border-radius: 999px; }
+  .tt-suite-nav a { color: #3c4043; text-decoration: none; font-size: 12px; font-weight: 600; padding: 3px 11px; border-radius: 999px; white-space: nowrap; }
+  .tt-suite-nav a:hover { background: #e8eaed; }
+  .tt-suite-nav a.active { background: #174ea6; color: #fff; }
+  .save-note { margin-left: auto; font-size: 12px; color: #5f6368; }
+  .save-note.warn { color: #b06000; font-weight: 600; }
+  .save-note.ok { color: #137333; }
+  main { padding: 12px; max-width: 1800px; margin: 0 auto; }
+  .card { background: #fff; border: 1px solid #dadce0; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+  .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .toolbar .sep { width: 1px; height: 22px; background: #dadce0; margin: 0 4px; }
+  button, .btn { font: inherit; font-size: 12.5px; padding: 4px 10px; border: 1px solid #dadce0; border-radius: 6px; background: #fff; color: #202124; cursor: pointer; white-space: nowrap; }
+  button:hover { background: #f1f3f4; }
+  button.primary { background: #174ea6; border-color: #174ea6; color: #fff; }
+  button.primary:hover { background: #1a5cc8; }
+  button.danger { color: #c5221f; }
+  button.small { padding: 2px 7px; font-size: 11.5px; }
+  input[type=text], input[type=search] { font: inherit; font-size: 12.5px; padding: 4px 7px; border: 1px solid #dadce0; border-radius: 6px; background: #fff; }
+  label.inline { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #3c4043; }
+  .file-note { font-size: 12px; color: #5f6368; }
+  .msg { font-size: 12.5px; color: #137333; margin-top: 6px; min-height: 1em; }
+  .msg.err { color: #c5221f; }
+  .filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .seg { display: inline-flex; border: 1px solid #dadce0; border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; border-right: 1px solid #dadce0; }
+  .seg button:last-child { border-right: 0; }
+  .seg button.on { background: #e8f0fe; color: #174ea6; font-weight: 700; }
+  .hint { color: #5f6368; font-size: 12px; }
+  table.lib { width: 100%; border-collapse: collapse; background: #fff; }
+  table.lib th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .02em; color: #5f6368; padding: 6px 6px; border-bottom: 2px solid #dadce0; background: #fff; position: sticky; top: 0; }
+  table.lib td { padding: 4px 6px; border-bottom: 1px solid #e8eaed; vertical-align: top; }
+  table.lib tr:hover td { background: #f8f9fa; }
+  table.lib input[type=text] { width: 100%; }
+  table.lib td.c-title { width: 24%; min-width: 180px; }
+  table.lib td.c-date { width: 120px; }
+  table.lib td.c-fmt { width: 90px; white-space: nowrap; padding-top: 8px; }
+  table.lib td.c-video { width: 28%; min-width: 220px; }
+  table.lib td.c-yt { width: 16%; min-width: 140px; }
+  table.lib td.c-act { white-space: nowrap; }
+  .video-row { display: flex; gap: 4px; align-items: center; }
+  input.blank { background: #fef7e0; border-color: #f9ab00; }
+  input.bad { background: #fce8e6; border-color: #d93025; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: #e8f0fe; color: #174ea6; }
+  .tag.s { background: #e6f4ea; color: #137333; }
+  .pts { color: #5f6368; font-size: 11.5px; margin-left: 4px; }
+  .sub { color: #80868b; font-size: 11px; margin-top: 2px; }
+  .empty { padding: 18px; text-align: center; color: #5f6368; }
+  .hidden { display: none !important; }
+  body.dragover::after { content: "Drop the library JSON file here"; position: fixed; inset: 0; background: rgba(23,78,166,.12); border: 3px dashed #174ea6; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700; color: #174ea6; z-index: 9998; pointer-events: none; }
+</style>
+</head>
+<body>
+<header class="app-bar">
+  <div class="brand">TennisTracker <small>Library v0.01</small></div>
+  <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html" class="active" aria-current="page">Library</a></nav>
+  <div class="save-note" id="saveNote">No library loaded yet</div>
+</header>
+<main>
+  <div class="card" id="toolbar">
+    <div class="toolbar">
+      <button type="button" id="btnLoadStorage" title="Read the library saved in this browser (the same one Tagger uses)">Load from Browser Storage</button>
+      <button type="button" id="btnOpenLink" title="Open your library JSON file and link it, so Save Library writes straight back to it">Open &amp; Link JSON File</button>
+      <button type="button" id="btnChoose" title="Choose a library JSON file from your computer">Choose JSON...</button>
+      <input type="file" id="fileInput" accept=".json,application/json" class="hidden">
+      <span class="sep"></span>
+      <label class="inline">Owner <input type="text" id="ownerInput" placeholder="(none)" style="width:140px"></label>
+      <span class="sep"></span>
+      <button type="button" class="primary" id="btnSave">Save Library</button>
+      <button type="button" id="btnExport">Export JSON</button>
+      <span class="file-note" id="fileNote"></span>
+    </div>
+    <div class="msg" id="msg" aria-live="polite"></div>
+  </div>
+
+  <div class="card">
+    <div class="filters">
+      <input type="search" id="search" placeholder="Search title, video file or date" style="width:260px">
+      <span class="seg" id="fmtSeg">
+        <button type="button" data-fmt="all" class="on">All</button>
+        <button type="button" data-fmt="doubles">Doubles</button>
+        <button type="button" data-fmt="singles">Singles</button>
+      </span>
+      <button type="button" id="btnFillDates" title="Look at each match's video file name and title, and fill in the date wherever it is blank">Fill Dates from Filenames</button>
+      <span class="hint" id="countNote"></span>
+    </div>
+    <table class="lib">
+      <thead><tr>
+        <th>Match Title</th><th>Date</th><th>Format &amp; Points</th><th>Local Video Filename</th><th>YouTube URL / ID</th><th>Actions</th>
+      </tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="empty">No library loaded yet. The library saved in this browser opens automatically; otherwise use Open &amp; Link JSON File or Choose JSON..., or drag your library JSON onto this page.</td></tr></tbody>
+    </table>
+    <input type="file" id="videoPick" accept="video/*" class="hidden">
+  </div>
+</main>
+<script>
+(function () {
+  "use strict";
+  var LIB_KEY = "tennisTrackerWebTagger.libraryV1";
+  var LIB_SCHEMA = "tennistracker-library-v1";
+  var LIB_IDB = "tennisTrackerWebTagger.files"; // same saved linked-file handle Tagger uses
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function str(x) { return typeof x === "string" ? x.trim() : ""; }
+  function nowIso() { return new Date().toISOString(); }
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+  function baseName(p) { return String(p || "").split(/[\\\/]/).pop().trim(); }
+  /* Date from a file name or title, ONLY when it has an explicit 4-digit year (2000-2099).
+     Never guesses a year. Understands 2026-09-06, 2026/09/06, 2026.09.06, 2026_09_06, 2026 09 06,
+     20260906, 9-6-2026, 09-06-2026, 9/6/2026, 9.6.2026, 9_6_2026, 9 6 2026 and 09062026.
+     Returns "YYYY-MM-DD", or "" when no valid date is found. */
+  function extractExplicitDateFromText(text) {
+    var s = String(text || "");
+    if (!s) return "";
+    function iso(y, m, d) {
+      y = Number(y); m = Number(m); d = Number(d);
+      if (!(y >= 2000 && y <= 2099) || !(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return "";
+      var dt = new Date(y, m - 1, d);
+      if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return "";
+      return y + "-" + (m < 10 ? "0" : "") + m + "-" + (d < 10 ? "0" : "") + d;
+    }
+    var tries = [
+      [/(?:^|[^\d])(20\d{2})([-_./ ])(\d{1,2})\2(\d{1,2})(?!\d)/, "ymd"],
+      [/(?:^|[^\d])(\d{1,2})([-_./ ])(\d{1,2})\2(20\d{2})(?!\d)/, "mdy"],
+      [/(?:^|[^\d])(20\d{2})(\d{2})(\d{2})(?!\d)/, "ymd8"],
+      [/(?:^|[^\d])(\d{2})(\d{2})(20\d{2})(?!\d)/, "mdy8"]
+    ];
+    var best = null;
+    for (var t = 0; t < tries.length; t++) {
+      var re = new RegExp(tries[t][0].source, "g"), kind = tries[t][1], mm;
+      while ((mm = re.exec(s))) {
+        var got = "";
+        if (kind === "ymd") got = iso(mm[1], mm[3], mm[4]);
+        else if (kind === "mdy") got = iso(mm[4], mm[1], mm[3]);
+        else if (kind === "ymd8") got = iso(mm[1], mm[2], mm[3]);
+        else got = iso(mm[3], mm[1], mm[2]);
+        if (got) {
+          var at = mm.index + (/^\d/.test(mm[0]) ? 0 : 1);
+          if (!best || at < best.at) best = { at: at, iso: got };
+          break;
+        }
+        re.lastIndex = mm.index + 1;
+      }
+    }
+    return best ? best.iso : "";
+  }
+
+  var LIB = null;            // the library document, kept as loaded (all fields preserved)
+  var lastWritten = null;    // text this page last wrote to localStorage
+  var fileHandle = null, fileName = "";
+  var fileDirty = false;     // changes not yet written to the linked file
+  var fmtFilter = "all";
+  var videoPickId = "";
+
+  function msg(text, err) { var m = el("msg"); m.textContent = text || ""; m.className = "msg" + (err ? " err" : ""); }
+  function canFs() { return typeof window.showOpenFilePicker === "function"; }
+
+  /* ---------- library helpers ---------- */
+  function isLibrary(o) { return Boolean(o && typeof o === "object" && Array.isArray(o.matches)); }
+  function payloadOf(e) {
+    if (!e || typeof e !== "object") return null;
+    if (e.match && typeof e.match === "object") return e.match;
+    return e; // bare single-match payload inside matches[]
+  }
+  function uid() { return "m_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8); }
+  function ensureIds() {
+    var seen = {};
+    LIB.matches.forEach(function (e) {
+      if (!e || typeof e !== "object") return;
+      if (typeof e.id !== "string" || !e.id || seen[e.id]) e.id = uid();
+      seen[e.id] = true;
+    });
+  }
+  function entryById(id) {
+    if (!LIB) return null;
+    for (var i = 0; i < LIB.matches.length; i++) if (LIB.matches[i] && LIB.matches[i].id === id) return LIB.matches[i];
+    return null;
+  }
+  function titleOf(e) {
+    var p = payloadOf(e) || {};
+    return typeof e.title === "string" && e.title.trim() ? e.title : (str(p.matchNickname) || "");
+  }
+  function videoOf(e) {
+    var p = payloadOf(e) || {};
+    if (Array.isArray(e.videoFiles)) { for (var i = 0; i < e.videoFiles.length; i++) if (baseName(e.videoFiles[i])) return baseName(e.videoFiles[i]); }
+    else if (baseName(e.videoFiles)) return baseName(e.videoFiles);
+    var ot = p.originalTimeline;
+    if (p.trimmedActive && ot && typeof ot === "object" && baseName(ot.localFileName)) return baseName(ot.localFileName);
+    return baseName(p.videoFile) || baseName(p.localName) || (p.video && typeof p.video === "object" ? baseName(p.video.localName) : "") || (ot && typeof ot === "object" ? baseName(ot.localFileName) : "");
+  }
+  function allVideoNames(e) {
+    var p = payloadOf(e) || {}, out = [];
+    if (Array.isArray(e.videoFiles)) out = out.concat(e.videoFiles); else if (typeof e.videoFiles === "string") out.push(e.videoFiles);
+    out.push(p.videoFile, p.localName);
+    if (p.originalTimeline && typeof p.originalTimeline === "object") out.push(p.originalTimeline.localFileName);
+    return out.filter(function (x) { return typeof x === "string" && x.trim(); });
+  }
+  function dateOf(e) { return typeof e.matchDate === "string" ? e.matchDate.trim() : ""; }
+  function dateFromEntry(e) {
+    var names = allVideoNames(e), d = "";
+    for (var i = 0; i < names.length && !d; i++) d = extractExplicitDateFromText(names[i]);
+    return d || extractExplicitDateFromText(titleOf(e)) || extractExplicitDateFromText((payloadOf(e) || {}).matchNickname || "");
+  }
+  function isDoubles(e) { return (payloadOf(e) || {}).matchType !== "singles"; }
+  function codedCount(e) {
+    var rows = (payloadOf(e) || {}).rows;
+    if (!Array.isArray(rows)) return 0;
+    return rows.filter(function (r) { return r && r.type === "point" && String(r.code || "").trim(); }).length;
+  }
+  function ytOf(e) { var p = payloadOf(e) || {}; return typeof p.youtubeId === "string" ? p.youtubeId : ""; }
+  function normalizeDateInput(v) {
+    v = String(v || "").trim();
+    if (!v) return "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v) || /^[\d]{1,2}[-\/. ][\d]{1,2}[-\/. ]\d{4}$/.test(v) || /^\d{8}$/.test(v)) {
+      var d = extractExplicitDateFromText(v);
+      if (d) return d;
+    }
+    return null; // not understood
+  }
+  function fmtDate(d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ""); return m ? m[1] + "-" + m[2] + "-" + m[3] : (d || ""); }
+  function sortedMatches() {
+    return (LIB ? LIB.matches.filter(function (e) { return e && typeof e === "object"; }) : []).map(function (e, i) { return { e: e, i: i }; }).sort(function (a, b) {
+      var ad = /^\d{4}-\d{2}-\d{2}$/.test(dateOf(a.e)) ? dateOf(a.e) : "", bd = /^\d{4}-\d{2}-\d{2}$/.test(dateOf(b.e)) ? dateOf(b.e) : "";
+      if (ad !== bd) { if (!ad) return 1; if (!bd) return -1; return ad < bd ? 1 : -1; }
+      return a.i - b.i;
+    }).map(function (x) { return x.e; });
+  }
+  function ownerValue() { return LIB && typeof LIB.owner === "string" ? LIB.owner.trim() : ""; }
+  function ownerFileName() {
+    var slug = ownerValue().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    return slug ? slug + "-library.json" : "tennistracker-library.json";
+  }
+  function libText() {
+    if (LIB && !LIB.schema) LIB.schema = LIB_SCHEMA;
+    if (LIB) LIB.updatedAt = nowIso();
+    return JSON.stringify(LIB, null, 2);
+  }
+
+  /* ---------- browser storage ---------- */
+  function writeStore() {
+    if (!LIB) return;
+    var text = JSON.stringify(LIB);
+    try { localStorage.setItem(LIB_KEY, text); lastWritten = text; } catch (e) { msg("Could not save in this browser's storage. " + (e && e.message ? e.message : ""), true); }
+  }
+  function changed(fileAlso) {
+    writeStore();
+    if (fileHandle) fileDirty = true;
+    renderStatus();
+  }
+  function readStore() { try { return localStorage.getItem(LIB_KEY); } catch (e) { return null; } }
+  function adoptDoc(o, sourceText) {
+    if (!isLibrary(o)) throw new Error("not a library");
+    LIB = o;
+    ensureIds();
+    el("ownerInput").value = ownerValue();
+    renderTable();
+    renderStatus();
+  }
+  function loadFromStorage(quiet) {
+    var t = readStore();
+    if (!t) { if (!quiet) msg("No library is saved in this browser yet. Use Open & Link JSON File or Choose JSON..., or open Tagger first.", true); return false; }
+    try {
+      var o = JSON.parse(t);
+      if (!isLibrary(o)) throw new Error("bad");
+      lastWritten = t;
+      adoptDoc(o);
+      if (!quiet) msg("Loaded the library from browser storage (" + LIB.matches.length + (LIB.matches.length === 1 ? " match)." : " matches)."));
+      return true;
+    } catch (e) { if (!quiet) msg("The library saved in this browser could not be read.", true); return false; }
+  }
+  window.addEventListener("storage", function (ev) {
+    if (!ev || ev.key !== LIB_KEY || !ev.newValue || ev.newValue === lastWritten) return;
+    var a = document.activeElement;
+    if (a && a.closest && a.closest("#rows") && (a.tagName === "INPUT")) {
+      msg("Another TennisTracker tab changed the library. Finish typing here, then click Load from Browser Storage to see the latest.", true);
+      return;
+    }
+    try { var o = JSON.parse(ev.newValue); if (!isLibrary(o)) return; lastWritten = ev.newValue; adoptDoc(o); msg("The library was updated in another TennisTracker tab, so the latest version is shown."); } catch (e) {}
+  });
+
+  /* ---------- linked file (Chrome / Edge) ---------- */
+  function idb(mode, fn) {
+    return new Promise(function (resolve) {
+      if (!window.indexedDB) { resolve(null); return; }
+      var rq = indexedDB.open(LIB_IDB, 1);
+      rq.onupgradeneeded = function () { try { rq.result.createObjectStore("handles"); } catch (e) {} };
+      rq.onerror = function () { resolve(null); };
+      rq.onsuccess = function () {
+        try {
+          var db = rq.result, tx = db.transaction("handles", mode), r = fn(tx.objectStore("handles"));
+          tx.oncomplete = function () { resolve(r && "result" in r ? r.result : null); };
+          tx.onerror = function () { resolve(null); };
+        } catch (e) { resolve(null); }
+      };
+    });
+  }
+  function rememberHandle(h) {
+    fileHandle = h || null; fileName = h && h.name ? h.name : "";
+    idb("readwrite", function (st) { return h ? st.put(h, "libraryFile") : st.delete("libraryFile"); });
+    renderStatus();
+  }
+  function restoreHandle() {
+    idb("readonly", function (st) { return st.get("libraryFile"); }).then(function (h) {
+      if (h) { fileHandle = h; fileName = h.name || "tennistracker-library.json"; renderStatus(); }
+    });
+  }
+  function ensurePerm(h, mode) {
+    if (!h || !h.queryPermission) return Promise.resolve(true);
+    return h.queryPermission({ mode: mode }).then(function (p) {
+      if (p === "granted") return true;
+      return h.requestPermission({ mode: mode }).then(function (q) { return q === "granted"; });
+    });
+  }
+  function loadText(text, name, fromLinked) {
+    var o;
+    try { o = JSON.parse(text); } catch (e) { msg(name + " is not a JSON file that can be read.", true); return; }
+    if (isLibrary(o)) {
+      adoptDoc(o);
+      writeStore();
+      fileDirty = false;
+      renderStatus();
+      msg("Loaded " + name + " (" + LIB.matches.length + (LIB.matches.length === 1 ? " match)." : " matches).") + (fromLinked ? " Save Library now writes straight back to " + name + "." : ""));
+      return;
+    }
+    if (o && Array.isArray(o.rows)) {
+      // Single-match JSON: add it to the library as a new match (nothing already there is removed).
+      if (!LIB) LIB = { schema: LIB_SCHEMA, app: "TennisTracker", updatedAt: nowIso(), latestMatchId: "", matches: [] };
+      var vn = baseName(o.videoFile || o.localName || "");
+      var e = { id: uid(), title: str(o.matchNickname) || (vn ? vn.replace(/\.[^.]+$/, "") : "Imported match"), titleAuto: !str(o.matchNickname),
+        matchDate: extractExplicitDateFromText(vn) || extractExplicitDateFromText(o.matchNickname || ""), createdAt: nowIso(), updatedAt: nowIso(),
+        videoFiles: vn ? [vn] : [], videoFolder: str(o.videoFolder), match: o };
+      LIB.matches.push(e);
+      ensureIds();
+      changed();
+      renderTable();
+      msg("Added the match from " + name + " to the library.");
+      return;
+    }
+    msg(name + " is not a TennisTracker library or Match JSON file.", true);
+  }
+  function openAndLink() {
+    if (!canFs()) { el("fileInput").click(); return; }
+    window.showOpenFilePicker({ id: "tennistracker-library", multiple: false, types: [{ description: "Library JSON file", accept: { "application/json": [".json"] } }] })
+      .then(function (hs) {
+        var h = hs && hs[0];
+        if (!h) return;
+        return ensurePerm(h, "read").then(function (ok) {
+          if (!ok) throw new Error("Permission to open that file was not given.");
+          return h.getFile();
+        }).then(function (f) { return f.text().then(function (t) { loadText(t, f.name, true); rememberHandle(h); fileDirty = false; renderStatus(); }); });
+      })
+      .catch(function (err) { if (err && err.name === "AbortError") return; msg("That file could not be opened. " + (err && err.message ? err.message : ""), true); });
+  }
+  function saveLibrary() {
+    if (!LIB) { msg("There is no library to save yet.", true); return; }
+    if (fileHandle) {
+      var text = libText();
+      ensurePerm(fileHandle, "readwrite").then(function (ok) {
+        if (!ok) throw new Error("Permission to save to that file was not given.");
+        return fileHandle.createWritable();
+      }).then(function (w) { return w.write(text).then(function () { return w.close(); }); })
+        .then(function () { writeStore(); fileDirty = false; renderStatus(); msg("Saved the library to " + fileName + "."); })
+        .catch(function (err) { msg("Could not save to " + fileName + ". " + (err && err.message ? err.message : ""), true); });
+      return;
+    }
+    if (typeof window.showSaveFilePicker === "function") {
+      window.showSaveFilePicker({ id: "tennistracker-library", suggestedName: ownerFileName(), types: [{ description: "JSON file", accept: { "application/json": [".json"] } }] })
+        .then(function (h) {
+          rememberHandle(h);
+          var text = libText();
+          return h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); });
+        })
+        .then(function () { writeStore(); fileDirty = false; renderStatus(); msg("Saved the library to " + fileName + ". Next time, Save Library writes straight back to this file."); })
+        .catch(function (err) { if (err && err.name === "AbortError") return; msg("Could not save the library file.", true); });
+      return;
+    }
+    exportJson();
+  }
+  function download(text, name) {
+    var blob = new Blob([text], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 500);
+  }
+  function exportJson() {
+    if (!LIB) { msg("There is no library to export yet.", true); return; }
+    var n = ownerFileName();
+    download(libText(), n);
+    msg("Downloaded " + n + ".");
+  }
+
+  /* ---------- status ---------- */
+  function renderStatus() {
+    var n = el("saveNote");
+    if (!LIB) { n.textContent = "No library loaded yet"; n.className = "save-note"; }
+    else if (fileHandle && fileDirty) { n.textContent = "Unsaved to linked file \u2014 click Save Library"; n.className = "save-note warn"; }
+    else if (fileHandle) { n.textContent = "Saved in this browser \u00b7 linked file: " + fileName; n.className = "save-note ok"; }
+    else { n.textContent = "Saved in this browser automatically"; n.className = "save-note"; }
+    el("fileNote").textContent = fileHandle ? ("Linked file: " + fileName) : (canFs() ? "No linked file yet" : "Linking a file needs Chrome or Edge; Export JSON downloads a copy instead");
+    el("btnSave").textContent = fileHandle ? "Save Library" : (typeof window.showSaveFilePicker === "function" ? "Save Library to File\u2026" : "Save Library (Download)");
+    el("btnOpenLink").textContent = canFs() ? "Open & Link JSON File" : "Open JSON File";
+  }
+
+  /* ---------- table ---------- */
+  function visible() {
+    var q = el("search").value.trim().toLowerCase();
+    return sortedMatches().filter(function (e) {
+      if (fmtFilter === "doubles" && !isDoubles(e)) return false;
+      if (fmtFilter === "singles" && isDoubles(e)) return false;
+      if (!q) return true;
+      return (titleOf(e) + " " + allVideoNames(e).join(" ") + " " + dateOf(e) + " " + ytOf(e)).toLowerCase().indexOf(q) >= 0;
+    });
+  }
+  function renderTable() {
+    var body = el("rows");
+    if (!LIB) return;
+    var list = visible();
+    body.innerHTML = list.length ? list.map(function (e) {
+      var id = esc(e.id), vid = videoOf(e), d = dateOf(e), dbl = isDoubles(e), n = codedCount(e);
+      var dBad = d && !/^\d{4}-\d{2}-\d{2}$/.test(d);
+      return '<tr data-id="' + id + '">' +
+        '<td class="c-title"><input type="text" data-f="title" value="' + esc(titleOf(e)) + '" placeholder="Match title"></td>' +
+        '<td class="c-date"><input type="text" data-f="date" class="' + (!d ? "blank" : (dBad ? "bad" : "")) + '" value="' + esc(fmtDate(d)) + '" placeholder="YYYY-MM-DD" title="Type YYYY-MM-DD or MM-DD-YYYY. Leave empty for no date."></td>' +
+        '<td class="c-fmt"><span class="tag' + (dbl ? "" : " s") + '">' + (dbl ? "Dbl" : "Sgl") + '</span><span class="pts">' + n + ' pt' + (n === 1 ? "" : "s") + '</span></td>' +
+        '<td class="c-video"><div class="video-row"><input type="text" data-f="video" class="' + (vid ? "" : "blank") + '" value="' + esc(vid) + '" placeholder="No video file name"><button type="button" class="small" data-act="pick" title="Choose the video file; only its name is used">Pick file...</button></div></td>' +
+        '<td class="c-yt"><input type="text" data-f="yt" value="' + esc(ytOf(e)) + '" placeholder="YouTube link or code"></td>' +
+        '<td class="c-act"><button type="button" class="small" data-act="tagger" title="Open this match in Tagger">Open in Tagger</button> <button type="button" class="small" data-act="dup" title="Make a copy of this match">Duplicate</button> <button type="button" class="small danger" data-act="del" title="Remove this match from the library">Delete</button></td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="6" class="empty">' + (LIB.matches.length ? "No matches to show." : "This library has no matches yet.") + '</td></tr>';
+    var total = LIB.matches.length;
+    el("countNote").textContent = total + (total === 1 ? " match" : " matches") + (list.length !== total ? " \u00b7 " + list.length + " shown" : "") + " \u00b7 newest first";
+    Array.prototype.forEach.call(document.querySelectorAll("#fmtSeg button"), function (b) { b.classList.toggle("on", b.getAttribute("data-fmt") === fmtFilter); });
+  }
+
+  function setTitle(e, v) {
+    v = String(v || "").trim().slice(0, 120);
+    e.title = v;
+    e.titleAuto = !v;
+    var p = payloadOf(e);
+    if (p && p !== e) p.matchNickname = v;
+    else if (p === e) e.matchNickname = v;
+    if (e.state && typeof e.state === "object") e.state.matchNickname = v;
+    e.updatedAt = nowIso();
+  }
+  function setVideo(e, v) {
+    v = baseName(v);
+    var old = videoOf(e);
+    var p = payloadOf(e);
+    if (Array.isArray(e.videoFiles)) {
+      var rest = e.videoFiles.filter(function (x) { return baseName(x) && baseName(x).toLowerCase() !== old.toLowerCase() && baseName(x).toLowerCase() !== v.toLowerCase(); });
+      e.videoFiles = v ? [v].concat(rest) : rest;
+    } else if (typeof e.videoFiles === "string" || v) {
+      e.videoFiles = v ? [v] : [];
+    }
+    if (p) {
+      ["videoFile", "localName"].forEach(function (k) { if (typeof p[k] === "string" && (baseName(p[k]).toLowerCase() === old.toLowerCase() || !baseName(p[k]))) p[k] = v; });
+      if (p.video && typeof p.video === "object" && typeof p.video.localName === "string" && baseName(p.video.localName).toLowerCase() === old.toLowerCase()) p.video.localName = v;
+      var ot = p.originalTimeline;
+      if (ot && typeof ot === "object" && typeof ot.localFileName === "string" && baseName(ot.localFileName).toLowerCase() === old.toLowerCase()) ot.localFileName = v;
+      if (p.trimmedActive && ot && typeof ot === "object" && !p.videoFile && !p.localName && v) ot.localFileName = v;
+    }
+    if (e.state && typeof e.state === "object" && typeof e.state.localName === "string" && baseName(e.state.localName).toLowerCase() === old.toLowerCase()) e.state.localName = v;
+    e.updatedAt = nowIso();
+  }
+  function setDate(e, iso, manual) {
+    e.matchDate = iso;
+    if (manual) { if (iso) e.dateManual = true; else delete e.dateManual; }
+    e.updatedAt = nowIso();
+  }
+  function fillDateIfBlank(e, name) {
+    if (dateOf(e)) return false;
+    var d = extractExplicitDateFromText(name);
+    if (!d) return false;
+    setDate(e, d, false);
+    return d;
+  }
+
+  el("rows").addEventListener("change", function (ev) {
+    var inp = ev.target;
+    if (!inp || inp.tagName !== "INPUT" || !inp.getAttribute("data-f")) return;
+    var tr = inp.closest("tr"), e = tr && entryById(tr.getAttribute("data-id"));
+    if (!e) return;
+    var f = inp.getAttribute("data-f");
+    if (f === "title") { setTitle(e, inp.value); changed(); renderTable(); msg("Match title saved."); }
+    else if (f === "date") {
+      var d = normalizeDateInput(inp.value);
+      if (d === null) { inp.classList.add("bad"); msg('"' + inp.value + '" is not a date I understand. Type it like 2026-12-14 or 12-14-2026, with the 4-digit year.', true); return; }
+      setDate(e, d, true); changed(); renderTable(); msg(d ? "Date saved: " + d + "." : "Date cleared.");
+    }
+    else if (f === "video") {
+      setVideo(e, inp.value);
+      var fd = fillDateIfBlank(e, baseName(inp.value));
+      changed(); renderTable();
+      msg("Video file name saved." + (fd ? " Date filled in from the file name: " + fd + "." : ""));
+    }
+    else if (f === "yt") {
+      var p = payloadOf(e);
+      if (p) { p.youtubeId = String(inp.value || "").trim(); if (e.state && typeof e.state === "object" && typeof e.state.youtubeId === "string") e.state.youtubeId = p.youtubeId; }
+      e.updatedAt = nowIso(); changed(); msg("YouTube link saved.");
+    }
+  });
+  el("rows").addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter" && ev.target && ev.target.tagName === "INPUT") { ev.target.blur(); }
+  });
+
+  el("rows").addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest("button[data-act]");
+    if (!b) return;
+    var tr = b.closest("tr"), id = tr && tr.getAttribute("data-id"), e = id && entryById(id);
+    if (!e) return;
+    var act = b.getAttribute("data-act");
+    if (act === "pick") { videoPickId = id; el("videoPick").click(); }
+    else if (act === "dup") {
+      var c = clone(e);
+      c.id = uid();
+      c.title = (titleOf(e) || "Untitled match") + " (copy)";
+      c.titleAuto = false;
+      c.createdAt = nowIso(); c.updatedAt = c.createdAt;
+      var idx = LIB.matches.indexOf(e);
+      LIB.matches.splice(idx + 1, 0, c);
+      changed(); renderTable();
+      msg('Duplicated "' + (titleOf(e) || "Untitled match") + '".');
+    }
+    else if (act === "del") {
+      if (!confirm('Delete "' + (titleOf(e) || "this match") + '" from the library? Its points will be removed from the library.' + (fileHandle ? " The linked file changes only when you click Save Library." : ""))) return;
+      LIB.matches = LIB.matches.filter(function (x) { return x !== e; });
+      if (LIB.latestMatchId === id) LIB.latestMatchId = LIB.matches.length ? LIB.matches[0].id : "";
+      changed(); renderTable();
+      msg("Match deleted.");
+    }
+    else if (act === "tagger") openInTagger(e);
+  });
+  el("videoPick").addEventListener("change", function () {
+    var f = el("videoPick").files && el("videoPick").files[0];
+    el("videoPick").value = "";
+    var e = entryById(videoPickId);
+    if (!f || !e) return;
+    setVideo(e, f.name);
+    var fd = fillDateIfBlank(e, f.name);
+    changed(); renderTable();
+    msg("Video file name set to " + f.name + "." + (fd ? " Date filled in from the file name: " + fd + "." : ""));
+  });
+
+  el("btnFillDates").addEventListener("click", function () {
+    if (!LIB) { msg("No library is loaded yet.", true); return; }
+    var filled = 0, blank = 0;
+    LIB.matches.forEach(function (e) {
+      if (!e || typeof e !== "object" || dateOf(e)) return;
+      var d = dateFromEntry(e);
+      if (d) { setDate(e, d, false); filled++; } else blank++;
+    });
+    if (filled) { changed(); renderTable(); }
+    msg(filled ? "Filled " + filled + (filled === 1 ? " date" : " dates") + " from file names or titles." + (blank ? " " + blank + (blank === 1 ? " match still has" : " matches still have") + " no date (no 4-digit year found)." : "")
+      : (blank ? "No blank dates could be filled: " + blank + (blank === 1 ? " match has" : " matches have") + " no 4-digit year in the video file name or title." : "Every match already has a date."));
+  });
+  el("search").addEventListener("input", renderTable);
+  el("fmtSeg").addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest("button[data-fmt]");
+    if (!b) return;
+    fmtFilter = b.getAttribute("data-fmt");
+    renderTable();
+  });
+  el("ownerInput").addEventListener("change", function () {
+    if (!LIB) { msg("No library is loaded yet.", true); return; }
+    var v = String(el("ownerInput").value || "").trim();
+    if (v) LIB.owner = v; else delete LIB.owner;
+    changed();
+    msg(v ? "Owner set to " + v + ". Exported file name: " + ownerFileName() + "." : "Owner cleared.");
+  });
+
+  /* ---------- Open in Tagger: reuse the Tagger tab (tt-tagger) over BroadcastChannel "tt-sync" ---------- */
+  var tgChan = null, tgSeenAt = 0, tgWaiting = {};
+  if (typeof BroadcastChannel === "function") {
+    try {
+      tgChan = new BroadcastChannel("tt-sync");
+      tgChan.onmessage = function (ev) {
+        var d = ev && ev.data;
+        if (!d || typeof d !== "object") return;
+        if (d.type === "webtagger-here") { tgSeenAt = Date.now(); return; }
+        if (d.type === "tool-here" && (d.tool === "tagger" || d.tool === "webtagger")) { tgSeenAt = Date.now(); return; }
+        if (d.type === "focus-tool-ack" && (d.tool === "tagger" || d.tool === "webtagger")) { tgSeenAt = Date.now(); return; }
+        if (d.type === "tool-bye" && (d.tool === "tagger" || d.tool === "webtagger")) { tgSeenAt = 0; return; }
+        if (d.type === "open-match-ack" && tgWaiting[d.requestId]) { var fn = tgWaiting[d.requestId]; delete tgWaiting[d.requestId]; tgSeenAt = Date.now(); fn(); }
+      };
+    } catch (e) { tgChan = null; }
+  }
+  function openInTagger(e) {
+    writeStore(); // make sure Tagger reads the latest edits
+    var key = e.id || titleOf(e);
+    var url = "./index.html?match=" + encodeURIComponent(key);
+    var label = '"' + (titleOf(e) || "the match") + '"';
+    function openUrl() { var w = null; try { w = window.open(url, "tt-tagger"); } catch (x) { w = null; } return w; }
+    var alive = tgChan && tgSeenAt && (Date.now() - tgSeenAt < 10 * 60 * 1000);
+    if (window.TTTabs && window.TTTabs.peerAlive && window.TTTabs.peerAlive.tagger) alive = true;
+    if (!tgChan || !alive) {
+      if (!openUrl()) msg("Your browser did not allow Tagger to open. Allow pop-ups for this site and try again.", true);
+      else { tgSeenAt = Date.now(); msg("Opened " + label + " in Tagger."); }
+      return;
+    }
+    var ref = null;
+    try { ref = window.open("", "tt-tagger"); } catch (x) { ref = null; }
+    var blankNew = false;
+    try { blankNew = Boolean(ref && ref.location && ref.location.href === "about:blank"); } catch (x) { blankNew = false; }
+    if (blankNew) { try { ref.location.href = url; } catch (x) {} msg("Opened " + label + " in Tagger."); return; }
+    var requestId = "l" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), done = false;
+    tgWaiting[requestId] = function () {
+      if (done) return;
+      done = true;
+      try { if (ref) ref.focus(); } catch (x) {}
+      msg("Opened " + label + " in Tagger. If it did not come to the front, click that tab.");
+    };
+    try { tgChan.postMessage({ type: "open-match", requestId: requestId, matchId: e.id || "", matchTitle: titleOf(e) || "", pointIndex: -1 }); } catch (x) {}
+    try { if (ref) ref.focus(); } catch (x) {}
+    setTimeout(function () {
+      if (done) return;
+      done = true;
+      delete tgWaiting[requestId];
+      tgSeenAt = 0;
+      var w2 = ref;
+      try { if (w2) w2.location.href = url; else w2 = openUrl(); } catch (x) { w2 = null; }
+      msg(w2 ? "Opened " + label + " in Tagger." : "Could not reach Tagger. Open the Tagger tab and try again.", !w2);
+    }, 400);
+  }
+
+  /* ---------- toolbar wiring + drag and drop ---------- */
+  el("btnLoadStorage").addEventListener("click", function () { loadFromStorage(false); });
+  el("btnOpenLink").addEventListener("click", openAndLink);
+  el("btnChoose").addEventListener("click", function () { el("fileInput").click(); });
+  el("fileInput").addEventListener("change", function () {
+    var f = el("fileInput").files && el("fileInput").files[0];
+    el("fileInput").value = "";
+    if (f) f.text().then(function (t) { loadText(t, f.name, false); });
+  });
+  el("btnSave").addEventListener("click", saveLibrary);
+  el("btnExport").addEventListener("click", exportJson);
+  var dragDepth = 0;
+  window.addEventListener("dragenter", function (ev) { ev.preventDefault(); dragDepth++; document.body.classList.add("dragover"); });
+  window.addEventListener("dragover", function (ev) { ev.preventDefault(); });
+  window.addEventListener("dragleave", function (ev) { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) document.body.classList.remove("dragover"); });
+  window.addEventListener("drop", function (ev) {
+    ev.preventDefault(); dragDepth = 0; document.body.classList.remove("dragover");
+    var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+    if (!f) return;
+    if (/\.xlsx$/i.test(f.name)) { msg("Excel files can be imported in Tagger (Open Library File). Library opens .json files.", true); return; }
+    f.text().then(function (t) { loadText(t, f.name, false); });
+  });
+
+  restoreHandle();
+  loadFromStorage(true);
+  renderStatus();
+})();
+
+  /* =====================================================================
+     v0.17: pseudo-tab switcher shared by Tagger, Builder, Stats and Library.
+     Each tool lives in one named browser tab (tt-tagger, tt-builder, tt-stats, tt-library).
+     Clicking a tool link in the top bar jumps to that tool's already open tab without
+     reloading it (so loaded videos and linked files stay as they are), or opens it
+     once in its named tab if it is not open yet. Tabs tell each other they are open
+     over BroadcastChannel "tt-sync".
+     ===================================================================== */
+  (function () {
+    var MY_TOOL = "library";
+    var TOOLS = {
+      tagger: { name: "tt-tagger", url: "./index.html", label: "Tagger" },
+      builder: { name: "tt-builder", url: "./builder.html", label: "Builder" },
+      stats: { name: "tt-stats", url: "./stats.html", label: "Stats" },
+      library: { name: "tt-library", url: "./library.html", label: "Library" }
+    };
+    // Older pages used the names webtagger / reelbuilder; treat those as Tagger / Builder.
+    function canonTool(t) { return t === "webtagger" ? "tagger" : (t === "reelbuilder" ? "builder" : t); }
+    try { window.name = TOOLS[MY_TOOL].name; } catch (_) {}
+
+    var chan = null;
+    var peerAlive = {};     // tool -> time last heard from it
+    var refs = {};          // tool -> tab reference this page opened or reached (used to focus it)
+    var peerBye = {};       // tool -> time it last said it closed
+    var waiting = {};       // requestId -> function(message)
+    function post(msg) { if (chan) { try { chan.postMessage(msg); } catch (_) {} } }
+    function announce() {
+      post({ type: "tool-here", tool: MY_TOOL });
+      if (MY_TOOL === "tagger") post({ type: "webtagger-here" });
+    }
+    function heard(tool) { tool = canonTool(tool); if (tool && TOOLS[tool] && tool !== MY_TOOL) { peerAlive[tool] = Date.now(); delete peerBye[tool]; } }
+    if (typeof BroadcastChannel === "function") {
+      try {
+        chan = new BroadcastChannel("tt-sync");
+        chan.onmessage = function (ev) {
+          var d = ev && ev.data;
+          if (!d || typeof d !== "object") return;
+          if (d.type === "ping") { announce(); return; }
+          if (d.type === "tool-here") { heard(d.tool); return; }
+          if (d.type === "webtagger-here") { heard("webtagger"); return; }
+          if (d.type === "tool-bye") { var bt = canonTool(d.tool); if (bt && bt !== MY_TOOL) { delete peerAlive[bt]; delete refs[bt]; peerBye[bt] = Date.now(); } return; }
+          if (d.type === "open-match-ack") { heard("tagger"); return; }
+          if (d.type === "focus-tool" && canonTool(d.tool) === MY_TOOL) {
+            try { window.focus(); } catch (_) {}
+            post({ type: "focus-tool-ack", tool: MY_TOOL, requestId: d.requestId, ok: true });
+            return;
+          }
+          if (d.type === "focus-tool-ack" && waiting[d.requestId]) {
+            var fn = waiting[d.requestId];
+            delete waiting[d.requestId];
+            heard(d.tool);
+            fn(d);
+          }
+        };
+      } catch (_) { chan = null; }
+    }
+    function refreshPeers() { announce(); post({ type: "ping" }); }
+    refreshPeers();
+    window.addEventListener("focus", refreshPeers);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) refreshPeers(); });
+    var saidBye = false;
+    function sayBye() { if (saidBye) return; saidBye = true; post({ type: "tool-bye", tool: MY_TOOL }); }
+    window.addEventListener("pagehide", sayBye);
+    window.addEventListener("beforeunload", sayBye);
+    window.addEventListener("pageshow", function () { saidBye = false; refreshPeers(); });
+
+    function toast(text) {
+      try {
+        var t = document.getElementById("ttTabToast");
+        if (!t) {
+          t = document.createElement("div");
+          t.id = "ttTabToast";
+          t.setAttribute("aria-live", "polite");
+          t.style.cssText = "position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;background:#202124;color:#fff;padding:8px 14px;border-radius:8px;font:13px/1.4 system-ui,-apple-system,'Segoe UI',Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);max-width:80vw;pointer-events:none;transition:opacity .4s;opacity:1;";
+          document.body.appendChild(t);
+        }
+        t.textContent = text;
+        t.style.opacity = "1";
+        t.style.display = "";
+        clearTimeout(toast.t1); clearTimeout(toast.t2);
+        toast.t1 = setTimeout(function () { t.style.opacity = "0"; }, 3600);
+        toast.t2 = setTimeout(function () { t.style.display = "none"; }, 4000);
+      } catch (_) {}
+    }
+    function isBlank(w) {
+      try { return Boolean(w && !w.closed && w.location && w.location.href === "about:blank"); } catch (_) { return false; }
+    }
+    function isOpen(w) { try { return Boolean(w && !w.closed); } catch (_) { return false; } }
+    function focusWin(w) { try { if (w) w.focus(); } catch (_) {} }
+    function tabHasFocus(w) {
+      // true = that tab is in front, false = it is not, null = cannot tell
+      try {
+        if (!w || w.closed) return null;
+        if (w.document && typeof w.document.hasFocus === "function") return Boolean(w.document.hasFocus());
+      } catch (_) {}
+      return null;
+    }
+    function saveHereBeforeLeaving() {
+      if (MY_TOOL !== "tagger") return;
+      try { if (typeof saveActivePoint === "function") saveActivePoint(); } catch (_) {}
+      try { if (typeof save === "function") save(); } catch (_) {}
+      try { if (typeof lib16QuietFileSave === "function") lib16QuietFileSave(); } catch (_) {}
+    }
+    function toolForHref(href) {
+      var file = String(href || "").split("#")[0].split("?")[0].split("/").pop().toLowerCase();
+      if (file === "index.html") return "tagger";
+      if (file === "builder.html" || file === "reelbuilder.html") return "builder";
+      if (file === "stats.html") return "stats";
+      if (file === "library.html") return "library";
+      return "";
+    }
+
+    function switchToTool(target) {
+      var T = TOOLS[target];
+      if (!T) return;
+      saveHereBeforeLeaving();
+      var alive = Boolean(chan && peerAlive[target]);
+      if (!alive) {
+        // Not known to be open: open it once in its named tab (later clicks reuse that tab).
+        var w0 = null;
+        try { w0 = window.open(T.url, T.name); } catch (_) { w0 = null; }
+        if (!w0) { window.location.href = T.url; return; }
+        refs[target] = w0;
+        if (chan) peerAlive[target] = Date.now();
+        focusWin(w0);
+        return;
+      }
+      // Known to be open: bring that same tab forward without reloading it.
+      var requestId = "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      var ref = refs[target];
+      if (!isOpen(ref)) { try { ref = window.open("", T.name); } catch (_) { ref = null; } }
+      refs[target] = ref;
+      if (isBlank(ref)) {
+        // The old tab was closed: this made a new empty tab, so load the tool into it.
+        try { ref.location.href = T.url; } catch (_) {}
+        focusWin(ref);
+        return;
+      }
+      var done = false;
+      function switched() {
+        focusWin(ref);
+        setTimeout(function () {
+          if (tabHasFocus(ref) === false) toast("Switched to " + T.label + " tab \u2014 click it if your browser kept this tab in front");
+        }, 150);
+      }
+      waiting[requestId] = function () {
+        if (done) return;
+        done = true;
+        switched();
+      };
+      post({ type: "focus-tool", tool: target, requestId: requestId });
+      focusWin(ref);
+      setTimeout(function () {
+        if (done) return;
+        done = true;
+        delete waiting[requestId];
+        if (target === "tagger" && peerAlive.tagger && Date.now() - peerAlive.tagger < 1500) {
+          // An older Web Tagger tab answered the ping but does not know "focus-tool": it is open, so do not reload it.
+          switched();
+          return;
+        }
+        delete peerAlive[target];
+        // No answer (for example the tab was closed without saying goodbye): open the tool in the named tab.
+        // Loading the same address into a tab that turns out to be open would reload it, so only load a blank tab.
+        if (isBlank(ref)) { try { ref.location.href = T.url; } catch (_) {} focusWin(ref); return; }
+        if (isOpen(ref)) { switched(); return; }
+        var w2 = null;
+        try { w2 = window.open(T.url, T.name); } catch (_) { w2 = null; }
+        refs[target] = w2;
+      }, 400);
+    }
+
+    function onLink(ev) {
+      if (ev.defaultPrevented) return;
+      if (ev.type === "click" && ev.button !== 0) return;
+      if (ev.type === "auxclick") return; // middle click: normal browser behavior
+      if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return; // let the browser open a new tab / window as usual
+      var a = ev.target && ev.target.closest ? ev.target.closest("a[href]") : null;
+      if (!a || a.hasAttribute("download")) return;
+      var tgt = a.getAttribute("target");
+      if (tgt && tgt !== "_self") return;
+      var tool = toolForHref(a.getAttribute("href"));
+      if (!tool) return;
+      ev.preventDefault();
+      if (tool === MY_TOOL) return; // already on this tool: never reload it
+      switchToTool(tool);
+    }
+    document.addEventListener("click", onLink, false);
+    document.addEventListener("auxclick", onLink, false);
+
+    window.TTTabs = { switchTo: switchToTool, peerAlive: peerAlive, peerBye: peerBye, refs: refs, myTool: MY_TOOL };
+  })();
+</script>
+</body>
+</html>
