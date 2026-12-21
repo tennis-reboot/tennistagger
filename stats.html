@@ -5,7 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.04
+  TennisTracker Stats v0.07
+  - v0.07: Balanced responsive Overview card grid: 4 columns on wide screens (>=1750px),
+    clean 2x2 grid on laptops and medium screens (901-1749px) instead of 3+1 with an orphan card,
+    and 1 column on narrow/mobile screens (<=900px).
+  - v0.06: Pseudo-tab top bar. The Web Tagger, Reel Builder and Stats links in the top bar jump to that tool's
+    already open browser tab without reloading it (loaded videos and linked files stay as they are), or open it once
+    in its own named tab (tt-webtagger, tt-reelbuilder, tt-stats) if it is not open yet. Clicking the Stats link
+    while on Stats does nothing, so the page never reloads. Ctrl / Cmd / Shift click and middle click keep the
+    browser's normal behavior. The Deep Dive match-title jump uses the same channel and the same tt-webtagger tab,
+    and now hears when the Web Tagger tab closes.
+  - v0.05: In the Deep Dive Point by Point table, clicking a match title opens that match and point in Web Tagger.
+    One Web Tagger tab (named tt-webtagger) is reused: if a Web Tagger tab is already open, it is asked to save and
+    switch to that match and point without reloading; otherwise Web Tagger opens in the named tab with the match and
+    point in the address. A short note in the Point by Point header says where it opened.
   - v0.04: Moved the Overview Stats | Deep Dive switcher from the top header bar to the top of the
     main stats pane so it sits right above the stats and Deep Dive filters.
   - v0.03: Clickable Overview stats. Clicking a stat row or KPI card opens Deep Dive with the
@@ -136,6 +149,11 @@
   .badge.na { background: #f1f3f4; color: #5f6368; border: 1px solid #dadce0; }
   a.yt { color: #174ea6; font-weight: 600; text-decoration: none; }
   a.yt:hover { text-decoration: underline; }
+  /* v0.05: clickable match title in Deep Dive */
+  button.dd-match-link { background: none; border: 0; padding: 0; margin: 0; font: inherit; font-weight: 600; color: #174ea6; cursor: pointer; text-align: left; }
+  button.dd-match-link:hover, button.dd-match-link:focus { text-decoration: underline; }
+  .dd-open-note { color: #137333; font-size: 12px; font-weight: 600; margin-left: 8px; text-transform: none; letter-spacing: 0; }
+  .dd-open-note.warn { color: #b06000; }
   .dd-more { text-align: center; margin-top: 8px; }
   @media print { .view-switch, #deepDive { display: none; } }
   @media print { .app-bar { position: static; } .load-card, .controls { display: none; } }
@@ -197,7 +215,7 @@
   #results .kpis { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
   #results .kpi { padding: 5px 8px; border-radius: 8px; }
   #results .kpi .v { font-size: 18px; margin-top: 0; }
-  .tables { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; align-items: start; }
+  .tables { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: start; }
   .stage .card { padding: 8px 10px; border-radius: 8px; }
   .stage .card h2 { margin-bottom: 5px; font-size: 13px; }
   .stage th, .stage td { padding: 3px 6px; }
@@ -205,12 +223,10 @@
   #deepDive { gap: 8px !important; }
   #deepDive .dd-head { margin-bottom: 5px; }
   #deepDive .kpis { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
-  @media (min-width: 1350px) {
-    .tables { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  @media (min-width: 2300px) { .tables { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (min-width: 1750px) { .tables { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   @media (max-width: 900px) {
     .workspace, .workspace.side-collapsed { grid-template-columns: minmax(0, 1fr); }
+    .tables { grid-template-columns: 1fr; }
     .side { position: static; max-height: none; }
     .side .mlist { max-height: 320px; }
     .side-rail, .workspace.side-collapsed .side-rail { display: none; }
@@ -238,7 +254,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker Stats <small>v0.04</small></div>
+  <div class="brand">TennisTracker Stats <small>v0.07</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Web Tagger</a>
     <a href="./reelbuilder.html">Reel Builder</a>
@@ -317,7 +333,7 @@
     </section>
     <div class="kpis" id="ddKpis"></div>
     <section class="card">
-      <h2>Point by Point</h2>
+      <h2>Point by Point<span class="dd-open-note" id="ddOpenNote" aria-live="polite"></span></h2>
       <div class="tscroll" id="ddTable"></div>
       <div class="dd-more" id="ddMore"></div>
     </section>
@@ -399,7 +415,7 @@
         try { list.push(makeEntry(p, e && typeof e === "object" ? e : {}, i)); } catch (err) {}
       });
     } else if (isSingle(o)) {
-      list.push(makeEntry(o, { id: "single_1" }, 0));
+      var se16 = makeEntry(o, { id: "single_1" }, 0); se16.fromSingle = true; list.push(se16);
     }
     if (!list.length) return null;
     list.sort(function (a, b) {
@@ -490,6 +506,7 @@
     else { var s1 = o.rows.filter(function (r) { return r && rowType(r) === "set"; })[0]; if (s1) ads = s1.ads !== false; }
 
     var points = [], coded = 0, blank = 0, incomplete = 0;
+    var pointIndex16 = -1; // v0.05: 0-based index among all point rows (same order as Web Tagger's Points list)
     var marker = null, markerRoles = [], inTb = false, ptInSection = 0, setAds = ads;
     var setLabel = "", gameLabel = "", setNo = 0, gameNo = 0;
     var tbOrder = [], tbFirst = -1, lastReturnSides = {};
@@ -512,6 +529,7 @@
         return;
       }
       if (type !== "point") return;
+      pointIndex16++; // v0.05
       var roles = Array.isArray(r.roles) && r.roles.length ? r.roles.slice(0, 4).map(function (x) { return str(x).toLowerCase(); }) : markerRoles.slice();
       while (roles.length < 4) roles.push("");
       if (inTb && tbFirst >= 0 && tbOrder.length) {
@@ -561,7 +579,7 @@
       var serverTeam = serverIdx >= 0 ? teamOfIdx(serverIdx, dbl) : -1;
       points.push({ p: p, roles: roles, court: court, serverIdx: serverIdx, returnerIdx: returnerIdx, serverTeam: serverTeam, dbl: dbl,
         code: codeText, notes: str(r.notes), timestamp: str(r.timestamp), sec: tsSeconds(r),
-        setGame: [setLabel, gameLabel].filter(Boolean).join(" / ") });
+        setGame: [setLabel, gameLabel].filter(Boolean).join(" / "), pointIndex: pointIndex16 }); // v0.05
     });
     return { dbl: dbl, ads: ads, players: players, points: points, coded: coded, blank: blank, incomplete: incomplete };
   }
@@ -1233,7 +1251,8 @@
       var e = r.e;
       var serveTxt = r.pt.p.df ? "Double Fault" : r.pt.p.ace ? "Ace" + (r.pt.p.secondIn ? " (2nd)" : "") : (r.serve === "second" ? "2nd Serve In" : "1st Serve In");
       var outcome = r.won === null ? '<span class="badge na">\u2014</span>' : (r.won ? '<span class="badge won">Won</span>' : '<span class="badge lost">Lost</span>');
-      return '<tr><td class="mt">' + esc(e.title) + '<span class="md">' + esc(fmtDate(e.matchDate)) + (e.m.dbl ? "" : " \u00b7 Singles") + '</span></td>' +
+      var linkId16 = e.fromSingle ? "" : e.id; // v0.05
+      return '<tr><td class="mt"><button type="button" class="dd-match-link" data-wt-match="' + esc(linkId16) + '" data-wt-title="' + esc(e.title) + '" data-wt-point="' + (typeof r.pt.pointIndex === "number" ? r.pt.pointIndex : "") + '" title="Open this match and point in Web Tagger">' + esc(e.title) + '</button><span class="md">' + esc(fmtDate(e.matchDate)) + (e.m.dbl ? "" : " \u00b7 Singles") + '</span></td>' +
         '<td>' + esc(r.pt.setGame || "\u2014") + '</td>' +
         '<td>' + esc(ROLE_NAMES[r.role] || "\u2014") + '</td>' +
         '<td>' + esc(serveTxt) + '</td>' +
@@ -1251,6 +1270,100 @@
       el("btnDdShowAll").addEventListener("click", function () { ddShowAll = true; renderDeepDive(); });
     } else more.innerHTML = rows.length ? '<span class="note">Showing ' + rows.length + ' point' + (rows.length === 1 ? "" : "s") + '. Hover over a Point Summary to see its code.</span>' : "";
   }
+
+
+  /* ======================= v0.05: open a Deep Dive point in Web Tagger ======================= */
+  var wt16Chan = null, wt16SeenAt = 0, wt16Waiting = {};
+  if (typeof BroadcastChannel === "function") {
+    try {
+      wt16Chan = new BroadcastChannel("tt-sync");
+      wt16Chan.onmessage = function (ev) {
+        var d = ev && ev.data;
+        if (!d || typeof d !== "object") return;
+        if (d.type === "webtagger-here") { wt16SeenAt = Date.now(); return; }
+        if (d.type === "open-match-ack" && wt16Waiting[d.requestId]) {
+          wt16SeenAt = Date.now();
+          var w = wt16Waiting[d.requestId];
+          delete wt16Waiting[d.requestId];
+          w(d);
+        }
+      };
+    } catch (e) { wt16Chan = null; }
+  }
+  function wt16Ping() { if (wt16Chan) { try { wt16Chan.postMessage({ type: "ping" }); } catch (e) {} } }
+  wt16Ping();
+  window.addEventListener("focus", wt16Ping);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) wt16Ping(); });
+
+  function wt16Note(text, warn) {
+    var n = el("ddOpenNote");
+    if (!n) return;
+    n.textContent = text || "";
+    n.className = "dd-open-note" + (warn ? " warn" : "");
+    clearTimeout(wt16Note.timer);
+    if (text) wt16Note.timer = setTimeout(function () { n.textContent = ""; }, 6000);
+  }
+  function wt16OpenUrl(url) {
+    var w = null;
+    try { w = window.open(url, "tt-webtagger"); } catch (e) { w = null; }
+    return w;
+  }
+  function openInWebTagger(matchId, matchTitle, pointIndex) {
+    var key = matchId || matchTitle || "";
+    var url = "./index.html?match=" + encodeURIComponent(key) + (pointIndex >= 0 ? "&point=" + pointIndex : "");
+    var label = (matchTitle || "the match") + (pointIndex >= 0 ? " (point #" + (pointIndex + 1) + ")" : "");
+    if (!wt16Chan) {
+      if (!wt16OpenUrl(url)) wt16Note("Your browser did not allow Web Tagger to open. Allow pop-ups for this site and try again.", true);
+      else wt16Note("Opened " + label + " in your Web Tagger tab.");
+      return;
+    }
+    var alive = wt16SeenAt && (Date.now() - wt16SeenAt < 10 * 60 * 1000);
+    if (window.TTTabs && window.TTTabs.peerAlive && window.TTTabs.peerAlive.webtagger) alive = true; // v0.06: switcher heard Web Tagger
+    if (window.TTTabs && window.TTTabs.peerBye && window.TTTabs.peerBye.webtagger && window.TTTabs.peerBye.webtagger >= wt16SeenAt) alive = false; // v0.06: Web Tagger said it closed
+    if (!alive) {
+      // No Web Tagger tab known: open it right away in the named tab (reused on later clicks).
+      if (!wt16OpenUrl(url)) wt16Note("Your browser did not allow Web Tagger to open. Allow pop-ups for this site and try again.", true);
+      else { wt16SeenAt = Date.now(); wt16Note("Opened " + label + " in your Web Tagger tab."); }
+      return;
+    }
+    // A Web Tagger tab looks open: ask it to save and switch, and try to bring it to the front.
+    var requestId = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    var ref = null;
+    try { ref = window.open("", "tt-webtagger"); } catch (e) { ref = null; }
+    var blankNew = false;
+    try { blankNew = Boolean(ref && ref.location && ref.location.href === "about:blank"); } catch (e) { blankNew = false; }
+    if (blankNew) {
+      // The old tab was closed: this made a new empty tab, so load Web Tagger into it.
+      try { ref.location.href = url; } catch (e) {}
+      wt16Note("Opened " + label + " in your Web Tagger tab.");
+      return;
+    }
+    var done = false;
+    wt16Waiting[requestId] = function () {
+      if (done) return;
+      done = true;
+      try { if (ref) ref.focus(); } catch (e) {}
+      wt16Note("Opened " + label + " in your Web Tagger tab. If it did not come to the front, click that tab.");
+    };
+    try { wt16Chan.postMessage({ type: "open-match", requestId: requestId, matchId: matchId || "", matchTitle: matchTitle || "", pointIndex: pointIndex }); } catch (e) {}
+    setTimeout(function () {
+      if (done) return;
+      done = true;
+      delete wt16Waiting[requestId];
+      wt16SeenAt = 0;
+      // No answer: open the address in the named tab (already open, so this does not count as a new pop-up).
+      var w2 = ref;
+      try { if (w2) w2.location.href = url; else w2 = wt16OpenUrl(url); } catch (e) { w2 = null; }
+      if (w2) wt16Note("Opened " + label + " in your Web Tagger tab.");
+      else wt16Note("Could not reach Web Tagger. Open the Web Tagger tab and try again.", true);
+    }, 400);
+  }
+  el("ddTable").addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest("button.dd-match-link") : null;
+    if (!b) return;
+    var pi = b.getAttribute("data-wt-point");
+    openInWebTagger(b.getAttribute("data-wt-match") || "", b.getAttribute("data-wt-title") || "", pi === "" || pi == null ? -1 : Number(pi));
+  });
 
   function setView(v) {
     view = v === "deep" ? "deep" : "overview";
@@ -1544,6 +1657,195 @@
       if (raw) { var o = JSON.parse(raw); if (isLibrary(o)) loadLibraryObject(o, "WebTagger library saved in this browser"); }
     } catch (e) {}
   })();
+  /* =====================================================================
+     v0.06: pseudo-tab switcher shared by Web Tagger, Reel Builder and Stats.
+     Each tool lives in one named browser tab (tt-webtagger, tt-reelbuilder, tt-stats).
+     Clicking a tool link in the top bar jumps to that tool's already open tab without
+     reloading it (so loaded videos and linked files stay as they are), or opens it
+     once in its named tab if it is not open yet. Tabs tell each other they are open
+     over BroadcastChannel "tt-sync".
+     ===================================================================== */
+  (function () {
+    var MY_TOOL = "stats";
+    var TOOLS = {
+      webtagger: { name: "tt-webtagger", url: "./index.html", label: "Web Tagger" },
+      reelbuilder: { name: "tt-reelbuilder", url: "./reelbuilder.html", label: "Reel Builder" },
+      stats: { name: "tt-stats", url: "./stats.html", label: "Stats" }
+    };
+    try { window.name = TOOLS[MY_TOOL].name; } catch (_) {}
+
+    var chan = null;
+    var peerAlive = {};     // tool -> time last heard from it
+    var refs = {};          // tool -> tab reference this page opened or reached (used to focus it)
+    var peerBye = {};       // tool -> time it last said it closed
+    var waiting = {};       // requestId -> function(message)
+    function post(msg) { if (chan) { try { chan.postMessage(msg); } catch (_) {} } }
+    function announce() {
+      post({ type: "tool-here", tool: MY_TOOL });
+      if (MY_TOOL === "webtagger") post({ type: "webtagger-here" });
+    }
+    function heard(tool) { if (tool && TOOLS[tool] && tool !== MY_TOOL) { peerAlive[tool] = Date.now(); delete peerBye[tool]; } }
+    if (typeof BroadcastChannel === "function") {
+      try {
+        chan = new BroadcastChannel("tt-sync");
+        chan.onmessage = function (ev) {
+          var d = ev && ev.data;
+          if (!d || typeof d !== "object") return;
+          if (d.type === "ping") { announce(); return; }
+          if (d.type === "tool-here") { heard(d.tool); return; }
+          if (d.type === "webtagger-here") { heard("webtagger"); return; }
+          if (d.type === "tool-bye") { if (d.tool && d.tool !== MY_TOOL) { delete peerAlive[d.tool]; delete refs[d.tool]; peerBye[d.tool] = Date.now(); } return; }
+          if (d.type === "open-match-ack") { heard("webtagger"); return; }
+          if (d.type === "focus-tool" && d.tool === MY_TOOL) {
+            try { window.focus(); } catch (_) {}
+            post({ type: "focus-tool-ack", tool: MY_TOOL, requestId: d.requestId, ok: true });
+            return;
+          }
+          if (d.type === "focus-tool-ack" && waiting[d.requestId]) {
+            var fn = waiting[d.requestId];
+            delete waiting[d.requestId];
+            heard(d.tool);
+            fn(d);
+          }
+        };
+      } catch (_) { chan = null; }
+    }
+    function refreshPeers() { announce(); post({ type: "ping" }); }
+    refreshPeers();
+    window.addEventListener("focus", refreshPeers);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) refreshPeers(); });
+    var saidBye = false;
+    function sayBye() { if (saidBye) return; saidBye = true; post({ type: "tool-bye", tool: MY_TOOL }); }
+    window.addEventListener("pagehide", sayBye);
+    window.addEventListener("beforeunload", sayBye);
+    window.addEventListener("pageshow", function () { saidBye = false; refreshPeers(); });
+
+    function toast(text) {
+      try {
+        var t = document.getElementById("ttTabToast");
+        if (!t) {
+          t = document.createElement("div");
+          t.id = "ttTabToast";
+          t.setAttribute("aria-live", "polite");
+          t.style.cssText = "position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;background:#202124;color:#fff;padding:8px 14px;border-radius:8px;font:13px/1.4 system-ui,-apple-system,'Segoe UI',Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);max-width:80vw;pointer-events:none;transition:opacity .4s;opacity:1;";
+          document.body.appendChild(t);
+        }
+        t.textContent = text;
+        t.style.opacity = "1";
+        t.style.display = "";
+        clearTimeout(toast.t1); clearTimeout(toast.t2);
+        toast.t1 = setTimeout(function () { t.style.opacity = "0"; }, 3600);
+        toast.t2 = setTimeout(function () { t.style.display = "none"; }, 4000);
+      } catch (_) {}
+    }
+    function isBlank(w) {
+      try { return Boolean(w && !w.closed && w.location && w.location.href === "about:blank"); } catch (_) { return false; }
+    }
+    function isOpen(w) { try { return Boolean(w && !w.closed); } catch (_) { return false; } }
+    function focusWin(w) { try { if (w) w.focus(); } catch (_) {} }
+    function tabHasFocus(w) {
+      // true = that tab is in front, false = it is not, null = cannot tell
+      try {
+        if (!w || w.closed) return null;
+        if (w.document && typeof w.document.hasFocus === "function") return Boolean(w.document.hasFocus());
+      } catch (_) {}
+      return null;
+    }
+    function saveHereBeforeLeaving() {
+      if (MY_TOOL !== "webtagger") return;
+      try { if (typeof saveActivePoint === "function") saveActivePoint(); } catch (_) {}
+      try { if (typeof save === "function") save(); } catch (_) {}
+      try { if (typeof lib16QuietFileSave === "function") lib16QuietFileSave(); } catch (_) {}
+    }
+    function toolForHref(href) {
+      var file = String(href || "").split("#")[0].split("?")[0].split("/").pop().toLowerCase();
+      if (file === "index.html") return "webtagger";
+      if (file === "reelbuilder.html") return "reelbuilder";
+      if (file === "stats.html") return "stats";
+      return "";
+    }
+
+    function switchToTool(target) {
+      var T = TOOLS[target];
+      if (!T) return;
+      saveHereBeforeLeaving();
+      var alive = Boolean(chan && peerAlive[target]);
+      if (!alive) {
+        // Not known to be open: open it once in its named tab (later clicks reuse that tab).
+        var w0 = null;
+        try { w0 = window.open(T.url, T.name); } catch (_) { w0 = null; }
+        if (!w0) { window.location.href = T.url; return; }
+        refs[target] = w0;
+        if (chan) peerAlive[target] = Date.now();
+        focusWin(w0);
+        return;
+      }
+      // Known to be open: bring that same tab forward without reloading it.
+      var requestId = "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      var ref = refs[target];
+      if (!isOpen(ref)) { try { ref = window.open("", T.name); } catch (_) { ref = null; } }
+      refs[target] = ref;
+      if (isBlank(ref)) {
+        // The old tab was closed: this made a new empty tab, so load the tool into it.
+        try { ref.location.href = T.url; } catch (_) {}
+        focusWin(ref);
+        return;
+      }
+      var done = false;
+      function switched() {
+        focusWin(ref);
+        setTimeout(function () {
+          if (tabHasFocus(ref) === false) toast("Switched to " + T.label + " tab \u2014 click it if your browser kept this tab in front");
+        }, 150);
+      }
+      waiting[requestId] = function () {
+        if (done) return;
+        done = true;
+        switched();
+      };
+      post({ type: "focus-tool", tool: target, requestId: requestId });
+      focusWin(ref);
+      setTimeout(function () {
+        if (done) return;
+        done = true;
+        delete waiting[requestId];
+        if (target === "webtagger" && peerAlive.webtagger && Date.now() - peerAlive.webtagger < 1500) {
+          // An older Web Tagger tab answered the ping but does not know "focus-tool": it is open, so do not reload it.
+          switched();
+          return;
+        }
+        delete peerAlive[target];
+        // No answer (for example the tab was closed without saying goodbye): open the tool in the named tab.
+        // Loading the same address into a tab that turns out to be open would reload it, so only load a blank tab.
+        if (isBlank(ref)) { try { ref.location.href = T.url; } catch (_) {} focusWin(ref); return; }
+        if (isOpen(ref)) { switched(); return; }
+        var w2 = null;
+        try { w2 = window.open(T.url, T.name); } catch (_) { w2 = null; }
+        refs[target] = w2;
+      }, 400);
+    }
+
+    function onLink(ev) {
+      if (ev.defaultPrevented) return;
+      if (ev.type === "click" && ev.button !== 0) return;
+      if (ev.type === "auxclick") return; // middle click: normal browser behavior
+      if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return; // let the browser open a new tab / window as usual
+      var a = ev.target && ev.target.closest ? ev.target.closest("a[href]") : null;
+      if (!a || a.hasAttribute("download")) return;
+      var tgt = a.getAttribute("target");
+      if (tgt && tgt !== "_self") return;
+      var tool = toolForHref(a.getAttribute("href"));
+      if (!tool) return;
+      ev.preventDefault();
+      if (tool === MY_TOOL) return; // already on this tool: never reload it
+      switchToTool(tool);
+    }
+    document.addEventListener("click", onLink, false);
+    document.addEventListener("auxclick", onLink, false);
+
+    window.TTTabs = { switchTo: switchToTool, peerAlive: peerAlive, peerBye: peerBye, refs: refs, myTool: MY_TOOL };
+  })();
+
 })();
 </script>
 </body>
