@@ -5,7 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.10
+  TennisTracker Stats v0.12
+  - v0.12: Plain-English clarity pass. Library buttons read Load My Library, Open Library File..., Save Library, Download Backup; the
+    side list button reads Hide match list / Show match list; code letters are gone from labels. The Overview Stats | Deep Dive switch
+    is bigger and bolder. In the four Overview tables, every stat name in the left column is now a link that opens Deep Dive on exactly
+    those points; the winners / errors numbers are plain text (no separate W / E click targets). Deep Dive opens with a large
+    All | Winners | Errors switch at the very top (it sets the Point Ending filter, so Review Points / Build Reel sends the same points
+    to Builder). New Point Ending choice "All errors". NEW date range above the match list: All Dates, Last Month, Last 3 Months,
+    Last 6 Months or Custom Range (From / To); Select All and Clear act on the matches shown.
+  - v0.11: Saving a view (Save view to Library) now keeps the Saved Playlists that Builder stores in the Library (library.playlists). Stats
+    used to save the copy of the Library it opened with, so playlists saved in Builder afterwards could have been overwritten. It now
+    takes the playlists from the Library saved in this browser right before it saves. Nothing else changed.
   - v0.10: Overview to Deep Dive to Builder. (1) Winners and errors are split and clickable in Overview: a new
     Winners and Errors card row (Winners, Aces, Total Errors, Unforced Errors, Forced Errors, Double Faults), and every
     Shot Types row now has separate clickable Winners (W) and Errors (E) numbers that open Deep Dive on exactly those
@@ -24,15 +34,15 @@
   - v0.07: Balanced responsive Overview card grid: 4 columns on wide screens (>=1750px),
     clean 2x2 grid on laptops and medium screens (901-1749px) instead of 3+1 with an orphan card,
     and 1 column on narrow/mobile screens (<=900px).
-  - v0.06: Pseudo-tab top bar. The Web Tagger, Reel Builder and Stats links in the top bar jump to that tool's
+  - v0.06: Pseudo-tab top bar. The Tagger, Reel Builder and Stats links in the top bar jump to that tool's
     already open browser tab without reloading it (loaded videos and linked files stay as they are), or open it once
     in its own named tab (tt-webtagger, tt-reelbuilder, tt-stats) if it is not open yet. Clicking the Stats link
     while on Stats does nothing, so the page never reloads. Ctrl / Cmd / Shift click and middle click keep the
     browser's normal behavior. The Deep Dive match-title jump uses the same channel and the same tt-webtagger tab,
-    and now hears when the Web Tagger tab closes.
+    and now hears when the Tagger tab closes.
   - v0.05: In the Deep Dive Point by Point table, clicking a match title opens that match and point in Web Tagger.
-    One Web Tagger tab (named tt-webtagger) is reused: if a Web Tagger tab is already open, it is asked to save and
-    switch to that match and point without reloading; otherwise Web Tagger opens in the named tab with the match and
+    One Tagger tab (named tt-webtagger) is reused: if a Tagger tab is already open, it is asked to save and
+    switch to that match and point without reloading; otherwise Tagger opens in the named tab with the match and
     point in the address. A short note in the Point by Point header says where it opened.
   - v0.04: Moved the Overview Stats | Deep Dive switcher from the top header bar to the top of the
     main stats pane so it sits right above the stats and Deep Dive filters.
@@ -47,16 +57,16 @@
   - v0.02: Adds a Deep Dive view (drill-down filters, live numbers, point-by-point table with YouTube
     timestamp links) beside Overview Stats, plus an editable Owner and saved views (views.stats / views.deepDive)
     in the Library JSON, with Save View to Library and Export Library JSON.
-  Lean multi-match stats page for the TennisTracker WebTagger library.
+  Lean multi-match stats page for the TennisTracker Tagger library.
   - Reads the multi-match Library JSON (schema "tennistracker-library-v1") and older single-match
-    WebTagger JSON files (drag and drop, file picker, Chrome/Edge "Open Library File...", or
-    "Load Library from WebTagger" from this browser's saved data).
+    Tagger JSON files (drag and drop, file picker, Chrome/Edge "Open Library File...", or
+    "Load Library from Tagger" from this browser's saved data).
   - Match list with check boxes, format filter, player picker, and a "Compare All Players" view
     when exactly 1 match is chosen (like Single Match Stats).
   - Uses the same point-code rules as MultiMatch v3 / Single Match v2 / onEdit v4 (df and 123 double
     faults, serve / return roles, deuce / ad returner, -ad / -deuce, -rw / -ra / -rg, -tXpY hitter).
   - Doubles shot 3+ endings count for a player only when the code has a -tXpY hitter flag.
-  - Top bar links to Web Tagger (./index.html), Reel Builder (./reelbuilder.html) and Stats (./stats.html).
+  - Top bar links to Tagger (./index.html), Reel Builder (./reelbuilder.html) and Stats (./stats.html).
   Self-contained single file: no external scripts, fonts or styles.
 -->
 <style>
@@ -270,36 +280,56 @@
   .dd-head .btn.send-builder:disabled { opacity: 0.5; cursor: default; }
   @media print { .drill-bar { display: none !important; } }
   @media print { .load-bar, .side, .side-rail { display: none !important; } .workspace { grid-template-columns: 1fr; } }
+  .linked { max-width: 480px; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
+
+  /* v0.12 */
+  .view-switch { padding: 5px; border: 2px solid #174ea6; box-shadow: 0 2px 6px rgba(23,78,166,.18); }
+  .view-switch button { font-size: 17px; font-weight: 800; padding: 9px 32px; }
+  .view-switch button.on { background: #174ea6; color: #fff; }
+  .seg { display: inline-flex; gap: 4px; padding: 4px; background: #fff; border: 2px solid #174ea6; border-radius: 999px; }
+  .seg button { border: 0; background: transparent; font-size: 15px; font-weight: 800; color: #3c4043; padding: 7px 24px; border-radius: 999px; cursor: pointer; }
+  .seg button:hover { background: #f1f3f4; }
+  .seg button.on { background: #174ea6; color: #fff; }
+  .seg button.on[data-res="winner"] { background: #137333; }
+  .seg button.on[data-res="errors"] { background: #c5221f; }
+  .dd-result { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .dd-result-lbl { font-size: 14px; font-weight: 700; color: #3c4043; }
+  button.stat-link { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: #174ea6; font-weight: 600; cursor: pointer; text-align: left; text-decoration: underline dotted #8ab4f8; text-underline-offset: 3px; }
+  button.stat-link:hover, button.stat-link:focus { text-decoration: underline; }
+  .we-val { white-space: nowrap; }
+  .daterow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; font-size: 12px; color: #3c4043; }
+  .daterow select, .daterow input[type="date"] { height: 26px; font-size: 12px; max-width: 100%; }
+  .daterow .lbl { margin: 0; }
+  .side .mrow .mt { white-space: normal; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.10</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.12</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./builder.html">Builder</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
-    <a href="./library.html">Library</a>
+    <a href="./library.html">Library</a><a href="./help.html">Help</a>
   </nav>
   <div class="bar-note" id="libInfo">No library loaded yet</div>
 </header>
 
 <div class="wrap">
   <section class="load-bar" id="loadCard" aria-label="Library">
-    <button class="btn primary" id="btnLoadWT" type="button" title="Load the library WebTagger saved in this browser">Load from WebTagger</button>
-    <button class="btn" id="btnOpenFile" type="button" title="Open a Library JSON file and keep it linked, so Save View writes straight back to it">Open File&hellip;</button>
-    <button class="btn" id="btnChoose" type="button" title="Choose a Library JSON or single-match JSON file">Choose JSON&hellip;</button>
+    <button class="btn primary" id="btnLoadWT" type="button" title="Load the library saved in this browser by Tagger">Load My Library</button>
+    <button class="btn" id="btnOpenFile" type="button" title="Open a Library JSON file and keep it linked, so Save Library writes straight back to it">Open Library File&hellip;</button>
     <input type="file" id="fileInput" accept=".json,application/json" class="hidden">
     <div class="drop" id="dropZone" tabindex="0" title="Drag and drop a Library JSON here, or click to choose a file. Works with tennistracker-library.json from Dropbox or Google Drive.">
-      <span id="dropText"><b>Drop library .json here</b> or click to choose</span>
+      <span id="dropText"><b>Drop library file here</b> or click to choose</span>
     </div>
     <span class="sep"></span>
-    <span class="lbl">Owner</span>
+    <span class="lbl">Library owner</span>
     <input type="text" id="ownerInput" placeholder="e.g. Ken N" maxlength="60" title="Name of the person whose library this is (saved into the Library JSON)">
     <span class="linked" id="linkedInfo"></span>
     <span class="spacer"></span>
-    <button class="btn primary" id="btnSaveView" type="button" title="Save the owner, the chosen player and matches, and the Deep Dive filters into the Library JSON">Save View</button>
-    <button class="btn" id="btnExportLib" type="button" title="Download the Library JSON with the saved view">Export JSON</button>
+    <button class="btn primary" id="btnSaveView" type="button" title="Save the owner, the chosen player and matches, and the Deep Dive filters into your library file">Save Library</button>
+    <button class="btn" id="btnExportLib" type="button" title="Download a backup copy of your library">Download Backup</button>
     <div class="lib-tools hidden" id="libTools"></div>
     <span class="msg" id="loadMsg" role="status"></span>
     <span class="msg" id="saveMsg" role="status"></span>
@@ -309,7 +339,7 @@
   <aside class="card side hidden" id="controlsCard" aria-label="Player and matches">
     <div class="side-head">
       <span class="lbl">Player</span>
-      <button class="btn tiny btnSideHide" type="button" id="btnSideHide" title="Hide the player and match list to give the stats the full width">&laquo; Matches</button>
+      <button class="btn tiny btnSideHide" type="button" id="btnSideHide" title="Hide the player and match list to give the stats the full width">Hide match list</button>
     </div>
     <select id="playerSelect" aria-label="Player"></select>
     <label class="switch hidden" id="compareWrap" title="Show every player in this match side by side">
@@ -329,10 +359,12 @@
       <button class="btn small" type="button" id="btnSelectAll">Select All</button>
       <button class="btn small" type="button" id="btnClear">Clear</button>
     </div>
+    <div class="daterow"><label class="lbl" for="dateRange">Dates</label><select id="dateRange" aria-label="Show matches from this date range"><option value="all">All Dates</option><option value="30">Last Month</option><option value="90">Last 3 Months</option><option value="180">Last 6 Months</option><option value="custom">Custom Range&hellip;</option></select></div>
+    <div class="daterow hidden" id="dateCustom"><label>From <input type="date" id="dateFrom"></label><label>To <input type="date" id="dateTo"></label></div>
     <div class="mlist" id="matchList"></div>
     <div class="foot" id="matchFoot"></div>
   </aside>
-  <button class="btn side-rail" type="button" id="btnSideShow" title="Show the player and match list">&raquo; Matches</button>
+  <button class="btn side-rail" type="button" id="btnSideShow" title="Show the player and match list">Show match list</button>
 
   <main class="stage" id="stage">
   <div class="view-switch hidden" id="viewSwitch" role="tablist" aria-label="Stats view">
@@ -342,6 +374,13 @@
   <div id="results"></div>
 
   <div id="deepDive" class="hidden" style="display:flex;flex-direction:column;gap:10px">
+    <div class="dd-result" id="ddResult"><span class="dd-result-lbl">Show points that ended in:</span>
+      <div class="seg" id="ddResultSeg" role="tablist" aria-label="Winners or errors">
+        <button type="button" class="on" data-res="all" role="tab">All</button>
+        <button type="button" data-res="winner" role="tab">Winners</button>
+        <button type="button" data-res="errors" role="tab">Errors</button>
+      </div>
+    </div>
     <div class="drill-bar hidden" id="drillBar"></div>
     <section class="card">
       <div class="dd-head">
@@ -377,6 +416,50 @@
   var library = null;          // { matches: [entry], source: "" }
   var selected = {};           // id -> true
   var filter = "all";
+
+  /* v0.12: date range for the Matches list (All Dates / Last Month / Last 3 Months / Last 6 Months / Custom Range) */
+  var dateMode = "all";
+  function parseMatchDate(s) {
+    s = String(s == null ? "" : s).trim();
+    var m = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/.exec(s), y, mo, d;
+    if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else {
+      m = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/.exec(s);
+      if (!m) return null;
+      mo = +m[1]; d = +m[2]; y = +m[3];
+    }
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    var dt = new Date(y, mo - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+    return dt.getTime();
+  }
+  function dateRangeBounds() {
+    var now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    if (dateMode === "30") return { from: today - 30 * 86400000, to: null };
+    if (dateMode === "90") return { from: today - 90 * 86400000, to: null };
+    if (dateMode === "180") return { from: today - 180 * 86400000, to: null };
+    if (dateMode === "custom") return { from: parseMatchDate(el("dateFrom").value), to: parseMatchDate(el("dateTo").value) };
+    return { from: null, to: null };
+  }
+  function inDateRange(dateStr) {
+    if (dateMode === "all") return true;
+    var b = dateRangeBounds();
+    if (b.from == null && b.to == null) return true; // custom range with both boxes empty
+    var t = parseMatchDate(dateStr);
+    if (t == null) return false; // matches without a date are left out once a range is chosen
+    if (b.from != null && t < b.from) return false;
+    if (b.to != null && t > b.to) return false;
+    return true;
+  }
+  function syncDateRangeUI() {
+    el("dateRange").value = dateMode;
+    el("dateCustom").classList.toggle("hidden", dateMode !== "custom");
+  }
+  function resetDateRange() {
+    dateMode = "all";
+    el("dateFrom").value = ""; el("dateTo").value = "";
+    syncDateRangeUI();
+  }
   var player = "";
   var compare = false;
 
@@ -513,6 +596,7 @@
     selected = {};
     lib.matches.forEach(function (e) { selected[e.id] = true; });
     filter = "all";
+    resetDateRange();
     player = "";
     compare = false;
     var pts = 0; lib.matches.forEach(function (e) { pts += e.m.coded; });
@@ -532,7 +616,7 @@
   }
 
   function loadFromWebTagger() {
-    var keys = [[WT_LIBRARY_KEY, "WebTagger library saved in this browser"], [WT_LATEST_KEY, "latest WebTagger match saved in this browser"], [WT_STATE_KEY, "WebTagger match saved in this browser"]];
+    var keys = [[WT_LIBRARY_KEY, "Library saved in this browser"], [WT_LATEST_KEY, "latest Tagger match saved in this browser"], [WT_STATE_KEY, "Tagger match saved in this browser"]];
     for (var i = 0; i < keys.length; i++) {
       var raw = null;
       try { raw = localStorage.getItem(keys[i][0]); } catch (e) {}
@@ -541,7 +625,7 @@
       try { o = JSON.parse(raw); } catch (e2) { continue; }
       if (isLibrary(o) || isSingle(o)) { loadLibraryObject(o, keys[i][1]); return; }
     }
-    setMsg("No library saved by WebTagger was found in this browser. Open WebTagger on the same website first, or drop a Library JSON file here.", "err");
+    setMsg("No library saved by Tagger was found in this browser. Open Tagger on the same website first, or drop a Library JSON file here.", "err");
   }
 
   function openLibraryFile() {
@@ -584,7 +668,7 @@
     else { var s1 = o.rows.filter(function (r) { return r && rowType(r) === "set"; })[0]; if (s1) ads = s1.ads !== false; }
 
     var points = [], coded = 0, blank = 0, incomplete = 0;
-    var pointIndex16 = -1; // v0.05: 0-based index among all point rows (same order as Web Tagger's Points list)
+    var pointIndex16 = -1; // v0.05: 0-based index among all point rows (same order as Tagger's Points list)
     var marker = null, markerRoles = [], inTb = false, ptInSection = 0, setAds = ads;
     var setLabel = "", gameLabel = "", setNo = 0, gameNo = 0;
     var tbOrder = [], tbFirst = -1, lastReturnSides = {};
@@ -856,6 +940,7 @@
   function visibleMatches() {
     if (!library) return [];
     return library.matches.filter(function (e) {
+      if (!inDateRange(e.dateShow)) return false;
       if (filter === "doubles") return e.m.dbl;
       if (filter === "singles") return !e.m.dbl;
       return true;
@@ -944,7 +1029,7 @@
     rows.forEach(function (r) {
       if (r.sec) { h += '<tr class="sec"><td colspan="' + (columns.length + 1) + '">' + esc(r.label) + '</td></tr>'; return; }
       var dk = r.drill ? ' data-drill="' + esc(r.drill) + '"' : "";
-      h += '<tr' + (r.drill ? ' class="drill' + (r.total ? " total" : "") + '" title="' + DRILL_TIP + '"' : (r.total ? ' class="total"' : "")) + dk + '><td' + (r.sub ? ' class="sub"' : "") + '>' + esc(r.label) + '</td>' +
+      h += '<tr' + (r.drill ? ' class="drill' + (r.total ? " total" : "") + '" title="' + DRILL_TIP + '"' : (r.total ? ' class="total"' : "")) + dk + '><td' + (r.sub ? ' class="sub"' : "") + '>' + (r.drill ? '<button type="button" class="stat-link" title="' + DRILL_TIP + '">' + esc(r.label) + '</button>' : esc(r.label)) + '</td>' +
         columns.map(function (c) { return '<td class="' + (c.focus ? "focus" : "") + (c.drillName ? " drill-cell" : "") + '"' + (c.drillName ? ' data-drill-player="' + esc(c.drillName) + '"' : "") + '>' + (r.html ? r.html(c.st) : esc(r.fn(c.st))) + '</td>'; }).join("") + '</tr>';
     });
     h += '</tbody></table></div>' + (foot ? '<div class="foot">' + foot + '</div>' : "") + '</section>';
@@ -953,11 +1038,12 @@
 
   var SHOT_ORDER = ["Forehand", "Backhand", "FH Volley", "BH Volley", "Volley (FH/BH not marked)", "Overhead", "Drop Shot", "Lob", "Half-Volley", "Serve", "Return (shot not marked)", "Other (shot not marked)"];
   var RALLY_LABELS = ["1\u20132 shots (Serve / Return)", "3\u20134 shots", "5\u20138 shots", "9+ shots"];
-  var RQ = [["weak", "Weak return (-rw)"], ["avg", "Average return (-ra)"], ["good", "Good return (-rg)"], ["putaway", "Putaway / pressure return (-rp)"]];
+  var RQ = [["weak", "Weak return"], ["avg", "Average return"], ["good", "Good return"], ["putaway", "Putaway / pressure return"]];
 
-  // v0.10: separate clickable Winners (W) and Errors (E) numbers
-  function weHtml(w, e, wKey, eKey) {
-    return '<span class="dl" data-drill="' + esc(wKey) + '" title="View these winners in Deep Dive">' + w + ' W</span> / <span class="dl" data-drill="' + esc(eKey) + '" title="View these errors in Deep Dive">' + e + ' E</span>';
+  // v0.10: winners and errors numbers (plain text since v0.12)
+  // v0.12: plain numbers; click the stat name on the left to open Deep Dive, then use All | Winners | Errors there.
+  function weHtml(w, e) {
+    return '<span class="we-val">' + w + (w === 1 ? " winner" : " winners") + '</span> / <span class="we-val">' + e + (e === 1 ? " error" : " errors") + '</span>';
   }
 
   function renderResults() {
@@ -998,7 +1084,7 @@
       kpi("Aces", String(S.aces), "", "aces") +
       kpi("Total Errors", String(S.errors), "W/E " + (S.errors ? (S.winners / S.errors).toFixed(2) : (S.winners ? "\u221e" : "\u2014")) + ", incl. double faults", "errors") +
       kpi("Unforced Errors", String(S.ue), "", "ue") +
-      kpi("Forced Errors", String(S.fe), "-fe", "fe") +
+      kpi("Forced Errors", String(S.fe), "opponent forced the miss", "fe") +
       kpi("Double Faults", String(S.dfs), "", "dfs") +
       '</div>';
 
@@ -1014,7 +1100,7 @@
       { drill: "dfs", label: "Double faults", fn: function (s) { return s.dfs; } },
       { drill: "svcWinners", label: "Service winners (not aces)", fn: function (s) { return s.svcWinners; } },
       { drill: "unret", label: "Unreturned serves (return missed)", fn: function (s) { return s.unret; } },
-      { drill: "missedS1", label: "Missed serve +1", fn: function (s) { return s.missedS1; } }
+      { drill: "missedS1", label: "Missed shot after serve", fn: function (s) { return s.missedS1; } }
     ];
     var retRows = [
       { drill: "ret", label: "Return points", fn: function (s) { return s.retPts; } },
@@ -1023,7 +1109,7 @@
       { drill: "ret1", label: "Return points won vs 1st serve", fn: function (s) { return cp(s.ret1Won, s.ret1Faced); } },
       { drill: "ret2", label: "Return points won vs 2nd serve", fn: function (s) { return cp(s.ret2Won, s.ret2Faced); } },
       { drill: "missedRet", label: "Missed returns", fn: function (s) { return s.missedRet; } },
-      { drill: "missedR1", label: "Missed return +1", fn: function (s) { return s.missedR1; } },
+      { drill: "missedR1", label: "Missed shot after return", fn: function (s) { return s.missedR1; } },
       { label: "Return quality", sec: true }
     ];
     RQ.forEach(function (q) {
@@ -1057,7 +1143,7 @@
 
     html += '<div class="tables">' +
       table("Serve", columns, serveRows, "In doubles, serve stats count only when the player is the server, not the server's partner. Double faults (df or 123) count as 2nd serve attempts and 2nd serve points lost.") +
-      table("Return", columns, retRows, "In doubles, return stats count only for the actual returner: deuce-court returner (rd) on even points, ad-court returner (ra) on odd points, or the -ad / -deuce choice on No-Ad deciding points. Returns in play leaves out aces and double faults.") +
+      table("Return", columns, retRows, "In doubles, return stats count only for the actual returner: deuce-court returner on even points, ad-court returner on odd points, or the -ad / -deuce choice on No-Ad deciding points. Returns in play leaves out aces and double faults.") +
       table("Rally Length", columns, rallyRows, "Points \u00b7 share of points \u00b7 won (win %). Counts every coded point for the player's " + (anyDbl ? "team" : "side") + ". Double faults count as 0 shots.") +
       table("Shot Types: Winners vs Errors", columns, shotRows, shotFoot) +
       '</div>';
@@ -1108,15 +1194,15 @@
   var dd = Object.assign({}, DD_DEFAULTS);
   var DD_FIELDS = [
     ["matchType", "ddMatchType", "Match Type", [["all", "All"], ["doubles", "Doubles"], ["singles", "Singles"]]],
-    ["role", "ddRole", "Player Role", [["all", "All"], ["s", "Server (s)"], ["sp", "Server's Partner (sp)"], ["rd", "Returner Deuce (rd)"], ["ra", "Returner Ad (ra)"], ["servingTeam", "Serving Team"], ["returningTeam", "Returning Team"]]],
+    ["role", "ddRole", "Player Role", [["all", "All"], ["s", "Server"], ["sp", "Server's partner"], ["rd", "Returner (deuce side)"], ["ra", "Returner (ad side)"], ["servingTeam", "Serving Team"], ["returningTeam", "Returning Team"]]],
     ["serve", "ddServe", "Serve", [["all", "All"], ["first", "1st Serve In"], ["second", "2nd Serve In"], ["ace", "Ace"], ["df", "Double Fault"]]],
     ["returnQuality", "ddRQ", "Return Quality", [["all", "All"], ["weak", "Weak"], ["avg", "Average"], ["good", "Good"]]],
     ["rallyLength", "ddRally", "Rally Length", [["all", "All"], ["1-2", "1\u20132"], ["3-4", "3\u20134"], ["5-8", "5\u20138"], ["9+", "9+"]]],
     ["outcome", "ddOutcome", "Point Outcome", [["all", "All"], ["won", "Won"], ["lost", "Lost"]]],
-    ["ending", "ddEnding", "Point Ending", [["all", "All"], ["winner", "Winner"], ["ue", "Unforced Error"], ["fe", "Forced Error"], ["df", "Double Fault"]]],
-    ["attribution", "ddAttr", "Shot Attribution", [["all", "All"], ["player", "Player's Shot"], ["partner", "Partner's Shot"], ["opponent", "Opponent's Shot"]]],
+    ["ending", "ddEnding", "Point Ending", [["all", "All"], ["winner", "Winner"], ["errors", "All errors"], ["ue", "Unforced Error"], ["fe", "Forced Error"], ["df", "Double Fault"]]],
+    ["attribution", "ddAttr", "Who hit the last shot", [["all", "All"], ["player", "Player's Shot"], ["partner", "Partner's Shot"], ["opponent", "Opponent's Shot"]]],
     ["shotType", "ddShot", "Shot Type", [["all", "All"], ["fh", "Forehand"], ["bh", "Backhand"], ["volley", "Volley"], ["half", "Half Volley"], ["overhead", "Overhead"], ["lob", "Lob"], ["approach", "Approach"]]],
-    ["missDirection", "ddMiss", "Miss Direction", [["all", "All"], ["net", "Net"], ["wide", "Wide"], ["long", "Long"], ["cod", "COD"]]]
+    ["missDirection", "ddMiss", "Miss Direction", [["all", "All"], ["net", "Net"], ["wide", "Wide"], ["long", "Long"], ["cod", "Change of direction"]]]
   ];
 
   function setSaveMsg(text, kind) {
@@ -1131,7 +1217,7 @@
       return '<div class="f" id="wrap_' + f[1] + '"><label class="lbl" for="' + f[1] + '">' + esc(f[2]) + '</label><select id="' + f[1] + '">' +
         f[3].map(function (o) { return '<option value="' + o[0] + '">' + esc(o[1]) + '</option>'; }).join("") + '</select></div>';
     }).join("") +
-      '<div class="f wide" id="wrap_ddSearch"><label class="lbl" for="ddSearch">Search (notes, code, or description)</label><input type="search" id="ddSearch" placeholder="e.g. volley, Ken floaty, -rw"></div>';
+      '<div class="f wide" id="wrap_ddSearch"><label class="lbl" for="ddSearch">Search (notes, code, or description)</label><input type="search" id="ddSearch" placeholder="e.g. volley, Ken floaty"></div>';
     DD_FIELDS.forEach(function (f) {
       el(f[1]).addEventListener("change", function () { dd[f[0]] = this.value; ddShowAll = false; renderDeepDive(); });
     });
@@ -1145,6 +1231,8 @@
       s.value = dd[f[0]];
       el("wrap_" + f[1]).classList.toggle("active", dd[f[0]] !== "all");
     });
+    var resNow = dd.ending === "all" ? "all" : (dd.ending === "winner" ? "winner" : "errors");
+    Array.prototype.forEach.call(document.querySelectorAll("#ddResultSeg [data-res]"), function (b) { b.classList.toggle("on", b.getAttribute("data-res") === resNow); });
     if (el("ddSearch").value !== dd.search) el("ddSearch").value = dd.search;
     el("wrap_ddSearch").classList.toggle("active", Boolean(str(dd.search)));
   }
@@ -1177,7 +1265,7 @@
     return /^[A-Za-z0-9_-]{6,}$/.test(s) ? s : "";
   }
 
-  var ROLE_NAMES = { s: "Server (s)", sp: "Server's Partner (sp)", rd: "Returner Deuce (rd)", ra: "Returner Ad (ra)", r: "Returner (r)" };
+  var ROLE_NAMES = { s: "Server", sp: "Server's partner", rd: "Returner (deuce side)", ra: "Returner (ad side)", r: "Returner" };
 
   // Builds one drill-down record per coded point in the chosen matches that include the chosen player.
   function ddRecords() {
@@ -1279,7 +1367,8 @@
     if (dd.rallyLength !== "all" && rec.rally !== dd.rallyLength) return false;
     if (dd.outcome === "won" && rec.won !== true) return false;
     if (dd.outcome === "lost" && rec.won !== false) return false;
-    if (dd.ending !== "all" && rec.ending !== dd.ending) return false;
+    if (dd.ending === "errors") { if (rec.ending !== "ue" && rec.ending !== "fe" && rec.ending !== "df") return false; }
+    else if (dd.ending !== "all" && rec.ending !== dd.ending) return false;
     if (dd.attribution !== "all" && rec.attr !== dd.attribution) return false;
     if (dd.shotType !== "all" && rec.shot !== dd.shotType) return false;
     if (dd.missDirection !== "all" && rec.miss !== dd.missDirection) return false;
@@ -1342,7 +1431,7 @@
       var serveTxt = r.pt.p.df ? "Double Fault" : r.pt.p.ace ? "Ace" + (r.pt.p.secondIn ? " (2nd)" : "") : (r.serve === "second" ? "2nd Serve In" : "1st Serve In");
       var outcome = r.won === null ? '<span class="badge na">\u2014</span>' : (r.won ? '<span class="badge won">Won</span>' : '<span class="badge lost">Lost</span>');
       var linkId16 = e.fromSingle ? "" : e.id; // v0.05
-      return '<tr><td class="mt"><button type="button" class="dd-match-link" data-wt-match="' + esc(linkId16) + '" data-wt-title="' + esc(e.title) + '" data-wt-point="' + (typeof r.pt.pointIndex === "number" ? r.pt.pointIndex : "") + '" title="Open this match and point in Web Tagger">' + esc(e.title) + '</button><span class="md">' + esc(fmtDate(e.dateShow)) + (e.m.dbl ? "" : " \u00b7 Singles") + '</span></td>' +
+      return '<tr><td class="mt"><button type="button" class="dd-match-link" data-wt-match="' + esc(linkId16) + '" data-wt-title="' + esc(e.title) + '" data-wt-point="' + (typeof r.pt.pointIndex === "number" ? r.pt.pointIndex : "") + '" title="Open this match and point in Tagger">' + esc(e.title) + '</button><span class="md">' + esc(fmtDate(e.dateShow)) + (e.m.dbl ? "" : " \u00b7 Singles") + '</span></td>' +
         '<td>' + esc(r.pt.setGame || "\u2014") + '</td>' +
         '<td>' + esc(ROLE_NAMES[r.role] || "\u2014") + '</td>' +
         '<td>' + esc(serveTxt) + '</td>' +
@@ -1362,7 +1451,7 @@
   }
 
 
-  /* ======================= v0.05: open a Deep Dive point in Web Tagger ======================= */
+  /* ======================= v0.05: open a Deep Dive point in Tagger ======================= */
   var wt16Chan = null, wt16SeenAt = 0, wt16Waiting = {};
   if (typeof BroadcastChannel === "function") {
     try {
@@ -1403,29 +1492,29 @@
     var url = "./index.html?match=" + encodeURIComponent(key) + (pointIndex >= 0 ? "&point=" + pointIndex : "");
     var label = (matchTitle || "the match") + (pointIndex >= 0 ? " (point #" + (pointIndex + 1) + ")" : "");
     if (!wt16Chan) {
-      if (!wt16OpenUrl(url)) wt16Note("Your browser did not allow Web Tagger to open. Allow pop-ups for this site and try again.", true);
-      else wt16Note("Opened " + label + " in your Web Tagger tab.");
+      if (!wt16OpenUrl(url)) wt16Note("Your browser did not allow Tagger to open. Allow pop-ups for this site and try again.", true);
+      else wt16Note("Opened " + label + " in your Tagger tab.");
       return;
     }
     var alive = wt16SeenAt && (Date.now() - wt16SeenAt < 10 * 60 * 1000);
     if (window.TTTabs && window.TTTabs.peerAlive && window.TTTabs.peerAlive.tagger) alive = true; // v0.06: switcher heard Tagger
-    if (window.TTTabs && window.TTTabs.peerBye && window.TTTabs.peerBye.tagger && window.TTTabs.peerBye.tagger >= wt16SeenAt) alive = false; // v0.06: Web Tagger said it closed
+    if (window.TTTabs && window.TTTabs.peerBye && window.TTTabs.peerBye.tagger && window.TTTabs.peerBye.tagger >= wt16SeenAt) alive = false; // v0.06: Tagger said it closed
     if (!alive) {
-      // No Web Tagger tab known: open it right away in the named tab (reused on later clicks).
-      if (!wt16OpenUrl(url)) wt16Note("Your browser did not allow Web Tagger to open. Allow pop-ups for this site and try again.", true);
-      else { wt16SeenAt = Date.now(); wt16Note("Opened " + label + " in your Web Tagger tab."); }
+      // No Tagger tab known: open it right away in the named tab (reused on later clicks).
+      if (!wt16OpenUrl(url)) wt16Note("Your browser did not allow Tagger to open. Allow pop-ups for this site and try again.", true);
+      else { wt16SeenAt = Date.now(); wt16Note("Opened " + label + " in your Tagger tab."); }
       return;
     }
-    // A Web Tagger tab looks open: ask it to save and switch, and try to bring it to the front.
+    // A Tagger tab looks open: ask it to save and switch, and try to bring it to the front.
     var requestId = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     var ref = null;
     try { ref = window.open("", "tt-tagger"); } catch (e) { ref = null; }
     var blankNew = false;
     try { blankNew = Boolean(ref && ref.location && ref.location.href === "about:blank"); } catch (e) { blankNew = false; }
     if (blankNew) {
-      // The old tab was closed: this made a new empty tab, so load Web Tagger into it.
+      // The old tab was closed: this made a new empty tab, so load Tagger into it.
       try { ref.location.href = url; } catch (e) {}
-      wt16Note("Opened " + label + " in your Web Tagger tab.");
+      wt16Note("Opened " + label + " in your Tagger tab.");
       return;
     }
     var done = false;
@@ -1433,7 +1522,7 @@
       if (done) return;
       done = true;
       try { if (ref) ref.focus(); } catch (e) {}
-      wt16Note("Opened " + label + " in your Web Tagger tab. If it did not come to the front, click that tab.");
+      wt16Note("Opened " + label + " in your Tagger tab. If it did not come to the front, click that tab.");
     };
     try { wt16Chan.postMessage({ type: "open-match", requestId: requestId, matchId: matchId || "", matchTitle: matchTitle || "", pointIndex: pointIndex }); } catch (e) {}
     setTimeout(function () {
@@ -1444,8 +1533,8 @@
       // No answer: open the address in the named tab (already open, so this does not count as a new pop-up).
       var w2 = ref;
       try { if (w2) w2.location.href = url; else w2 = wt16OpenUrl(url); } catch (e) { w2 = null; }
-      if (w2) wt16Note("Opened " + label + " in your Web Tagger tab.");
-      else wt16Note("Could not reach Web Tagger. Open the Web Tagger tab and try again.", true);
+      if (w2) wt16Note("Opened " + label + " in your Tagger tab.");
+      else wt16Note("Could not reach Tagger. Open the Tagger tab and try again.", true);
     }, 400);
   }
   el("ddTable").addEventListener("click", function (ev) {
@@ -1470,13 +1559,13 @@
   }
   function updateOwnerUI() {
     if (el("ownerInput").value !== owner) el("ownerInput").value = owner;
-    el("linkedInfo").textContent = libHandle ? "Linked file: " + libFileName + " (Save View writes straight back to it)" :
-      (library ? "No linked file (Save View downloads a copy). Use Open Library File\u2026 to link a file." : "");
+    el("linkedInfo").textContent = libHandle ? "Linked file: " + libFileName + " (Save Library writes straight back to it)" :
+      (library ? "Not linked to a file yet. Use Open Library File\u2026 to link one." : "");
   }
   function updateDropText() {
     var box = el("dropText");
     if (!library) {
-      box.innerHTML = '<b>Drop library .json here</b> or click to choose';
+      box.innerHTML = '<b>Drop library file here</b> or click to choose';
       return;
     }
     var n = library.matches.length;
@@ -1527,6 +1616,11 @@
     }
     if (owner) doc.owner = owner; else if ("owner" in doc && !str(doc.owner)) delete doc.owner;
     doc.views = currentViews();
+    // v0.11: keep the playlists Builder saved in the Library in this browser (Stats only opened an older copy).
+    try {
+      var cur = JSON.parse(localStorage.getItem(WT_LIBRARY_KEY) || "null");
+      if (isLibrary(cur) && Array.isArray(cur.playlists)) doc.playlists = JSON.parse(JSON.stringify(cur.playlists));
+    } catch (e) {}
     return doc;
   }
   function exportName() { var s = ownerSlug(owner); return (s ? s : "tennistracker") + "-library.json"; }
@@ -1554,7 +1648,7 @@
     var text = JSON.stringify(doc, null, 2);
     rawDoc = doc; rawIsLib = true;
     var synced = syncLocalStorage(text);
-    var tail = synced ? " Also saved to this browser's WebTagger library." : "";
+    var tail = synced ? " Also saved to this browser's library." : "";
     if (!forceDownload && libHandle && typeof libHandle.createWritable === "function") {
       ensureWritePermission(libHandle).then(function (ok) {
         if (!ok) throw new Error("Permission to save to that file was not given.");
@@ -1624,17 +1718,17 @@
     dfs: { label: "Double faults", filters: { role: "s", serve: "df" } },
     svcWinners: { label: "Service winners (not aces)", filters: { role: "s", ending: "winner" }, test: function (r) { var p = r.pt.p; return !p.ace && !p.df && p.shotCount === 1; } },
     unret: { label: "Unreturned serves (return missed)", filters: { role: "s" }, test: function (r) { var p = r.pt.p; return !p.ace && !p.df && p.shotCount === 2 && p.ending === "Error"; } },
-    missedS1: { label: "Missed serve +1", filters: { role: "s" }, test: function (r) { var p = r.pt.p; return !p.df && p.shotCount === 3 && p.ending === "Error"; } },
+    missedS1: { label: "Missed shot after serve", filters: { role: "s" }, test: function (r) { var p = r.pt.p; return !p.df && p.shotCount === 3 && p.ending === "Error"; } },
     ret: { label: "Return points", filters: {}, test: function (r) { return dIsReturner(r); }, note: "points where the player was the returner" },
     retInPlay: { label: "Returns in play", filters: {}, test: function (r) { var p = r.pt.p; return dIsReturner(r) && !p.ace && !p.df && !(p.shotCount === 2 && p.ending === "Error"); }, note: "aces, double faults and missed returns left out" },
     ret1: { label: "Return points vs 1st serve", filters: { serve: "first" }, test: function (r) { return dIsReturner(r); }, note: "points where the player was the returner" },
     ret2: { label: "Return points vs 2nd serve", filters: {}, test: function (r) { return dIsReturner(r) && dSecondAtt(r.pt.p); }, note: "2nd serve in or double fault" },
     missedRet: { label: "Missed returns", filters: {}, test: function (r) { var p = r.pt.p; return dIsReturner(r) && !p.ace && !p.df && p.shotCount === 2 && p.ending === "Error"; } },
-    missedR1: { label: "Missed return +1", filters: {}, test: function (r) { var p = r.pt.p; return dIsReturner(r) && p.shotCount === 4 && p.ending === "Error" && !p.df; } },
-    rq_weak: { label: "Weak return (-rw)", filters: { returnQuality: "weak" }, test: function (r) { return dIsReturner(r) && !r.pt.p.ace && !r.pt.p.df; } },
-    rq_avg: { label: "Average return (-ra)", filters: { returnQuality: "avg" }, test: function (r) { return dIsReturner(r) && !r.pt.p.ace && !r.pt.p.df; } },
-    rq_good: { label: "Good return (-rg)", filters: { returnQuality: "good" }, test: function (r) { return dIsReturner(r) && !r.pt.p.ace && !r.pt.p.df; } },
-    rq_putaway: { label: "Putaway / pressure return (-rp)", filters: {}, test: function (r) { return dIsReturner(r) && r.rq === "putaway" && !r.pt.p.ace && !r.pt.p.df; } },
+    missedR1: { label: "Missed shot after return", filters: {}, test: function (r) { var p = r.pt.p; return dIsReturner(r) && p.shotCount === 4 && p.ending === "Error" && !p.df; } },
+    rq_weak: { label: "Weak return", filters: { returnQuality: "weak" }, test: function (r) { return dIsReturner(r) && !r.pt.p.ace && !r.pt.p.df; } },
+    rq_avg: { label: "Average return", filters: { returnQuality: "avg" }, test: function (r) { return dIsReturner(r) && !r.pt.p.ace && !r.pt.p.df; } },
+    rq_good: { label: "Good return", filters: { returnQuality: "good" }, test: function (r) { return dIsReturner(r) && !r.pt.p.ace && !r.pt.p.df; } },
+    rq_putaway: { label: "Putaway / pressure return", filters: {}, test: function (r) { return dIsReturner(r) && r.rq === "putaway" && !r.pt.p.ace && !r.pt.p.df; } },
     rqTagged: { label: "Tagged returns", filters: {}, test: function (r) { return dIsReturner(r) && Boolean(r.pt.p.returnQual) && !r.pt.p.ace && !r.pt.p.df; } },
     rally0: { label: "Rally length 1\u20132 shots", filters: { rallyLength: "1-2" } },
     rally1: { label: "Rally length 3\u20134 shots", filters: { rallyLength: "3-4" } },
@@ -1642,9 +1736,9 @@
     rally3: { label: "Rally length 9+ shots", filters: { rallyLength: "9+" } },
     shotTotal: { label: "Winners / Errors (player's own ending shots)", filters: { attribution: "player" }, test: function (r) { return dPlayerEnding(r); }, note: "aces not included" },
     winners: { label: "Winners (player's own, aces not included)", filters: { attribution: "player", ending: "winner" }, test: function (r) { return dPlayerEnding(r) && r.h.isWinner; } },
-    errors: { label: "Total errors (incl. double faults)", filters: { attribution: "player" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner; } },
+    errors: { label: "Total errors (incl. double faults)", filters: { attribution: "player", ending: "errors" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner; } },
     ue: { label: "Unforced errors", filters: { attribution: "player", ending: "ue" }, test: function (r) { return dPlayerEnding(r) && r.ending === "ue"; } },
-    fe: { label: "Forced errors (-fe)", filters: { attribution: "player", ending: "fe" }, test: function (r) { return dPlayerEnding(r) && r.ending === "fe"; } },
+    fe: { label: "Forced errors", filters: { attribution: "player", ending: "fe" }, test: function (r) { return dPlayerEnding(r) && r.ending === "fe"; } },
     miss_net: { label: "Errors into the net", filters: { attribution: "player", missDirection: "net" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "net"; } },
     miss_long: { label: "Errors long", filters: { attribution: "player", missDirection: "long" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "long"; } },
     miss_wide: { label: "Errors wide", filters: { attribution: "player", missDirection: "wide" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "wide"; } },
@@ -1654,7 +1748,7 @@
     if (DRILLS[key]) return DRILLS[key];
     if (key.indexOf("shotW:") === 0 || key.indexOf("shotE:") === 0) {
       var isW = key.charAt(4) === "W", lab2 = key.slice(6);
-      return { label: (isW ? "Winners: " : "Errors: ") + lab2, filters: isW ? { attribution: "player", ending: "winner" } : { attribution: "player" },
+      return { label: (isW ? "Winners: " : "Errors: ") + lab2, filters: isW ? { attribution: "player", ending: "winner" } : { attribution: "player", ending: "errors" },
         test: function (r) { return dPlayerEnding(r) && dShotLabel(r) === lab2 && (isW ? r.h.isWinner : !r.h.isWinner); }, note: isW ? "player's winners" : "player's errors" };
     }
     if (key.indexOf("shot:") === 0) {
@@ -1742,6 +1836,9 @@
   Array.prototype.forEach.call(document.querySelectorAll("#viewSwitch [data-view]"), function (b) {
     b.addEventListener("click", function () { setView(b.getAttribute("data-view")); });
   });
+  Array.prototype.forEach.call(document.querySelectorAll("#ddResultSeg [data-res]"), function (b) {
+    b.addEventListener("click", function () { dd.ending = b.getAttribute("data-res"); ddShowAll = false; renderDeepDive(); });
+  });
   el("btnDdReset").addEventListener("click", function () { dd = Object.assign({}, DD_DEFAULTS); drill = null; ddShowAll = false; renderDeepDive(); });
   el("drillBar").addEventListener("click", function (ev) {
     var t = ev.target.closest ? ev.target.closest("button") : null;
@@ -1754,7 +1851,6 @@
   el("btnExportLib").addEventListener("click", function () { saveViewToLibrary(true); });
   updateOwnerUI();
   el("btnOpenFile").addEventListener("click", openLibraryFile);
-  el("btnChoose").addEventListener("click", function () { el("fileInput").click(); });
   el("fileInput").addEventListener("change", function () { readFile(this.files && this.files[0]); this.value = ""; });
   var dz = el("dropZone");
   dz.addEventListener("click", function () { el("fileInput").click(); });
@@ -1771,14 +1867,22 @@
   Array.prototype.forEach.call(document.querySelectorAll("[data-filter]"), function (b) {
     b.addEventListener("click", function () {
       filter = b.getAttribute("data-filter");
-      if (library && filter !== "all") {
-        library.matches.forEach(function (e) { selected[e.id] = (filter === "doubles") === e.m.dbl; });
+      if (library && (filter !== "all" || dateMode !== "all")) {
+        library.matches.forEach(function (e) { selected[e.id] = (filter === "all" || (filter === "doubles") === e.m.dbl) && inDateRange(e.dateShow); });
       }
       renderAll();
     });
   });
   el("btnSelectAll").addEventListener("click", function () { if (!library) return; visibleMatches().forEach(function (e) { selected[e.id] = true; }); renderAll(); });
-  el("btnClear").addEventListener("click", function () { if (!library) return; library.matches.forEach(function (e) { selected[e.id] = false; }); renderAll(); });
+  el("btnClear").addEventListener("click", function () { if (!library) return; visibleMatches().forEach(function (e) { selected[e.id] = false; }); renderAll(); });
+  function onDateChange() {
+    if (!library) return;
+    library.matches.forEach(function (e) { selected[e.id] = (filter === "all" || (filter === "doubles") === e.m.dbl) && inDateRange(e.dateShow); });
+    renderAll();
+  }
+  el("dateRange").addEventListener("change", function () { dateMode = this.value; syncDateRangeUI(); onDateChange(); });
+  el("dateFrom").addEventListener("change", onDateChange);
+  el("dateTo").addEventListener("change", onDateChange);
   el("matchList").addEventListener("change", function (ev) {
     var t = ev.target;
     if (t && t.getAttribute("data-id")) { selected[t.getAttribute("data-id")] = t.checked; renderAll(); }
@@ -1797,22 +1901,23 @@
     var id = tr.getAttribute("data-focus");
     library.matches.forEach(function (e) { selected[e.id] = e.id === id; });
     filter = "all";
+    resetDateRange();
     renderAll();
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
   try { var pr = JSON.parse(localStorage.getItem(PREF_KEY) || "{}"); if (pr && typeof pr.player === "string") player = pr.player; compare = Boolean(pr && pr.compare); } catch (e) {}
   if (typeof window.showOpenFilePicker !== "function") el("btnOpenFile").classList.add("hidden");
-  // Try WebTagger's saved library quietly on open.
+  // Try Tagger's saved library quietly on open.
   (function () {
     try {
       var raw = localStorage.getItem(WT_LIBRARY_KEY);
-      if (raw) { var o = JSON.parse(raw); if (isLibrary(o)) loadLibraryObject(o, "WebTagger library saved in this browser"); }
+      if (raw) { var o = JSON.parse(raw); if (isLibrary(o)) loadLibraryObject(o, "Library saved in this browser"); }
     } catch (e) {}
   })();
   /* =====================================================================
      v0.06: pseudo-tab switcher shared by Tagger, Builder, Stats and Library.
-     Each tool lives in one named browser tab (tt-tagger, tt-builder, tt-stats, tt-library).
+     Each tool lives in one named browser tab (tt-tagger, tt-builder, tt-stats, tt-library, tt-help).
      Clicking a tool link in the top bar jumps to that tool's already open tab without
      reloading it (so loaded videos and linked files stay as they are), or opens it
      once in its named tab if it is not open yet. Tabs tell each other they are open
@@ -1824,7 +1929,8 @@
       tagger: { name: "tt-tagger", url: "./index.html", label: "Tagger" },
       builder: { name: "tt-builder", url: "./builder.html", label: "Builder" },
       stats: { name: "tt-stats", url: "./stats.html", label: "Stats" },
-      library: { name: "tt-library", url: "./library.html", label: "Library" }
+      library: { name: "tt-library", url: "./library.html", label: "Library" },
+      help: { name: "tt-help", url: "./help.html", label: "Help" }
     };
     // Older pages used the names webtagger / reelbuilder; treat those as Tagger / Builder.
     function canonTool(t) { return t === "webtagger" ? "tagger" : (t === "reelbuilder" ? "builder" : t); }
@@ -1919,6 +2025,7 @@
       if (file === "builder.html" || file === "reelbuilder.html") return "builder";
       if (file === "stats.html") return "stats";
       if (file === "library.html") return "library";
+      if (file === "help.html") return "help";
       return "";
     }
 
@@ -1967,7 +2074,7 @@
         done = true;
         delete waiting[requestId];
         if (target === "tagger" && peerAlive.tagger && Date.now() - peerAlive.tagger < 1500) {
-          // An older Web Tagger tab answered the ping but does not know "focus-tool": it is open, so do not reload it.
+          // An older Tagger tab answered the ping but does not know "focus-tool": it is open, so do not reload it.
           switched();
           return;
         }

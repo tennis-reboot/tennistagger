@@ -5,7 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.30
+  TennisTracker Tagger  v0.31
+  v0.31: Plain-English clarity pass. (1) Library bar and labels use everyday words: Open Library File..., Save Library, Download Backup,
+      Match Details..., Library owner, Match name, Set Start, Use current time, -1 frame / +1 frame, Change of direction, Return
+      quality, Code (locked), Copy match data / Save match file. (2) The Dead Zones bar is its own bordered strip under the video
+      controls with a larger "Start/stop dead zone" label, all in the blue look. While a dead zone is being marked, an open-ended
+      chip such as "2:15-..." (with an x to cancel) shows until Stop is clicked, then it becomes the saved "2:15-2:48 x" chip.
+      "Pause when a point ends" stays on the first video row. (3) Point buttons keep plain English names with small key badges:
+      F on the Serve Fault button, A on Ace, x / S / R on Error / Srv Winner / Ret Winner. (4) The 1 key no longer does anything
+      (it used to set a 1st serve and save the draft); 2 and 3 still work. F is Fault and A is Ace, as before. (5) Middle-click =
+      Save & Next, its checkbox and the key-hint line under the video controls are gone. Codes, notes, saved matches and the
+      library file format are unchanged.
   v0.30: Dead Zones bar + New Match names.
       1) The Dead Zones bar label now reads "Start/stop dead zone". Its single button reads "Start" when idle and
       switches to "Stop" (highlighted) while a dead zone start is marked, with "from m:ss" beside it and the small
@@ -169,7 +179,7 @@
       winner conflict prompt. Case-sensitive Shift+S / Shift+R winners + alternating lowercase r/s rally shortcuts
       and cleaner Rally Shot button. Clean New Point / Next Point button label when no unsaved edits. No-Ad 40-40
       row hidden outside deciding points, auto-pause entering 40-40, auto-resume on picking Deuce/Ad before serve.
-      T (Tag Point) works with pre-point -ad/-deuce flags. Local video reload waits for loadeddata before seeking.
+      T (Set Start) works with pre-point -ad/-deuce flags. Local video reload waits for loadeddata before seeking.
       Serve Fault cycles 1 -> 12 -> 123 with display-only (df) badge. Right-click (saved toggle, default on) and
       middle-click in Point Entry = Save & Next.
   v0.07: Auto-advance games: Save & New Point / Enter adds the next Game row (with rotated roles) when a game ends.
@@ -178,7 +188,7 @@
       Point / Set / Game / Score header: Ads / No-Ad check after Game 1 of Set 1, tiebreak or keep going at 6-6 (7-7, ...),
       and next set or keep going (Pro Set) when a set is won, with 10-pt Match TB or Full Set ahead of Set 3.
       The video stays paused while a question is showing. The colorful Mark row under the video is gone; plain
-      + Point / + Game / + Set / + TB7 / + TB10 buttons are at the top of the Points tab. T (Tag Point) only works
+      + Point / + Game / + Set / + TB7 / + TB10 buttons are at the top of the Points tab. T (Set Start) only works
       while the point has no code yet. Reopening or reloading a video jumps to the current point's timestamp.
   v0.06: "Go back 1 shot" button moved under the Error / Srv Winner / Ret Winner row and works once per
       ending (button or Backspace), then waits until another ending is entered. Clicking any Point Entry
@@ -189,7 +199,7 @@
       (Chrome / Edge, saved file shortcut in the browser). Shortcut help text updated.
   v0.05: Video Trim Mode + "Tag 2nd serve start?" checkboxes in the top bar. With both checked, pressing F
       (Serve Fault) remembers the 1st-serve fault time, and the next Space (or the Rally Shot button, which
-      then reads "Tag 2nd Serve Start") marks the 2nd serve start instead of adding r. The tight-cut script
+      then reads "Mark 2nd Serve Start") marks the 2nd serve start instead of adding r. The tight-cut script
       then keeps the 1st serve and fault, cuts the dead time between serves, and keeps the 2nd serve onward,
       using the same lead-in / tail buffers and joining clips that touch. Small 2nd-serve strip with Seek
       Fault, Re-tag 2nd and Clear 2nd. Default tail after each point is now 0.5 seconds.
@@ -291,7 +301,7 @@
   #btnPlay:hover:not(:disabled) { background: #1765cc; }
   .time-read { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; font-weight: 700; color: #202124; padding: 0 6px; min-width: 92px; text-align: center; }
   .time-read small { font-size: 11px; color: #5f6368; font-weight: 600; }
-  .keys-hint { margin-left: auto; font-size: 11px; color: #5f6368; }
+  
   .keys-hint kbd, .shortcut-help kbd { font-family: inherit; font-size: 10px; padding: 1px 4px; border: 1px solid #dadce0; border-bottom-width: 2px; border-radius: 4px; background: #f8f9fa; color: #5f6368; }
   .seek { height: 6px; width: 100%; accent-color: #1a73e8; cursor: pointer; margin: 0; }
   .mbtn { height: 36px; padding: 0 16px; font-size: 13.5px; font-weight: 700; border-radius: 8px; border: 1px solid transparent; cursor: pointer; color: #fff; }
@@ -672,12 +682,9 @@
   /* v0.28: Dead Zones bar */
   .dz-row { gap: 6px; font-size: 12px; color: #3c4043; }
   .dz-lbl { font-size: 11px; font-weight: 700; color: #5f6368; white-space: nowrap; }
-  .dz-from { font-size: 11.5px; color: #b06000; white-space: nowrap; } /* v0.30 */
   .dz-btn { font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid #dadce0; border-radius: 6px; background: #f8f9fa; color: #202124; cursor: pointer; }
   .dz-btn:hover:not(:disabled) { background: #eef1f4; }
   .dz-btn:disabled { opacity: 0.5; cursor: default; }
-  .dz-btn.pending { background: #fef7e0; border-color: #f9ab00; }
-  .dz-cancel { font: inherit; font-size: 11.5px; border: 0; background: none; color: #5f6368; text-decoration: underline; cursor: pointer; padding: 0 2px; }
   .dz-skip { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin-left: 4px; }
   .dz-chips { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
   .dz-chip { display: inline-flex; align-items: center; border: 1px solid #d2d6da; border-radius: 10px; background: #f1f3f4; overflow: hidden; }
@@ -687,13 +694,28 @@
   .dz-msg { font-size: 11.5px; color: #5f6368; }
   .dz-msg.err { color: #c5221f; }
   .dz-other { font-size: 11px; color: #80868b; }
+
+  /* v0.31 clarity pass */
+  .lib-bar .lib-setup-toggle .sum { max-width: 200px; }
+  .inline-lbl.mockwide { flex: 0 0 auto; min-width: 40px; margin-right: 6px; font-size: 11px; }
+  .tok-btn .lbl { white-space: normal; text-align: center; }
+  .crow .ap-toggle { margin-left: 14px; }
+  .controls .crow.dz-row { border: 1px solid #dadce0; border-radius: 8px; background: #f8f9fa; padding: 5px 10px; margin-top: 2px; }
+  .dz-row .dz-lbl { font-size: 14px; font-weight: 800; color: #174ea6; }
+  .dz-btn { font-size: 13px; font-weight: 600; padding: 3px 12px; }
+  .dz-btn:hover:not(:disabled) { background: #e8f0fe; border-color: #aecbfa; }
+  .dz-btn.pending { background: #e8f0fe; border-color: #1a73e8; color: #174ea6; }
+  .tok-btn .code { display: inline-block; font-size: 10px; font-weight: 700; line-height: 1; padding: 2px 5px; border: 1px solid #dadce0; border-bottom-width: 2px; border-radius: 4px; background: #f8f9fa; color: #3c4043; }
+  .tok-btn .code:empty { display: none; }
+  .tok-btn.active .code { background: rgba(255,255,255,0.16); border-color: rgba(255,255,255,0.55); color: #ffffff; }
+  .tok-btn.suggested .code { background: rgba(255,255,255,0.5); border-color: #d97706; color: #92400e; }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.30</small></div>
-  <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a></nav>
+  <div class="brand">TennisTracker <small>Tagger v0.31</small></div>
+  <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
 
@@ -702,17 +724,17 @@
   <select id="libPicker" title="Open a saved match (newest first)"></select>
   <span class="lib-count" id="libCount"></span>
   <button type="button" class="btn-small" id="btnLibNew" title="Start a new match. Your current match stays saved in the Match Library.">+ New Match</button>
-  <button type="button" class="btn-small" id="btnLibInfo" title="Change this match's title and date, and the video file names linked to it">Match Info / Rename</button>
+  <button type="button" class="btn-small" id="btnLibInfo" title="Change this match's name and date, and the video file names linked to it">Match Details&hellip;</button>
   <span class="lib-sep"></span>
-  <button type="button" class="btn-small" id="btnLibOpenFile" title="Open a library file (or an older Match JSON file), or a Google Sheets Excel file (.xlsx) to add all its match tabs. In Chrome or Edge, Save Library can then write straight back to a library file.">Open Library / Excel File&hellip;</button>
+  <button type="button" class="btn-small" id="btnLibOpenFile" title="Open a library file (or an older Match JSON file), or a Google Sheets Excel file (.xlsx) to add all its match tabs. In Chrome or Edge, Save Library can then write straight back to a library file.">Open Library File&hellip;</button>
   <button type="button" class="btn-small" id="btnLibSaveFile" title="Save all matches to the linked library file">Save Library</button>
-  <button type="button" class="btn-small" id="btnLibExport" title="Download a copy of the library file with all matches">Export Library JSON</button>
+  <button type="button" class="btn-small" id="btnLibExport" title="Download a copy of the library file with all matches">Download Backup</button>
   <input type="file" id="libFileInput" accept=".json,.xlsx,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden">
   <span class="lib-file-note" id="libFileNote"></span>
   <span class="lib-msg" id="libMsg"></span>
   <span class="lib-sep"></span>
   <button type="button" class="setup-toggle lib-setup-toggle" id="btnSetupToggle" title="Show or hide Match Setup"><span id="setupCaret">&#9662;</span> <span>Match Setup</span> <span class="sum" id="setupSummary"></span></button>
-  <label class="lib-owner" title="Optional: whose library this is. Used for the suggested library file name, for example ken-n-library.json.">Owner <input type="text" id="libOwnerInput" maxlength="60" placeholder="e.g. Ken N" autocomplete="off" spellcheck="false"></label>
+  <label class="lib-owner" title="Optional: whose library this is. Used for the suggested library file name, for example ken-n-library.json.">Library owner <input type="text" id="libOwnerInput" maxlength="60" placeholder="e.g. Ken N" autocomplete="off" spellcheck="false"></label>
 </div>
 <div class="lib-sync-banner hidden" id="libSyncBanner"><span id="libSyncText"></span><button type="button" class="btn-small" id="btnLibSyncReload">Reload latest</button><button type="button" class="btn-small" id="btnLibSyncHide" title="Hide this notice for now">Hide</button></div>
 
@@ -724,7 +746,7 @@
 
 <div class="setup" id="setupStrip">
   <div class="grp">
-    <label for="nickInput">Match Nickname</label>
+    <label for="nickInput">Match name</label>
     <input type="text" id="nickInput" maxlength="100" placeholder="e.g. Ken vs Mike 12-18" autocomplete="off" spellcheck="false">
     <div class="hint" id="nickHint">Becomes the sheet tab name.</div>
   </div>
@@ -817,15 +839,11 @@
         <button type="button" class="cbtn seekb" data-seek="5" disabled>+5s</button>
         <button type="button" class="cbtn seekb" data-seek="10" disabled>+10s</button>
         <span class="time-read" id="timeRead">0:00 <small>/ 0:00</small></span>
-        <label class="ap-toggle" title="Pause the video automatically when a point ending (x, S, R, Ace, Double Fault) is entered. Enter saves and resumes."><input type="checkbox" id="autoPauseChk" checked> Auto-pause</label>
-        <label class="ap-toggle" title="Middle-click anywhere in Point Entry (outside text boxes) to Save &amp; Next Point. Right-click opens the normal browser menu."><input type="checkbox" id="rightClickSaveChk" checked> Middle-click = Save &amp; Next</label>
-        <span class="keys-hint"><kbd>Enter</kbd> Save &amp; Next &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> &plusmn;5s &middot; <kbd>J</kbd> -5s &middot; <kbd>P</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> / <kbd>Left Shift</kbd> Play/Pause &middot; <kbd>T</kbd> Tag Point &middot; <kbd>E</kbd> Set End</span>
+        <label class="ap-toggle" title="Pause the video automatically when a point ending (x, S, R, Ace, Double Fault) is entered. Enter saves and resumes."><input type="checkbox" id="autoPauseChk" checked> Pause when a point ends</label>
       </div>
       <div class="crow dz-row" id="dzBar">
         <span class="dz-lbl" title="Mark warmup, set breaks and other dead time. With Skip dead zones checked, playback jumps past them.">Start/stop dead zone</span>
         <button type="button" class="dz-btn" id="btnDzMark" disabled title="Click Start where a dead zone begins (warmup, between sets, and so on), scrub ahead, then click Stop where play resumes.">Start</button>
-        <span class="dz-from hidden" id="dzFrom"></span>
-        <button type="button" class="dz-cancel hidden" id="btnDzCancel" title="Forget the dead zone start">Cancel</button>
         <label class="dz-skip" title="When checked, normal playback jumps past dead zones. Scrubbing while paused is never changed."><input type="checkbox" id="dzSkipChk" checked> Skip dead zones</label>
         <span class="dz-chips" id="dzChips"></span>
         <span class="dz-other" id="dzOther"></span>
@@ -864,10 +882,10 @@
             <div class="r2">
               <input id="tsInput" class="ts-input" type="text" autocomplete="off" spellcheck="false" placeholder="m:ss" title="Point timestamp (whole seconds)">
               <button type="button" class="btn-small" id="btnSeekPoint" title="Jump the video to this point's timestamp and play">Replay Point</button>
-              <button type="button" class="btn-small" id="btnStampNow" title="Set this point's timestamp to the current video time (T when not typing in a box)">Tag Point <kbd class="space-hint" style="position:static; margin-left:4px;">T</kbd></button>
-              <label class="tag2nd-inline" id="tag2ndWrap" title="When checked, after a 1st-serve fault, pressing T marks when the 2nd serve starts, so the dead time between serves can be cut. Space always adds a Rally Shot."><input type="checkbox" id="chkTag2nd"> Tag 2nd serve start?</label>
+              <button type="button" class="btn-small" id="btnStampNow" title="Set this point's timestamp to the current video time (T when not typing in a box)">Set Start <kbd class="space-hint" style="position:static; margin-left:4px;">T</kbd></button>
+              <label class="tag2nd-inline" id="tag2ndWrap" title="When checked, after a 1st-serve fault, pressing T marks when the 2nd serve starts, so the dead time between serves can be cut. Space always adds a Rally Shot."><input type="checkbox" id="chkTag2nd"> Mark 2nd serve start</label>
             </div>
-            <div class="s2-bar hidden" id="s2Bar"><span class="s2-text" id="s2Text"></span><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Seek Fault</button><button type="button" class="hidden" id="btnS2Retag" title="Set the 2nd serve start to the current video time">Re-tag 2nd</button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 2nd serve split for this point">Clear 2nd</button></div>
+            <div class="s2-bar hidden" id="s2Bar"><span class="s2-text" id="s2Text"></span><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Go to 1st-serve fault</button><button type="button" class="hidden" id="btnS2Retag" title="Set the 2nd serve start to the current video time">Set 2nd serve start</button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 2nd serve split for this point">Clear 2nd</button></div>
             <div class="roles" id="peRoles"></div>
           </div>
 
@@ -888,8 +906,8 @@
           <div class="card">
             <div class="inline-row">
               <span class="inline-lbl">Serve</span>
-              <button type="button" class="tok-btn" id="btnServeFault" data-action="serve-fault"><span class="lbl" id="serveFaultLbl">Serve Fault</span><span class="code" id="serveFaultCode">1st in</span></button>
-              <button type="button" class="tok-btn" id="btnAce" data-action="ace"><span class="lbl">Ace</span><span class="code" id="aceCode">1a</span></button>
+              <button type="button" class="tok-btn" id="btnServeFault" data-action="serve-fault"><span class="lbl" id="serveFaultLbl">Serve Fault</span><span class="code" id="serveFaultCode" title="Keyboard: F">F</span></button>
+              <button type="button" class="tok-btn" id="btnAce" data-action="ace"><span class="lbl">Ace</span><span class="code" id="aceCode" title="Keyboard: A">A</span></button>
             </div>
           </div>
 
@@ -897,9 +915,9 @@
             <div class="section-label"><span>Rally</span><span id="nextHint" class="hint-pill"></span></div>
             <button type="button" class="tok-btn" id="btnRally" data-action="rally-next" style="width:100%;"><span class="lbl">Rally Shot</span><span class="code" id="rallyNextCode"></span><kbd class="space-hint" id="spaceHint" title="Press Space to add a Rally Shot">Space</kbd></button>
             <div class="grid-3 sub-gap" id="outcomeGrid">
-              <button type="button" class="tok-btn" data-action="outcome" data-val="x"><span class="lbl">Error</span><span class="code">x</span></button>
-              <button type="button" class="tok-btn" data-action="outcome" data-val="S"><span class="lbl">Srv Winner</span><span class="code">S</span></button>
-              <button type="button" class="tok-btn" data-action="outcome" data-val="R"><span class="lbl">Ret Winner</span><span class="code">R</span></button>
+              <button type="button" class="tok-btn" data-action="outcome" data-val="x"><span class="lbl">Error</span><span class="code" title="Keyboard: X">X</span></button>
+              <button type="button" class="tok-btn" data-action="outcome" data-val="S"><span class="lbl">Srv Winner</span><span class="code" title="Keyboard: Shift+S">S</span></button>
+              <button type="button" class="tok-btn" data-action="outcome" data-val="R"><span class="lbl">Ret Winner</span><span class="code" title="Keyboard: Shift+R">R</span></button>
             </div>
             <button type="button" id="btnGoBackShot" class="goback-btn hidden" title="Remove the last rally shot before the ending (Backspace when not typing in a box). Works once per ending."></button>
             <div id="winnerSwap" class="winner-swap hidden"></div>
@@ -934,13 +952,13 @@
               <button type="button" class="tok-btn" data-action="desc" data-val="n"><span class="lbl">Net</span></button>
               <button type="button" class="tok-btn" data-action="desc" data-val="w"><span class="lbl">Wide</span></button>
               <button type="button" class="tok-btn" data-action="desc" data-val="g"><span class="lbl">Long</span></button>
-              <button type="button" class="tok-btn" data-action="desc" data-val="c"><span class="lbl">COD</span></button>
+              <button type="button" class="tok-btn" data-action="desc" data-val="c"><span class="lbl">Change of direction</span></button>
             </div>
           </div>
 
           <div class="card">
             <div class="inline-row">
-              <span class="inline-lbl">Ret</span>
+              <span class="inline-lbl mockwide">Return quality</span>
               <button type="button" class="pill-btn" data-action="flag-rq" data-val="-rw">Weak</button>
               <button type="button" class="pill-btn" data-action="flag-rq" data-val="-ra">Avg</button>
               <button type="button" class="pill-btn" data-action="flag-rq" data-val="-rg">Good</button>
@@ -970,9 +988,9 @@
           <div class="pe-under-row">
           <details class="shortcut-help">
             <summary>Keyboard shortcuts</summary>
-            Before the point ends: <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> serve (<kbd>123</kbd> = double fault), <kbd>Space</kbd> Rally Shot (or lowercase <kbd>r</kbd> when Returner is next, <kbd>s</kbd> when Server is next), <kbd>F</kbd> Serve Fault, <kbd>A</kbd> Ace, <kbd>X</kbd> Error, <kbd>Shift+S</kbd> Srv Winner, <kbd>Shift+R</kbd> Ret Winner. During the rally: <kbd>W</kbd>/<kbd>A</kbd>/<kbd>G</kbd> Weak/Avg/Good return. After an ending: <kbd>F</kbd> FH, <kbd>B</kbd> BH, <kbd>A</kbd> Approach, <kbd>V</kbd> Volley, <kbd>H</kbd> Half Vol, <kbd>O</kbd> Overhead, <kbd>L</kbd> Lob; after an Error, <kbd>W</kbd> Wide, <kbd>N</kbd> Net, <kbd>G</kbd> Long, <kbd>C</kbd> COD.<br>
+            Before the point ends: <kbd>2</kbd> 2nd serve, <kbd>3</kbd> double fault (<kbd>123</kbd>), <kbd>F</kbd> Fault (1st-serve fault, press again for double fault), <kbd>A</kbd> Ace, <kbd>Space</kbd> Rally Shot (or lowercase <kbd>r</kbd> when Returner is next, <kbd>s</kbd> when Server is next), <kbd>X</kbd> Error, <kbd>Shift+S</kbd> Srv Winner, <kbd>Shift+R</kbd> Ret Winner. During the rally: <kbd>W</kbd>/<kbd>A</kbd>/<kbd>G</kbd> Weak/Avg/Good return. After an ending: <kbd>F</kbd> FH, <kbd>B</kbd> BH, <kbd>A</kbd> Approach, <kbd>V</kbd> Volley, <kbd>H</kbd> Half Vol, <kbd>O</kbd> Overhead, <kbd>L</kbd> Lob; after an Error, <kbd>W</kbd> Wide, <kbd>N</kbd> Net, <kbd>G</kbd> Long, <kbd>C</kbd> COD.<br>
             Video: <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 5s, <kbd>J</kbd> back 5s, <kbd>P</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> or a quick tap of <kbd>Left Shift</kbd> Play/Pause, <kbd>Shift</kbd> + <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 2s, <kbd>Backspace</kbd> Go back 1 shot after an Error, once per Error (otherwise deletes the last character).<br>
-            Points: <kbd>Enter</kbd> (or middle-click in Point Entry outside text boxes) Save &amp; Next / New Point, <kbd>E</kbd> sets the point's End to the current video time (the End is also set automatically when a final shot is entered), <kbd>T</kbd> Tag Point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>); after a 1st-serve fault, when "Tag 2nd serve start?" is checked, <kbd>T</kbd> marks when the 2nd serve starts. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
+            Points: <kbd>Enter</kbd> Save &amp; Next / New Point, <kbd>E</kbd> sets the point's End to the current video time (the End is also set automatically when a final shot is entered), <kbd>T</kbd> Set Start (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>); after a 1st-serve fault, when "Mark 2nd serve start" is checked, <kbd>T</kbd> marks when the 2nd serve starts. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
           </details>
           <button type="button" id="btnBackToBuilder" class="btn-back-builder hidden" title="Save this point and jump back to Builder">&larr; Back to Builder</button>
           </div>
@@ -1022,7 +1040,7 @@
               </span>
             </div>
             <div class="trim-code-row">
-              <span class="trim-code-lock" title="Point codes are read-only on the Trim tab">Frozen code</span>
+              <span class="trim-code-lock" title="Point codes are read-only on the Trim tab">Code (locked)</span>
               <span class="trim-code-pill" id="trimFrozenCode">(no code)</span>
               <button type="button" class="btn-small" id="btnTrimEditCode" title="Jump to Point Entry to edit this point's code">Edit Code</button>
             </div>
@@ -1032,9 +1050,9 @@
               <div class="trim-nudge-btns">
                 <button type="button" data-trim-nudge="start" data-delta="-0.5">-0.5s</button>
                 <button type="button" data-trim-nudge="start" data-delta="-0.1">-0.1s</button>
-                <button type="button" data-trim-nudge="start" data-delta="-1f" title="Back 1 frame (1/30 s)">-1f</button>
-                <button type="button" class="set-now" data-trim-nudge="start" data-delta="now">Set Now</button>
-                <button type="button" data-trim-nudge="start" data-delta="1f" title="Forward 1 frame (1/30 s)">+1f</button>
+                <button type="button" data-trim-nudge="start" data-delta="-1f" title="Back 1 frame (1/30 s)">-1 frame</button>
+                <button type="button" class="set-now" data-trim-nudge="start" data-delta="now">Use current time</button>
+                <button type="button" data-trim-nudge="start" data-delta="1f" title="Forward 1 frame (1/30 s)">+1 frame</button>
                 <button type="button" data-trim-nudge="start" data-delta="0.1">+0.1s</button>
                 <button type="button" data-trim-nudge="start" data-delta="0.5">+0.5s</button>
               </div>
@@ -1045,9 +1063,9 @@
               <div class="trim-nudge-btns">
                 <button type="button" data-trim-nudge="end" data-delta="-0.5">-0.5s</button>
                 <button type="button" data-trim-nudge="end" data-delta="-0.1">-0.1s</button>
-                <button type="button" data-trim-nudge="end" data-delta="-1f" title="Back 1 frame (1/30 s)">-1f</button>
-                <button type="button" class="set-now" data-trim-nudge="end" data-delta="now">Set Now</button>
-                <button type="button" data-trim-nudge="end" data-delta="1f" title="Forward 1 frame (1/30 s)">+1f</button>
+                <button type="button" data-trim-nudge="end" data-delta="-1f" title="Back 1 frame (1/30 s)">-1 frame</button>
+                <button type="button" class="set-now" data-trim-nudge="end" data-delta="now">Use current time</button>
+                <button type="button" data-trim-nudge="end" data-delta="1f" title="Forward 1 frame (1/30 s)">+1 frame</button>
                 <button type="button" data-trim-nudge="end" data-delta="0.1">+0.1s</button>
                 <button type="button" data-trim-nudge="end" data-delta="0.5">+0.5s</button>
               </div>
@@ -1060,9 +1078,9 @@
                 <div class="trim-nudge-btns">
                   <button type="button" data-trim-nudge="fault" data-delta="-0.5">-0.5s</button>
                   <button type="button" data-trim-nudge="fault" data-delta="-0.1">-0.1s</button>
-                  <button type="button" data-trim-nudge="fault" data-delta="-1f" title="Back 1 frame (1/30 s)">-1f</button>
-                  <button type="button" class="set-now" data-trim-nudge="fault" data-delta="now">Set Now</button>
-                  <button type="button" data-trim-nudge="fault" data-delta="1f" title="Forward 1 frame (1/30 s)">+1f</button>
+                  <button type="button" data-trim-nudge="fault" data-delta="-1f" title="Back 1 frame (1/30 s)">-1 frame</button>
+                  <button type="button" class="set-now" data-trim-nudge="fault" data-delta="now">Use current time</button>
+                  <button type="button" data-trim-nudge="fault" data-delta="1f" title="Forward 1 frame (1/30 s)">+1 frame</button>
                   <button type="button" data-trim-nudge="fault" data-delta="0.1">+0.1s</button>
                   <button type="button" data-trim-nudge="fault" data-delta="0.5">+0.5s</button>
                   <button type="button" class="trim-clear-btn hidden" id="btnTrimClearFault" data-trim-clear="fault" title="Remove the 1st-fault mark for this point (Ctrl+Z undoes)">Clear</button>
@@ -1074,9 +1092,9 @@
                 <div class="trim-nudge-btns">
                   <button type="button" data-trim-nudge="s2" data-delta="-0.5">-0.5s</button>
                   <button type="button" data-trim-nudge="s2" data-delta="-0.1">-0.1s</button>
-                  <button type="button" data-trim-nudge="s2" data-delta="-1f" title="Back 1 frame (1/30 s)">-1f</button>
-                  <button type="button" class="set-now" data-trim-nudge="s2" data-delta="now">Set Now</button>
-                  <button type="button" data-trim-nudge="s2" data-delta="1f" title="Forward 1 frame (1/30 s)">+1f</button>
+                  <button type="button" data-trim-nudge="s2" data-delta="-1f" title="Back 1 frame (1/30 s)">-1 frame</button>
+                  <button type="button" class="set-now" data-trim-nudge="s2" data-delta="now">Use current time</button>
+                  <button type="button" data-trim-nudge="s2" data-delta="1f" title="Forward 1 frame (1/30 s)">+1 frame</button>
                   <button type="button" data-trim-nudge="s2" data-delta="0.1">+0.1s</button>
                   <button type="button" data-trim-nudge="s2" data-delta="0.5">+0.5s</button>
                   <button type="button" class="trim-clear-btn hidden" id="btnTrimClearS2" data-trim-clear="s2" title="Remove the 2nd-serve start mark for this point (Ctrl+Z undoes)">Clear</button>
@@ -1144,8 +1162,8 @@
         <div class="card exp-step">
           <h3>Match JSON (for a future one-click import)</h3>
           <p>Saves everything about this match (nickname, match type, names, YouTube code, sets, games, roles, timestamps, codes and notes) in one block.</p>
-          <button type="button" class="btn" id="btnCopyJson">Copy Match JSON</button>
-          <button type="button" class="btn" id="btnDownloadJson" style="margin-top:4px;">Download Match JSON</button>
+          <button type="button" class="btn" id="btnCopyJson">Copy match data</button>
+          <button type="button" class="btn" id="btnDownloadJson" style="margin-top:4px;">Save match file</button>
           <div class="exp-msg" id="msgJson"></div>
           <textarea class="preview hidden" id="jsonPreview" readonly></textarea>
         </div>
@@ -1193,7 +1211,7 @@
 
 <div class="ff-modal hidden" id="libInfoModal">
   <div class="ff-dialog" role="dialog" aria-modal="true" style="max-width:520px;">
-    <div class="ff-head"><h2>Match Info / Rename</h2><button type="button" class="x" id="btnLibInfoClose" title="Close">&times;</button></div>
+    <div class="ff-head"><h2>Match Details</h2><button type="button" class="x" id="btnLibInfoClose" title="Close">&times;</button></div>
     <div class="lib-info-grid">
       <label>Match Title<input type="text" id="libInfoTitle" maxlength="120" autocomplete="off" spellcheck="false" placeholder="e.g. Dec 14 Doubles vs Mike &amp; Jason"></label>
       <label>Match Date<input type="date" id="libInfoDate"></label>
@@ -1219,7 +1237,6 @@
       <li><kbd>,</kbd> / <kbd>.</kbd>: step one frame back / forward</li>
       <li><kbd>S</kbd>: Set Start Now</li>
       <li><kbd>T</kbd> / <kbd>E</kbd>: Set End Now (these keys keep the video playing)</li>
-      <li>Middle-click: Next point</li>
       <li><kbd>Ctrl+Z</kbd>: Undo</li>
     </ul>
     <div class="ff-note">Pausing keeps Preview Tight-Cut running so you can resume.</div>
@@ -2518,13 +2535,10 @@
         if (sst > 0) btn.classList.add("active");
         var sfFirst = /^(?:|1|2|12|df|123d?|12d)$/i.test(sp.core);
         var sfLbl = sst === 2 ? "Double Fault" : (sst === 1 ? "2nd Serve" : (sfFirst ? "Serve Fault" : "1st Serve"));
-        var sfCode = sst === 2 ? "123 (df)" : (sst === 1 ? "12" : (sfFirst ? "1st in" : "1"));
         if (elServeFaultLbl) elServeFaultLbl.textContent = sfLbl;
-        if (elServeFaultCode) elServeFaultCode.textContent = sfCode;
       } else if (act === "ace") {
         var cl = sp.core.toLowerCase();
         if (cl === "1a" || cl === "12a" || cl === "2a") btn.classList.add("active");
-        if (elAceCode) elAceCode.textContent = (getServeState(sp.core) === 1 || cl === "12a") ? "12a" : "1a";
       } else if (act === "rally-next") {
         btn.disabled = !expected;
         if (elRallyNextCode) elRallyNextCode.textContent = "";
@@ -3842,7 +3856,7 @@
       return;
     }
 
-    if (ev.key === "1" || ev.key === "2" || ev.key === "3") {
+    if (ev.key === "2" || ev.key === "3") { // v0.31: the 1 key no longer does anything
       if (typing || pendingWinnerSwap) return;
       ev.preventDefault();
       if (ev.repeat) return;
@@ -4009,7 +4023,7 @@
     // v0.23: the Rally Shot button is always a Rally Shot (only T tags the 2nd serve start).
     b.classList.remove("tag2nd");
     var lbl = b.querySelector(".lbl");
-    if (lbl && lbl.textContent === "Tag 2nd Serve Start") lbl.textContent = "Rally Shot";
+    if (lbl && lbl.textContent === "Mark 2nd Serve Start") lbl.textContent = "Rally Shot";
     renderSecondServeBar();
   }
 
@@ -5510,31 +5524,8 @@
     autoSeekOnVideoLoad();
   });
 
-  /* v0.08: Middle-click in Point Entry = Save & Next (saved toggle, default on). v0.23: right-click is left to the browser. */
-  var RCLICK_SAVE_KEY = "tennisTrackerWebTagger.rightClickSave";
-  var rightClickSaveOn = true;
-  try {
-    var rcp = localStorage.getItem(RCLICK_SAVE_KEY);
-    rightClickSaveOn = rcp == null ? true : rcp === "1";
-  } catch (e) {}
-  if (el("rightClickSaveChk")) {
-    el("rightClickSaveChk").checked = rightClickSaveOn;
-    el("rightClickSaveChk").addEventListener("change", function () {
-      rightClickSaveOn = this.checked;
-      try { localStorage.setItem(RCLICK_SAVE_KEY, rightClickSaveOn ? "1" : "0"); } catch (e) {}
-      this.blur();
-    });
-  }
-  // v0.23: right-click is no longer used here, so the browser menu (copy / paste) works normally.
-  el("paneEntry").addEventListener("mousedown", function (ev) {
-    if (ev.button !== 1) return;
-    if (!rightClickSaveOn) return; // v0.23: the Middle-click = Save & Next toggle
-    if (currentTab !== "entry" || previewState.running) return;
-    if (isTypingTargetV6(ev.target)) return;
-    if (!activeRow()) return;
-    ev.preventDefault();
-    saveAndAdvance();
-  });
+  /* v0.31: Middle-click = Save & Next was removed. */
+  var rightClickSaveOn = false;
 
   /* v0.08: saved Video folder path for FFmpeg PowerShell export */
   if (el("ffFolderPath")) {
@@ -6235,15 +6226,6 @@
   }
   if (el("paneTrim")) {
     // v0.23: right-click is no longer used here, so the browser menu works normally.
-    el("paneTrim").addEventListener("mousedown", function (ev) {
-      if (ev.button !== 1) return;
-      if (currentTab !== "trim") return;
-      if (!rightClickSaveOn) return; // v0.23
-      if (trimClickNavBlocked(ev.target)) return;
-      ev.preventDefault(); // stop middle-click autoscroll
-      if (!trimPointRows().length) return;
-      trimGoNextPoint();
-    });
     el("paneTrim").addEventListener("auxclick", function (ev) {
       if (ev.button === 1 && currentTab === "trim" && !trimClickNavBlocked(ev.target)) ev.preventDefault();
     });
@@ -6946,7 +6928,7 @@
     if (!n) return;
     n.textContent = libFileHandle ? ("Linked file: " + libFileName) : (libCanFs() ? "No linked file yet" : "Direct file saving needs Chrome or Edge");
     var b = el("btnLibSaveFile");
-    if (b) b.textContent = libFileHandle ? "Save Library" : (libCanFs() ? "Save Library to File\u2026" : "Save Library (Download)");
+    if (b) b.textContent = libFileHandle ? "Save Library" : (libCanFs() ? "Save Library" : "Save Library");
   }
   function libCanFs() { return typeof window.showOpenFilePicker === "function" && typeof window.showSaveFilePicker === "function"; }
   function libEnsurePermission(h) {
@@ -7484,7 +7466,7 @@
       lib16LastSeen = text;
       if (mid) {
         lib16Pending = { text: text };
-        lib16ShowBanner("Another Web Tagger tab changed this match while you were typing a point here. Your typing is kept for now. Click Reload latest to pull the other tab's version (your typed point is saved first, and this tab's version of the match is kept in the library as a separate copy).");
+        lib16ShowBanner("Another Tagger tab changed this match while you were typing a point here. Your typing is kept for now. Click Reload latest to pull the other tab's version (your typed point is saved first, and this tab's version of the match is kept in the library as a separate copy).");
       } else if (curChanged && theirCur) {
         lib16Pending = null; lib16HideBanner();
         lib16ReloadOpenMatch(theirCur);
@@ -7770,7 +7752,7 @@
   v25RenderStartEnd();
   /* =====================================================================
      v0.17: pseudo-tab switcher shared by Tagger, Builder, Stats and Library.
-     Each tool lives in one named browser tab (tt-tagger, tt-builder, tt-stats, tt-library).
+     Each tool lives in one named browser tab (tt-tagger, tt-builder, tt-stats, tt-library, tt-help).
      Clicking a tool link in the top bar jumps to that tool's already open tab without
      reloading it (so loaded videos and linked files stay as they are), or opens it
      once in its named tab if it is not open yet. Tabs tell each other they are open
@@ -7782,7 +7764,8 @@
       tagger: { name: "tt-tagger", url: "./index.html", label: "Tagger" },
       builder: { name: "tt-builder", url: "./builder.html", label: "Builder" },
       stats: { name: "tt-stats", url: "./stats.html", label: "Stats" },
-      library: { name: "tt-library", url: "./library.html", label: "Library" }
+      library: { name: "tt-library", url: "./library.html", label: "Library" },
+      help: { name: "tt-help", url: "./help.html", label: "Help" }
     };
     // Older pages used the names webtagger / reelbuilder; treat those as Tagger / Builder.
     function canonTool(t) { return t === "webtagger" ? "tagger" : (t === "reelbuilder" ? "builder" : t); }
@@ -7877,6 +7860,7 @@
       if (file === "builder.html" || file === "reelbuilder.html") return "builder";
       if (file === "stats.html") return "stats";
       if (file === "library.html") return "library";
+      if (file === "help.html") return "help";
       return "";
     }
 
@@ -9030,27 +9014,25 @@
     var bar = el("dzBar");
     if (!bar) return;
     if (dzPendingStart != null && dzPendingMatch !== M) dzResetPending();
-    var btn = el("btnDzMark"), cancel = el("btnDzCancel"), from = el("dzFrom"); // v0.30
+    var btn = el("btnDzMark"); // v0.30
     var hasVideo = VP.mode === "yt" || VP.mode === "local";
     if (dzPendingStart != null) {
       btn.textContent = "Stop"; // v0.30
       btn.title = "Click Stop where play resumes to save this dead zone.";
       btn.classList.add("pending");
-      if (from) { from.textContent = "from " + fmtTime(dzPendingStart); from.classList.remove("hidden"); }
-      cancel.classList.remove("hidden");
     } else {
       btn.textContent = "Start"; // v0.30
       btn.title = "Click Start where a dead zone begins (warmup, between sets, and so on), scrub ahead, then click Stop where play resumes.";
       btn.classList.remove("pending");
-      if (from) { from.textContent = ""; from.classList.add("hidden"); }
-      cancel.classList.add("hidden");
     }
     btn.disabled = !hasVideo;
     var chk = el("dzSkipChk");
     if (chk) chk.checked = dzSkipOn();
     var host = el("dzChips");
     var zones = dzZones();
-    var html = zones.map(function (z) {
+    // v0.31: while a dead zone is being marked, show an open-ended chip like 2:15-... (x cancels it)
+    var openChip = dzPendingStart != null ? '<span class="dz-chip dz-open"><span class="dz-go" style="font-size:11.5px;padding:1px 5px;color:#3c4043;">' + fmtTime(dzPendingStart) + '\u2013\u2026</span><button type="button" class="dz-x" data-dz-cancel="1" title="Cancel this dead zone start">&times;</button></span>' : "";
+    var html = openChip + zones.map(function (z) {
       var lbl = fmtTime(z.start) + "\u2013" + fmtTime(z.end);
       var id = String(z.id).replace(/"/g, "");
       return '<span class="dz-chip" data-dz-id="' + id + '"><button type="button" class="dz-go" data-dz-go="' + id + '" title="Jump to this dead zone">' + lbl + '</button><button type="button" class="dz-x" data-dz-del="' + id + '" title="Delete this dead zone">&times;</button></span>';
@@ -9082,7 +9064,9 @@
     var b = ev.target && ev.target.closest ? ev.target.closest("button") : null;
     if (!b) return;
     var del = b.getAttribute("data-dz-del"), go = b.getAttribute("data-dz-go");
-    if (del) {
+    if (b.getAttribute("data-dz-cancel")) {
+      dzResetPending(); dzMsg(""); dzRender();
+    } else if (del) {
       M.deadZones = dzRemove(M.deadZones, del);
       save();
       dzRender();
@@ -9112,7 +9096,6 @@
   (function dzInit() {
     if (!el("dzBar")) return;
     el("btnDzMark").addEventListener("click", function () { dzOnMark(); this.blur(); });
-    el("btnDzCancel").addEventListener("click", function () { dzResetPending(); dzMsg(""); dzRender(); this.blur(); });
     el("dzChips").addEventListener("click", dzOnChipsClick);
     el("dzSkipChk").addEventListener("change", function () {
       try { localStorage.setItem(DZ_SKIP_KEY, this.checked ? "1" : "0"); } catch (e) {}

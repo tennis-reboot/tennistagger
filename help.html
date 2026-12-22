@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TT - Help</title>
+<!--
+  TennisTracker Help v0.01
+  - v0.01: New Help page for the TennisTracker web suite. Plain-English Quick Start (4 steps), a Video Walkthrough card
+    (placeholder until the YouTube video is ready; see the VIDEO SWAP-IN comment inside that card), a tool-by-tool guide
+    (Tagger, Builder, Stats, Library), the real Tagger keyboard shortcuts, a short point code reference, and an expandable FAQ.
+    Self-contained: no internet needed, nothing is saved or uploaded. Top bar: Tagger | Builder | Stats | Library | Help, with the
+    pseudo-tab switcher (tt-tagger, tt-builder, tt-stats, tt-library, tt-help) over BroadcastChannel "tt-sync", the same as the other pages.
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #202124; background: #f8f9fa; }
+  .app-bar { display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: #ffffff; border-bottom: 1px solid #dadce0; flex-wrap: wrap; }
+  .brand { font-weight: 700; font-size: 15px; white-space: nowrap; }
+  .brand small { font-weight: 600; color: #5f6368; margin-left: 4px; }
+  .tt-suite-nav { display: inline-flex; align-items: center; gap: 4px; background: #f1f3f4; border: 1px solid #dadce0; padding: 2px; border-radius: 999px; }
+  .tt-suite-nav a { color: #3c4043; text-decoration: none; font-size: 12px; font-weight: 600; padding: 3px 11px; border-radius: 999px; white-space: nowrap; }
+  .tt-suite-nav a:hover { background: #e8eaed; }
+  .tt-suite-nav a.active { background: #174ea6; color: #fff; }
+  .save-note { margin-left: auto; font-size: 12px; color: #5f6368; }
+  main { padding: 12px; max-width: 960px; margin: 0 auto; }
+  .card { background: #fff; border: 1px solid #dadce0; border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; }
+  h1 { font-size: 22px; margin: 10px 0 4px; }
+  h2 { font-size: 17px; margin: 0 0 8px; color: #174ea6; }
+  h3 { font-size: 14px; margin: 14px 0 4px; }
+  p { margin: 6px 0; font-size: 14px; color: #3c4043; }
+  ul, ol { margin: 6px 0; padding-left: 22px; font-size: 14px; color: #3c4043; }
+  li { margin: 3px 0; }
+  .lead { font-size: 15px; color: #3c4043; margin: 0 0 10px; }
+  .hint { color: #5f6368; font-size: 12.5px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 14px; }
+  .pills a { text-decoration: none; font-size: 12.5px; font-weight: 600; color: #174ea6; background: #e8f0fe; border: 1px solid #c6dafc; border-radius: 999px; padding: 3px 12px; }
+  .pills a:hover { background: #d2e3fc; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 8px; }
+  .step { background: #f8f9fa; border: 1px solid #dadce0; border-radius: 8px; padding: 10px 12px; }
+  .step .num { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: #174ea6; color: #fff; font-weight: 700; font-size: 13px; margin-right: 6px; }
+  .step .ttl { font-weight: 700; font-size: 14px; }
+  .step p { font-size: 13px; margin: 6px 0 0; }
+  .video-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #e8f0fe; border: 2px dashed #9bbcf2; }
+  .video-wrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .video-ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #174ea6; text-align: center; }
+  .video-ph .play { width: 64px; height: 64px; border-radius: 50%; background: #174ea6; display: flex; align-items: center; justify-content: center; }
+  .video-ph .play::after { content: ""; margin-left: 5px; border-left: 20px solid #fff; border-top: 12px solid transparent; border-bottom: 12px solid transparent; }
+  .video-ph b { font-size: 16px; }
+  kbd { font-family: inherit; font-size: 11.5px; padding: 1px 6px; border: 1px solid #dadce0; border-bottom-width: 2px; border-radius: 4px; background: #f8f9fa; color: #3c4043; white-space: nowrap; }
+  code { font-family: ui-monospace, Consolas, "Courier New", monospace; font-size: 12.5px; background: #f1f3f4; padding: 1px 5px; border-radius: 4px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: #e8f0fe; color: #174ea6; }
+  table.ref { width: 100%; border-collapse: collapse; background: #fff; margin: 6px 0 10px; }
+  table.ref th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .02em; color: #5f6368; padding: 6px 8px; border-bottom: 2px solid #dadce0; }
+  table.ref td { padding: 6px 8px; border-bottom: 1px solid #e8eaed; vertical-align: top; font-size: 13.5px; color: #3c4043; }
+  table.ref tr:hover td { background: #f8f9fa; }
+  table.ref td:first-child { white-space: nowrap; }
+  details { border: 1px solid #dadce0; border-radius: 8px; background: #fff; margin: 8px 0; }
+  details > summary { cursor: pointer; padding: 9px 14px; font-weight: 600; font-size: 14px; color: #202124; list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: "\25B8"; display: inline-block; margin-right: 8px; color: #174ea6; transition: transform .15s; }
+  details[open] > summary::before { transform: rotate(90deg); }
+  details[open] > summary { border-bottom: 1px solid #e8eaed; color: #174ea6; }
+  details > .body { padding: 4px 16px 10px; }
+  .toplink { font-size: 12px; margin-top: 8px; text-align: right; }
+  .toplink a, p a { color: #1a73e8; }
+  section[id] { scroll-margin-top: 10px; }
+  @media (max-width: 640px) { main { padding: 8px; } .card { padding: 10px 12px; } }
+</style>
+</head>
+<body>
+<header class="app-bar">
+  <div class="brand">TennisTracker <small>Help v0.01</small></div>
+  <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html" class="active" aria-current="page">Help</a></nav>
+  <div class="save-note">Nothing on this page is saved or uploaded</div>
+</header>
+<main>
+  <h1 id="top">Welcome to TennisTracker</h1>
+  <p class="lead">Tag your matches, see what your game is really doing, and cut highlight reels. Here is everything you need in about two minutes.</p>
+  <nav class="pills" aria-label="Jump to a section">
+    <a href="#quick-start">Quick Start</a>
+    <a href="#video">Video Walkthrough</a>
+    <a href="#tagger">Tagger</a>
+    <a href="#builder">Builder</a>
+    <a href="#stats">Stats</a>
+    <a href="#library">Library</a>
+    <a href="#shortcuts">Keyboard Shortcuts</a>
+    <a href="#codes">Point Codes</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+
+  <!-- ===================== 1. QUICK START ===================== -->
+  <section class="card" id="quick-start">
+    <h2>Quick Start: 4 steps</h2>
+    <p>The whole workflow is: tag, save, analyze, review.</p>
+    <div class="steps">
+      <div class="step"><div class="ttl"><span class="num">1</span>Tag a match</div><p>Open <b>Tagger</b>. Load a video from your computer or paste a YouTube link, then click through each point as you watch.</p></div>
+      <div class="step"><div class="ttl"><span class="num">2</span>Save to your Library</div><p>Use <b>Load My Library</b> and <b>Save Library</b> to keep everything in one file, <code>tennistracker-library.json</code>, in a folder you choose (a Dropbox folder works great).</p></div>
+      <div class="step"><div class="ttl"><span class="num">3</span>Analyze in Stats</div><p>Open <b>Stats</b> to see <b>Overview Stats</b>. Click any stat to open <b>Deep Dive</b> and see the exact points behind it.</p></div>
+      <div class="step"><div class="ttl"><span class="num">4</span>Review and build reels</div><p>Open <b>Builder</b>, filter your points, save playlists, and export tight-cut videos with a ready-made PowerShell + <code>ffmpeg</code> command.</p></div>
+    </div>
+    <p class="hint">Tip: the top bar switches between tools without reloading them, so your video and files stay loaded.</p>
+  </section>
+
+  <!-- ===================== 2. VIDEO WALKTHROUGH ===================== -->
+  <section class="card" id="video">
+    <h2>Video Walkthrough</h2>
+    <p>A short video that shows the whole workflow from start to finish.</p>
+    <div class="video-wrap" id="videoWrap">
+      <!--
+        ===== VIDEO SWAP-IN (Kenneth) =====
+        When the YouTube video is ready, do these two things:
+        1) Delete the whole <div class="video-ph"> ... </div> placeholder block just below this comment.
+        2) Paste this ONE line in its place (replace VIDEO_ID with the 11-character code from the YouTube link):
+           <iframe src="https://www.youtube.com/embed/VIDEO_ID" title="TennisTracker walkthrough" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+        Optionally change class="video-wrap" to drop the dashed blue border by adding: style="border:0"
+      -->
+      <div class="video-ph">
+        <div class="play" aria-hidden="true"></div>
+        <b>Instructional video coming soon</b>
+        <span class="hint">Check back here for a full walkthrough.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 3. TOOL GUIDE ===================== -->
+  <section class="card" id="tagger">
+    <h2>Tagger</h2>
+    <p>Tagger is where you record what happened in a match, one point at a time.</p>
+    <ul>
+      <li><b>Load a video.</b> Click <b>Open Local Video…</b> (or drag a video file onto the page), or paste a YouTube link or code in <b>Match Setup</b>.</li>
+      <li><b>Set the players.</b> Open <b>Match Setup</b>, choose Singles or Doubles, and type the player names.</li>
+      <li><b>Tag points.</b> Watch the video and click the plain-English buttons for each point (serve, rally, how it ended, and the shot). Press <b>Save &amp; Next Point</b> (or <kbd>Enter</kbd>) to move to the next one. The code for each point is written for you.</li>
+      <li><b>Start/stop dead zone.</b> For warmups, set breaks, or anything that is not play, click <b>Start</b> where the dead time begins. It opens a live range, shown as <code>2:15–…</code>. Scrub ahead and click <b>Stop</b> where play resumes. The range closes, and with <b>Skip dead zones</b> checked, playback jumps right over it. <b>Cancel</b> forgets an open Start.</li>
+      <li><b>Pause when a point ends.</b> With this box checked, the video pauses as soon as you enter how a point ended, so you can finish the details. <kbd>Enter</kbd> saves and keeps playing.</li>
+      <li><b>New Match.</b> Click <b>+ New Match</b> on the Match Library row. Your current match stays saved. The new match keeps only the first player name you typed, so you only retype the rest.</li>
+    </ul>
+    <div class="toplink"><a href="#top">Back to top</a></div>
+  </section>
+
+  <section class="card" id="builder">
+    <h2>Builder</h2>
+    <p>Builder turns your tagged points into clips, playlists, and highlight reels.</p>
+    <ul>
+      <li><b>Filter your matches.</b> Choose <b>Singles</b> or <b>Doubles</b>, type in the search box, and pick a <b>Date Range</b>: <b>All Dates</b>, <b>Last Month</b>, <b>Last 3 Months</b>, <b>Last 6 Months</b>, or <b>Custom Range</b> (pick your own start and end dates). Then check the matches you want.</li>
+      <li><b>Filter your points.</b> Narrow by <b>Player</b>, <b>Outcome</b>, and <b>Shot</b>, and by <b>Rally Length</b>: <code>1–2</code>, <code>3–4</code>, <code>5–8</code>, or <code>9+</code> shots.</li>
+      <li><b>Save playlists.</b> Once you have the points you want, save them as a playlist so you can come back to them any time.</li>
+      <li><b>Watermark (optional).</b> Check the watermark option to put a small <code>TennisTracker</code> label in the bottom-left corner of your finished video.</li>
+      <li><b>Export.</b> Builder gives you numbered PowerShell steps with an <code>ffmpeg</code> command. Follow them in order: copy the command, paste it into PowerShell, and press <kbd>Enter</kbd>. <code>ffmpeg</code> shows its progress as it works.</li>
+    </ul>
+    <div class="toplink"><a href="#top">Back to top</a></div>
+  </section>
+
+  <section class="card" id="stats">
+    <h2>Stats</h2>
+    <p>Stats shows how you (or anyone you tagged) played, in numbers.</p>
+    <ul>
+      <li><b>Overview Stats | Deep Dive.</b> The switch at the top of the page flips between the big-picture numbers and the detailed point-by-point view.</li>
+      <li><b>Pick your matches.</b> Filter by date, search, or Singles / Doubles, the same way as in Builder.</li>
+      <li><b>Click any stat.</b> In the Overview grid, click any stat in the left column of the 2×2 layout and Stats jumps to <b>Deep Dive</b> showing exactly the points behind that number.</li>
+      <li><b>All / Winners / Errors.</b> Use this toggle up front to look at everything, only winners, or only errors.</li>
+      <li><b>Review Points / Build Reel.</b> In Deep Dive, click this button to send the filtered points straight into <b>Builder</b>, ready to watch or turn into a reel.</li>
+    </ul>
+    <div class="toplink"><a href="#top">Back to top</a></div>
+  </section>
+
+  <section class="card" id="library">
+    <h2>Library</h2>
+    <p>Library is the home of all your matches. Everything lives in one file, <code>tennistracker-library.json</code>.</p>
+    <ul>
+      <li><b>Load My Library.</b> Loads your library so every tool can use it.</li>
+      <li><b>Open Library File…</b> Pick a library file from your computer or Dropbox folder. In Chrome or Edge, <b>Save Library</b> then writes straight back to that same file.</li>
+      <li><b>Save Library.</b> Saves your changes. Do this after tagging or editing.</li>
+      <li><b>Download Backup.</b> Downloads a copy of the whole library. It is a good idea to do this once in a while.</li>
+      <li><b>Manage matches.</b> Rename a match, fix its date, change its video file name or YouTube link, duplicate it, delete it, or open it in Tagger.</li>
+      <li><b>Google Sheets export.</b> Export all matches (or only the ones you check) to an <code>.xlsx</code> file that opens in Google Sheets.</li>
+      <li><b>One-time import for Google Sheet users.</b> If you already have a TennisTracker Google Sheet, answer <b>Yes</b> on a brand-new Library and import its <code>.xlsx</code> once. After your library has matches, the import option goes away so nothing can be overwritten.</li>
+    </ul>
+    <div class="toplink"><a href="#top">Back to top</a></div>
+  </section>
+
+  <!-- ===================== 4. SHORTCUTS ===================== -->
+  <section class="card" id="shortcuts">
+    <h2>Tagger Keyboard Shortcuts</h2>
+    <p>You never need these (everything has a button), but they make tagging much faster. Shortcuts do not work while you are typing in a text box.</p>
+    <h3>Video</h3>
+    <table class="ref">
+      <tr><th>Key</th><th>What it does</th></tr>
+      <tr><td><kbd>P</kbd> <kbd>K</kbd> <kbd>Z</kbd> or tap <kbd>Left Shift</kbd></td><td>Play / Pause</td></tr>
+      <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Back / forward 5 seconds</td></tr>
+      <tr><td><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd></td><td>Back / forward 2 seconds</td></tr>
+      <tr><td><kbd>J</kbd></td><td>Back 5 seconds</td></tr>
+    </table>
+    <h3>Tagging a point</h3>
+    <table class="ref">
+      <tr><td><kbd>T</kbd></td><td>Tag Point (stamps the start time). After a first-serve fault, with <b>Tag 2nd serve start?</b> checked, it marks when the second serve starts.</td></tr>
+      <tr><td><kbd>E</kbd></td><td>Set End: sets the point's end to the current video time</td></tr>
+      <tr><td><kbd>F</kbd></td><td><b>F</b>ault (serve fault)</td></tr>
+      <tr><td><kbd>A</kbd></td><td><b>A</b>ce</td></tr>
+      <tr><td><kbd>2</kbd> / <kbd>3</kbd></td><td>Second serve / double fault. First serve is the starting point, so <kbd>1</kbd> is intentionally not a shortcut.</td></tr>
+      <tr><td><kbd>Space</kbd></td><td>Next rally shot (or <kbd>r</kbd> / <kbd>s</kbd> for the returner / server)</td></tr>
+      <tr><td><kbd>X</kbd></td><td>Error</td></tr>
+      <tr><td><kbd>Shift</kbd> + <kbd>S</kbd> / <kbd>Shift</kbd> + <kbd>R</kbd></td><td>Server winner / Returner winner</td></tr>
+      <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>G</kbd></td><td>During the rally: Weak / Average / Good return</td></tr>
+      <tr><td><kbd>F</kbd> <kbd>B</kbd> <kbd>A</kbd> <kbd>V</kbd> <kbd>H</kbd> <kbd>O</kbd> <kbd>L</kbd></td><td>After an ending: Forehand, Backhand, Approach, Volley, Half Volley, Overhead, Lob</td></tr>
+      <tr><td><kbd>W</kbd> <kbd>N</kbd> <kbd>G</kbd> <kbd>C</kbd></td><td>After an error: Wide, Net, Long, Change of direction</td></tr>
+      <tr><td><kbd>Backspace</kbd></td><td>Go back one shot after an error (once per error). Otherwise it deletes the last character.</td></tr>
+    </table>
+    <h3>Saving</h3>
+    <table class="ref">
+      <tr><td><kbd>Enter</kbd></td><td>Save &amp; Next Point (and keep playing)</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Close a pop-up window</td></tr>
+    </table>
+    <h3>Trim tab only</h3>
+    <table class="ref">
+      <tr><td><kbd>Space</kbd></td><td>Play / Pause</td></tr>
+      <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>Back / forward one frame</td></tr>
+      <tr><td><kbd>S</kbd></td><td>Set Start Now</td></tr>
+      <tr><td><kbd>T</kbd> or <kbd>E</kbd></td><td>Set End Now</td></tr>
+      <tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td><td>Undo the last trim change</td></tr>
+    </table>
+    <div class="toplink"><a href="#top">Back to top</a></div>
+  </section>
+
+  <!-- ===================== 5. POINT CODES ===================== -->
+  <section class="card" id="codes">
+    <h2>Point Code Quick Reference</h2>
+    <p>Tagger's buttons are plain English, so you never have to memorize anything. This is just what the short code saved with each point means, if you are curious. A code reads left to right: serve, rally, ending, then detail letters.</p>
+    <table class="ref">
+      <tr><th>Part</th><th>Code</th><th>Meaning</th></tr>
+      <tr><td>Serve</td><td><code>1</code></td><td>First serve in</td></tr>
+      <tr><td>Serve</td><td><code>12</code></td><td>Second serve in (the first serve was a fault)</td></tr>
+      <tr><td>Serve</td><td><code>1a</code> / <code>12a</code></td><td>Ace on the first / second serve</td></tr>
+      <tr><td>Serve</td><td><code>df</code></td><td>Double fault</td></tr>
+      <tr><td>Rally</td><td><code>r</code></td><td>The returner hit a shot</td></tr>
+      <tr><td>Rally</td><td><code>s</code></td><td>The server hit a shot</td></tr>
+      <tr><td>Ending</td><td><code>x</code></td><td>The next shot was an error</td></tr>
+      <tr><td>Ending</td><td><code>S</code> / <code>R</code></td><td>Server winner / Returner winner (capital letters)</td></tr>
+      <tr><td>Detail</td><td><code>f</code> <code>b</code> <code>v</code> <code>o</code> <code>l</code></td><td>Forehand, Backhand, Volley, Overhead, Lob</td></tr>
+      <tr><td>Detail</td><td><code>w</code> <code>n</code> <code>g</code></td><td>How an error missed: Wide, Net, Long</td></tr>
+    </table>
+    <p><b>Examples:</b> <code>1a</code> = ace. <code>df</code> = double fault. <code>1rx</code> = first serve in, return in play, then the server missed. <code>12rsrS</code> = second serve, five shots, server winner.</p>
+    <div class="toplink"><a href="#top">Back to top</a></div>
+  </section>
+
+  <!-- ===================== 6. FAQ ===================== -->
+  <section class="card" id="faq">
+    <h2>Frequently Asked Questions</h2>
+    <details>
+      <summary>Where is my data stored?</summary>
+      <div class="body"><p>On your own computer. Your matches live in one library file (<code>tennistracker-library.json</code>) in a folder you pick, such as a Dropbox folder, and a working copy is also kept in your browser. Nothing is uploaded to a server.</p></div>
+    </details>
+    <details>
+      <summary>Why do the tabs keep my video open when I switch pages?</summary>
+      <div class="body"><p>Each tool has its own named browser tab. Clicking a tool in the top bar jumps to that tab instead of reloading it, so your video and linked files stay loaded. If the tool is not open yet, it opens once and is reused after that.</p></div>
+    </details>
+    <details>
+      <summary>How do I export a highlight reel or a tight-cut match video?</summary>
+      <div class="body"><p>In <b>Builder</b>, pick your points and follow the numbered steps. Builder writes a ready-to-paste PowerShell command that runs <code>ffmpeg</code>. Paste it into PowerShell and press <kbd>Enter</kbd>. You will see progress as the video is made.</p></div>
+    </details>
+    <details>
+      <summary>Can I use YouTube videos instead of local files?</summary>
+      <div class="body"><p>Yes. Make a tight-cut version of your match, upload (mirror) it to YouTube, then link it in <b>Tagger</b> or <b>Library</b> by pasting its YouTube link. You can keep both a local file name and a YouTube link on the same match.</p></div>
+    </details>
+    <details>
+      <summary>Can I import or export with Google Sheets?</summary>
+      <div class="body"><p>Yes. On a brand-new library, you can do a one-time <code>.xlsx</code> import from an existing TennisTracker Google Sheet. Any time after that, use <b>Library</b> to export your matches to an <code>.xlsx</code> file that opens in Google Sheets.</p></div>
+    </details>
+    <div class="toplink"><a href="#top">Back to top</a></div>
+  </section>
+</main>
+<script>
+(function () {
+  /* =====================================================================
+     Pseudo-tab switcher shared by Tagger, Builder, Stats, Library and Help.
+     Each tool lives in one named browser tab (tt-tagger, tt-builder, tt-stats, tt-library, tt-help).
+     Clicking a tool link in the top bar jumps to that tool's already open tab without
+     reloading it (so loaded videos and linked files stay as they are), or opens it
+     once in its named tab if it is not open yet. Tabs tell each other they are open
+     over BroadcastChannel "tt-sync".
+     ===================================================================== */
+  var MY_TOOL = "help";
+  var TOOLS = {
+    tagger: { name: "tt-tagger", url: "./index.html", label: "Tagger" },
+    builder: { name: "tt-builder", url: "./builder.html", label: "Builder" },
+    stats: { name: "tt-stats", url: "./stats.html", label: "Stats" },
+    library: { name: "tt-library", url: "./library.html", label: "Library" },
+    help: { name: "tt-help", url: "./help.html", label: "Help" }
+  };
+  // Older pages used the names webtagger / reelbuilder; treat those as Tagger / Builder.
+  function canonTool(t) { return t === "webtagger" ? "tagger" : (t === "reelbuilder" ? "builder" : t); }
+  try { window.name = TOOLS[MY_TOOL].name; } catch (_) {}
+
+  var chan = null;
+  var peerAlive = {};
+  var refs = {};
+  var peerBye = {};
+  var waiting = {};
+  function post(msg) { if (chan) { try { chan.postMessage(msg); } catch (_) {} } }
+  function announce() { post({ type: "tool-here", tool: MY_TOOL }); }
+  function heard(tool) { tool = canonTool(tool); if (tool && TOOLS[tool] && tool !== MY_TOOL) { peerAlive[tool] = Date.now(); delete peerBye[tool]; } }
+  if (typeof BroadcastChannel === "function") {
+    try {
+      chan = new BroadcastChannel("tt-sync");
+      chan.onmessage = function (ev) {
+        var d = ev && ev.data;
+        if (!d || typeof d !== "object") return;
+        if (d.type === "ping") { announce(); return; }
+        if (d.type === "tool-here") { heard(d.tool); return; }
+        if (d.type === "webtagger-here") { heard("webtagger"); return; }
+        if (d.type === "tool-bye") { var bt = canonTool(d.tool); if (bt && bt !== MY_TOOL) { delete peerAlive[bt]; delete refs[bt]; peerBye[bt] = Date.now(); } return; }
+        if (d.type === "open-match-ack") { heard("tagger"); return; }
+        if (d.type === "focus-tool" && canonTool(d.tool) === MY_TOOL) {
+          try { window.focus(); } catch (_) {}
+          post({ type: "focus-tool-ack", tool: MY_TOOL, requestId: d.requestId, ok: true });
+          return;
+        }
+        if (d.type === "focus-tool-ack" && waiting[d.requestId]) {
+          var fn = waiting[d.requestId];
+          delete waiting[d.requestId];
+          heard(d.tool);
+          fn(d);
+        }
+      };
+    } catch (_) { chan = null; }
+  }
+  function refreshPeers() { announce(); post({ type: "ping" }); }
+  refreshPeers();
+  window.addEventListener("focus", refreshPeers);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) refreshPeers(); });
+  var saidBye = false;
+  function sayBye() { if (saidBye) return; saidBye = true; post({ type: "tool-bye", tool: MY_TOOL }); }
+  window.addEventListener("pagehide", sayBye);
+  window.addEventListener("beforeunload", sayBye);
+  window.addEventListener("pageshow", function () { saidBye = false; refreshPeers(); });
+
+  function toast(text) {
+    try {
+      var t = document.getElementById("ttTabToast");
+      if (!t) {
+        t = document.createElement("div");
+        t.id = "ttTabToast";
+        t.setAttribute("aria-live", "polite");
+        t.style.cssText = "position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;background:#202124;color:#fff;padding:8px 14px;border-radius:8px;font:13px/1.4 system-ui,-apple-system,'Segoe UI',Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);max-width:80vw;pointer-events:none;transition:opacity .4s;opacity:1;";
+        document.body.appendChild(t);
+      }
+      t.textContent = text;
+      t.style.opacity = "1";
+      t.style.display = "";
+      clearTimeout(toast.t1); clearTimeout(toast.t2);
+      toast.t1 = setTimeout(function () { t.style.opacity = "0"; }, 3600);
+      toast.t2 = setTimeout(function () { t.style.display = "none"; }, 4000);
+    } catch (_) {}
+  }
+  function isBlank(w) {
+    try { return Boolean(w && !w.closed && w.location && w.location.href === "about:blank"); } catch (_) { return false; }
+  }
+  function isOpen(w) { try { return Boolean(w && !w.closed); } catch (_) { return false; } }
+  function focusWin(w) { try { if (w) w.focus(); } catch (_) {} }
+  function tabHasFocus(w) {
+    try {
+      if (!w || w.closed) return null;
+      if (w.document && typeof w.document.hasFocus === "function") return Boolean(w.document.hasFocus());
+    } catch (_) {}
+    return null;
+  }
+  function toolForHref(href) {
+    var file = String(href || "").split("#")[0].split("?")[0].split("/").pop().toLowerCase();
+    if (file === "index.html") return "tagger";
+    if (file === "builder.html" || file === "reelbuilder.html") return "builder";
+    if (file === "stats.html") return "stats";
+    if (file === "library.html") return "library";
+    if (file === "help.html") return "help";
+    return "";
+  }
+
+  function switchToTool(target) {
+    var T = TOOLS[target];
+    if (!T) return;
+    var alive = Boolean(chan && peerAlive[target]);
+    if (!alive) {
+      var w0 = null;
+      try { w0 = window.open(T.url, T.name); } catch (_) { w0 = null; }
+      if (!w0) { window.location.href = T.url; return; }
+      refs[target] = w0;
+      if (chan) peerAlive[target] = Date.now();
+      focusWin(w0);
+      return;
+    }
+    var requestId = "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    var ref = refs[target];
+    if (!isOpen(ref)) { try { ref = window.open("", T.name); } catch (_) { ref = null; } }
+    refs[target] = ref;
+    if (isBlank(ref)) {
+      try { ref.location.href = T.url; } catch (_) {}
+      focusWin(ref);
+      return;
+    }
+    var done = false;
+    function switched() {
+      focusWin(ref);
+      setTimeout(function () {
+        if (tabHasFocus(ref) === false) toast("Switched to " + T.label + " tab \u2014 click it if your browser kept this tab in front");
+      }, 150);
+    }
+    waiting[requestId] = function () {
+      if (done) return;
+      done = true;
+      switched();
+    };
+    post({ type: "focus-tool", tool: target, requestId: requestId });
+    focusWin(ref);
+    setTimeout(function () {
+      if (done) return;
+      done = true;
+      delete waiting[requestId];
+      if (target === "tagger" && peerAlive.tagger && Date.now() - peerAlive.tagger < 1500) {
+        switched();
+        return;
+      }
+      delete peerAlive[target];
+      if (isBlank(ref)) { try { ref.location.href = T.url; } catch (_) {} focusWin(ref); return; }
+      if (isOpen(ref)) { switched(); return; }
+      var w2 = null;
+      try { w2 = window.open(T.url, T.name); } catch (_) { w2 = null; }
+      refs[target] = w2;
+    }, 400);
+  }
+
+  function onLink(ev) {
+    if (ev.defaultPrevented) return;
+    if (ev.type === "click" && ev.button !== 0) return;
+    if (ev.type === "auxclick") return;
+    if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+    var a = ev.target && ev.target.closest ? ev.target.closest("a[href]") : null;
+    if (!a || a.hasAttribute("download")) return;
+    var tgt = a.getAttribute("target");
+    if (tgt && tgt !== "_self") return;
+    var tool = toolForHref(a.getAttribute("href"));
+    if (!tool) return;
+    ev.preventDefault();
+    if (tool === MY_TOOL) return; // already on Help: never reload it
+    switchToTool(tool);
+  }
+  document.addEventListener("click", onLink, false);
+  document.addEventListener("auxclick", onLink, false);
+
+  window.TTTabs = { switchTo: switchToTool, peerAlive: peerAlive, peerBye: peerBye, refs: refs, myTool: MY_TOOL };
+})();
+</script>
+</body>
+</html>

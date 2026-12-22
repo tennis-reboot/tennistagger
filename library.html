@@ -5,7 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.04
+  TennisTracker Library v0.06
+  - v0.06: Plain-English clarity pass. Library buttons read Load My Library, Open Library File..., Save Library, Download Backup; table
+    headings and labels use everyday words (Match name, Type & Points, Video file, YouTube link, Library owner, Fill dates from video
+    names). The one-time Google Sheets .xlsx import guard and the .xlsx export are unchanged. New Help link in the top bar.
+  - v0.05: Google Sheets .xlsx round trip. NEW Export for Google Sheets (.xlsx): all matches, or only the matches checked in the new
+    first column, as a multi-tab Excel workbook (one tab per match, tab names cleaned to 31 characters, no \ / ? * [ ] :) in the
+    Unified 1.1 match-tab layout (names, YouTube code, Set / Game / TB rows, timestamps, codes, notes, TRUE / FALSE boxes) ready for
+    Google Sheets File > Import and Tennis Tools > Utilities > Convert Booleans to Checkboxes. NEW one-time Import from Google Sheets
+    (.xlsx) for a brand-new library only: first the question "Do you already have a TennisTracker Google Sheet?" (Yes opens a focused
+    import view with a Back link, No goes to the normal Library). The import prompt, the import button and the small
+    "Import .xlsx instead" link disappear for good as soon as a library file is linked or any match exists (including right after an
+    import), so nobody can overwrite or duplicate live data. Self-contained: the .xlsx reader is the same one Tagger uses and the
+    writer is a tiny built-in Store-mode ZIP writer; no internet needed.
   - v0.04: Fixed startup crash (date popup HTML moved ahead of script) and added local video length display under Format & Points when picked via Pick file...
   - v0.03: YouTube links pasted or typed in the YouTube URL / ID box (for example https://youtu.be/gGuSuh2_Pq4?si=...)
     are stripped down to the 11-character code, same as Tagger. Extra / old video file names (videoFiles 2 and later)
@@ -17,7 +29,7 @@
     and that file name has an explicit 4-digit-year date that differs from the match's current date, Library asks
     "This file's name has date X, which differs from the match date Y. Use X instead?". OK uses the file name date
     (kept as a typed date) and the row moves to its newest-first spot; Cancel keeps the current date. A blank date
-    is still filled in quietly, and Fill Dates from Filenames still only fills blank dates.
+    is still filled in quietly, and Fill dates from video names still only fills blank dates.
   - v0.01: New Library page for the TennisTracker web suite. One table to look after every match in the
     library JSON (schema "tennistracker-library-v1", saved in this browser as tennisTrackerWebTagger.libraryV1):
     edit Match Title, Date, Local Video Filename and YouTube URL / ID right in the table; fill blank dates from
@@ -99,32 +111,66 @@
   .modal-box h2 { margin: 0 0 8px; font-size: 16px; }
   .modal-text { font-size: 13px; color: #3c4043; }
   .modal-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 14px; }
+  /* v0.05 */
+  .onboard { max-width: 640px; margin: 40px auto; padding: 18px 22px; text-align: center; }
+  .onboard h2 { margin: 0 0 10px; font-size: 18px; }
+  .onboard p { margin: 6px 0; font-size: 14px; color: #3c4043; }
+  .onb-btns { display: flex; gap: 12px; justify-content: center; margin: 14px 0 6px; }
+  .onb-btns button { font-size: 15px; padding: 8px 34px; }
+  .dropzone { border: 2px dashed #9aa0a6; border-radius: 10px; padding: 26px 16px; margin: 14px 0 8px; background: #f8f9fa; color: #3c4043; font-size: 14px; }
+  .dropzone button { font-size: 14px; padding: 8px 18px; margin-top: 8px; }
+  button.linklike { border: 0; background: transparent; color: #1a73e8; text-decoration: underline; padding: 2px 4px; font-size: 12px; cursor: pointer; }
+  button.linklike:hover { background: transparent; color: #174ea6; }
+  .import-link { margin-top: 4px; font-size: 12px; color: #5f6368; }
+  td.c-sel, th.c-sel { width: 28px; text-align: center; padding-top: 8px; }
+  .xlsx-export { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; padding-left: 10px; border-left: 1px solid #dadce0; font-size: 12.5px; color: #3c4043; }
+  button:disabled { opacity: .5; cursor: default; }
+  body.dragover.imp::after { content: "Drop the Google Sheets .xlsx file here"; }
 </style>
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.04</small></div>
-  <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html" class="active" aria-current="page">Library</a></nav>
+  <div class="brand">TennisTracker <small>Library v0.06</small></div>
+  <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
 <main>
+  <div class="card onboard hidden" id="onboardCard">
+    <h2>Welcome to your Library</h2>
+    <p><strong>Do you already have a TennisTracker Google Sheet?</strong></p>
+    <div class="onb-btns"><button type="button" class="primary" id="btnOnbYes">Yes</button><button type="button" id="btnOnbNo">No</button></div>
+    <p class="hint">Choose No if you are starting fresh or already have a library file.</p>
+    <div class="msg" id="onbMsg" aria-live="polite"></div>
+  </div>
+  <div class="card onboard hidden" id="importCard">
+    <h2>Import from Google Sheets</h2>
+    <p>In Google Sheets choose File &gt; Download &gt; Microsoft Excel (.xlsx), then pick that file here. A whole workbook or just a few match tabs both work. Guide, stats and summary tabs are skipped.</p>
+    <div class="dropzone" id="xlsxDrop">
+      <div>Drop your Google Sheets Excel file anywhere on this page, or</div>
+      <button type="button" class="primary" id="btnImportXlsx">Import from Google Sheets (.xlsx)</button>
+      <input type="file" id="xlsxInput" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden">
+    </div>
+    <p class="hint">This is a one-time step to start your library. Once your library has matches, this option goes away.</p>
+    <div class="msg" id="importMsg" aria-live="polite"></div>
+    <button type="button" class="linklike" id="btnImportBack">Back</button>
+  </div>
   <div class="card" id="toolbar">
     <div class="toolbar">
-      <button type="button" id="btnLoadStorage" title="Read the library saved in this browser (the same one Tagger uses)">Load from Browser Storage</button>
-      <button type="button" id="btnOpenLink" title="Open your library JSON file and link it, so Save Library writes straight back to it">Open &amp; Link JSON File</button>
-      <button type="button" id="btnChoose" title="Choose a library JSON file from your computer">Choose JSON...</button>
+      <button type="button" id="btnLoadStorage" title="Read the library saved in this browser (the same one Tagger uses)">Load My Library</button>
+      <button type="button" id="btnOpenLink" title="Open your library JSON file and link it, so Save Library writes straight back to it">Open Library File&hellip;</button>
       <input type="file" id="fileInput" accept=".json,application/json" class="hidden">
       <span class="sep"></span>
-      <label class="inline">Owner <input type="text" id="ownerInput" placeholder="(none)" style="width:140px"></label>
+      <label class="inline">Library owner <input type="text" id="ownerInput" placeholder="(none)" style="width:140px"></label>
       <span class="sep"></span>
       <button type="button" class="primary" id="btnSave">Save Library</button>
-      <button type="button" id="btnExport">Export JSON</button>
+      <button type="button" id="btnExport">Download Backup</button>
       <span class="file-note" id="fileNote"></span>
     </div>
     <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="import-link hidden" id="importLink">Have an existing Google Sheet? <button type="button" class="linklike" id="btnImportAgain">Import .xlsx instead</button></div>
   </div>
 
-  <div class="card">
+  <div class="card" id="tableCard">
     <div class="filters">
       <input type="search" id="search" placeholder="Search title, video file or date" style="width:260px">
       <span class="seg" id="fmtSeg">
@@ -132,14 +178,18 @@
         <button type="button" data-fmt="doubles">Doubles</button>
         <button type="button" data-fmt="singles">Singles</button>
       </span>
-      <button type="button" id="btnFillDates" title="Look at each match's video file name and title, and fill in the date wherever it is blank">Fill Dates from Filenames</button>
+      <button type="button" id="btnFillDates" title="Look at each match's video file name and title, and fill in the date wherever it is blank">Fill dates from video names</button>
       <span class="hint" id="countNote"></span>
+      <span class="xlsx-export hidden" id="xlsxExport">Export for Google Sheets (.xlsx):
+        <button type="button" id="btnXlsxAll" title="Download every match in the library as one Excel workbook, one tab per match">All matches</button>
+        <button type="button" id="btnXlsxSel" title="Check matches in the first column, then download only those" disabled>Checked matches (0)</button>
+      </span>
     </div>
     <table class="lib">
       <thead><tr>
-        <th>Match Title</th><th>Date</th><th>Format &amp; Points</th><th>Local Video Filename</th><th>YouTube URL / ID</th><th>Actions</th>
+        <th class="c-sel"><input type="checkbox" id="selAll" title="Check or uncheck every match shown"></th><th>Match name</th><th>Date</th><th>Type &amp; Points</th><th>Video file</th><th>YouTube link</th><th>Actions</th>
       </tr></thead>
-      <tbody id="rows"><tr><td colspan="6" class="empty">No library loaded yet. The library saved in this browser opens automatically; otherwise use Open &amp; Link JSON File or Choose JSON..., or drag your library JSON onto this page.</td></tr></tbody>
+      <tbody id="rows"><tr><td colspan="7" class="empty">No library loaded yet. The library saved in this browser opens automatically; otherwise use Open Library File&hellip;, or drag your library file onto this page.</td></tr></tbody>
     </table>
     <input type="file" id="videoPick" accept="video/*" class="hidden">
   <input type="file" id="altPick" accept="video/*" class="hidden">
@@ -156,6 +206,855 @@
     </div>
   </div>
 </div>
+<script id="ttXlsxCore">
+(function (root) {
+  "use strict";
+  var BAD_TAB_CHARS = /[*?:\/\\\[\]]/g;
+  var XLSX19_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+  function xlsx19IsXlsxFile(f) {
+    if (!f) return false;
+    var n = String(f.name || "").toLowerCase();
+    return /\.xlsx$/.test(n) || (String(f.type || "") === XLSX19_MIME && !/\.json$/.test(n));
+  }
+  function xlsx19LooksLikeZip(buf) {
+    var u = new Uint8Array(buf);
+    return u.length > 4 && u[0] === 0x50 && u[1] === 0x4b && (u[2] === 0x03 || u[2] === 0x05 || u[2] === 0x07);
+  }
+  function xlsx19InflateRaw(u8) {
+    if (typeof DecompressionStream !== "function") return Promise.reject(new Error("This browser is too old to open Excel files. Please use a recent Chrome, Edge or Firefox."));
+    var ds = new DecompressionStream("deflate-raw");
+    var stream = new Blob([u8]).stream().pipeThrough(ds);
+    return new Response(stream).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+  }
+  /* Returns Promise<{ names: [..], read: function(name) -> Promise<string|null> }> */
+  function xlsx19OpenZip(buf) {
+    var u8 = new Uint8Array(buf);
+    var dv = new DataView(buf);
+    var len = u8.length;
+    var eocd = -1;
+    for (var i = len - 22; i >= Math.max(0, len - 22 - 65535); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) return Promise.reject(new Error("not a zip"));
+    var count = dv.getUint16(eocd + 10, true);
+    var cdOff = dv.getUint32(eocd + 16, true);
+    if (count === 0xffff || cdOff === 0xffffffff) return Promise.reject(new Error("zip64"));
+    var entries = {};
+    var names = [];
+    var p = cdOff;
+    var dec = new TextDecoder("utf-8");
+    for (var k = 0; k < count; k++) {
+      if (p + 46 > len || dv.getUint32(p, true) !== 0x02014b50) break;
+      var method = dv.getUint16(p + 10, true);
+      var csize = dv.getUint32(p + 20, true);
+      var nlen = dv.getUint16(p + 28, true);
+      var xlen = dv.getUint16(p + 30, true);
+      var clen = dv.getUint16(p + 32, true);
+      var lho = dv.getUint32(p + 42, true);
+      var name = dec.decode(u8.subarray(p + 46, p + 46 + nlen)).replace(/^\/+/, "");
+      entries[name] = { method: method, csize: csize, lho: lho };
+      names.push(name);
+      p += 46 + nlen + xlen + clen;
+    }
+    function readBytes(name) {
+      var e = entries[name];
+      if (!e) return Promise.resolve(null);
+      var lh = e.lho;
+      if (lh + 30 > len || dv.getUint32(lh, true) !== 0x04034b50) return Promise.reject(new Error("bad local header"));
+      var start = lh + 30 + dv.getUint16(lh + 26, true) + dv.getUint16(lh + 28, true);
+      var data = u8.subarray(start, start + e.csize);
+      if (e.method === 0) return Promise.resolve(data);
+      if (e.method === 8) return xlsx19InflateRaw(data);
+      return Promise.reject(new Error("unsupported compression"));
+    }
+    return Promise.resolve({
+      names: names,
+      has: function (n) { return !!entries[n]; },
+      read: function (n) { return readBytes(n).then(function (b) { return b ? dec.decode(b) : null; }); }
+    });
+  }
+  function xlsx19ParseXml(text) {
+    var doc = new DOMParser().parseFromString(String(text || ""), "application/xml");
+    if (doc.getElementsByTagName("parsererror").length) throw new Error("bad xml");
+    return doc;
+  }
+  function xlsx19Kids(node, local) {
+    var out = [];
+    if (!node) return out;
+    for (var c = node.firstChild; c; c = c.nextSibling) if (c.nodeType === 1 && c.localName === local) out.push(c);
+    return out;
+  }
+  function xlsx19All(node, local) {
+    var list = node.getElementsByTagNameNS("*", local);
+    return Array.prototype.slice.call(list);
+  }
+  function xlsx19Attr(node, local) {
+    if (!node || !node.attributes) return null;
+    for (var i = 0; i < node.attributes.length; i++) {
+      var a = node.attributes[i];
+      if (a.localName === local && (a.prefix === "r" || local !== "id" || a.namespaceURI)) return a.value;
+    }
+    return node.getAttribute(local);
+  }
+  function xlsx19Resolve(base, target) {
+    target = String(target || "");
+    if (/^\//.test(target)) return target.replace(/^\/+/, "");
+    var parts = base.split("/"); parts.pop();
+    target.split("/").forEach(function (seg) {
+      if (seg === "..") parts.pop();
+      else if (seg !== "." && seg !== "") parts.push(seg);
+    });
+    return parts.join("/");
+  }
+  function xlsx19Rels(zip, path) {
+    var parts = path.split("/");
+    var file = parts.pop();
+    var relPath = parts.concat(["_rels", file + ".rels"]).join("/");
+    return zip.read(relPath).then(function (t) {
+      var map = {};
+      if (!t) return map;
+      var doc = xlsx19ParseXml(t);
+      xlsx19All(doc, "Relationship").forEach(function (r) {
+        map[r.getAttribute("Id")] = { target: r.getAttribute("Target") || "", external: /external/i.test(r.getAttribute("TargetMode") || "") };
+      });
+      return map;
+    });
+  }
+  function xlsx19TextOfSi(si) {
+    var s = "";
+    (function walk(n) {
+      for (var c = n.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType !== 1) continue;
+        if (c.localName === "t") s += c.textContent;
+        else if (c.localName === "rPh") continue;
+        else walk(c);
+      }
+    })(si);
+    return s;
+  }
+  function xlsx19ColOf(ref) {
+    var m = String(ref || "").match(/^([A-Z]+)/i);
+    if (!m) return 0;
+    var s = m[1].toUpperCase(), n = 0;
+    for (var i = 0; i < s.length; i++) n = n * 26 + (s.charCodeAt(i) - 64);
+    return n;
+  }
+  function xlsx19RowOf(ref) {
+    var m = String(ref || "").match(/(\d+)$/);
+    return m ? Number(m[1]) : 0;
+  }
+  function xlsx19ColLetters(n) {
+    var s = "";
+    while (n > 0) { var r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
+    return s;
+  }
+  function xlsx19RefInRange(ref, range) {
+    var parts = String(range || "").split(":");
+    var c = xlsx19ColOf(ref), r = xlsx19RowOf(ref);
+    var c1 = xlsx19ColOf(parts[0]), r1 = xlsx19RowOf(parts[0]);
+    var c2 = parts[1] ? xlsx19ColOf(parts[1]) : c1, r2 = parts[1] ? xlsx19RowOf(parts[1]) : r1;
+    return c >= Math.min(c1, c2) && c <= Math.max(c1, c2) && r >= Math.min(r1, r2) && r <= Math.max(r1, r2);
+  }
+  function xlsx19UnquoteFormulaText(s) {
+    s = String(s || "").trim();
+    if (s.length >= 2 && s[0] === '"' && s[s.length - 1] === '"') return s.slice(1, -1).replace(/""/g, '"');
+    return s;
+  }
+  function xlsx19HyperlinkFormula(f) {
+    var m = String(f || "").match(/^\s*(?:_xlfn\.)?HYPERLINK\s*\(\s*("(?:[^"]|"")*")\s*(?:[,;]\s*("(?:[^"]|"")*"|[^)]*))?\s*\)\s*$/i);
+    if (!m) return null;
+    return { url: xlsx19UnquoteFormulaText(m[1]), label: m[2] != null ? xlsx19UnquoteFormulaText(m[2]) : "" };
+  }
+
+  /* Read the whole workbook. Resolves to { sheets: [{ name, state, cells: {row: {col: cell}} }], date1904 } */
+  function xlsx19ReadWorkbook(buf) {
+    return xlsx19OpenZip(buf).then(function (zip) {
+      var wbPath = zip.has("xl/workbook.xml") ? "xl/workbook.xml" : null;
+      if (!wbPath) {
+        var cand = zip.names.filter(function (n) { return /(^|\/)workbook\.xml$/i.test(n); })[0];
+        if (!cand) throw new Error("no workbook");
+        wbPath = cand;
+      }
+      return Promise.all([zip.read(wbPath), xlsx19Rels(zip, wbPath)]).then(function (res) {
+        var wbDoc = xlsx19ParseXml(res[0]);
+        var wbRels = res[1];
+        var pr = xlsx19All(wbDoc, "workbookPr")[0];
+        var date1904 = !!pr && /^(1|true)$/i.test(pr.getAttribute("date1904") || "");
+        var base = wbPath.replace(/[^\/]*$/, "");
+        var ssRel = null;
+        for (var id in wbRels) if (/sharedStrings/i.test(wbRels[id].target)) ssRel = wbRels[id];
+        var ssPath = ssRel ? xlsx19Resolve(wbPath, ssRel.target) : base + "sharedStrings.xml";
+        var stRel = null;
+        for (var id2 in wbRels) if (/styles\.xml$/i.test(wbRels[id2].target)) stRel = wbRels[id2];
+        var stPath = stRel ? xlsx19Resolve(wbPath, stRel.target) : base + "styles.xml";
+        return Promise.all([zip.read(ssPath), zip.read(stPath)]).then(function (r2) {
+          var shared = [];
+          if (r2[0]) xlsx19All(xlsx19ParseXml(r2[0]), "si").forEach(function (si) { shared.push(xlsx19TextOfSi(si)); });
+          var dateStyles = {};
+          if (r2[1]) {
+            var stDoc = xlsx19ParseXml(r2[1]);
+            var fmts = {};
+            xlsx19All(stDoc, "numFmt").forEach(function (nf) { fmts[nf.getAttribute("numFmtId")] = nf.getAttribute("formatCode") || ""; });
+            var xfs = xlsx19Kids(xlsx19All(stDoc, "cellXfs")[0], "xf");
+            xfs.forEach(function (xf, i) {
+              var fid = Number(xf.getAttribute("numFmtId") || 0);
+              var code = fmts[String(fid)];
+              var isDate = (fid >= 14 && fid <= 22) || (fid >= 45 && fid <= 47);
+              // Clock formats that show hours:minutes (h:mm, h:mm:ss, [h]:mm:ss): a typed "0:13" becomes 0 h 13 min.
+              var hm = fid === 20 || fid === 21 || fid === 46;
+              if (code != null) {
+                var clean = code.replace(/"[^"]*"/g, "").replace(/\[[^\]]*\]/g, function (b) { return /^\[(h+|m+|s+)\]$/i.test(b) ? b.slice(1, -1) : ""; }).replace(/\\./g, "");
+                isDate = /[hms]/i.test(clean) || /[dmy]/i.test(clean);
+                hm = /h/i.test(clean) && /m/i.test(clean);
+              }
+              if (isDate) dateStyles[i] = true;
+              if (hm) dateStyles["hm" + i] = true;
+            });
+          }
+          var sheetEls = xlsx19All(wbDoc, "sheet");
+          var jobs = sheetEls.map(function (sh) {
+            var rid = xlsx19Attr(sh, "id");
+            var rel = wbRels[rid];
+            var path = rel ? xlsx19Resolve(wbPath, rel.target) : "";
+            var info = { name: sh.getAttribute("name") || "", state: (sh.getAttribute("state") || "visible").toLowerCase(), cells: {}, path: path };
+            if (!path) return Promise.resolve(info);
+            return Promise.all([zip.read(path), xlsx19Rels(zip, path)]).then(function (r3) {
+              if (!r3[0]) return info;
+              var sdoc = xlsx19ParseXml(r3[0]);
+              var srels = r3[1];
+              var links = [];
+              xlsx19All(sdoc, "hyperlink").forEach(function (h) {
+                var hr = xlsx19Attr(h, "id");
+                var url = hr && srels[hr] ? srels[hr].target : "";
+                if (!url && h.getAttribute("location")) url = "#" + h.getAttribute("location");
+                links.push({ ref: h.getAttribute("ref") || "", url: url });
+              });
+              xlsx19All(sdoc, "c").forEach(function (c) {
+                var ref = c.getAttribute("r") || "";
+                var row = xlsx19RowOf(ref), col = xlsx19ColOf(ref);
+                if (!row || !col) return;
+                var t = c.getAttribute("t") || "n";
+                var vEl = xlsx19Kids(c, "v")[0];
+                var fEl = xlsx19Kids(c, "f")[0];
+                var v = vEl ? vEl.textContent : null;
+                var cell = { v: null, text: "", type: t, formula: fEl ? fEl.textContent : "", link: "", isDate: !!dateStyles[Number(c.getAttribute("s") || 0)], hmFmt: !!dateStyles["hm" + Number(c.getAttribute("s") || 0)] };
+                if (t === "s") { cell.text = shared[Number(v)] != null ? shared[Number(v)] : ""; }
+                else if (t === "inlineStr") { var is = xlsx19Kids(c, "is")[0]; cell.text = is ? xlsx19TextOfSi(is) : ""; }
+                else if (t === "str") { cell.text = v != null ? v : ""; }
+                else if (t === "b") { cell.v = v === "1" || /^true$/i.test(v || ""); cell.text = cell.v ? "TRUE" : "FALSE"; }
+                else if (t === "e") { cell.text = ""; }
+                else if (v != null && v !== "") { var num = Number(v); cell.v = isFinite(num) ? num : null; cell.text = v; }
+                if (cell.formula) {
+                  var hf = xlsx19HyperlinkFormula(cell.formula);
+                  if (hf) { cell.link = hf.url; if (!cell.text && hf.label) cell.text = hf.label; }
+                }
+                if (!info.cells[row]) info.cells[row] = {};
+                info.cells[row][col] = cell;
+              });
+              links.forEach(function (lk) {
+                if (!lk.url || !lk.ref) return;
+                var r1 = xlsx19RowOf(lk.ref.split(":")[0]), c1 = xlsx19ColOf(lk.ref.split(":")[0]);
+                var r2b = xlsx19RowOf((lk.ref.split(":")[1] || lk.ref.split(":")[0])), c2b = xlsx19ColOf((lk.ref.split(":")[1] || lk.ref.split(":")[0]));
+                for (var rr = r1; rr <= r2b; rr++) for (var cc = c1; cc <= c2b; cc++) {
+                  if (!info.cells[rr]) info.cells[rr] = {};
+                  if (!info.cells[rr][cc]) info.cells[rr][cc] = { v: null, text: "", type: "n", formula: "", link: "", isDate: false, hmFmt: false };
+                  if (!info.cells[rr][cc].link) info.cells[rr][cc].link = lk.url;
+                }
+              });
+              return info;
+            });
+          });
+          return Promise.all(jobs).then(function (sheets) { return { sheets: sheets, date1904: date1904 }; });
+        });
+      });
+    });
+  }
+
+  /* ---- cell helpers ---- */
+  function xlsx19Cell(sh, r, c) { return (sh.cells[r] && sh.cells[r][c]) || null; }
+  function xlsx19Text(sh, r, c) {
+    var cell = xlsx19Cell(sh, r, c);
+    if (!cell) return "";
+    if (cell.type === "b") return cell.v ? "TRUE" : "FALSE";
+    return String(cell.text == null ? "" : cell.text).trim();
+  }
+  function xlsx19Bool(sh, r, c) {
+    var cell = xlsx19Cell(sh, r, c);
+    if (!cell) return null;
+    if (cell.type === "b") return cell.v;
+    var t = String(cell.text || "").trim().toLowerCase();
+    if (t === "true") return true;
+    if (t === "false") return false;
+    return null;
+  }
+  function xlsx19RowCols(sh, r) {
+    var row = sh.cells[r] || {};
+    return Object.keys(row).map(Number).sort(function (a, b) { return a - b; });
+  }
+  function xlsx19MaxRow(sh) {
+    var m = 0;
+    for (var k in sh.cells) if (Number(k) > m) m = Number(k);
+    return m;
+  }
+
+  /* Seconds from a YouTube time value: "90", "90s", "1m30s", "1h2m3s" */
+  function xlsx19YtTimeValue(s) {
+    s = String(s || "").trim();
+    if (!s) return null;
+    if (/^\d+$/.test(s)) return Number(s);
+    var m = s.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i);
+    if (m && (m[1] || m[2] || m[3])) return (Number(m[1] || 0)) * 3600 + (Number(m[2] || 0)) * 60 + Number(m[3] || 0);
+    if (/^\d+:\d{1,2}(:\d{1,2})?$/.test(s)) return xlsx19ClockToSec(s);
+    return null;
+  }
+  function xlsx19ClockToSec(s) {
+    var p = String(s).split(":").map(Number);
+    if (p.some(function (x) { return !isFinite(x); })) return null;
+    if (p.length === 3) return p[0] * 3600 + p[1] * 60 + p[2];
+    if (p.length === 2) return p[0] * 60 + p[1];
+    return null;
+  }
+  function xlsx19YtTimeFromUrl(url) {
+    var m = String(url || "").match(/[?&#](?:t|start|time_continue)=([^&#]+)/i);
+    return m ? xlsx19YtTimeValue(decodeURIComponent(m[1])) : null;
+  }
+  function xlsx19YoutubeId(s) {
+    s = String(s || "").trim();
+    if (!s) return "";
+    if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+    var m = s.match(/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+    if (m) return m[1];
+    m = s.match(/[?&]v=([A-Za-z0-9_-]{11})/i);
+    return m ? m[1] : "";
+  }
+  /* Timestamp cell -> { sec, shifted } or null */
+  function xlsx19TimeSeconds(cell, date1904) {
+    if (!cell) return null;
+    if (cell.type !== "s" && cell.type !== "inlineStr" && cell.type !== "str" && typeof cell.v === "number") {
+      var days = cell.v;
+      if (days < 0) return null;
+      var sec = Math.round(days * 86400 * 1000) / 1000;
+      return { sec: sec, shifted: false, numeric: true, hm: !!cell.hmFmt };
+    }
+    var t = String(cell.text || "").trim();
+    if (cell.link) { var yt = xlsx19YtTimeFromUrl(cell.link); if (yt != null && (!t || /^https?:/i.test(t))) return { sec: yt, shifted: false }; }
+    if (!t) return null;
+    if (/^https?:/i.test(t)) { var yt2 = xlsx19YtTimeFromUrl(t); return yt2 != null ? { sec: yt2, shifted: false } : null; }
+    var m = t.match(/^(\d+):(\d{1,2}):(\d{1,2})(?:\.(\d+))?$/);
+    if (m) {
+      var s3 = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + (m[4] ? Number("0." + m[4]) : 0);
+      return { sec: s3, shifted: false };
+    }
+    m = t.match(/^(\d+):(\d{1,2})(?:\.(\d+))?$/);
+    if (m) return { sec: (+m[1]) * 60 + (+m[2]) + (m[3] ? Number("0." + m[3]) : 0), shifted: false };
+    m = t.match(/^(\d+)(?:\.(\d+))?$/);
+    if (m) return { sec: Number(t), shifted: false };
+    return null;
+  }
+  function xlsx19FmtTime(sec) {
+    sec = Math.max(0, Math.floor(Number(sec) || 0));
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    var ss = (s < 10 ? "0" : "") + s;
+    if (h > 0) return h + ":" + (m < 10 ? "0" : "") + m + ":" + ss;
+    return m + ":" + ss;
+  }
+  function xlsx19DateFromText(s) {
+    s = String(s || "");
+    var m = s.match(/(20\d{2})[-_.\/](\d{1,2})[-_.\/](\d{1,2})(?!\d)/);
+    var y, mo, d;
+    if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else {
+      m = s.match(/(?:^|[^\d])(\d{1,2})[-_.\/](\d{1,2})[-_.\/](20\d{2}|\d{2})(?!\d)/);
+      if (m) { mo = +m[1]; d = +m[2]; y = +m[3]; if (y < 100) y += 2000; }
+      else {
+        m = s.match(/(?:^|[^\d])(\d{2})(\d{2})(20\d{2})(?!\d)/);
+        if (m) { mo = +m[1]; d = +m[2]; y = +m[3]; }
+        else {
+          var MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+          m = s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d{2})\b/i);
+          if (!m) return "";
+          mo = MON[m[1].toLowerCase()]; d = +m[2]; y = +m[3];
+        }
+      }
+    }
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return "";
+    return y + "-" + (mo < 10 ? "0" : "") + mo + "-" + (d < 10 ? "0" : "") + d;
+  }
+
+  var XLSX19_SKIP_NAME = /^(how[\s-]*to.*|.*\bguide|utilit.*|import|overview|summary|multi[\s-]*match.*|single[\s-]*match.*|deep[\s-]*dive.*|match[\s-]*analysis|.*settings?|template|sheet\d+|instructions?|readme|dashboard|.*homework|.*statistics|stats|log|index)$/i;
+  var XLSX19_ROLE = /^(s|sp|r|rd|ra)$/i;
+
+  /* Turn one sheet into a library match object, or return { skip: reason }. */
+  function xlsx19SheetToMatch(sh, date1904) {
+    if (sh.state && sh.state !== "visible") return { skip: "hidden" };
+    if (XLSX19_SKIP_NAME.test(String(sh.name || "").trim())) return { skip: "name" };
+    var maxR = xlsx19MaxRow(sh);
+    if (!maxR) return { skip: "empty" };
+    // Header row: column A says "Set/Game/Timestamp" (within the first 6 rows).
+    var hr = 0;
+    for (var r = 1; r <= Math.min(6, maxR); r++) {
+      if (/set\s*\/\s*game\s*\/\s*time/i.test(xlsx19Text(sh, r, 1))) { hr = r; break; }
+    }
+    if (!hr) {
+      // Older layout: column A header left blank, but B1 says "Role" and A2 says "Names".
+      for (var r0 = 1; r0 <= Math.min(6, maxR) && !hr; r0++) {
+        if (/^roles?$/i.test(xlsx19Text(sh, r0, 2)) && /^names?$/i.test(xlsx19Text(sh, r0 + 1, 1))) hr = r0;
+      }
+    }
+    if (!hr) return { skip: "noheader" };
+    var head = {};
+    xlsx19RowCols(sh, hr).forEach(function (c) { head[c] = xlsx19Text(sh, hr, c).toLowerCase(); });
+    var cols = xlsx19RowCols(sh, hr);
+    var maxC = cols.length ? cols[cols.length - 1] : 5;
+    for (var rr0 in sh.cells) xlsx19RowCols(sh, Number(rr0)).forEach(function (c) { if (c > maxC) maxC = c; });
+    function findHead(re, not) {
+      for (var c = 1; c <= maxC; c++) if (head[c] && re.test(head[c]) && !(not && not.test(head[c]))) return c;
+      return 0;
+    }
+    var codeC = findHead(/^entered\s*code|^code$|point\s*code/);
+    var notesC = findHead(/^notes?$|^notes\b/);
+    var detailsC = findHead(/^details?$/);
+    var validC = findHead(/^validation/);
+    // Legacy sheets without an Entered Code column: use Details if present, otherwise no codes.
+    // Singles / doubles detection
+    var b1 = head[2] || "", c1 = head[3] || "", d1 = head[4] || "", e1 = head[5] || "";
+    var dbl = null;
+    if (/team\s*1|team\s*2|\bt1\b|\bt2\b/.test(b1 + " " + d1)) dbl = true;
+    else if (/^role/.test(b1) && (/^role/.test(d1) || /^role/.test(e1))) dbl = true;
+    else if (/^role/.test(b1) && /^ace/.test(d1)) dbl = false;
+    else if (/^role/.test(b1) && (/^ace/.test(c1) || /^1st/.test(d1))) dbl = false;
+    // Names row
+    var namesRow = 0;
+    for (var rn = hr + 1; rn <= Math.min(hr + 3, maxR); rn++) {
+      if (/^names?$/i.test(xlsx19Text(sh, rn, 1))) { namesRow = rn; break; }
+    }
+    var players = ["", "", "", ""];
+    if (namesRow) for (var pc = 0; pc < 4; pc++) players[pc] = xlsx19Text(sh, namesRow, 2 + pc);
+    // Legacy doubles: names on the Set 1 row (B2:E2)
+    var legacyNames = false;
+    if (!namesRow) {
+      for (var rs = hr + 1; rs <= Math.min(hr + 3, maxR); rs++) {
+        if (/^set\b/i.test(xlsx19Text(sh, rs, 1)) && /^role/.test(b1)) {
+          var any = false;
+          for (var pc2 = 0; pc2 < 4; pc2++) { var nv = xlsx19Text(sh, rs, 2 + pc2); if (nv && !XLSX19_ROLE.test(nv)) { players[pc2] = nv; any = true; } }
+          if (any) legacyNames = true;
+          break;
+        }
+      }
+    }
+    if (dbl === null) {
+      var roleHits = { sp: 0, four: 0 };
+      for (var rg = hr + 1; rg <= maxR; rg++) {
+        var a = xlsx19Text(sh, rg, 1);
+        if (/^(game|tb|tie)/i.test(a)) {
+          var vals = [2, 3, 4, 5].map(function (c) { return xlsx19Text(sh, rg, c).toLowerCase(); });
+          if (vals.indexOf("sp") >= 0 || vals.indexOf("rd") >= 0 || vals.indexOf("ra") >= 0) roleHits.sp++;
+          if (vals[2] && vals[3]) roleHits.four++;
+        }
+      }
+      dbl = roleHits.sp > 0 || roleHits.four > 0 || !!(players[2] || players[3]);
+    }
+    var nPlayers = dbl ? 4 : 2;
+    players = players.slice(0, nPlayers);
+    if (!dbl) players = players.slice(0, 2);
+
+    // YouTube: row 2 code cell (doubles W2 / singles U2), or any YouTube link / code near the top.
+    var yt = "";
+    var ytCol = dbl ? 23 : 21;
+    var topEnd = hr + 3;
+    for (var ry = hr; ry <= topEnd && !yt; ry++) {
+      var direct = xlsx19Cell(sh, ry, ytCol);
+      if (direct) yt = xlsx19YoutubeId(direct.link || "") || xlsx19YoutubeId(direct.text || "");
+    }
+    for (var ry2 = 1; ry2 <= topEnd && !yt; ry2++) {
+      var rc = xlsx19RowCols(sh, ry2);
+      for (var qi = 0; qi < rc.length && !yt; qi++) {
+        var cc = xlsx19Cell(sh, ry2, rc[qi]);
+        if (cc.link && /youtu/i.test(cc.link)) yt = xlsx19YoutubeId(cc.link);
+        if (!yt && /youtu/i.test(cc.text || "")) yt = xlsx19YoutubeId(cc.text);
+      }
+    }
+    // Label column "<= YouTube code": take the cell to its left.
+    for (var ry3 = 1; ry3 <= topEnd && !yt; ry3++) {
+      var rc3 = xlsx19RowCols(sh, ry3);
+      for (var q3 = 0; q3 < rc3.length && !yt; q3++) {
+        if (/youtube/i.test(xlsx19Text(sh, ry3, rc3[q3])) && /^<=/.test(xlsx19Text(sh, ry3, rc3[q3])) && rc3[q3] > 1) {
+          var left = xlsx19Cell(sh, ry3, rc3[q3] - 1);
+          if (left) yt = xlsx19YoutubeId(left.link || "") || xlsx19YoutubeId(left.text || "");
+        }
+      }
+    }
+
+    // Rows
+    var rows = [];
+    var ptTs = [];
+    var setNo = 0, gameNo = 0, nPts = 0, shifted = [];
+    var ads = true, adsSeen = false;
+    var start = (namesRow || hr) + 1;
+    var lastContent = 0;
+    for (var rl = start; rl <= maxR; rl++) {
+      var aL = xlsx19Cell(sh, rl, 1);
+      var hasA = aL && (aL.v != null || String(aL.text || "").trim() || aL.link);
+      var hasCN = (codeC && xlsx19Text(sh, rl, codeC)) || (notesC && xlsx19Text(sh, rl, notesC)) || (!codeC && detailsC && xlsx19Text(sh, rl, detailsC));
+      if (hasA || hasCN) lastContent = rl;
+    }
+    for (var r2 = start; r2 <= lastContent; r2++) {
+      var aCell = xlsx19Cell(sh, r2, 1);
+      var aTxt = xlsx19Text(sh, r2, 1);
+      var isText = aCell && (aCell.type === "s" || aCell.type === "inlineStr" || aCell.type === "str" || (aCell.v == null && aTxt));
+      if (isText && aTxt) {
+        if (/^set\b/i.test(aTxt)) {
+          setNo++; gameNo = 0;
+          if (!adsSeen) {
+            for (var ac = 2; ac <= 4; ac++) {
+              if (/^ads\??$/i.test(xlsx19Text(sh, r2, ac))) {
+                var bv = xlsx19Bool(sh, r2, ac + 1);
+                ads = bv !== false; adsSeen = true;
+                break;
+              }
+            }
+          }
+          rows.push({ type: "set", label: "Set " + setNo, ads: ads });
+          continue;
+        }
+        if (/^game\b/i.test(aTxt) || /^tb|^tie[\s-]*break|^match\s*tie/i.test(aTxt)) {
+          var isTb = !/^game\b/i.test(aTxt);
+          if (!setNo) { setNo = 1; rows.push({ type: "set", label: "Set 1", ads: ads }); }
+          var roles = [];
+          for (var k = 0; k < nPlayers; k++) roles.push(xlsx19Text(sh, r2, 2 + k).toLowerCase());
+          if (isTb) rows.push({ type: "tiebreak", label: aTxt, roles: roles });
+          else { gameNo++; rows.push({ type: "game", label: "Game " + gameNo, roles: roles }); }
+          continue;
+        }
+        // Other text in column A (e.g. a typed time) falls through to the timestamp reader.
+      }
+      var ts = xlsx19TimeSeconds(aCell, date1904);
+      if (!ts && aCell && aCell.link) { var ytv = xlsx19YtTimeFromUrl(aCell.link); if (ytv != null) ts = { sec: ytv, shifted: false }; }
+      var code = codeC ? xlsx19Text(sh, r2, codeC) : "";
+      var note = notesC ? xlsx19Text(sh, r2, notesC) : "";
+      if (!codeC && detailsC) {
+        // Legacy sheet without Entered Code: Notes holds a short label, Details the longer note.
+        var det = xlsx19Text(sh, r2, detailsC);
+        note = note && det ? note + " | " + det : (note || det);
+      }
+      // Extra note typed to the right of Validation (e.g. column Y)
+      if (validC) {
+        var extra = [];
+        xlsx19RowCols(sh, r2).forEach(function (c) { if (c > validC) { var t = xlsx19Text(sh, r2, c); if (t && t !== "TRUE" && t !== "FALSE") extra.push(t); } });
+        if (extra.length) note = note ? note.replace(/\s+$/, "") + " | " + extra.join(" | ") : extra.join(" | ");
+      }
+      if (!ts) {
+        if (!aTxt && !code && !note) continue;
+        if (!code && !note) continue;
+        ts = { sec: null, shifted: false };
+      }
+      if (!setNo) { setNo = 1; rows.push({ type: "set", label: "Set 1", ads: ads }); }
+      var pr;
+      if (ts.sec == null) pr = { type: "point", timestamp: "", code: code, notes: note };
+      else {
+        pr = { type: "point", timestamp: xlsx19FmtTime(ts.sec), code: code, notes: note };
+        if (Math.abs(ts.sec - Math.floor(ts.sec)) > 1e-9) pr.tRaw = Math.round(ts.sec * 1000) / 1000;
+        if (ts.shifted) shifted.push(r2);
+      }
+      rows.push(pr);
+      ptTs.push({ row: pr, ts: ts, sheetRow: r2 });
+      nPts++;
+    }
+    if (!nPts) return { skip: "nopoints" };
+    // Hours:minutes mix-ups (a typed "0:13" stored as 0 h 13 min, i.e. 60x too big):
+    //  (a) cells formatted h:mm / h:mm:ss / [h]:mm:ss whose value is a whole number of minutes;
+    //  (b) a whole tab where every time is a whole number of minutes and neighbours are 5+ minutes apart;
+    //  (c) one cell far ahead of the point before it, which fits once divided by 60.
+    function x19fix(x, why) {
+      var ns = Math.round(x.ts.sec / 60 * 1000) / 1000;
+      x.row.timestamp = xlsx19FmtTime(ns);
+      if (Math.abs(ns - Math.floor(ns)) > 1e-9) x.row.tRaw = ns; else delete x.row.tRaw;
+      x.ts.sec = ns;
+      shifted.push(why === "tab" ? -1 : x.sheetRow);
+    }
+    function x19wholeMin(v) { return Math.abs(v / 60 - Math.round(v / 60)) < 1e-6; }
+    var numericTs = ptTs.filter(function (x) { return x.ts.sec != null && x.ts.numeric; });
+    numericTs.forEach(function (x) { if (x.ts.hm && x.ts.sec > 0 && x19wholeMin(x.ts.sec)) x19fix(x, "cell"); });
+    var rest = numericTs.filter(function (x) { return shifted.indexOf(x.sheetRow) < 0; });
+    var nonZero = rest.filter(function (x) { return x.ts.sec > 0; });
+    var gaps = [];
+    for (var gi = 1; gi < nonZero.length; gi++) gaps.push(Math.abs(nonZero[gi].ts.sec - nonZero[gi - 1].ts.sec));
+    gaps.sort(function (a, b) { return a - b; });
+    var medGap = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 0;
+    if (nonZero.length >= 3 && medGap >= 300 && nonZero.every(function (x) { return x19wholeMin(x.ts.sec); })) {
+      rest.forEach(function (x) { x19fix(x, "tab"); });
+      shifted = [-1];
+    } else {
+      var prev = null;
+      ptTs.forEach(function (x) {
+        if (x.ts.sec == null) return;
+        var v = x.ts.sec;
+        if (prev != null && shifted.indexOf(x.sheetRow) < 0 && v >= 3600 && x19wholeMin(v) && v > prev + 1800 && (v / 60) >= prev - 5 && (v / 60) <= prev + 1800) {
+          x19fix(x, "cell");
+          v = x.ts.sec;
+        }
+        prev = v;
+      });
+    }
+    if (!rows.length || rows[0].type !== "set") rows.unshift({ type: "set", label: "Set 1", ads: ads });
+    rows.forEach(function (x) { if (x.type === "set") x.ads = ads; });
+    var title = String(sh.name || "").trim() || "Imported match";
+    var match = {
+      version: "1.1",
+      matchNickname: title.replace(BAD_TAB_CHARS, "").trim().slice(0, 100),
+      matchType: dbl ? "doubles" : "singles",
+      players: players,
+      youtubeId: yt,
+      ads: ads,
+      videoFile: "", localName: "", videoFolder: "",
+      leadSec: 1.5, tailSec: 0.5,
+      rows: rows
+    };
+    var date = xlsx19DateFromText(sh.name);
+    if (!date) {
+      for (var rd = 1; rd <= topEnd && !date; rd++) {
+        var rcd = xlsx19RowCols(sh, rd);
+        for (var qd = 0; qd < rcd.length && !date; qd++) {
+          var tv = xlsx19Text(sh, rd, rcd[qd]);
+          if (/\bdate\b/i.test(tv) || /\d{1,2}[-_.\/]\d{1,2}[-_.\/]\d{2,4}/.test(tv) || /20\d{2}[-_.\/]\d{1,2}[-_.\/]\d{1,2}/.test(tv)) date = xlsx19DateFromText(tv);
+        }
+      }
+    }
+    return { title: title, matchDate: date, match: match, points: nPts, shifted: shifted, legacyNames: legacyNames };
+  }
+
+  /* Workbook -> list of matches + skipped tab names */
+  function xlsx19WorkbookToMatches(buf) {
+    return xlsx19ReadWorkbook(buf).then(function (wb) {
+      var out = [], skipped = [];
+      wb.sheets.forEach(function (sh) {
+        var res;
+        try { res = xlsx19SheetToMatch(sh, wb.date1904); } catch (e) { res = { skip: "error" }; }
+        if (res.skip) skipped.push(sh.name);
+        else out.push(res);
+      });
+      return { matches: out, skipped: skipped, sheetCount: wb.sheets.length };
+    });
+  }
+
+
+
+  /* =====================================================================
+     Library v0.05 writer: builds a Google Sheets friendly .xlsx (one tab per match) with a tiny
+     Store-mode ZIP writer. Layout = Unified 1.1 match tab (same cells as Initialize / Importer).
+     ===================================================================== */
+  var XW_SING = { dbl: false, nRoles: 2, ctl: 4, notes: 20, code: 21, valid: 22, ytLabel: 19, ytBox: 20, ytHint: 22, lastCol: 22,
+    widths: [146, 80, 80, 45, 89, 93, 42, 57, 56, 67, 62, 68, 85, 65, 66, 58, 48, 81, 62, 124, 104, 90] };
+  var XW_DBL = { dbl: true, nRoles: 4, ctl: 6, notes: 22, code: 23, valid: 24, ytLabel: 21, ytBox: 22, ytHint: 24, lastCol: 24,
+    widths: [146, 104, 104, 104, 104, 45, 89, 93, 42, 57, 56, 67, 62, 68, 85, 88, 88, 58, 48, 81, 62, 124, 104, 90] };
+  var XW_HEADS_S = ["Ace", "1st Serve In", "2nd Serve In", "DF", "S Won", "R Won", "Miss S+", "Miss R", "Miss R+", "Return Qual", "Score (G)", "Score (S)", "W/E", "Length", "Shot", "Stokke", "Notes", "Entered Code", "Validation"];
+  var XW_HEADS_D = ["Ace", "1st Serve In", "2nd Serve In", "DF", "S Won", "R Won", "Miss S+", "Miss R", "Miss R+", "Return Qual", "Score (T1:T2)", "Score (T1-T2)", "W/E", "Length", "Shot", "Stokke", "Notes", "Entered Code", "Validation"];
+  var XW_COLORS = ["00FFFF", "00FF00", "FFFF00", "FF0000", "6495ED", "FFA500", "6495ED", "FFA500", "FFF2CC"];
+  // cell style numbers (see styles.xml below)
+  var XS = { none: 0, time: 1, headBold: 2, text: 3, black: 4, head0: 5, boldRight: 14, center: 15 };
+
+  function xwEsc(s) {
+    return String(s == null ? "" : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function xwStr(ref, text, s) {
+    text = String(text == null ? "" : text);
+    if (text === "") return s ? '<c r="' + ref + '" s="' + s + '"/>' : "";
+    return '<c r="' + ref + '"' + (s ? ' s="' + s + '"' : "") + ' t="inlineStr"><is><t xml:space="preserve">' + xwEsc(text) + "</t></is></c>";
+  }
+  function xwNum(ref, n, s) { return '<c r="' + ref + '"' + (s ? ' s="' + s + '"' : "") + "><v>" + String(n) + "</v></c>"; }
+  function xwBool(ref, b, s) { return '<c r="' + ref + '"' + (s ? ' s="' + s + '"' : "") + ' t="b"><v>' + (b ? 1 : 0) + "</v></c>"; }
+  function xwSecs(row) {
+    if (typeof row.tRaw === "number" && isFinite(row.tRaw) && row.tRaw >= 0) return row.tRaw;
+    var s = String(row.timestamp == null ? "" : row.timestamp).trim(), m;
+    if ((m = s.match(/^(\d+):(\d{1,2}):(\d{1,2}(?:\.\d+)?)$/))) return (+m[1]) * 3600 + (+m[2]) * 60 + parseFloat(m[3]);
+    if ((m = s.match(/^(\d+):(\d{1,2}(?:\.\d+)?)$/))) return (+m[1]) * 60 + parseFloat(m[2]);
+    if (typeof row.t === "number" && isFinite(row.t) && row.t >= 0) return row.t;
+    if (/^\d+(\.\d+)?$/.test(s)) return parseFloat(s);
+    return null;
+  }
+  function xwKind(m) {
+    var t = String((m && m.matchType) || "").toLowerCase();
+    if (t === "singles") return "singles";
+    if (t === "doubles") return "doubles";
+    return (m && Array.isArray(m.players) && m.players.length > 2) ? "doubles" : "singles";
+  }
+  /* One match -> worksheet XML */
+  function xwSheetXml(title, m) {
+    var kind = xwKind(m), spec = kind === "singles" ? XW_SING : XW_DBL, heads = kind === "singles" ? XW_HEADS_S : XW_HEADS_D;
+    var L = xlsx19ColLetters;
+    var rows = {}; // rowNumber -> array of cell xml (in column order)
+    function put(r, xml) { if (!xml) return; (rows[r] = rows[r] || []).push(xml); }
+    // Row 1: headers
+    put(1, xwStr("A1", "Set/Game/Timestamp", XS.headBold));
+    if (spec.dbl) {
+      ["Team 1 (T1)", "Team 1 (T1)", "Team 2 (T2)", "Team 2 (T2)"].forEach(function (t, i) { put(1, xwStr(L(2 + i) + "1", t, XS.headBold)); });
+    } else {
+      put(1, xwStr("B1", "Role", XS.headBold));
+      put(1, xwStr("C1", "", XS.headBold));
+    }
+    heads.forEach(function (h, i) {
+      var col = spec.ctl + i;
+      put(1, xwStr(L(col) + "1", h, i < 9 ? XS.head0 + i : XS.headBold));
+    });
+    // Row 2: names + YouTube
+    put(2, xwStr("A2", "Names", XS.headBold));
+    var players = Array.isArray(m.players) ? m.players : [];
+    for (var j = 0; j < spec.nRoles; j++) put(2, xwStr(L(2 + j) + "2", String(players[j] == null ? "" : players[j]).trim(), XS.center));
+    put(2, xwStr(L(spec.ytLabel) + "2", "YT Links", XS.boldRight));
+    put(2, xwBool(L(spec.ytBox) + "2", false, XS.center));
+    var yt = String(m.youtubeId == null ? "" : m.youtubeId).trim();
+    put(2, xwStr(L(spec.code) + "2", yt, XS.text));
+    put(2, xwStr(L(spec.ytHint) + "2", "<= YouTube code", XS.none));
+    // Body
+    var src = Array.isArray(m.rows) ? m.rows : [], body = [], setNo = 0, gameNo = 0, nPts = 0;
+    src.forEach(function (r) {
+      if (!r) return;
+      if (r.type === "set") { setNo++; gameNo = 0; body.push({ k: "set", a: "Set " + setNo, ads: r.ads !== false }); }
+      else if (r.type === "game") { gameNo++; body.push({ k: "game", a: "Game " + gameNo, roles: Array.isArray(r.roles) ? r.roles : [] }); }
+      else if (r.type === "tiebreak" || r.type === "tb") {
+        var lab = String(r.tb || r.label || "").toUpperCase();
+        body.push({ k: "tb", a: /10/.test(lab) ? "TB10" : "TB7", roles: Array.isArray(r.roles) ? r.roles : [] });
+      }
+      else if (r.type === "point") { body.push({ k: "point", secs: xwSecs(r), code: r.code == null ? "" : String(r.code), notes: r.notes == null ? "" : String(r.notes) }); }
+    });
+    if (!body.length || body[0].k !== "set") body.unshift({ k: "set", a: "Set 1", ads: m.ads !== false });
+    if (!body.some(function (b) { return b.k === "game" || b.k === "tb"; })) body.splice(1, 0, { k: "game", a: "Game 1", roles: [] });
+    var curRoles = [];
+    body.forEach(function (b, i) {
+      var r = 3 + i;
+      if (b.k === "set") {
+        put(r, xwStr("A" + r, b.a, XS.text));
+        put(r, xwStr("B" + r, "Ads?", XS.none));
+        put(r, xwBool("C" + r, b.ads, XS.center));
+      } else if (b.k === "game" || b.k === "tb") {
+        put(r, xwStr("A" + r, b.a, XS.text));
+        curRoles = b.k === "game" ? b.roles.map(function (x) { return String(x == null ? "" : x).trim().toLowerCase(); }) : [];
+        for (var q = 0; q < spec.nRoles; q++) put(r, xwStr(L(2 + q) + r, String(b.roles[q] == null ? "" : b.roles[q]).trim().toLowerCase(), XS.center));
+      } else {
+        nPts++;
+        if (b.secs != null) put(r, xwNum("A" + r, b.secs / 86400, XS.time));
+        for (var q2 = 0; q2 < spec.nRoles; q2++) put(r, xwStr(L(2 + q2) + r, curRoles[q2] || "", XS.black));
+        for (var c = 0; c < 9; c++) put(r, xwBool(L(spec.ctl + c) + r, false, XS.center));
+        put(r, xwStr(L(spec.notes) + r, b.notes, XS.text));
+        put(r, xwStr(L(spec.code) + r, b.code, XS.text));
+      }
+    });
+    // cells inside a row must be in column order
+    function colOfXml(x) { return xlsx19ColOf((x.match(/ r="([A-Z]+\d+)"/) || [0, "A1"])[1]); }
+    var nums = Object.keys(rows).map(Number).sort(function (a, b) { return a - b; });
+    var sd = nums.map(function (rn) {
+      var cells = rows[rn].slice().sort(function (a, b) { return colOfXml(a) - colOfXml(b); });
+      return '<row r="' + rn + '">' + cells.join("") + "</row>";
+    }).join("");
+    var cols = spec.widths.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + Math.round(w / 7 * 100) / 100 + '" customWidth="1"/>'; }).join("");
+    var frozenCols = spec.dbl ? 5 : 3;
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<sheetViews><sheetView workbookViewId="0"><pane xSplit="' + frozenCols + '" ySplit="2" topLeftCell="' + L(frozenCols + 1) + '3" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>' +
+      '<sheetFormatPr defaultRowHeight="15"/><cols>' + cols + "</cols><sheetData>" + sd + "</sheetData>" +
+      (spec.dbl ? "" : '<mergeCells count="1"><mergeCell ref="B1:C1"/></mergeCells>') + "</worksheet>";
+  }
+  function xwStylesXml() {
+    var fills = '<fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF000000"/><bgColor indexed="64"/></patternFill></fill>';
+    XW_COLORS.forEach(function (c) { fills += '<fill><patternFill patternType="solid"><fgColor rgb="FF' + c + '"/><bgColor indexed="64"/></patternFill></fill>'; });
+    var xfs = '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' + // 0
+      '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' + // 1 time
+      '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' + // 2
+      '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' + // 3 text
+      '<xf numFmtId="0" fontId="0" fillId="2" borderId="0" xfId="0" applyFill="1"/>'; // 4 black
+    for (var i = 0; i < 9; i++) xfs += '<xf numFmtId="0" fontId="1" fillId="' + (3 + i) + '" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'; // 5..13
+    xfs += '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'; // 14
+    xfs += '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'; // 15
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<numFmts count="1"><numFmt numFmtId="164" formatCode="[m]:ss.00"/></numFmts>' +
+      '<fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font></fonts>' +
+      '<fills count="' + (3 + XW_COLORS.length) + '">' + fills + "</fills>" +
+      '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="16">' + xfs + "</cellXfs>" +
+      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  }
+  /* Excel tab names: no \ / ? * [ ] :, at most 31 characters, no leading / trailing apostrophe, unique ignoring case. */
+  function xwSheetNames(titles) {
+    var used = {}, out = [];
+    titles.forEach(function (t) {
+      var base = String(t == null ? "" : t).replace(/[\\\/\?\*\[\]:]/g, "").replace(/[\u0000-\u001F]/g, "").replace(/\s+/g, " ").trim().replace(/^'+|'+$/g, "").trim().slice(0, 31).trim();
+      if (!base) base = "Match";
+      var name = base, k = 2;
+      while (used[name.toLowerCase()]) {
+        var suf = " (" + k + ")";
+        name = base.slice(0, 31 - suf.length).replace(/'+$/, "").trim() + suf; k++;
+      }
+      used[name.toLowerCase()] = true;
+      out.push(name);
+    });
+    return out;
+  }
+  var XW_CRC = null;
+  function xwCrc(u8) {
+    if (!XW_CRC) { XW_CRC = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); XW_CRC[n] = c >>> 0; } }
+    var crc = 0xFFFFFFFF;
+    for (var i = 0; i < u8.length; i++) crc = XW_CRC[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function xwZip(files) { // files: [{ name, data: Uint8Array }] -> Uint8Array (no compression)
+    var enc = new TextEncoder(), parts = [], central = [], offset = 0;
+    function u16(v) { return [v & 255, (v >>> 8) & 255]; }
+    function u32(v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; }
+    files.forEach(function (f) {
+      var nm = enc.encode(f.name), crc = xwCrc(f.data), sz = f.data.length;
+      var lh = [].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(sz), u32(sz), u16(nm.length), u16(0));
+      var lhb = new Uint8Array(lh.length + nm.length); lhb.set(lh, 0); lhb.set(nm, lh.length);
+      parts.push(lhb, f.data);
+      var ch = [].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(sz), u32(sz), u16(nm.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset));
+      var chb = new Uint8Array(ch.length + nm.length); chb.set(ch, 0); chb.set(nm, ch.length);
+      central.push(chb);
+      offset += lhb.length + sz;
+    });
+    var cdSize = 0; central.forEach(function (c) { cdSize += c.length; });
+    var end = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(cdSize), u32(offset), u16(0)));
+    var all = parts.concat(central, [end]), total = 0;
+    all.forEach(function (p) { total += p.length; });
+    var out = new Uint8Array(total), pos = 0;
+    all.forEach(function (p) { out.set(p, pos); pos += p.length; });
+    return out;
+  }
+  /* entries: [{ title, match }] -> { bytes, names, points } */
+  function xlsxBuildWorkbook(entries) {
+    var enc = new TextEncoder();
+    var names = xwSheetNames(entries.map(function (e) { return e.title; }));
+    var points = 0;
+    var files = [];
+    var ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>';
+    entries.forEach(function (e, i) { ct += '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; });
+    ct += "</Types>";
+    files.push({ name: "[Content_Types].xml", data: enc.encode(ct) });
+    files.push({ name: "_rels/.rels", data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>') });
+    var wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>';
+    var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
+    entries.forEach(function (e, i) {
+      wb += '<sheet name="' + xwEsc(names[i]) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>';
+      rels += '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>';
+      var m = e.match || {};
+      (Array.isArray(m.rows) ? m.rows : []).forEach(function (r) { if (r && r.type === "point") points++; });
+      files.push({ name: "xl/worksheets/sheet" + (i + 1) + ".xml", data: enc.encode(xwSheetXml(names[i], m)) });
+    });
+    wb += "</sheets></workbook>";
+    rels += '<Relationship Id="rId' + (entries.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+    files.push({ name: "xl/workbook.xml", data: enc.encode(wb) });
+    files.push({ name: "xl/_rels/workbook.xml.rels", data: enc.encode(rels) });
+    files.push({ name: "xl/styles.xml", data: enc.encode(xwStylesXml()) });
+    return { bytes: xwZip(files), names: names, points: points };
+  }
+  function xlsxParseWorkbook(buf) {
+    if (!xlsx19LooksLikeZip(buf)) return Promise.reject(new Error("not xlsx"));
+    return xlsx19WorkbookToMatches(buf);
+  }
+  root.TTXlsx = { build: xlsxBuildWorkbook, parse: xlsxParseWorkbook, sheetNames: xwSheetNames, looksLikeZip: xlsx19LooksLikeZip, MIME: XLSX19_MIME };
+
+  root.TTXlsx.isSkipName = function (n) { return XLSX19_SKIP_NAME.test(String(n || "").trim()); };
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
 <script>
 (function () {
   "use strict";
@@ -216,7 +1115,7 @@
   var videoPickId = "";
   var altPickId = "";
 
-  function msg(text, err) { var m = el("msg"); m.textContent = text || ""; m.className = "msg" + (err ? " err" : ""); }
+  function msg(text, err) { ["msg", "onbMsg", "importMsg"].forEach(function (id) { var m = el(id); m.textContent = text || ""; m.className = "msg" + (err ? " err" : ""); }); }
   function canFs() { return typeof window.showOpenFilePicker === "function"; }
 
   /* ---------- library helpers ---------- */
@@ -363,7 +1262,7 @@
   }
   function loadFromStorage(quiet) {
     var t = readStore();
-    if (!t) { if (!quiet) msg("No library is saved in this browser yet. Use Open & Link JSON File or Choose JSON..., or open Tagger first.", true); return false; }
+    if (!t) { if (!quiet) msg("No library is saved in this browser yet. Use Open Library File…, or open Tagger first.", true); return false; }
     try {
       var o = JSON.parse(t);
       if (!isLibrary(o)) throw new Error("bad");
@@ -377,7 +1276,7 @@
     if (!ev || ev.key !== LIB_KEY || !ev.newValue || ev.newValue === lastWritten) return;
     var a = document.activeElement;
     if (a && a.closest && a.closest("#rows") && (a.tagName === "INPUT")) {
-      msg("Another TennisTracker tab changed the library. Finish typing here, then click Load from Browser Storage to see the latest.", true);
+      msg("Another TennisTracker tab changed the library. Finish typing here, then click Load My Library to see the latest.", true);
       return;
     }
     try { var o = JSON.parse(ev.newValue); if (!isLibrary(o)) return; lastWritten = ev.newValue; adoptDoc(o); msg("The library was updated in another TennisTracker tab, so the latest version is shown."); } catch (e) {}
@@ -406,8 +1305,10 @@
   }
   function restoreHandle() {
     idb("readonly", function (st) { return st.get("libraryFile"); }).then(function (h) {
-      if (h) { fileHandle = h; fileName = h.name || "tennistracker-library.json"; renderStatus(); }
+      if (h) { fileHandle = h; fileName = h.name || "tennistracker-library.json"; }
+      startupDone = true; renderStatus();
     });
+    setTimeout(function () { if (!startupDone) { startupDone = true; renderStatus(); } }, 1500);
   }
   function ensurePerm(h, mode) {
     if (!h || !h.queryPermission) return Promise.resolve(true);
@@ -504,9 +1405,10 @@
     else if (fileHandle && fileDirty) { n.textContent = "Unsaved to linked file \u2014 click Save Library"; n.className = "save-note warn"; }
     else if (fileHandle) { n.textContent = "Saved in this browser \u00b7 linked file: " + fileName; n.className = "save-note ok"; }
     else { n.textContent = "Saved in this browser automatically"; n.className = "save-note"; }
-    el("fileNote").textContent = fileHandle ? ("Linked file: " + fileName) : (canFs() ? "No linked file yet" : "Linking a file needs Chrome or Edge; Export JSON downloads a copy instead");
-    el("btnSave").textContent = fileHandle ? "Save Library" : (typeof window.showSaveFilePicker === "function" ? "Save Library to File\u2026" : "Save Library (Download)");
-    el("btnOpenLink").textContent = canFs() ? "Open & Link JSON File" : "Open JSON File";
+    el("fileNote").textContent = fileHandle ? ("Linked file: " + fileName) : (canFs() ? "Not linked to a file yet" : "Linking a file needs Chrome or Edge; Download Backup saves a copy instead");
+    el("btnSave").textContent = fileHandle ? "Save Library" : (typeof window.showSaveFilePicker === "function" ? "Save Library" : "Save Library");
+    el("btnOpenLink").textContent = "Open Library File\u2026";
+    updateOnboarding();
   }
 
   /* ---------- table ---------- */
@@ -527,6 +1429,7 @@
       var id = esc(e.id), vid = videoOf(e), d = dateOf(e), dbl = isDoubles(e), n = codedCount(e);
       var dBad = d && !/^\d{4}-\d{2}-\d{2}$/.test(d);
       return '<tr data-id="' + id + '">' +
+        '<td class="c-sel"><input type="checkbox" data-sel="1"' + (sel[e.id] ? ' checked' : '') + ' title="Check to include this match in a partial export"></td>' +
         '<td class="c-title"><input type="text" data-f="title" value="' + esc(titleOf(e)) + '" placeholder="Match title"></td>' +
         '<td class="c-date"><input type="text" data-f="date" class="' + (!d ? "blank" : (dBad ? "bad" : "")) + '" value="' + esc(fmtDate(d)) + '" placeholder="YYYY-MM-DD" title="Type YYYY-MM-DD or MM-DD-YYYY. Leave empty for no date."></td>' +
         '<td class="c-fmt"><span class="tag' + (dbl ? "" : " s") + '">' + (dbl ? "Dbl" : "Sgl") + '</span><span class="pts">' + n + ' pt' + (n === 1 ? "" : "s") + '</span>' + (durOf(e) ? '<div class="vdur" title="Length of selected local video">' + esc(fmtDur(durOf(e))) + '</div>' : '') + '</td>' +
@@ -534,8 +1437,9 @@
         '<td class="c-yt"><input type="text" data-f="yt" value="' + esc(ytOf(e)) + '" placeholder="YouTube link or code"><div class="yt-hint hidden"></div></td>' +
         '<td class="c-act"><button type="button" class="small" data-act="tagger" title="Open this match in Tagger">Open in Tagger</button> <button type="button" class="small" data-act="dup" title="Make a copy of this match">Duplicate</button> <button type="button" class="small danger" data-act="del" title="Remove this match from the library">Delete</button></td>' +
         '</tr>';
-    }).join("") : '<tr><td colspan="6" class="empty">' + (LIB.matches.length ? "No matches to show." : "This library has no matches yet.") + '</td></tr>';
+    }).join("") : '<tr><td colspan="7" class="empty">' + (LIB.matches.length ? "No matches to show." : "This library has no matches yet.") + '</td></tr>';
     var total = LIB.matches.length;
+    updateExportUi();
     el("countNote").textContent = total + (total === 1 ? " match" : " matches") + (list.length !== total ? " \u00b7 " + list.length + " shown" : "") + " \u00b7 newest first";
     Array.prototype.forEach.call(document.querySelectorAll("#fmtSeg button"), function (b) { b.classList.toggle("on", b.getAttribute("data-fmt") === fmtFilter); });
   }
@@ -559,7 +1463,7 @@
     var alts = altNames(e, primary);
     return '<div class="alt-row">' + alts.map(function (n, i) {
       return '<span class="alt-pill" title="Also linked to this match: ' + esc(n) + '"><span>' + esc(n) + '</span><button type="button" data-act="rmalt" data-alt="' + esc(n) + '" title="Remove this extra file name">&times;</button></span>';
-    }).join("") + '<button type="button" class="alt-add" data-act="addalt" title="Add another file name for this match (the main box stays the primary file name)">+ Alt</button></div>';
+    }).join("") + '<button type="button" class="alt-add" data-act="addalt" title="Add another file name for this match (the main box stays the primary file name)">+ Alt file</button></div>';
   }
   function removeAlt(e, name) {
     if (!Array.isArray(e.videoFiles)) return;
@@ -830,7 +1734,7 @@
     var v = String(el("ownerInput").value || "").trim();
     if (v) LIB.owner = v; else delete LIB.owner;
     changed();
-    msg(v ? "Owner set to " + v + ". Exported file name: " + ownerFileName() + "." : "Owner cleared.");
+    msg(v ? "Library owner set to " + v + ". Exported file name: " + ownerFileName() + "." : "Library owner cleared.");
   });
 
   /* ---------- Open in Tagger: reuse the Tagger tab (tt-tagger) over BroadcastChannel "tt-sync" ---------- */
@@ -890,7 +1794,6 @@
   /* ---------- toolbar wiring + drag and drop ---------- */
   el("btnLoadStorage").addEventListener("click", function () { loadFromStorage(false); });
   el("btnOpenLink").addEventListener("click", openAndLink);
-  el("btnChoose").addEventListener("click", function () { el("fileInput").click(); });
   el("fileInput").addEventListener("change", function () {
     var f = el("fileInput").files && el("fileInput").files[0];
     el("fileInput").value = "";
@@ -906,8 +1809,130 @@
     ev.preventDefault(); dragDepth = 0; document.body.classList.remove("dragover");
     var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
     if (!f) return;
-    if (/\.xlsx$/i.test(f.name)) { msg("Excel files can be imported in Tagger (Open Library File). Library opens .json files.", true); return; }
+    if (/\.xlsx$/i.test(f.name)) { dropXlsx(f); return; }
     f.text().then(function (t) { loadText(t, f.name, false); });
+  });
+
+  /* ---------- v0.05: one-time Google Sheets import + Export for Google Sheets ---------- */
+  var startupDone = false;      // true once the saved linked-file handle has been checked
+  var onbMode = "ask";          // "ask" | "import" | "normal" (only used while the library is brand new)
+  var sel = {};                 // checked matches (by id) for a partial export
+  // The import is only ever offered for a brand-new library: no linked file AND no matches.
+  function importAllowed() { return !fileHandle && !(LIB && Array.isArray(LIB.matches) && LIB.matches.length > 0); }
+  function show(id, on) { el(id).classList.toggle("hidden", !on); }
+  function updateOnboarding() {
+    var allowed = startupDone && importAllowed();
+    var mode = allowed ? onbMode : "normal";
+    show("onboardCard", allowed && mode === "ask");
+    show("importCard", allowed && mode === "import");
+    show("importLink", allowed && mode === "normal");
+    show("toolbar", mode === "normal");
+    show("tableCard", mode === "normal");
+    document.body.classList.toggle("imp", allowed && mode === "import");
+    updateExportUi();
+  }
+  function selectedEntries() { return sortedMatches().filter(function (e) { return sel[e.id]; }); }
+  function updateExportUi() {
+    var n = LIB && Array.isArray(LIB.matches) ? LIB.matches.length : 0;
+    show("xlsxExport", n > 0);
+    var k = n ? selectedEntries().length : 0;
+    el("btnXlsxSel").textContent = "Checked matches (" + k + ")";
+    el("btnXlsxSel").disabled = !k;
+    var vis = n ? visible() : [];
+    el("selAll").checked = vis.length > 0 && vis.every(function (e) { return sel[e.id]; });
+  }
+  function downloadBlob(blob, name) {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 500);
+  }
+  function xlsxExport(onlyChecked) {
+    if (!LIB || !LIB.matches.length) { msg("There are no matches to export yet.", true); return; }
+    var list = onlyChecked ? selectedEntries() : sortedMatches();
+    if (!list.length) { msg("Check at least one match in the first column, or use All matches.", true); return; }
+    var res;
+    try {
+      res = window.TTXlsx.build(list.map(function (e) { return { title: titleOf(e) || "Match", match: payloadOf(e) || {} }; }));
+    } catch (err) { msg("Could not build the Excel file. " + (err && err.message ? err.message : ""), true); return; }
+    var slug = ownerValue().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    var name = (slug ? slug + "-" : "") + "tennistracker-google-sheets" + (onlyChecked ? "-checked" : "") + ".xlsx";
+    downloadBlob(new Blob([res.bytes], { type: window.TTXlsx.MIME }), name);
+    msg("Downloaded " + name + " with " + list.length + (list.length === 1 ? " match" : " matches") + " and " + res.points + (res.points === 1 ? " point" : " points") +
+      ". In Google Sheets use File > Import > Upload and choose Insert new sheet(s). Then run Tennis Tools > Utilities: Convert Booleans to Checkboxes on each tab.");
+  }
+  function importXlsxFile(f) {
+    if (!f) return;
+    if (!importAllowed()) { msg("This page already has a library, so Google Sheets import is turned off to protect your data.", true); updateOnboarding(); return; }
+    if (/\.xls$/i.test(f.name || "")) { msg("Old .xls files can't be opened. In Google Sheets use File > Download > Microsoft Excel (.xlsx).", true); return; }
+    msg("Reading " + f.name + "...");
+    f.arrayBuffer().then(function (buf) { return window.TTXlsx.parse(buf); }).then(function (parsed) {
+      // Check again right before saving: a library may have been linked or created in another tab in the meantime.
+      var stored = readStore(), existing = null;
+      if (stored) { try { var o = JSON.parse(stored); if (isLibrary(o) && o.matches.length) existing = o; } catch (x) {} }
+      if (existing || !importAllowed()) {
+        if (existing && !LIB) { lastWritten = stored; adoptDoc(existing); }
+        updateOnboarding();
+        msg("A library already exists, so the Google Sheets import was stopped and nothing was changed.", true);
+        return;
+      }
+      var sk = parsed.skipped.length;
+      var skNote = sk ? " Skipped " + sk + " tab" + (sk === 1 ? "" : "s") + " that " + (sk === 1 ? "is" : "are") + " not a match: " + parsed.skipped.join(", ") + "." : "";
+      if (!parsed.matches.length) { msg("No match tabs were found in " + f.name + "." + skNote + " Make sure it is a TennisTracker Google Sheet downloaded as Excel (.xlsx).", true); return; }
+      var base = LIB && isLibrary(LIB) ? LIB : { schema: LIB_SCHEMA, app: "TennisTracker", updatedAt: nowIso(), latestMatchId: "", matches: [] };
+      var now = nowIso(), pts = 0;
+      parsed.matches.forEach(function (pm) {
+        base.matches.push({ id: uid(), title: pm.title, titleAuto: false, matchDate: pm.matchDate || "", createdAt: now, updatedAt: now, videoFiles: [], videoFolder: "", match: pm.match });
+        pts += pm.points;
+      });
+      LIB = base;
+      ensureIds();
+      var first = sortedMatches()[0];
+      LIB.latestMatchId = first ? first.id : "";
+      el("ownerInput").value = ownerValue();
+      writeStore();
+      fileDirty = false;
+      renderTable();
+      renderStatus();
+      try { if (tgChan) tgChan.postMessage({ type: "library-updated", from: "library" }); } catch (x) {}
+      var n = parsed.matches.length;
+      msg("Imported " + n + (n === 1 ? " match" : " matches") + " (" + pts + (pts === 1 ? " point" : " points") + ") from " + f.name + "." + skNote +
+        " Your library is saved in this browser and ready in Tagger. Click Save Library to keep a library file too.");
+    }).catch(function (err) {
+      msg("Could not open " + f.name + " as an Excel (.xlsx) file. In Google Sheets use File > Download > Microsoft Excel (.xlsx)." + (err && err.message && /too old/.test(err.message) ? " " + err.message : ""), true);
+    });
+  }
+  function dropXlsx(f) {
+    if (!importAllowed()) { msg("Google Sheets import is only for a brand-new library. This page already has one, so the file was not imported.", true); return; }
+    if (startupDone && onbMode === "import") { importXlsxFile(f); return; }
+    msg("To bring in a Google Sheet, first use the Import from Google Sheets option on this page.", true);
+  }
+  el("btnOnbYes").addEventListener("click", function () { onbMode = "import"; msg(""); updateOnboarding(); });
+  el("btnOnbNo").addEventListener("click", function () { onbMode = "normal"; msg(""); updateOnboarding(); });
+  el("btnImportBack").addEventListener("click", function () { onbMode = "ask"; msg(""); updateOnboarding(); });
+  el("btnImportAgain").addEventListener("click", function () { onbMode = "import"; msg(""); updateOnboarding(); });
+  el("btnImportXlsx").addEventListener("click", function () { if (importAllowed()) el("xlsxInput").click(); else updateOnboarding(); });
+  el("xlsxInput").addEventListener("change", function () {
+    var f = el("xlsxInput").files && el("xlsxInput").files[0];
+    el("xlsxInput").value = "";
+    if (f) importXlsxFile(f);
+  });
+  el("btnXlsxAll").addEventListener("click", function () { xlsxExport(false); });
+  el("btnXlsxSel").addEventListener("click", function () { xlsxExport(true); });
+  el("rows").addEventListener("change", function (ev) {
+    var t = ev.target;
+    if (!t || t.tagName !== "INPUT" || !t.getAttribute("data-sel")) return;
+    var tr = t.closest("tr"), id = tr && tr.getAttribute("data-id");
+    if (!id) return;
+    if (t.checked) sel[id] = true; else delete sel[id];
+    updateExportUi();
+  });
+  el("selAll").addEventListener("change", function () {
+    var on = el("selAll").checked;
+    visible().forEach(function (e) { if (on) sel[e.id] = true; else delete sel[e.id]; });
+    renderTable();
   });
 
   restoreHandle();
@@ -917,7 +1942,7 @@
 
   /* =====================================================================
      v0.17: pseudo-tab switcher shared by Tagger, Builder, Stats and Library.
-     Each tool lives in one named browser tab (tt-tagger, tt-builder, tt-stats, tt-library).
+     Each tool lives in one named browser tab (tt-tagger, tt-builder, tt-stats, tt-library, tt-help).
      Clicking a tool link in the top bar jumps to that tool's already open tab without
      reloading it (so loaded videos and linked files stay as they are), or opens it
      once in its named tab if it is not open yet. Tabs tell each other they are open
@@ -929,7 +1954,8 @@
       tagger: { name: "tt-tagger", url: "./index.html", label: "Tagger" },
       builder: { name: "tt-builder", url: "./builder.html", label: "Builder" },
       stats: { name: "tt-stats", url: "./stats.html", label: "Stats" },
-      library: { name: "tt-library", url: "./library.html", label: "Library" }
+      library: { name: "tt-library", url: "./library.html", label: "Library" },
+      help: { name: "tt-help", url: "./help.html", label: "Help" }
     };
     // Older pages used the names webtagger / reelbuilder; treat those as Tagger / Builder.
     function canonTool(t) { return t === "webtagger" ? "tagger" : (t === "reelbuilder" ? "builder" : t); }
@@ -1024,6 +2050,7 @@
       if (file === "builder.html" || file === "reelbuilder.html") return "builder";
       if (file === "stats.html") return "stats";
       if (file === "library.html") return "library";
+      if (file === "help.html") return "help";
       return "";
     }
 
@@ -1072,7 +2099,7 @@
         done = true;
         delete waiting[requestId];
         if (target === "tagger" && peerAlive.tagger && Date.now() - peerAlive.tagger < 1500) {
-          // An older Web Tagger tab answered the ping but does not know "focus-tool": it is open, so do not reload it.
+          // An older Tagger tab answered the ping but does not know "focus-tool": it is open, so do not reload it.
           switched();
           return;
         }

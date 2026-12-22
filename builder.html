@@ -5,7 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.20
+  TennisTracker Builder v0.22
+  - v0.22: Plain-English clarity pass. Library buttons now read Load My Library, Open Library File..., and the Matches section has a
+    numbered heading ("1. Load your library and videos"). Rally Length uses the same buckets as Stats (1-2, 3-4, 5-8, 9+ shots), preview
+    buttons read Whole point / Last 3s ..., filters and export labels use everyday words, and the PowerShell export is numbered
+    (1. Save Reel Script, 2. Copy PowerShell Command, 3. paste it into PowerShell). Matches are wider (3 to 4 per row on a big screen)
+    so names fit. NEW date range in the Matches bar: All Dates, Last Month, Last 3 Months, Last 6 Months or Custom Range (From / To);
+    Select All and Clear act on the matches shown. Stats Deep Dive hand-off still works, including the new All errors ending and the
+    Rally Length drill-downs.
+  - v0.21: Saved Playlists. A new Playlists bar sits right above Included & Ordering (the reel). Pick "(Unsaved working reel)" or
+    a saved playlist (Name (N pts)) to load its points into the reel. Buttons: Save, New / Save As, Rename, Delete. Playlists are
+    stored in the Library JSON as library.playlists (id, name, updatedAt, items with matchId, matchTitle, ptNo, rowIdx, start,
+    end, note, plus the point id when there is one) inside the Library saved in this browser (tennisTrackerWebTagger.libraryV1);
+    matches, owner, saved views and every other key are left exactly as they were, and a library without playlists simply has
+    none. While a saved playlist is active, adding, removing or reordering reel points saves to it automatically and flashes
+    "Saved". Clear Reel and Replace with Matching step away from the playlist first (the playlist itself is not changed). Points
+    whose match is not in the loaded Library are skipped when loading, kept in the playlist, and mentioned in a small note.
+    Builder tells other tabs with a BroadcastChannel "tt-sync" message { type: "library-updated", source: "builder" }.
+    The default reel file name follows the active playlist name until you type your own. To copy playlists into your Library
+    file (for example in Dropbox), open Library and click Save Library.
   - v0.20: Receives points from Stats Deep Dive (its Review Points / Build Reel button). A "builder-jump" note
     (localStorage tennisTracker.builderJump plus a BroadcastChannel "tt-sync" message) is read when Builder opens
     (if it is under 5 minutes old) or while it is open, once only. Builder re-reads the Library saved in this browser
@@ -63,7 +81,7 @@
   - v0.10: Auto-load Library. When Builder opens and a Library is saved in this browser, it loads that Library
     automatically (same as clicking the load button), so you land straight in your matches. The drop box and the
     load button still work for a different file or to reload after another tab changed the Library. The load button
-    now says "Load Library from Browser" ("Reload Library from Browser" once loaded), and "Load Latest Match from
+    now says "Load My Library" ("Reload Library from Browser" once loaded), and "Load Latest Match from
     Tagger" only when there is no Library and only a single saved match. Video folder: a new "Pick Video Folder..."
     button lets you choose the folder with your match videos. Builder remembers the folder; after a reload it shows
     "Reopen Folder (<folder name>)" so one click lets Chrome allow reading it again. When a folder is open, each match
@@ -101,26 +119,26 @@
     Also restored drag-and-drop / click loading of a JSON file in the drop box.
   - v0.07: Added Frame rate setting in Section 3 (60 fps default for SwingVision compatibility,
     Auto to match the source video's constant frame rate via ffprobe, or 30 fps) instead of hardcoding 30 fps.
-  - v0.06: Pseudo-tab top bar. The Web Tagger, Reel Builder and Stats links in the top bar jump to that tool's
+  - v0.06: Pseudo-tab top bar. The Tagger, Reel Builder and Stats links in the top bar jump to that tool's
     already open browser tab without reloading it (loaded videos and files stay as they are), or open it once in
     its own named tab (tt-webtagger, tt-reelbuilder, tt-stats) if it is not open yet. Clicking the link of the page
     you are already on does nothing, so the page never reloads. Ctrl / Cmd / Shift click and middle click keep the
     browser's normal behavior. Tabs tell each other they are open over BroadcastChannel "tt-sync".
-  - v0.05: Short browser tab title (TT - Reel Builder), matching Web Tagger and Stats. No other changes.
+  - v0.05: Short browser tab title (TT - Reel Builder), matching Tagger and Stats. No other changes.
   - v0.04: The drop box text now shows when a library is loaded (for example "Library loaded (10 matches) - drag & drop
     a file to open a different library", or the owner's name when the Library JSON has an "owner"), and goes back to the
     normal prompt when no library is loaded.
-  - v0.03: Added compact suite navigation bar in the top header linking Web Tagger, Reel Builder, and Stats.
-  Builds custom coach / highlight reels from a TennisTracker WebTagger Match JSON + local video.
-  - v0.02: Reads the multi-match Library JSON (schema "tennistracker-library-v1") from WebTagger v0.13,
+  - v0.03: Added compact suite navigation bar in the top header linking Tagger, Reel Builder, and Stats.
+  Builds custom coach / highlight reels from a TennisTracker Tagger Match JSON + local video.
+  - v0.02: Reads the multi-match Library JSON (schema "tennistracker-library-v1") from Tagger v0.13,
     saved in this browser as tennisTrackerWebTagger.libraryV1 or dropped / chosen as a file. A Match Picker
     lists the library matches newest first; opening a local video whose file name is linked to a library
     match switches to that match automatically.
-  - Loads a Match JSON file (drag-and-drop or click), or the latest match WebTagger saved in this browser
-    (library tennisTrackerWebTagger.libraryV1 from WebTagger v0.13, then tennisTrackerWebTagger.latestMatchJson
-    from WebTagger v0.12, else tennisTrackerWebTagger.v1 + tennisTrackerWebTagger.videoFolder).
-  - Single-match JSON files from WebTagger v0.11 / v0.12 still load exactly as before.
-  - Reads WebTagger v0.12 fields (videoFolder, videoFile, localName, leadSec, tailSec, per-point t, tRaw,
+  - Loads a Match JSON file (drag-and-drop or click), or the latest match Tagger saved in this browser
+    (library tennisTrackerWebTagger.libraryV1 from Tagger v0.13, then tennisTrackerWebTagger.latestMatchJson
+    from Tagger v0.12, else tennisTrackerWebTagger.v1 + tennisTrackerWebTagger.videoFolder).
+  - Single-match JSON files from Tagger v0.11 / v0.12 still load exactly as before.
+  - Reads Tagger v0.12 fields (videoFolder, videoFile, localName, leadSec, tailSec, per-point t, tRaw,
     endTime, endTimeRaw, 2nd-serve marks) and falls back gracefully on older v0.11 Match JSON files.
   - Category filters highlight matching points; Add Matching / Replace with Matching.
   - Available Points and Included & Ordering are mutually exclusive; full drag-and-drop plus row buttons.
@@ -136,6 +154,14 @@
   .hidden { display: none !important; }
   .stats-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 5px 10px; margin-bottom: 6px; background: #e8f0fe; border: 1px solid #aecbfa; border-radius: 8px; font-size: 12px; color: #174ea6; }
   .stats-banner .spacer { flex: 1 1 auto; }
+  .pl-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 5px 8px; margin-bottom: 6px; background: #f3f7ff; border: 1px solid #d2e3fc; border-radius: 8px; }
+  .pl-bar .pl-title { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px; color: #174ea6; }
+  .pl-bar select { height: 28px; max-width: 230px; min-width: 150px; font-size: 12px; border: 1px solid #dadce0; border-radius: 6px; background: #fff; color: #3c4043; }
+  .pl-bar .pl-status { font-size: 11.5px; font-weight: 700; color: #137333; min-width: 60px; }
+  .pl-bar .pl-status.warn { color: #b06000; }
+  .pl-bar .pl-status.err { color: #c5221f; }
+  .pl-bar .btn.hl { background: #fbbc04; border-color: #e0a800; color: #202124; }
+  .pl-note { margin: -2px 0 6px; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   .app-bar { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: #fff; border-bottom: 1px solid #dadce0; position: sticky; top: 0; z-index: 20; }
   .brand { font-size: 16px; font-weight: 800; color: #174ea6; white-space: nowrap; }
@@ -346,7 +372,10 @@
   .collapse-head.warn { background: #fef7e0; border-color: #f9ab00; color: #7a4b00; }
   .collapse-body { padding-top: 6px; }
   .collapse-body.closed { display: none; }
-  .mlist { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .mlist { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); }
+  .mp-date { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #3c4043; }
+  .mp-date select, .mp-date input[type="date"] { height: 24px; font-size: 12px; }
+  .mp-date .lbl { font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; color: #5f6368; }
   .mrow .mpc { color: #5f6368; font-size: 11.5px; white-space: nowrap; }
   .fdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
   .fdot.ok { background: #1e8e3e; }
@@ -369,8 +398,8 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.20</small></div>
-  <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html" class="active">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a></nav>
+  <div class="brand">TennisTracker <small>Builder v0.22</small></div>
+  <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html" class="active">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
 </div>
@@ -378,13 +407,14 @@
 <div class="wrap">
   <!-- ===================== 1. Load match (v0.12: full-width compact strip) ===================== -->
   <div class="card" id="loadCard">
+    <h2>1. Load your library and videos</h2>
     <div class="top-full">
       <div class="lib-line">
         <div class="lib-bar" id="dropZone" tabindex="0" title="Drag and drop a Match JSON or Library JSON file onto this bar to open it">
           <span class="lib-status" id="dropText"><b>No Library loaded yet</b></span>
           <span class="spacer"></span>
-          <button type="button" class="btn primary" id="btnLoadLatest" disabled>Load Library from Browser</button>
-          <button type="button" class="btn" id="btnOpenJson">Open JSON&hellip;</button>
+          <button type="button" class="btn primary" id="btnLoadLatest" disabled>Load My Library</button>
+          <button type="button" class="btn" id="btnOpenJson">Open Library File&hellip;</button>
           <input type="file" id="jsonFile" accept=".json,application/json" class="hidden">
         </div>
         <div class="note lib-info" id="latestInfo">Checking for a Library saved in this browser&hellip;</div>
@@ -421,6 +451,8 @@
           <button type="button" class="btn small on" data-mpfilter="all">All</button>
           <button type="button" class="btn small" data-mpfilter="doubles">Doubles</button>
           <button type="button" class="btn small" data-mpfilter="singles">Singles</button>
+          <span class="mp-date"><span class="lbl">Dates</span><select id="mpDateRange" aria-label="Show matches from this date range"><option value="all">All Dates</option><option value="30">Last Month</option><option value="90">Last 3 Months</option><option value="180">Last 6 Months</option><option value="custom">Custom Range&hellip;</option></select>
+            <span id="mpDateCustom" class="hidden"><input type="date" id="mpDateFrom" aria-label="From date"> to <input type="date" id="mpDateTo" aria-label="To date"></span></span>
           <span class="spacer"></span>
           <input type="text" id="mpSearch" placeholder="Type to find a match" aria-label="Find a match">
           <button type="button" class="btn small" id="mpSelectAll">Select All</button>
@@ -477,11 +509,11 @@
         <button type="button" class="btn small" data-pspeed="3" title="Play at 3x speed">3x</button>
       </span></span>
       <span class="size-toggle tail-toggle" role="group" aria-label="Preview start"><span class="lbl" style="margin:0;">Preview</span><span class="seg">
-        <button type="button" class="btn small" data-ptail="0" title="Preview from the start of each point">Full</button>
-        <button type="button" class="btn small" data-ptail="3" title="Preview only the last 3 seconds before each point ends (does not change exported cuts)">-3s</button>
-        <button type="button" class="btn small" data-ptail="5" title="Preview only the last 5 seconds before each point ends (does not change exported cuts)">-5s</button>
-        <button type="button" class="btn small" data-ptail="8" title="Preview only the last 8 seconds before each point ends (does not change exported cuts)">-8s</button>
-        <button type="button" class="btn small" data-ptail="10" title="Preview only the last 10 seconds before each point ends (does not change exported cuts)">-10s</button>
+        <button type="button" class="btn small" data-ptail="0" title="Preview from the start of each point">Whole point</button>
+        <button type="button" class="btn small" data-ptail="3" title="Preview only the last 3 seconds before each point ends (does not change exported cuts)">Last 3s</button>
+        <button type="button" class="btn small" data-ptail="5" title="Preview only the last 5 seconds before each point ends (does not change exported cuts)">Last 5s</button>
+        <button type="button" class="btn small" data-ptail="8" title="Preview only the last 8 seconds before each point ends (does not change exported cuts)">Last 8s</button>
+        <button type="button" class="btn small" data-ptail="10" title="Preview only the last 10 seconds before each point ends (does not change exported cuts)">Last 10s</button>
       </span></span>
     </div>
   </div>
@@ -491,26 +523,26 @@
     <h2>2. Find points by category</h2>
     <div class="filters">
       <div class="f"><span class="lbl">Player</span><select id="fPlayer"><option value="">Any</option></select></div>
-      <div class="f"><span class="lbl">Player Role</span><select id="fRole" disabled>
-        <option value="">Any role</option><option value="server">Server</option><option value="returner">Returner</option><option value="hitter">Final-shot hitter</option></select></div>
+      <div class="f"><span class="lbl">Player role</span><select id="fRole" disabled>
+        <option value="">Any role</option><option value="server">Server</option><option value="returner">Returner</option><option value="hitter">Hit the last shot</option></select></div>
       <div class="f"><span class="lbl">Serve</span><select id="fServe">
         <option value="">Any</option><option value="1">1st serve</option><option value="2">2nd serve</option><option value="ace">Ace</option><option value="df">Double fault</option></select></div>
       <div class="f"><span class="lbl">Outcome</span><select id="fOutcome">
-        <option value="">Any</option><option value="winner">Winner</option><option value="error">Error</option><option value="missret">Missed return</option><option value="fe">Forced error (-fe)</option><option value="ast">Assist (-ast)</option></select></div>
-      <div class="f"><span class="lbl">Shot Type / Approach (check any; they combine with OR)</span><div class="shot-pills" id="fShots"></div></div>
+        <option value="">Any</option><option value="winner">Winner</option><option value="error">Error</option><option value="missret">Missed return</option><option value="fe">Forced error</option><option value="ast">Assist</option></select></div>
+      <div class="f"><span class="lbl">Shot type (pick one or more)</span><div class="shot-pills" id="fShots"></div></div>
       <div class="f"><span class="lbl">Miss Detail</span><select id="fMiss">
-        <option value="">Any</option><option value="n">Net</option><option value="w">Wide</option><option value="g">Long</option><option value="c">COD</option></select></div>
+        <option value="">Any</option><option value="n">Net</option><option value="w">Wide</option><option value="g">Long</option><option value="c">Change of direction</option></select></div>
       <div class="f"><span class="lbl">Return Quality</span><select id="fRQ">
-        <option value="">Any</option><option value="-rw">Weak (-rw)</option><option value="-ra">Avg (-ra)</option><option value="-rg">Good (-rg)</option></select></div>
+        <option value="">Any</option><option value="-rw">Weak</option><option value="-ra">Average</option><option value="-rg">Good</option></select></div>
       <div class="f"><span class="lbl">Rally Length</span><select id="fLen">
-        <option value="">Any</option><option value="short">Short (1&ndash;3)</option><option value="medium">Medium (4&ndash;6)</option><option value="long">Long (7+)</option></select></div>
+        <option value="">Any</option><option value="1-2">1&ndash;2 shots</option><option value="3-4">3&ndash;4 shots</option><option value="5-8">5&ndash;8 shots</option><option value="9+">9+ shots</option></select></div>
       <div class="f"><button type="button" class="btn" id="btnClearFilters">Clear Filters</button></div>
       <div class="f"><span class="badge off" id="matchBadge">Load a match first</span></div>
     </div>
     <div class="filter-actions">
-      <button type="button" class="btn gold" id="btnAddMatching" disabled>Add Matching &rarr;</button>
-      <button type="button" class="btn" id="btnReplaceMatching" disabled>Replace with Matching</button>
-      <span class="note">Matching points are highlighted in <b>Available Points</b>. You can also check the box on any point to add it. <b>Add Matching</b> adds them to the end of your reel. <b>Replace with Matching</b> starts the reel over with every point in the match that matches, in match order.</span>
+      <button type="button" class="btn gold" id="btnAddMatching" disabled>Add matching to reel</button>
+      <button type="button" class="btn" id="btnReplaceMatching" disabled>Replace reel with matching</button>
+      <span class="note">Matching points are highlighted in <b>Available Points</b>. You can also check the box on any point to add it. <b>Add matching to reel</b> adds them to the end of your reel. <b>Replace reel with matching</b> starts the reel over with every point in the match that matches, in match order.</span>
     </div>
   </div>
 
@@ -519,13 +551,13 @@
     <div class="card list-card">
       <div class="list-head">
         <h2>Available Points</h2><span class="count" id="availCount"></span>
-        <button type="button" class="btn small" id="btnSelVisAvail" title="Select every point shown in this list">Select visible</button>
+        <button type="button" class="btn small" id="btnSelVisAvail" title="Select every point shown in this list">Select all shown</button>
         <span class="selinfo hidden" id="selInfoAvail"></span>
         <button type="button" class="btn small hidden" id="btnClearSelAvail">Clear</button>
         <button type="button" class="btn small hidden" id="btnAddSelected" title="Add the selected points to the end of the reel">Add selected &rarr;</button>
         <button type="button" class="linkbtn hidden" id="btnRestoreSkipped" title="Bring all skipped points back">Restore skipped</button>
         <span class="spacer"></span>
-        <label class="mo-toggle" title="Hide points that do not match the current filter"><input type="checkbox" id="matchingOnly"> Matching only</label>
+        <label class="mo-toggle" title="Hide points that do not match the current filter"><input type="checkbox" id="matchingOnly"> Hide non-matching</label>
       </div>
       <div class="stats-banner hidden" id="statsBanner"><span id="statsBannerText" title="The filters above show the closest match. The exact list of points from Stats is used until you change a filter yourself."></span><span class="spacer"></span><button type="button" class="btn small gold" id="btnStatsAddAll">+ Add all to reel</button><button type="button" class="btn small" id="btnStatsClear">Clear Stats filter</button></div>
       <div class="note" style="margin-bottom:4px;">Check a point, drag it into the reel, or click <b>+</b>. <b>Skip</b> greys out a point you do not want and moves it to the bottom. Click rows (Ctrl or Shift click for several) to select a group, then drag the group. Drag a reel clip back here to take it out.</div>
@@ -534,13 +566,23 @@
     <div class="card list-card">
       <div class="list-head">
         <h2>Included &amp; Ordering</h2><span class="count" id="inclCount"></span>
-        <button type="button" class="btn small" id="btnSelVisIncl" title="Select every clip shown in this list">Select visible</button>
+        <button type="button" class="btn small" id="btnSelVisIncl" title="Select every clip shown in this list">Select all shown</button>
         <span class="selinfo hidden" id="selInfoIncl"></span>
         <button type="button" class="btn small hidden" id="btnClearSelIncl">Clear</button>
         <span class="spacer"></span>
         <button type="button" class="btn" id="btnSortChrono" disabled>Sort Chronologically</button>
         <button type="button" class="btn" id="btnClearReel" disabled>Clear Reel</button>
       </div>
+      <div class="pl-bar" id="plBar">
+        <span class="pl-title">Playlists</span>
+        <select id="plSelect" title="Load a saved playlist into the reel, or keep working on an unsaved reel"><option value="">(Unsaved working reel)</option></select>
+        <button type="button" class="btn small" id="btnPlSave" title="Save the reel to the selected playlist (or ask for a name when the reel is unsaved)">Save</button>
+        <button type="button" class="btn small" id="btnPlSaveAs" title="Save the reel as a brand-new playlist">New / Save As</button>
+        <button type="button" class="btn small" id="btnPlRename" title="Rename the selected playlist">Rename</button>
+        <button type="button" class="btn small" id="btnPlDelete" title="Delete the selected playlist (your reel stays as it is)">Delete</button>
+        <span class="pl-status" id="plStatus"></span>
+      </div>
+      <div class="note pl-note" id="plNote"></div>
       <div class="note" style="margin-bottom:4px;">Uncheck a clip to take it out. The reel plays these clips from top to bottom. Drag to reorder, or use &#9650; &#9660;. Click rows (Ctrl or Shift click for several) to select a group and drag the group together. &#10005; puts a point back in Available.</div>
       <div class="plist" id="inclList"><div class="empty">Your reel is empty. Add points from the left.</div></div>
     </div>
@@ -551,7 +593,7 @@
     <h2>3. Point overlay and export</h2>
     <div class="exp-grid">
       <div>
-        <label class="chk"><input type="checkbox" id="ovOn" checked> <b>Burn point info overlay into video</b></label>
+        <label class="chk"><input type="checkbox" id="ovOn" checked> <b>Show point info on video</b></label>
         <div class="ov-opts" id="ovOpts">
           <div><span class="lbl">Show</span>
             <div class="checks">
@@ -581,9 +623,9 @@
       <div>
         <div class="exp-row">
           <div class="f"><span class="lbl">Output file name</span><input type="text" id="outFileName" value="" placeholder="e.g. coach-reel.mp4"></div>
-          <div class="f"><span class="lbl">Lead-in (sec)</span><input type="number" id="leadSec" value="0" min="0" step="0.1"></div>
-          <div class="f"><span class="lbl">Tail (sec)</span><input type="number" id="tailSec" value="0" min="0" step="0.1"></div>
-          <div class="f"><span class="lbl">Frame rate</span><select id="reelFps" title="Output frame rate for the finished reel (constant across all clips)"><option value="60" selected>60 fps (SwingVision)</option><option value="auto">Match source</option><option value="30">30 fps</option></select></div>
+          <div class="f"><span class="lbl">Seconds before point</span><input type="number" id="leadSec" value="0" min="0" step="0.1"></div>
+          <div class="f"><span class="lbl">Seconds after point</span><input type="number" id="tailSec" value="0" min="0" step="0.1"></div>
+          <div class="f"><span class="lbl">Frame rate</span><select id="reelFps" title="Output frame rate for the finished reel (constant across all clips)"><option value="auto" selected>Match source</option><option value="60">60 fps (SwingVision)</option><option value="30">30 fps</option></select></div>
         </div>
         <div class="exp-row" style="margin-top:2px;">
           <label class="chk" title="When checked, the PowerShell ffmpeg script burns a subtle bottom-left &quot;TennisTracker&quot; watermark into the finished reel. The video is re-encoded (libx264) instead of the fast final stream-copy, so it takes a little longer. LosslessCut .llc files ignore it."><input type="checkbox" id="chkSubtleWatermark"> Subtle watermark</label>
@@ -592,10 +634,10 @@
         <div class="note">Script file: <span class="mono" id="scriptNameLabel"></span></div>
         <div style="margin:6px 0;" class="totals" id="reelTotals">0 clips &middot; 0.000 sec</div>
         <div class="exp-row">
-          <button type="button" class="btn primary" id="btnExport" disabled>Export Reel FFmpeg Script (.ps1)</button>
-          <button type="button" class="btn" id="btnCopyCmd" disabled>Copy PowerShell Command</button>
+          <button type="button" class="btn primary" id="btnExport" disabled>1. Save Reel Script</button>
+          <button type="button" class="btn" id="btnCopyCmd" disabled>2. Copy PowerShell Command</button>
         </div>
-        <div class="note">The .ps1 goes to your Downloads folder. Leave it there, click <b>Copy PowerShell Command</b>, and paste the command into PowerShell:</div>
+        <div class="note">The .ps1 goes to your Downloads folder. Leave it there, click <b>2. Copy PowerShell Command</b>, then <b>3.</b> paste the command into PowerShell and press Enter:</div>
         <div class="cmd mono" id="cmdPreview"></div>
         <div class="msg" id="expMsg"></div>
       </div>
@@ -608,13 +650,13 @@
 (function () {
 
   /* =====================================================================
-     Storage keys (same website as WebTagger)
+     Storage keys (same website as Tagger)
      ===================================================================== */
-  var WT_LIBRARY_KEY = "tennisTrackerWebTagger.libraryV1";       // WebTagger v0.13+: multi-match Library JSON
+  var WT_LIBRARY_KEY = "tennisTrackerWebTagger.libraryV1";       // Tagger v0.13+: multi-match Library JSON
   var LIBRARY_SCHEMA = "tennistracker-library-v1";
-  var WT_LATEST_KEY = "tennisTrackerWebTagger.latestMatchJson"; // WebTagger v0.12+: latest match as Match JSON
-  var WT_STATE_KEY = "tennisTrackerWebTagger.v1";               // WebTagger saved match (internal format)
-  var WT_FOLDER_KEY = "tennisTrackerWebTagger.videoFolder";     // WebTagger saved Video folder path
+  var WT_LATEST_KEY = "tennisTrackerWebTagger.latestMatchJson"; // Tagger v0.12+: latest match as Match JSON
+  var WT_STATE_KEY = "tennisTrackerWebTagger.v1";               // Tagger saved match (internal format)
+  var WT_FOLDER_KEY = "tennisTrackerWebTagger.videoFolder";     // Tagger saved Video folder path
   var RB_KEY = "tennisTrackerReelBuilder.v1";                   // Reel Builder settings + reel
   var RB_FILES_KEY = "tennisTrackerReelBuilder.videoNamesV1";   // v0.08: video file names typed / picked per match
   var RB_JSONNAMES_KEY = "tennisTrackerReelBuilder.jsonNamesV1"; // v0.11: video file name last seen in the Library JSON per match
@@ -655,6 +697,204 @@
     return skipped.length !== before;
   }
 
+  /* =====================================================================
+     v0.21: Saved Playlists (library.playlists in the Library JSON saved in this browser)
+     ===================================================================== */
+  /* PLAYLISTS-BEGIN */
+  var plActiveId = typeof settings.activePlaylistId === "string" ? settings.activePlaylistId : ""; // "" = unsaved working reel
+  var plReady = false;      // true once a Library is loaded and the reel has been matched to the active playlist
+  var plSuppress = 0;       // above 0: reel changes are not saved to the playlist (Library loading, loading a playlist)
+  var plLastSig = "";       // reel order the last time the lists were drawn
+  var plChan = null;
+  var plCache = { raw: null, list: [], hasLib: false };
+  var plMissingCount = 0;   // items of the active playlist whose match / point is not in the loaded Library
+
+  function plNowIso() { return new Date().toISOString(); }
+  function plNewId() { return "pl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6); }
+  function plSig() { return included.join("\n"); }
+  function plRaw() { try { return localStorage.getItem(WT_LIBRARY_KEY) || ""; } catch (e) { return ""; } }
+  // Playlists of the Library saved in this browser. Libraries without playlists give [].
+  function plList() {
+    var raw = plRaw();
+    if (raw === plCache.raw) return plCache.list;
+    var list = [], hasLib = false;
+    try {
+      var o = JSON.parse(raw);
+      if (isLibrary(o)) {
+        hasLib = true;
+        if (Array.isArray(o.playlists)) o.playlists.forEach(function (pl) {
+          if (pl && typeof pl === "object" && typeof pl.id === "string" && pl.id && Array.isArray(pl.items)) list.push(pl);
+        });
+      }
+    } catch (e) {}
+    plCache = { raw: raw, list: list, hasLib: hasLib };
+    return list;
+  }
+  function plHasLib() { plList(); return plCache.hasLib; }
+  function plFind(id) { var l = plList(); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+  function plActive() { return plActiveId ? plFind(plActiveId) : null; }
+  function plActiveName() { var pl = plActive(); return pl ? str(pl.name) : ""; }
+  function plNameTaken(name, exceptId) {
+    var w = String(name).trim().toLowerCase();
+    return plList().some(function (pl) { return pl.id !== exceptId && String(pl.name || "").trim().toLowerCase() === w; });
+  }
+  function plUniqueName(base, exceptId) {
+    var b = String(base || "").trim() || "For Coach", n = b, i = 2;
+    while (plNameTaken(n, exceptId)) { n = b + " " + i; i++; }
+    return n;
+  }
+  function plItemFor(p, prevItems) {
+    var m = p.owner || {};
+    var prevNote = "";
+    (prevItems || []).forEach(function (it) {
+      if (!it || it.matchId !== m.mid) return;
+      if ((it.pointId && it.pointId === p.id) || (!it.pointId && it.ptNo === p.no)) { if (typeof it.note === "string") prevNote = it.note; }
+    });
+    var item = { matchId: m.mid, matchTitle: m.libTitle || m.nickname || "", ptNo: p.no, rowIdx: typeof p.rowIdx === "number" ? p.rowIdx : null,
+      start: typeof p.start === "number" ? p.start : null, end: typeof p.end === "number" ? p.end : null, note: prevNote };
+    if (p.id) item.pointId = p.id;
+    return item;
+  }
+  // Find the point a playlist item stands for in the loaded Library (null when its match or point is not there).
+  function plResolve(item) {
+    if (!item || typeof item !== "object") return null;
+    var m = item.matchId ? registry[item.matchId] : null;
+    if (!m && item.matchTitle) {
+      var want = String(item.matchTitle).trim().toLowerCase(), hits = [];
+      Object.keys(registry).forEach(function (id) {
+        var mm = registry[id];
+        if (String(mm.libTitle || mm.nickname || "").trim().toLowerCase() === want) hits.push(mm);
+      });
+      if (hits.length === 1) m = hits[0];
+    }
+    if (!m || !Array.isArray(m.points)) return null;
+    var pts = m.points, i;
+    if (item.pointId) for (i = 0; i < pts.length; i++) if (pts[i].id && pts[i].id === item.pointId) return pts[i];
+    if (typeof item.rowIdx === "number") for (i = 0; i < pts.length; i++) if (pts[i].rowIdx === item.rowIdx && pts[i].no === item.ptNo) return pts[i];
+    for (i = 0; i < pts.length; i++) {
+      if (pts[i].no !== item.ptNo) continue;
+      if (typeof item.start !== "number" || Math.abs(pts[i].start - item.start) <= 2) return pts[i];
+    }
+    return null;
+  }
+  function plResolveAll(pl) {
+    var points = [], missing = [], seen = {};
+    (pl.items || []).forEach(function (it) {
+      var p = plResolve(it);
+      if (!p) { missing.push(it); return; }
+      if (seen[p.key]) return;
+      seen[p.key] = true; points.push(p);
+    });
+    return { points: points, missing: missing };
+  }
+  // Writes library.playlists into the Library saved in this browser. Every other key stays exactly as it was.
+  function plWrite(mutator) {
+    var raw = plRaw(), lib = null;
+    if (raw) { try { lib = JSON.parse(raw); } catch (e) { lib = null; } }
+    if (!isLibrary(lib)) return { ok: false, error: "Playlists are saved with the Library kept in this browser. Open Tagger or Library first, then try again." };
+    var pls = Array.isArray(lib.playlists) ? lib.playlists : [];
+    if (mutator(pls) === false) return { ok: false, error: "That playlist is no longer in the Library. Pick another one." };
+    lib.playlists = pls;
+    var text = JSON.stringify(lib);
+    try { localStorage.setItem(WT_LIBRARY_KEY, text); }
+    catch (e2) { return { ok: false, error: "Could not save in this browser's storage." }; }
+    if (loadedFromBrowser && raw === lastBrowserLibRaw) lastBrowserLibRaw = text; // our own write is not an outside change
+    try {
+      if (!plChan && typeof BroadcastChannel === "function") plChan = new BroadcastChannel("tt-sync");
+      if (plChan) plChan.postMessage({ type: "library-updated", source: "builder", from: "builder", ts: Date.now() });
+    } catch (e3) {}
+    return { ok: true };
+  }
+  function plReelItems(prevItems) {
+    var items = [];
+    included.forEach(function (k) { var p = pointByKey(k); if (p) items.push(plItemFor(p, prevItems)); });
+    return items;
+  }
+  function plSaveActive() {
+    var pl = plActive();
+    if (!pl) return { ok: false, error: "No playlist is selected." };
+    // Items whose match is not in the loaded Library stay in the playlist (they are added after the reel points).
+    var keep = plResolveAll(pl).missing;
+    var items = plReelItems(pl.items).concat(keep);
+    var id = pl.id;
+    var res = plWrite(function (pls) {
+      for (var i = 0; i < pls.length; i++) if (pls[i] && pls[i].id === id) { pls[i].items = items; pls[i].updatedAt = plNowIso(); return true; }
+      return false;
+    });
+    if (res.ok) { plLastSig = plSig(); plFlash("Saved"); }
+    else plFlash(res.error, "err");
+    return res;
+  }
+  function plCreate(name) {
+    name = String(name || "").trim();
+    if (!name) return { ok: false, error: "Type a name for the playlist." };
+    if (plNameTaken(name, "")) return { ok: false, error: "A playlist named \"" + name + "\" already exists. Pick another name." };
+    if (!included.length) return { ok: false, error: "Add points to the reel first." };
+    var id = plNewId(), items = plReelItems([]);
+    var res = plWrite(function (pls) { pls.push({ id: id, name: name, updatedAt: plNowIso(), items: items }); });
+    if (res.ok) { plActiveId = id; plLastSig = plSig(); plMissingCount = 0; }
+    return res;
+  }
+  function plRename(name) {
+    var pl = plActive();
+    if (!pl) return { ok: false, error: "No playlist is selected." };
+    name = String(name || "").trim();
+    if (!name) return { ok: false, error: "Type a name for the playlist." };
+    if (plNameTaken(name, pl.id)) return { ok: false, error: "A playlist named \"" + name + "\" already exists. Pick another name." };
+    var id = pl.id;
+    return plWrite(function (pls) {
+      for (var i = 0; i < pls.length; i++) if (pls[i] && pls[i].id === id) { pls[i].name = name; pls[i].updatedAt = plNowIso(); return true; }
+      return false;
+    });
+  }
+  function plDelete() {
+    var pl = plActive();
+    if (!pl) return { ok: false, error: "No playlist is selected." };
+    var id = pl.id;
+    var res = plWrite(function (pls) {
+      for (var i = 0; i < pls.length; i++) if (pls[i] && pls[i].id === id) { pls.splice(i, 1); return true; }
+      return false;
+    });
+    if (res.ok) { plActiveId = ""; plMissingCount = 0; plLastSig = plSig(); }
+    return res;
+  }
+  // Put a saved playlist's points into the reel (points whose match is not loaded are skipped here but stay in the playlist).
+  function plLoad(id) {
+    var pl = plFind(id);
+    if (!pl) return null;
+    var r = plResolveAll(pl);
+    plSuppress++;
+    try {
+      included = r.points.map(function (p) { return p.key; });
+      unskipKeys(included);
+      plActiveId = id;
+      plMissingCount = r.missing.length;
+      renderLists();
+      plLastSig = plSig();
+    } finally { plSuppress--; }
+    return r;
+  }
+  function plDetach() { if (plActiveId) { plActiveId = ""; plMissingCount = 0; } }
+  // Called after every list redraw: saves reel edits to the active playlist.
+  function plAfterRender() {
+    var sig = plSig();
+    if (sig !== plLastSig) {
+      plLastSig = sig;
+      if (plReady && plSuppress === 0 && plActiveId && library && plActive()) plSaveActive();
+    }
+    plRenderBar();
+  }
+  // Called once a Library has been (re)loaded: match the reel to the active playlist without saving anything.
+  function plSyncActive() {
+    if (plActiveId && !plFind(plActiveId)) plActiveId = "";
+    var pl = plActive();
+    plMissingCount = pl ? plResolveAll(pl).missing.length : 0;
+    plLastSig = plSig();
+    plReady = Boolean(library);
+    plRenderBar();
+  }
+  /* PLAYLISTS-END */
+
   function saveSettings() {
     settings.videoFolder = el("videoFolder").value.trim();
     settings.overlay = overlayOptions();
@@ -665,6 +905,7 @@
     settings.outNameTouched = outNameTouched;
     settings.matchingOnly = statsFilter ? false : el("matchingOnly").checked; // v0.10 (v0.20: a Stats filter is not remembered)
     settings.subtleWatermark = el("chkSubtleWatermark").checked; // v0.19
+    settings.activePlaylistId = typeof plActiveId === "string" ? plActiveId : ""; // v0.21
     settings.selectedMids = matches.map(function (m) { return m.mid; });
     settings.included = included.slice();
     settings.skipped = skipped.slice(); // v0.11
@@ -676,7 +917,7 @@
   function saveNames() { try { localStorage.setItem(RB_FILES_KEY, JSON.stringify(savedNames)); } catch (e) {} }
 
   /* =====================================================================
-     Point code helpers (same grammar as WebTagger)
+     Point code helpers (same grammar as Tagger)
      ===================================================================== */
   function splitCode(raw) {
     var s = String(raw || "").trim();
@@ -793,7 +1034,7 @@
   }
 
   /* =====================================================================
-     Reading a match (Match JSON export or WebTagger saved state)
+     Reading a match (Match JSON export or Tagger saved state)
      ===================================================================== */
   function rowType(r) {
     var t = String(r && r.type || "");
@@ -810,7 +1051,7 @@
     if (typeof o.ads === "boolean") ads = o.ads;
     else { var s1 = o.rows.filter(function (r) { return r && r.type === "set"; })[0]; if (s1) ads = s1.ads !== false; }
 
-    // If WebTagger's saved state is showing trimmed timestamps, use the original-video times instead,
+    // If Tagger's saved state is showing trimmed timestamps, use the original-video times instead,
     // so clips line up with the original video.
     var rows = o.rows;
     var usedOriginal = false;
@@ -890,6 +1131,7 @@
         var pt = {
           key: "pt" + nPts,
           no: nPts,
+          rowIdx: ri, // v0.21: position in the match rows (used by saved playlists)
           id: r.id ? String(r.id) : "",
           code: String(r.code || ""),
           notes: String(r.notes || ""),
@@ -959,7 +1201,7 @@
     else if (typeof o.video === "string") m.videoFile = o.video.trim();
     if (!m.videoFile && usedOriginal && o.originalTimeline && o.originalTimeline.localFileName) m.videoFile = String(o.originalTimeline.localFileName);
     m.key = (m.nickname || "") + "|" + m.matchType + "|" + players.join(",") + "|" + raw.length + "|" + raw.map(function (p) { return p.code; }).join(";");
-    if (usedOriginal) m.warnings.push("WebTagger was showing trimmed timestamps for this match, so Reel Builder is using the saved original-video times.");
+    if (usedOriginal) m.warnings.push("Tagger was showing trimmed timestamps for this match, so Reel Builder is using the saved original-video times.");
     return m;
   }
 
@@ -1119,7 +1361,7 @@
       return '<label class="' + (on ? "on" : "") + '"><input type="checkbox" data-shot="' + c[0] + '"' + (on ? " checked" : "") + '> ' + c[1] + '</label>';
     }).join("");
   }
-  // Does the point's final shot match one shot choice? Same letters as WebTagger / Stats:
+  // Does the point's final shot match one shot choice? Same letters as Tagger / Stats:
   // f = FH, b = BH, v = Volley, h = Half Volley, a = Approach, o = Overhead, l = Lob, d = Drop shot.
   function shotChoiceHit(f, c) {
     if (!f.coded || !f.outcome) return false;
@@ -1174,9 +1416,10 @@
     if (filters.rq && f.rq !== filters.rq) return false;
     if (filters.len) {
       if (!f.shotCount) return false;
-      if (filters.len === "short" && f.shotCount > 3) return false;
-      if (filters.len === "medium" && (f.shotCount < 4 || f.shotCount > 6)) return false;
-      if (filters.len === "long" && f.shotCount < 7) return false;
+      if (filters.len === "1-2" && f.shotCount > 2) return false;
+      if (filters.len === "3-4" && (f.shotCount < 3 || f.shotCount > 4)) return false;
+      if (filters.len === "5-8" && (f.shotCount < 5 || f.shotCount > 8)) return false;
+      if (filters.len === "9+" && f.shotCount < 9) return false;
     }
     return true;
   }
@@ -1334,7 +1577,8 @@
     return h;
   }
 
-  function renderLists() {
+  function renderLists() { renderListsCore(); plAfterRender(); } // v0.21: playlist autosave hook
+  function renderListsCore() {
     var av = el("availList"), inc = el("inclList");
     renderStatsBanner(); // v0.20
     pruneSelection(); // v0.11
@@ -1354,7 +1598,7 @@
       : availAll.filter(function (p) { return !isSkipped(p.key); }).concat(availAll.filter(function (p) { return isSkipped(p.key); }));
     av.innerHTML = avail.length ? avail.map(function (p) { return rowHtml(p, "avail", 0); }).join("") : '<div class="empty">' + (matches.length ? (moOn && availAll.length ? "No available points match the current filter." : "Every point from the checked matches is in your reel.") : "Check one or more matches above to see their points.") + '</div>';
     var incl = includedPoints();
-    inc.innerHTML = incl.length ? incl.map(function (p, i) { return rowHtml(p, "incl", i); }).join("") : '<div class="empty">Your reel is empty. Drag points here, click +, or use Add Matching.</div>';
+    inc.innerHTML = incl.length ? incl.map(function (p, i) { return rowHtml(p, "incl", i); }).join("") : '<div class="empty">Your reel is empty. Drag points here, click +, or use Add matching to reel.</div>';
     el("availCount").textContent = moOn ? avail.length + " matching of " + availAll.length + (availAll.length === 1 ? " point" : " points") : avail.length + (avail.length === 1 ? " point" : " points");
     el("matchingOnly").disabled = !filtersActive();
     var total = reelTotal();
@@ -1532,7 +1776,7 @@
     matches = list.slice();
     match = matches[0] || null;
     librarySelectedId = (library && matches.length) ? matches[0].mid : librarySelectedId;
-    if (opts.clearReel) included = [];
+    if (opts.clearReel) { included = []; plDetach(); } // v0.21
     if (opts.resetFilters) { outNameTouched = false; resetFilters(); }
     refreshPlayerChoices();
     var folder = "";
@@ -1565,7 +1809,7 @@
     if (!entry) { registry = {}; }
     registerMatch(m, mid, entry);
     setSelection([m], { clearReel: false, resetFilters: Boolean(opts.reset), loadFolder: true });
-    if (opts.reset) included = [];
+    if (opts.reset) { included = []; plDetach(); } // v0.21
     else if (!entry) {
       included = (settings.matchKey === m.key && Array.isArray(settings.included)) ? migrateKeys(settings.included, m) : [];
     }
@@ -1583,6 +1827,50 @@
   var library = null;        // { matches: [entry], latestMatchId: "", source: "" }
   var librarySelectedId = null;
   var mpFilter = "all";
+  /* v0.22: date range for the Matches list (All Dates / Last Month / Last 3 Months / Last 6 Months / Custom Range) */
+  var dateMode = "all";
+  function parseMatchDate(s) {
+    s = String(s == null ? "" : s).trim();
+    var m = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/.exec(s), y, mo, d;
+    if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else {
+      m = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/.exec(s);
+      if (!m) return null;
+      mo = +m[1]; d = +m[2]; y = +m[3];
+    }
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    var dt = new Date(y, mo - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+    return dt.getTime();
+  }
+  function dateRangeBounds() {
+    var now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    if (dateMode === "30") return { from: today - 30 * 86400000, to: null };
+    if (dateMode === "90") return { from: today - 90 * 86400000, to: null };
+    if (dateMode === "180") return { from: today - 180 * 86400000, to: null };
+    if (dateMode === "custom") return { from: parseMatchDate(el("mpDateFrom").value), to: parseMatchDate(el("mpDateTo").value) };
+    return { from: null, to: null };
+  }
+  function inDateRange(dateStr) {
+    if (dateMode === "all") return true;
+    var b = dateRangeBounds();
+    if (b.from == null && b.to == null) return true; // custom range with both boxes empty
+    var t = parseMatchDate(dateStr);
+    if (t == null) return false; // matches without a date are left out once a range is chosen
+    if (b.from != null && t < b.from) return false;
+    if (b.to != null && t > b.to) return false;
+    return true;
+  }
+  function syncDateRangeUI() {
+    el("mpDateRange").value = dateMode;
+    el("mpDateCustom").classList.toggle("hidden", dateMode !== "custom");
+  }
+  function resetDateRange() {
+    dateMode = "all";
+    el("mpDateFrom").value = ""; el("mpDateTo").value = "";
+    syncDateRangeUI();
+  }
+
 
   function isLibrary(o) { return Boolean(o && typeof o === "object" && o.schema === LIBRARY_SCHEMA && Array.isArray(o.matches)); }
   function baseName(s) { return String(s || "").split(/[\\\/]/).pop().trim(); }
@@ -1687,6 +1975,7 @@
     var q = el("mpSearch").value.trim().toLowerCase();
     return library.matches.filter(function (e) {
       if (mpFilter !== "all" && entryType(e) !== mpFilter) return false;
+      if (!inDateRange(e.matchDate)) return false;
       if (!q) return true;
       return pickerLabel(e).toLowerCase().indexOf(q) >= 0 || e.videoFiles.join(" ").toLowerCase().indexOf(q) >= 0 || playersTitle(e.payload).toLowerCase().indexOf(q) >= 0;
     });
@@ -1743,7 +2032,12 @@
     renderPicker();
     return { m: m, e: e };
   }
-  function loadLibrary(lib, sourceLabel) {
+  function loadLibrary(lib, sourceLabel) { // v0.21: never autosave a playlist while the Library is being (re)loaded
+    plSuppress++;
+    try { return loadLibraryCore(lib, sourceLabel); }
+    finally { plSuppress--; plSyncActive(); }
+  }
+  function loadLibraryCore(lib, sourceLabel) {
     // v0.11: remember the checked matches and the reel before the Library is re-read.
     var prevMids = Array.isArray(settings.selectedMids) ? settings.selectedMids.slice() : [];
     var prevIncluded = Array.isArray(settings.included) ? settings.included.slice() : [];
@@ -1791,6 +2085,8 @@
   }
   function clearLibrary() {
     library = null;
+    plReady = false; // v0.21
+    plRenderBar();
     updateDropText();
     librarySelectedId = null;
     renderPicker();
@@ -1803,7 +2099,7 @@
   function updateDropText() {
     var box = el("dropText");
     if (!box) return;
-    if (!library || !library.matches.length) { box.innerHTML = "<b>No Library loaded yet</b> <span class=\"note\">(drop a JSON file here or click Open JSON...)</span>"; return; }
+    if (!library || !library.matches.length) { box.innerHTML = "<b>No Library loaded yet</b> <span class=\"note\">(drop a JSON file here or click Open Library File...)</span>"; return; }
     var n = library.matches.length;
     box.innerHTML = "<b>" + esc(libOwnerText()) + "</b> &middot; " + n + (n === 1 ? " match" : " matches");
   }
@@ -1830,13 +2126,16 @@
     b.addEventListener("click", function () { mpFilter = b.getAttribute("data-mpfilter"); renderPicker(); });
   });
   el("mpSearch").addEventListener("input", renderPicker);
+  el("mpDateRange").addEventListener("change", function () { dateMode = this.value; syncDateRangeUI(); renderPicker(); });
+  el("mpDateFrom").addEventListener("change", renderPicker);
+  el("mpDateTo").addEventListener("change", renderPicker);
   el("mpSelectAll").addEventListener("click", function () {
     var ids = matches.map(function (m) { return m.mid; });
     visibleLibMatches().forEach(function (e) { if (ids.indexOf(e.id) < 0) ids.push(e.id); });
     applyCheckedIds(ids);
   });
   el("mpClear").addEventListener("click", function () {
-    // Only unchecks the matches shown by the current All / Doubles / Singles / search choice.
+    // Only unchecks the matches shown by the current All / Doubles / Singles / date range / search choice.
     var vis = visibleLibMatches().map(function (e) { return e.id; });
     applyCheckedIds(matches.map(function (m) { return m.mid; }).filter(function (id) { return vis.indexOf(id) < 0; }));
   });
@@ -1856,10 +2155,10 @@
   }
 
   function readLatestFromWebTagger() {
-    // 1) WebTagger v0.13+ multi-match Library JSON
+    // 1) Tagger v0.13+ multi-match Library JSON
     var lib = readLibraryFromStorage();
     if (lib) return { lib: lib, from: "library" };
-    // 2) WebTagger v0.12+ latest Match JSON
+    // 2) Tagger v0.12+ latest Match JSON
     try {
       var raw = localStorage.getItem(WT_LATEST_KEY);
       if (raw) {
@@ -1868,7 +2167,7 @@
         if (o && Array.isArray(o.rows)) return { obj: o, from: "latest" };
       }
     } catch (e) {}
-    // 3) Fallback: WebTagger saved match (internal format)
+    // 3) Fallback: Tagger saved match (internal format)
     try {
       var raw2 = localStorage.getItem(WT_STATE_KEY);
       if (raw2) {
@@ -1884,7 +2183,7 @@
     var btn = el("btnLoadLatest"), info = el("latestInfo");
     if (!got) {
       btn.disabled = true;
-      btn.textContent = "Load Library from Browser";
+      btn.textContent = "Load My Library";
       info.textContent = "No Library saved in this browser was found. (Open Tagger or Library on the same website first, or drop a Match JSON or Library JSON file.)";
       return;
     }
@@ -1894,7 +2193,7 @@
       e = e || got.lib.matches[0];
       var n = got.lib.matches.length;
       btn.disabled = false;
-      btn.textContent = library ? "Reload Library" : "Load Library from Browser";
+      btn.textContent = "Load My Library";
       info.innerHTML = "Library in browser: <b>" + n + (n === 1 ? " match" : " matches") + "</b> (latest: <b>" + esc(e.title) + "</b>)";
       return;
     }
@@ -1905,7 +2204,7 @@
       info.innerHTML = "Latest match saved by Tagger: <b>" + esc(m.nickname || "Untitled match") + "</b> &middot; " + m.points.length + (m.points.length === 1 ? " point" : " points");
     } catch (e) {
       btn.disabled = true;
-      btn.textContent = "Load Library from Browser";
+      btn.textContent = "Load My Library";
       info.textContent = "The match saved in this browser could not be read.";
     }
   }
@@ -1955,6 +2254,101 @@
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) checkBrowserLibraryAutoReload();
   });
+
+  // ---- Playlists bar (screen part) ----
+  var plFlashTimer = 0, plFlashText = "", plFlashKind = "", plBarHtml = "";
+  function plFlash(text, kind) {
+    plFlashText = text || ""; plFlashKind = kind || "";
+    clearTimeout(plFlashTimer);
+    if (plFlashText) plFlashTimer = setTimeout(function () { plFlashText = ""; plFlashKind = ""; plRenderBar(); }, kind === "err" ? 6000 : 1800);
+    plRenderBar();
+  }
+  function plDirty() {
+    var pl = plActive();
+    if (!pl || !library) return false;
+    return plResolveAll(pl).points.map(function (p) { return p.key; }).join("\n") !== plSig();
+  }
+  function plRenderBar() {
+    var sel = el("plSelect");
+    if (!sel) return;
+    var list = plList(), hasLib = plHasLib();
+    if (plActiveId && !plFind(plActiveId) && hasLib && plReady) plActiveId = "";
+    var html = '<option value="">(Unsaved working reel)</option>' + list.map(function (pl) {
+      var n = pl.items.length;
+      return '<option value="' + esc(pl.id) + '">' + esc(str(pl.name) || "Untitled playlist") + ' (' + n + ' pt' + (n === 1 ? "" : "s") + ')</option>';
+    }).join("");
+    if (html !== plBarHtml) { sel.innerHTML = html; plBarHtml = html; }
+    sel.value = plActive() ? plActiveId : "";
+    var active = Boolean(plActive());
+    var dirty = plDirty();
+    el("btnPlSave").disabled = !hasLib;
+    el("btnPlSaveAs").disabled = !hasLib;
+    el("btnPlRename").disabled = !active;
+    el("btnPlDelete").disabled = !active;
+    el("btnPlSave").classList.toggle("hl", active && dirty);
+    var st = el("plStatus");
+    if (plFlashText) { st.textContent = plFlashText; st.className = "pl-status" + (plFlashKind ? " " + plFlashKind : ""); }
+    else if (active && dirty) { st.textContent = "\u2022 unsaved"; st.className = "pl-status warn"; }
+    else { st.textContent = ""; st.className = "pl-status"; }
+    var note = el("plNote");
+    if (!hasLib) note.textContent = "Playlists are saved with the Library kept in this browser. Open Tagger or Library first, then they appear here.";
+    else if (active && plMissingCount > 0) note.textContent = plMissingCount + (plMissingCount === 1 ? " point in this playlist is" : " points in this playlist are") + " from a match that is not in the loaded Library. " + (plMissingCount === 1 ? "It is" : "They are") + " not shown in the reel, but stay in the playlist.";
+    else note.textContent = "While a playlist is selected, points you add, remove or reorder are saved to it automatically. To copy playlists into your Library file, open Library and click Save Library.";
+  }
+  function plNameFromUser(title, def) {
+    var v = window.prompt(title, def);
+    return v == null ? null : String(v).trim();
+  }
+  function plSuggestBase() {
+    var typed = outNameTouched ? cleanFileName(el("outFileName").value).replace(/\.[^.]+$/, "") : "";
+    return typed || "For Coach";
+  }
+  function plSaveAsNew() {
+    var nm = plNameFromUser("Name for the new playlist:", plUniqueName(plSuggestBase(), ""));
+    if (nm == null) return;
+    var res = plCreate(nm);
+    if (!res.ok) { plFlash(res.error, "err"); return; }
+    saveSettings(); renderExportInfo(); plFlash("Saved");
+  }
+  el("plSelect").addEventListener("change", function () {
+    var id = el("plSelect").value;
+    if (id === plActiveId) return;
+    if (!id) { plActiveId = ""; plMissingCount = 0; saveSettings(); renderExportInfo(); plRenderBar(); return; }
+    var pl = plFind(id);
+    if (!pl) { plRenderBar(); return; }
+    if (!plActive() && included.length && !window.confirm("Replace the points in your reel with the playlist \"" + str(pl.name) + "\"?\n\nYour current reel is not saved in a playlist. Click Cancel, then New / Save As, if you want to keep it.")) { plRenderBar(); return; }
+    plLoad(id);
+    saveSettings(); renderExportInfo(); plRenderBar();
+    var shown = plResolveAll(pl).points.length;
+    setMsg("expMsg", "Loaded playlist \"" + str(pl.name) + "\": " + shown + (shown === 1 ? " point" : " points") + " in the reel.");
+  });
+  el("btnPlSave").addEventListener("click", function () {
+    if (!plActive()) { plSaveAsNew(); return; }
+    var res = plSaveActive();
+    if (res.ok) plRenderBar();
+  });
+  el("btnPlSaveAs").addEventListener("click", plSaveAsNew);
+  el("btnPlRename").addEventListener("click", function () {
+    var pl = plActive();
+    if (!pl) return;
+    var nm = plNameFromUser("New name for this playlist:", str(pl.name));
+    if (nm == null || nm === str(pl.name)) return;
+    var res = plRename(nm);
+    if (!res.ok) { plFlash(res.error, "err"); return; }
+    renderExportInfo(); plFlash("Renamed");
+  });
+  el("btnPlDelete").addEventListener("click", function () {
+    var pl = plActive();
+    if (!pl) return;
+    if (!window.confirm("Delete the playlist \"" + str(pl.name) + "\"?\n\nYour reel stays as it is.")) return;
+    var res = plDelete();
+    if (!res.ok) { plFlash(res.error, "err"); return; }
+    saveSettings(); renderExportInfo(); plFlash("Deleted");
+  });
+  // Another tab (Tagger, Library) changed the saved Library: refresh the playlist list.
+  window.addEventListener("storage", function (ev) { if (!ev || !ev.key || ev.key === WT_LIBRARY_KEY) plRenderBar(); });
+  window.addEventListener("focus", plRenderBar);
+  plRenderBar();
 
   function readJsonFile(f) {
     if (!f) return;
@@ -2128,11 +2522,12 @@
     if (!matches.length) return;
     var all = selectedPoints().filter(function (p) { return !isSkipped(p.key); }); // v0.11
     var pick = filtersActive() ? all.filter(function (p) { return pointMatches(p, p.owner); }) : all;
+    plDetach(); // v0.21: starting the reel over never changes a saved playlist
     included = pick.map(function (p) { return p.key; });
     renderLists(); saveSettings();
     setMsg("expMsg", "Reel replaced with " + pick.length + (pick.length === 1 ? " point" : " points") + (filtersActive() ? " matching the filter" : "") + ", in match order.");
   });
-  el("btnClearReel").addEventListener("click", function () { included = []; renderLists(); saveSettings(); });
+  el("btnClearReel").addEventListener("click", function () { plDetach(); included = []; renderLists(); saveSettings(); }); // v0.21: the playlist itself is not changed
   el("btnSortChrono").addEventListener("click", function () {
     var order = {};
     var ids = library ? library.matches.map(function (e) { return e.id; }).reverse() : Object.keys(registry);
@@ -2872,7 +3267,7 @@
   function multiFileReel() { return uniqueReelFiles().length > 1; }
 
   // v0.08: frame rate choices depend on how many different video files the reel uses.
-  var fpsChoice = "60";
+  var fpsChoice = "auto";
   function refreshFpsChoices() {
     var sel = el("reelFps");
     var multi = multiFileReel();
@@ -2880,8 +3275,8 @@
     if (multi && want === "auto") want = "auto-high";
     if (!multi && (want === "auto-high" || want === "auto-low")) want = "auto";
     var opts = multi
-      ? [["60", "60 fps (SwingVision)"], ["auto-high", "Match highest source"], ["auto-low", "Match lowest source"], ["30", "30 fps"]]
-      : [["60", "60 fps (SwingVision)"], ["auto", "Match source"], ["30", "30 fps"]];
+      ? [["auto-high", "Match highest source"], ["auto-low", "Match lowest source"], ["60", "60 fps (SwingVision)"], ["30", "30 fps"]]
+      : [["auto", "Match source"], ["60", "60 fps (SwingVision)"], ["30", "30 fps"]];
     var sig = (multi ? "m:" : "s:") + want;
     if (sel.getAttribute("data-sig") === sig) return;
     sel.innerHTML = opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === want ? " selected" : "") + '>' + o[1] + '</option>'; }).join("");
@@ -2896,6 +3291,8 @@
     return out;
   }
   function defaultOutputName() {
+    var plName = plActiveName(); // v0.21: follows the active playlist name
+    if (plName && cleanFileName(plName)) return cleanFileName(plName).replace(/\s+/g, "-") + ".mp4";
     var rms = reelMatches();
     var slug = filterSlug();
     var name;
@@ -3449,9 +3846,12 @@
     var serve = { first: "1", second: "2", ace: "ace", df: "df" }[dd.serve] || "";
     if (!serve && dd.ending === "df") serve = "df";
     if (serve) setSel("fServe", serve);
-    var outcome = { winner: "winner", ue: "error", fe: "fe" }[dd.ending] || "";
+    var outcome = { winner: "winner", errors: "error", ue: "error", fe: "fe" }[dd.ending] || "";
     if (!outcome && (dk === "errors" || dk.indexOf("shotE:") === 0 || dk.indexOf("miss_") === 0)) outcome = "error";
     if (outcome) setSel("fOutcome", outcome);
+    var len = { "1-2": "1-2", "3-4": "3-4", "5-8": "5-8", "9+": "9+" }[dd.rallyLength] || "";
+    if (!len && /^rally[0-3]$/.test(dk)) len = ["1-2", "3-4", "5-8", "9+"][+dk.slice(5)];
+    if (len) setSel("fLen", len);
     var miss = { net: "n", wide: "w", long: "g", cod: "c" }[dd.missDirection] || "";
     if (!miss && /^miss_(net|wide|long)$/.test(dk)) miss = { net: "n", wide: "w", long: "g" }[dk.slice(5)];
     if (miss) setSel("fMiss", miss);
@@ -3535,7 +3935,7 @@
   consumeJump(readJump(), "load");
   /* =====================================================================
      v0.06: pseudo-tab switcher shared by Tagger, Builder, Stats and Library.
-     Each tool lives in one named browser tab (tt-tagger, tt-builder, tt-stats, tt-library).
+     Each tool lives in one named browser tab (tt-tagger, tt-builder, tt-stats, tt-library, tt-help).
      Clicking a tool link in the top bar jumps to that tool's already open tab without
      reloading it (so loaded videos and linked files stay as they are), or opens it
      once in its named tab if it is not open yet. Tabs tell each other they are open
@@ -3547,7 +3947,8 @@
       tagger: { name: "tt-tagger", url: "./index.html", label: "Tagger" },
       builder: { name: "tt-builder", url: "./builder.html", label: "Builder" },
       stats: { name: "tt-stats", url: "./stats.html", label: "Stats" },
-      library: { name: "tt-library", url: "./library.html", label: "Library" }
+      library: { name: "tt-library", url: "./library.html", label: "Library" },
+      help: { name: "tt-help", url: "./help.html", label: "Help" }
     };
     // Older pages used the names webtagger / reelbuilder; treat those as Tagger / Builder.
     function canonTool(t) { return t === "webtagger" ? "tagger" : (t === "reelbuilder" ? "builder" : t); }
@@ -3642,6 +4043,7 @@
       if (file === "builder.html" || file === "reelbuilder.html") return "builder";
       if (file === "stats.html") return "stats";
       if (file === "library.html") return "library";
+      if (file === "help.html") return "help";
       return "";
     }
 
@@ -3690,7 +4092,7 @@
         done = true;
         delete waiting[requestId];
         if (target === "tagger" && peerAlive.tagger && Date.now() - peerAlive.tagger < 1500) {
-          // An older Web Tagger tab answered the ping but does not know "focus-tool": it is open, so do not reload it.
+          // An older Tagger tab answered the ping but does not know "focus-tool": it is open, so do not reload it.
           switched();
           return;
         }
