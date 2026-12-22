@@ -5,7 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.22
+  TennisTracker Tagger  v0.23
+  v0.23: Usability fixes.
+      Local is the default when a match has both a local video file and a YouTube code: switching to such a match no longer
+      loads YouTube over it (the stage stays on the local side with Reopen / Open Local Video). A Local | YouTube toggle in
+      Match Setup > Video switches between the two without losing either link. When Reopen cannot find the last video
+      (moved, renamed or deleted), a popup offers Relink to renamed file (same match), Open a new video, or Cancel.
+      Right-click is back to the browser everywhere; only middle-click is Save & Next (Point Entry) or Next point (Trim).
+      Only T tags the 2nd serve start (Space and Rally Shot are always rally shots). The Trim tab note moved into a ? Help
+      popup, the Trim top bar is two tidy rows, and "Tag 2nd serve start?" moved into Point Entry. The file-name date
+      question is now a 3-button popup: Use <file date> / Keep <match date> / Cancel.
   v0.22: Match date from the video file name, same rules as Library v0.02. When a local video is opened for the
       active match and its file name has an explicit 4-digit-year date: a blank date is filled in quietly; the same
       date changes nothing; a different saved date (even an automatic import date) now asks "This file's name has
@@ -568,6 +577,22 @@
   #trimServeGapWrap .trim-nudge-btns button.trim-clear-btn { flex: 0 0 auto; padding: 0 7px; color: #b3261e; }
   #trimServeGapWrap.serve-gap-off .trim-nudge-row { opacity: 0.55; }
   #trimServeGapNote { font-size: 11px; color: #b06000; font-weight: 600; margin: 0 0 4px; }
+  /* v0.23 */
+  .src-toggle { display: inline-flex; border: 1px solid #bdc1c6; border-radius: 999px; overflow: hidden; align-self: flex-start; }
+  .src-toggle.hidden { display: none; }
+  .src-toggle button { border: 0; background: #fff; padding: 3px 12px; font-size: 12px; font-weight: 600; color: #3c4043; cursor: pointer; }
+  .src-toggle button + button { border-left: 1px solid #bdc1c6; }
+  .src-toggle button.on { background: #1a73e8; color: #fff; }
+  .src-toggle-lbl { font-size: 11.5px; color: #5f6368; margin-right: 6px; }
+  .src-toggle-row { display: flex; align-items: center; }
+  .trim-row2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
+  #paneTrim #trimPreviewStatus { flex: 0 1 auto; min-width: max-content; overflow: visible; text-overflow: clip; }
+  #btnTrimHelp { margin-left: auto; width: 26px; height: 26px; border-radius: 50%; border: 1px solid #bdc1c6; background: #fff; font-weight: 700; color: #1a73e8; cursor: pointer; flex: 0 0 auto; }
+  .trim-help-list { margin: 4px 0 6px; padding-left: 18px; font-size: 12.5px; }
+  .trim-help-list li { margin: 2px 0; }
+  .tag2nd-inline { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: #5f6368; margin-left: auto; white-space: nowrap; cursor: pointer; }
+  .pe-head .r2 { flex-wrap: wrap; }
+  .v23-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 14px; }
   .speed-wrap { display: inline-flex; align-items: center; gap: 6px; }
   .speed-slider { width: 108px; accent-color: #1a73e8; cursor: pointer; margin: 0; }
   .speed-val { font-size: 12px; font-weight: 700; color: #1a73e8; min-width: 34px; font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; }
@@ -576,7 +601,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.22</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.23</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -661,6 +686,7 @@
       </div>
       <div class="hint" style="color:#5f6368;">Stays on your computer. Nothing is uploaded.</div>
     </div>
+    <div class="src-toggle-row hidden" id="srcToggleRow"><span class="src-toggle-lbl">Show:</span><span class="src-toggle" id="srcToggle" role="group" aria-label="Local or YouTube video"><button type="button" data-src="local" title="Show the local video file (default when a match has both)">Local</button><button type="button" data-src="yt" title="Show the YouTube video">YouTube</button></span></div>
   </div>
 </div>
 
@@ -701,7 +727,7 @@
         <button type="button" class="cbtn seekb" data-seek="10" disabled>+10s</button>
         <span class="time-read" id="timeRead">0:00 <small>/ 0:00</small></span>
         <label class="ap-toggle" title="Pause the video automatically when a point ending (x, S, R, Ace, Double Fault) is entered. Enter saves and resumes."><input type="checkbox" id="autoPauseChk" checked> Auto-pause</label>
-        <label class="ap-toggle" title="Right-click anywhere in Point Entry (outside text boxes) to Save &amp; Next Point. Middle-click also works."><input type="checkbox" id="rightClickSaveChk" checked> Right-click = Save &amp; Next</label>
+        <label class="ap-toggle" title="Middle-click anywhere in Point Entry (outside text boxes) to Save &amp; Next Point. Right-click opens the normal browser menu."><input type="checkbox" id="rightClickSaveChk" checked> Middle-click = Save &amp; Next</label>
         <span class="keys-hint"><kbd>Enter</kbd> Save &amp; Next &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> &plusmn;5s &middot; <kbd>J</kbd> -5s &middot; <kbd>P</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> / <kbd>Left Shift</kbd> Play/Pause &middot; <kbd>T</kbd> Tag Point</span>
       </div>
       <div class="crow reopen-row hidden" id="reopenRow">
@@ -737,6 +763,7 @@
               <input id="tsInput" class="ts-input" type="text" autocomplete="off" spellcheck="false" placeholder="m:ss" title="Point timestamp (whole seconds)">
               <button type="button" class="btn-small" id="btnSeekPoint" title="Jump the video to this point's timestamp and play">Replay Point</button>
               <button type="button" class="btn-small" id="btnStampNow" title="Set this point's timestamp to the current video time (T when not typing in a box)">Tag Point <kbd class="space-hint" style="position:static; margin-left:4px;">T</kbd></button>
+              <label class="tag2nd-inline" id="tag2ndWrap" title="When checked, after a 1st-serve fault, pressing T marks when the 2nd serve starts, so the dead time between serves can be cut. Space always adds a Rally Shot."><input type="checkbox" id="chkTag2nd"> Tag 2nd serve start?</label>
             </div>
             <div class="s2-bar hidden" id="s2Bar"><span class="s2-text" id="s2Text"></span><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Seek Fault</button><button type="button" class="hidden" id="btnS2Retag" title="Set the 2nd serve start to the current video time">Re-tag 2nd</button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 2nd serve split for this point">Clear 2nd</button></div>
             <div class="roles" id="peRoles"></div>
@@ -842,7 +869,7 @@
             <summary>Keyboard shortcuts</summary>
             Before the point ends: <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> serve (<kbd>123</kbd> = double fault), <kbd>Space</kbd> Rally Shot (or lowercase <kbd>r</kbd> when Returner is next, <kbd>s</kbd> when Server is next), <kbd>F</kbd> Serve Fault, <kbd>A</kbd> Ace, <kbd>X</kbd> Error, <kbd>Shift+S</kbd> Srv Winner, <kbd>Shift+R</kbd> Ret Winner. During the rally: <kbd>W</kbd>/<kbd>A</kbd>/<kbd>G</kbd> Weak/Avg/Good return. After an ending: <kbd>F</kbd> FH, <kbd>B</kbd> BH, <kbd>A</kbd> Approach, <kbd>V</kbd> Volley, <kbd>H</kbd> Half Vol, <kbd>O</kbd> Overhead, <kbd>L</kbd> Lob; after an Error, <kbd>W</kbd> Wide, <kbd>N</kbd> Net, <kbd>G</kbd> Long, <kbd>C</kbd> COD.<br>
             Video: <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 5s, <kbd>J</kbd> back 5s, <kbd>P</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> or a quick tap of <kbd>Left Shift</kbd> Play/Pause, <kbd>Shift</kbd> + <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 2s, <kbd>Backspace</kbd> Go back 1 shot after an Error, once per Error (otherwise deletes the last character).<br>
-            Points: <kbd>Enter</kbd> (or right-click / middle-click in Point Entry outside text boxes) Save &amp; Next / New Point, <kbd>T</kbd> Tag Point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>). Games, tiebreaks and sets move on by themselves when you advance. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
+            Points: <kbd>Enter</kbd> (or middle-click in Point Entry outside text boxes) Save &amp; Next / New Point, <kbd>T</kbd> Tag Point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>); after a 1st-serve fault, when "Tag 2nd serve start?" is checked, <kbd>T</kbd> marks when the 2nd serve starts. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
           </details>
         </div>
       </div>
@@ -868,11 +895,12 @@
           <div class="trim-top-row">
             <button type="button" class="btn primary" id="btnPreviewTight">&#9654; Preview Tight-Cut</button>
             <span class="trim-status-pill" id="trimPreviewStatus">0 clips</span>
-            <label class="trim-opt sub" id="tag2ndWrap" title="When checked, while you enter points in Point Entry, after a 1st-serve fault the next Space marks when the 2nd serve starts, so the dead time between serves can be cut"><input type="checkbox" id="chkTag2nd"> Tag 2nd serve start?</label>
-            <label class="trim-opt sub" id="cutBetweenWrap" title="When checked, Preview Tight-Cut and FFmpeg Export cut out the dead time between a 1st-serve fault and the 2nd serve (saved per match in the JSON). Unchecking keeps the point as one continuous clip without erasing your saved marks."><input type="checkbox" id="chkCutBetweenServes" checked> Cut space between 1st &amp; 2nd serve</label>
-            <button type="button" class="btn-small" id="btnTrimGoExport" title="Open Tight-Cut Video (FFmpeg) export settings" style="margin-left:auto;">FFmpeg Export</button>
+            <button type="button" id="btnTrimHelp" title="Trim shortcuts and what the video countdowns mean" aria-label="Trim help">?</button>
           </div>
-          <div class="hint" id="trimPreviewNote" style="margin-top:4px;">Point codes are frozen here so you can focus on trimming. <kbd>Space</kbd>/<kbd>Z</kbd>/<kbd>Left Shift</kbd> play/pause, <kbd>,</kbd>/<kbd>.</kbd> step one frame, <kbd>S</kbd> = Set Start Now, <kbd>T</kbd>/<kbd>E</kbd> = Set End Now (keys keep the video playing), right-click / middle-click = Next point, <kbd>Ctrl+Z</kbd> = Undo. Pausing keeps Preview Tight-Cut running so you can resume. The big video overlay counts down in <b style="color:#d93025;">red CUT IN 2.5s</b> before each cut, shows a <b style="color:#137333;">green STARTED +1.0s</b> timer right after each clip starts, and a <b style="color:#137333;">green START IN 2.5s</b> countdown just before a clip start.</div>
+          <div class="trim-row2">
+            <button type="button" class="btn-small" id="btnTrimGoExport" title="Open Tight-Cut Video (FFmpeg) export settings">FFmpeg Export</button>
+            <label class="trim-opt sub" id="cutBetweenWrap" title="When checked, Preview Tight-Cut and FFmpeg Export cut out the dead time between a 1st-serve fault and the 2nd serve (saved per match in the JSON). Unchecking keeps the point as one continuous clip without erasing your saved marks."><input type="checkbox" id="chkCutBetweenServes" checked> Cut space between 1st &amp; 2nd serve</label>
+          </div>
         </div>
 
         <div class="empty-note hidden" id="trimEmpty">No points yet. Tag points in <b>Point Entry</b> first.</div>
@@ -1071,6 +1099,56 @@
   </div>
 </div>
 <div class="lib-toast hidden" id="libToast"></div>
+
+<!-- v0.23 popups -->
+<div class="ff-modal hidden" id="trimHelpModal">
+  <div class="ff-dialog" role="dialog" aria-modal="true" style="max-width:520px;">
+    <div class="ff-head"><h2>Trim help</h2><button type="button" class="x" id="btnTrimHelpClose" title="Close">&times;</button></div>
+    <div class="ff-note">Point codes are frozen on the Trim tab so you can focus on trimming.</div>
+    <h3>Shortcuts</h3>
+    <ul class="trim-help-list">
+      <li><kbd>Space</kbd> / <kbd>Z</kbd> / <kbd>Left Shift</kbd>: Play / Pause</li>
+      <li><kbd>,</kbd> / <kbd>.</kbd>: step one frame back / forward</li>
+      <li><kbd>S</kbd>: Set Start Now</li>
+      <li><kbd>T</kbd> / <kbd>E</kbd>: Set End Now (these keys keep the video playing)</li>
+      <li>Middle-click: Next point</li>
+      <li><kbd>Ctrl+Z</kbd>: Undo</li>
+    </ul>
+    <div class="ff-note">Pausing keeps Preview Tight-Cut running so you can resume.</div>
+    <h3>Countdowns on the video</h3>
+    <ul class="trim-help-list">
+      <li><b style="color:#d93025;">CUT IN</b> (red): counts down the seconds before the end of this clip is cut.</li>
+      <li><b style="color:#137333;">STARTED</b> (green): counts up the seconds since this clip started.</li>
+      <li><b style="color:#137333;">START IN</b> (green): counts down the seconds before the next clip starts.</li>
+    </ul>
+    <div class="v23-btns"><button type="button" class="btn primary" id="btnTrimHelpOk">Close</button></div>
+  </div>
+</div>
+
+<div class="ff-modal hidden" id="reopenMissingModal">
+  <div class="ff-dialog" role="dialog" aria-modal="true" style="max-width:540px;">
+    <div class="ff-head"><h2>Video not found</h2><button type="button" class="x" id="btnReopenMissingX" title="Close">&times;</button></div>
+    <div class="ff-note" id="reopenMissingText" style="font-size:13px;"></div>
+    <div class="ff-note">If you renamed or moved it, relink it to keep this match and all its tagged points. Or open a different video.</div>
+    <div class="v23-btns">
+      <button type="button" class="btn" id="btnReopenMissingCancel">Cancel</button>
+      <button type="button" class="btn" id="btnReopenMissingNew">Open a new video</button>
+      <button type="button" class="btn primary" id="btnReopenMissingRelink">Relink to renamed file (same match)</button>
+    </div>
+  </div>
+</div>
+
+<div class="ff-modal hidden" id="dateAskModal">
+  <div class="ff-dialog" role="dialog" aria-modal="true" style="max-width:500px;">
+    <div class="ff-head"><h2>Different date in the file name</h2></div>
+    <div class="ff-note" id="dateAskText" style="font-size:13px;"></div>
+    <div class="v23-btns">
+      <button type="button" class="btn" id="btnDateAskCancel">Cancel</button>
+      <button type="button" class="btn" id="btnDateAskKeep"></button>
+      <button type="button" class="btn primary" id="btnDateAskUse"></button>
+    </div>
+  </div>
+</div>
 
 <div id="clipFallbackHost" style="position:fixed; left:-9999px; top:0;"></div>
 <script>
@@ -1760,8 +1838,9 @@
     if (!file) return;
     // v0.13: find the match linked to this video file name (not when re-picking an original / trimmed video).
     var libPrevLocalName13 = M.localName; // v0.13
+    try { v23TakeSnap(); } catch (eSnap23) {} // v0.23: for Cancel in the date popup
     if (!(M.originalTimeline && pendingRepick)) { try { libOnVideoOpened(file.name || ""); } catch (eLib) {} }
-    if (VP.localUrl && keptLocalUrls().indexOf(VP.localUrl) < 0) { try { URL.revokeObjectURL(VP.localUrl); } catch (e) {} }
+    if (VP.localUrl && keptLocalUrls().indexOf(VP.localUrl) < 0) { try { URL.revokeObjectURL(VP.localUrl); } catch (e) {} if (v23Snap && v23Snap.localUrl === VP.localUrl) v23Snap.revoked = true; }
     destroyYt();
     VP.localUrl = URL.createObjectURL(file);
     VP.localFileName = file.name || "";
@@ -2590,7 +2669,7 @@
     } else if (act === "ace") {
       elCodeInput.value = toggleAce(cur);
     } else if (act === "rally-next") {
-      if (tagSecondServeNow()) { syncButtonHighlights(); return; }
+      // v0.23: Rally Shot is always a rally shot; only T tags the 2nd serve start.
       var nxt = nextRallyForDraft(splitCode(cur).core);
       if (nxt) elCodeInput.value = applyRallyToken(cur, nxt);
     } else if (act === "outcome" && parseCoreParts(splitCode(cur).core).outcome === val) {
@@ -3059,7 +3138,8 @@
       loadLocalFile(file);
       updateReopenButtons();
     }).catch(function () {
-      setReopenMsg("Could not open " + (rec.name || "the video") + ". It may have been moved, renamed or deleted. Click Open Local Video to pick it.");
+      setReopenMsg("Could not open " + (rec.name || "the video") + ". It may have been moved, renamed or deleted.");
+      v23ShowReopenMissing(rec.name || "the video"); // v0.23
     });
   }
   function openLocalPicker() {
@@ -3403,6 +3483,12 @@
     if (!typing && lk === "t") {
       ev.preventDefault();
       if (ev.repeat) return;
+      // v0.23: after a 1st-serve fault, T marks when the 2nd serve starts.
+      if (currentTab === "entry" && activeRow() && needsSecondServeTag(activeRow(), elCodeInput.value)) {
+        tagSecondServeNow();
+        syncButtonHighlights();
+        return;
+      }
       if ((splitCode(elCodeInput.value).core || "").trim()) return;
       var tagBtn = el("btnStampNow");
       if (tagBtn && !tagBtn.disabled && activeRow()) tagBtn.click();
@@ -3474,7 +3560,7 @@
         else if (rk === "r" || rk === "s") {
           // v0.08: lowercase r/s trigger Rally Shot only when that side is expected (wrong letter ignored).
           var expRally = nextRallyForDraft(splitCode(keyRaw).core);
-          if (expRally === rk && !needsSecondServeTag(activeRow(), keyRaw)) keyBtn = el("btnRally");
+          if (expRally === rk) keyBtn = el("btnRally"); // v0.23: r / s are always rally shots
           else return;
         }
         else return;
@@ -3494,10 +3580,9 @@
     if (ev.repeat) return;
     pendingWinnerFix = null;
     var cur = elCodeInput.value;
-    if (!tagSecondServeNow()) {
-      var nxt = nextRallyForDraft(splitCode(cur).core);
-      if (nxt) elCodeInput.value = applyRallyToken(cur, nxt);
-    }
+    // v0.23: Space is always a Rally Shot; only T tags the 2nd serve start.
+    var nxt = nextRallyForDraft(splitCode(cur).core);
+    if (nxt) elCodeInput.value = applyRallyToken(cur, nxt);
     syncButtonHighlights();
     commitDraft();
   });
@@ -3602,16 +3687,10 @@
   function updateSecondServeUi() {
     var b = el("btnRally");
     if (!b) return;
-    var waiting = needsSecondServeTag(activeRow(), elCodeInput.value);
-    b.classList.toggle("tag2nd", waiting);
+    // v0.23: the Rally Shot button is always a Rally Shot (only T tags the 2nd serve start).
+    b.classList.remove("tag2nd");
     var lbl = b.querySelector(".lbl");
-    if (waiting) {
-      b.disabled = false;
-      if (lbl) lbl.textContent = "Tag 2nd Serve Start";
-      if (elRallyNextCode) elRallyNextCode.textContent = "Marks 2nd serve clip start";
-    } else if (lbl) {
-      lbl.textContent = "Rally Shot";
-    }
+    if (lbl && lbl.textContent === "Tag 2nd Serve Start") lbl.textContent = "Rally Shot";
     renderSecondServeBar();
   }
 
@@ -3630,7 +3709,7 @@
     if (fault != null) bits.push("1st fault: " + fmtTime(Math.floor(fault)));
     var tagged = t2 != null;
     if (tagged) bits.push("2nd serve: " + fmtTime(Math.floor(t2)));
-    else if (needsSecondServeTag(p, code)) bits.push("Press Space at 2nd serve");
+    else if (needsSecondServeTag(p, code)) bits.push("Press T at 2nd serve");
     else if (k === "12" && parseCoreParts(splitCode(code).core).prefix === "12" && isTag2ndActive()) bits.push("2nd serve not tagged");
     el("s2Text").textContent = bits.join(" \u00b7 ");
     el("btnS2Seek").classList.toggle("hidden", fault == null);
@@ -4689,8 +4768,8 @@
         var pts = pointRows();
         M.activeId = pts.length ? pts[0].id : "";
         hideResumeBanner();
-        if (M.youtubeId) loadYouTube(M.youtubeId);
-        else if (VP.mode === "yt") { destroyYt(); VP.mode = ""; showStage(); }
+        if (M.youtubeId && !v23MatchHasLocal()) loadYouTube(M.youtubeId); // v0.23: local default when the match has both
+        else if (VP.mode === "yt" || M.youtubeId) { destroyYt(); VP.mode = ""; showStage(); }
         save();
         renderSetup();
         selectPoint(M.activeId, true);
@@ -5028,7 +5107,7 @@
     autoSeekOnVideoLoad();
   });
 
-  /* v0.08: Right-click (saved toggle, default on) + Middle-click in Point Entry = Save & Next */
+  /* v0.08: Middle-click in Point Entry = Save & Next (saved toggle, default on). v0.23: right-click is left to the browser. */
   var RCLICK_SAVE_KEY = "tennisTrackerWebTagger.rightClickSave";
   var rightClickSaveOn = true;
   try {
@@ -5043,15 +5122,10 @@
       this.blur();
     });
   }
-  el("paneEntry").addEventListener("contextmenu", function (ev) {
-    if (!rightClickSaveOn || currentTab !== "entry" || previewState.running) return;
-    if (isTypingTargetV6(ev.target)) return;
-    if (!activeRow()) return;
-    ev.preventDefault();
-    saveAndAdvance();
-  });
+  // v0.23: right-click is no longer used here, so the browser menu (copy / paste) works normally.
   el("paneEntry").addEventListener("mousedown", function (ev) {
     if (ev.button !== 1) return;
+    if (!rightClickSaveOn) return; // v0.23: the Middle-click = Save & Next toggle
     if (currentTab !== "entry" || previewState.running) return;
     if (isTypingTargetV6(ev.target)) return;
     if (!activeRow()) return;
@@ -5751,22 +5825,17 @@
   }
   setInterval(trimAutoAdvanceCheck, 100);
 
-  /* v0.12: right-click (when Right-click = Save & Next is checked) / middle-click on the Trim tab = Next point. */
+  /* v0.12: middle-click on the Trim tab = Next point. v0.23: right-click is left to the browser. */
   function trimClickNavBlocked(target) {
     if (isTypingTargetV6(target)) return true;
     return Boolean(closestEl(target, "[data-trim-seek]"));
   }
   if (el("paneTrim")) {
-    el("paneTrim").addEventListener("contextmenu", function (ev) {
-      if (!rightClickSaveOn || currentTab !== "trim") return;
-      if (trimClickNavBlocked(ev.target)) return;
-      ev.preventDefault();
-      if (!trimPointRows().length) return;
-      trimGoNextPoint();
-    });
+    // v0.23: right-click is no longer used here, so the browser menu works normally.
     el("paneTrim").addEventListener("mousedown", function (ev) {
       if (ev.button !== 1) return;
       if (currentTab !== "trim") return;
+      if (!rightClickSaveOn) return; // v0.23
       if (trimClickNavBlocked(ev.target)) return;
       ev.preventDefault(); // stop middle-click autoscroll
       if (!trimPointRows().length) return;
@@ -6147,6 +6216,7 @@
   }
   function libSwitchTo(id, opts) {
     opts = opts || {};
+    try { v23StashedLocal = null; } catch (x23) {} // v0.23
     var e = libEntry(id);
     if (!e || !LIB) return false;
     if (id === libCurId) { libRenderBar(); return true; }
@@ -6156,8 +6226,8 @@
     libLoadEntry(e);
     hideResumeBanner();
     if (!opts.keepVideo) libDetachVideoIfOther(e);
-    if (M.youtubeId && !opts.keepVideo) { VP.mode = "yt"; loadYouTube(M.youtubeId); }
-    else if (VP.mode === "yt") { destroyYt(); VP.mode = ""; }
+    if (M.youtubeId && !opts.keepVideo && !v23MatchHasLocal()) { VP.mode = "yt"; loadYouTube(M.youtubeId); } // v0.23: local default when the match has both
+    else if (VP.mode === "yt" || (M.youtubeId && !opts.keepVideo)) { destroyYt(); VP.mode = ""; }
     save();
     renderSetup();
     showStage();
@@ -6238,13 +6308,19 @@
     }
     if (cur === fd) return;
     // v0.22: the match already has a different date: ask before changing it.
-    if (!window.confirm("This file's name has date " + fd + ", which differs from the match date " + cur + ". Use " + fd + " instead?")) return;
-    e.matchDate = fd;
-    e.dateManual = true;
-    e.updatedAt = libNow();
-    libSaveStore();
-    libRenderBar();
-    libToast("Match date changed to " + libShortDate(fd) + " from the video file name.");
+    // v0.23: 3-button popup: Use <file date> / Keep <match date> / Cancel.
+    v23AskDate(fd, cur).then(function (choice) {
+      if (choice === "cancel") { if (typeof v23OnDateCancel === "function") v23OnDateCancel(); return; }
+      if (choice !== "use") return;
+      var e2 = libEntry(e.id) || e;
+      e2.matchDate = fd;
+      e2.dateManual = true;
+      e2.updatedAt = libNow();
+      libSaveStore();
+      libRenderBar();
+      libToast("Match date changed to " + libShortDate(fd) + " from the video file name.");
+    });
+    return;
   }
   function libOnVideoOpened(name) {
     if (!libReady || !LIB || !name) return;
@@ -6799,7 +6875,9 @@
     M.activeId = pts0.length ? pts0[pts0.length - 1].id : "";
   }
   renderSetup();
-  if (M.youtubeId) { VP.mode = "yt"; createYt(M.youtubeId); }
+  libInit(); // v0.13
+  // v0.23: local default. If the open match has both a local video file and a YouTube code, stay on the local side.
+  if (M.youtubeId && (urlVid || !v23MatchHasLocal())) { VP.mode = "yt"; createYt(M.youtubeId); }
   showStage();
   refreshLastLocalHandle(); // v0.06
   selectPoint(M.activeId, true);
@@ -6810,7 +6888,7 @@
     if (ltV11 === "entry" || ltV11 === "points" || ltV11 === "trim" || ltV11 === "export") lastTabV11 = ltV11;
   } catch (e) {}
   showTab(lastTabV11);
-  libInit(); // v0.13
+  // libInit moved above the startup video choice (v0.23)
 
   /* =====================================================================
      v0.16: Deep Dive jump from Stats + multi-tab safety
@@ -6890,7 +6968,7 @@
     libLoadEntry(e);
     hideResumeBanner();
     libDetachVideoIfOther(e);
-    if (M.youtubeId && VP.mode !== "local") { VP.mode = "yt"; loadYouTube(M.youtubeId); }
+    if (M.youtubeId && VP.mode !== "local" && !v23MatchHasLocal()) { VP.mode = "yt"; loadYouTube(M.youtubeId); } // v0.23
     renderSetup();
     showStage();
     selectPoint(M.activeId, true);
@@ -8005,6 +8083,254 @@
     });
   }
 
+
+  /* =====================================================================
+     v0.23: Local / YouTube toggle, Reopen relink popup, Trim help, date popup
+     ===================================================================== */
+  function v23MatchHasLocal() {
+    try {
+      if (VP.mode === "local" && VP.localUrl) return true;
+      if (M.localName) return true;
+      if (typeof libReady !== "undefined" && libReady && LIB) {
+        var e = libEntry(libCurId);
+        if (e && Array.isArray(e.videoFiles) && e.videoFiles.some(function (n) { return libBaseName(n); })) return true;
+        var p = e && e.match;
+        if (p && (p.videoFile || p.localName)) return true;
+      }
+    } catch (x) {}
+    return false;
+  }
+  function v23LocalLoadedForMatch() {
+    if (!(VP.mode === "local" && VP.localUrl)) return false;
+    return true;
+  }
+  function v23RenderSrcToggle() {
+    var row = el("srcToggleRow");
+    if (!row) return;
+    var both = Boolean(M.youtubeId) && v23MatchHasLocal();
+    row.classList.toggle("hidden", !both);
+    var btns = row.querySelectorAll("button");
+    Array.prototype.forEach.call(btns, function (b) {
+      var src = b.getAttribute("data-src");
+      var on = src === "yt" ? VP.mode === "yt" : VP.mode !== "yt";
+      b.classList.toggle("on", both && on);
+    });
+  }
+  function v23ShowLocalSide() {
+    if (VP.mode === "yt") destroyYt();
+    if (v23StashedLocal && v23StashedLocal.url) {
+      VP.localUrl = v23StashedLocal.url;
+      VP.localFileName = v23StashedLocal.name;
+      VP.mode = "local";
+      localVideo.src = VP.localUrl;
+      localVideo.playbackRate = VP.rate;
+      v23StashedLocal = null;
+    } else if (VP.mode !== "local") {
+      VP.mode = "";
+    }
+    showStage();
+    renderSetup();
+  }
+  var v23StashedLocal = null;
+  function v23ShowYouTubeSide() {
+    if (!M.youtubeId) return;
+    if (VP.mode === "local" && VP.localUrl) v23StashedLocal = { url: VP.localUrl, name: VP.localFileName || M.localName || "" };
+    var id = M.youtubeId;
+    loadYouTube(id);
+  }
+  if (el("srcToggle")) {
+    el("srcToggle").addEventListener("click", function (ev) {
+      var b = ev.target.closest && ev.target.closest("button[data-src]");
+      if (!b) return;
+      var src = b.getAttribute("data-src");
+      if (src === "yt" && VP.mode !== "yt") v23ShowYouTubeSide();
+      else if (src === "local" && VP.mode === "yt") v23ShowLocalSide();
+      b.blur();
+      v23RenderSrcToggle();
+    });
+  }
+  // Drop a stashed local video when a different video is loaded.
+  var v23ShowStageOrig = showStage;
+  showStage = function () {
+    if (VP.mode === "local") v23StashedLocal = null;
+    v23ShowStageOrig();
+    v23RenderSrcToggle();
+  };
+
+  /* ---- generic popup helpers ---- */
+  function v23Open(id) { el(id).classList.remove("hidden"); }
+  function v23Close(id) { el(id).classList.add("hidden"); }
+
+  /* ---- Trim help ---- */
+  if (el("btnTrimHelp")) {
+    el("btnTrimHelp").addEventListener("click", function () { v23Open("trimHelpModal"); this.blur(); });
+    el("btnTrimHelpClose").addEventListener("click", function () { v23Close("trimHelpModal"); });
+    el("btnTrimHelpOk").addEventListener("click", function () { v23Close("trimHelpModal"); });
+    el("trimHelpModal").addEventListener("mousedown", function (ev) { if (ev.target === this) v23Close("trimHelpModal"); });
+  }
+
+  /* ---- 3-button date popup ---- */
+  var v23DateResolve = null;
+  function v23AskDate(fd, cur) {
+    return new Promise(function (resolve) {
+      if (v23DateResolve) { var old = v23DateResolve; v23DateResolve = null; old("keep"); }
+      v23DateResolve = resolve;
+      el("dateAskText").innerHTML = 'This file\'s name has date <b>' + escapeHtmlV6(fd) + '</b>, which differs from the match date <b>' + escapeHtmlV6(cur) + '</b>.';
+      el("btnDateAskUse").textContent = "Use " + fd;
+      el("btnDateAskKeep").textContent = "Keep " + cur;
+      v23Open("dateAskModal");
+      setTimeout(function () { try { el("btnDateAskUse").focus(); } catch (x) {} }, 0);
+    });
+  }
+  function v23DateDone(choice) {
+    v23Close("dateAskModal");
+    var r = v23DateResolve;
+    v23DateResolve = null;
+    if (r) r(choice);
+  }
+  el("btnDateAskUse").addEventListener("click", function () { v23DateDone("use"); });
+  el("btnDateAskKeep").addEventListener("click", function () { v23DateDone("keep"); });
+  el("btnDateAskCancel").addEventListener("click", function () { v23DateDone("cancel"); });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Escape") return;
+    if (!el("dateAskModal").classList.contains("hidden")) { ev.preventDefault(); ev.stopPropagation(); v23DateDone("cancel"); }
+    else if (!el("reopenMissingModal").classList.contains("hidden")) { v23Close("reopenMissingModal"); }
+    else if (!el("trimHelpModal").classList.contains("hidden")) { v23Close("trimHelpModal"); }
+  }, true);
+
+  /* Snapshot before a local video is opened, so Cancel in the date popup can back out of the pick. */
+  var v23Snap = null;
+  function v23TakeSnap() {
+    try { saveActivePoint(); } catch (x) {}
+    var libJson = "";
+    try { libJson = LIB ? JSON.stringify(LIB) : ""; } catch (x2) {}
+    v23Snap = {
+      libJson: libJson, libCurId: libCurId, mJson: JSON.stringify(M),
+      mode: VP.mode, localUrl: VP.localUrl, localFileName: VP.localFileName,
+      revoked: false, promptFor: libPromptFor || "", stash: v23StashedLocal,
+      lastHandle: lastLocalHandle
+    };
+  }
+  function v23OnDateCancel() {
+    var sn = v23Snap;
+    v23Snap = null;
+    if (!sn) return;
+    try { if (LIB && sn.libJson) { LIB = JSON.parse(sn.libJson); libCurId = sn.libCurId; libSaveStore(); } } catch (x) {}
+    try { M = JSON.parse(sn.mJson); } catch (x2) {}
+    if (VP.mode === "local" && VP.localUrl && VP.localUrl !== sn.localUrl && keptLocalUrls().indexOf(VP.localUrl) < 0) {
+      try { localVideo.pause(); } catch (x3) {}
+      try { URL.revokeObjectURL(VP.localUrl); } catch (x4) {}
+    }
+    v23StashedLocal = sn.stash;
+    lastLocalHandle = sn.lastHandle;
+    if (sn.mode === "local" && sn.localUrl && !sn.revoked) {
+      destroyYt();
+      VP.mode = "local"; VP.localUrl = sn.localUrl; VP.localFileName = sn.localFileName;
+      if (localVideo.src !== sn.localUrl) { localVideo.src = sn.localUrl; pendingLocalAutoSeek = true; }
+    } else if (sn.mode === "yt" && M.youtubeId) {
+      VP.mode = "yt"; VP.localUrl = ""; VP.localFileName = "";
+      createYt(M.youtubeId);
+    } else {
+      destroyYt();
+      VP.mode = ""; VP.localUrl = ""; VP.localFileName = "";
+      try { localVideo.removeAttribute("src"); localVideo.load(); } catch (x5) {}
+    }
+    libPromptFor = "";
+    if (el("libVideoPrompt")) el("libVideoPrompt").classList.add("hidden");
+    save();
+    renderSetup();
+    showStage();
+    selectPoint(M.activeId, true);
+    renderPointsList();
+    if (currentTab === "trim" && typeof renderTrimTab === "function") renderTrimTab();
+    libRenderBar();
+    updateReopenButtons();
+    libToast("Canceled. Nothing was changed.");
+  }
+
+  /* ---- Reopen: file missing / renamed ---- */
+  var v23RelinkPending = false;
+  function v23ShowReopenMissing(name) {
+    el("reopenMissingText").innerHTML = 'Couldn\'t find "<b>' + escapeHtmlV6(name || "the video") + '</b>" &mdash; it may have been renamed or moved.';
+    v23Open("reopenMissingModal");
+  }
+  function v23PickRelinkFile() {
+    if (typeof window.showOpenFilePicker === "function") {
+      var pr;
+      try {
+        pr = window.showOpenFilePicker({ id: "tennistagger-video", multiple: false, types: [{ description: "Video files", accept: { "video/*": [".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi"] } }] });
+      } catch (e) { v23RelinkPending = true; el("v23RelinkFile").click(); return; }
+      pr.then(function (handles) {
+        var handle = handles && handles[0];
+        if (!handle) return null;
+        return handle.getFile().then(function (file) {
+          v23RelinkLoad(file);
+          lastLocalHandle = { handle: handle, name: file.name };
+          updateReopenButtons();
+          return fsSaveLastLocal(handle, file.name);
+        });
+      }).catch(function (err) {
+        if (err && err.name === "AbortError") return;
+        v23RelinkPending = true; el("v23RelinkFile").click();
+      });
+      return;
+    }
+    v23RelinkPending = true;
+    el("v23RelinkFile").click();
+  }
+  function v23RelinkLoad(file) {
+    if (!file) return;
+    v23TakeSnap();
+    var nm = file.name || "local video";
+    if (VP.localUrl && keptLocalUrls().indexOf(VP.localUrl) < 0 && !(v23Snap && v23Snap.stash && v23Snap.stash.url === VP.localUrl)) { try { URL.revokeObjectURL(VP.localUrl); } catch (e) {} }
+    destroyYt();
+    v23StashedLocal = null;
+    VP.localUrl = URL.createObjectURL(file);
+    VP.localFileName = nm;
+    VP.mode = "local";
+    pendingLocalAutoSeek = true;
+    localVideo.src = VP.localUrl;
+    localVideo.playbackRate = VP.rate;
+    M.localName = nm;
+    el("localName").textContent = nm;
+    // Link the new name to the current match (and make it the primary name) without the "not linked" question.
+    try {
+      var e = libEntry(libCurId);
+      if (e) {
+        if (!Array.isArray(e.videoFiles)) e.videoFiles = [];
+        var nn = libNormName(nm);
+        e.videoFiles = [libBaseName(nm)].concat(e.videoFiles.filter(function (x) { return libNormName(x) !== nn; }));
+        e.updatedAt = libNow();
+        libSaveStore();
+      }
+    } catch (x) {}
+    save();
+    showStage();
+    renderPointsList();
+    libRenderBar();
+    libToast('Relinked this match to "' + nm + '".');
+    try { lib21AutoDateFromVideo(nm); } catch (eDate) {}
+  }
+  el("btnReopenMissingRelink").addEventListener("click", function () { v23Close("reopenMissingModal"); v23PickRelinkFile(); });
+  el("btnReopenMissingNew").addEventListener("click", function () { v23Close("reopenMissingModal"); openLocalPicker(); });
+  el("btnReopenMissingCancel").addEventListener("click", function () { v23Close("reopenMissingModal"); });
+  el("btnReopenMissingX").addEventListener("click", function () { v23Close("reopenMissingModal"); });
+  var v23RenderSetupOrig = renderSetup;
+  renderSetup = function () { v23RenderSetupOrig(); v23RenderSrcToggle(); };
+  v23RenderSrcToggle();
+
+  (function () {
+    var inp = document.createElement("input");
+    inp.type = "file"; inp.id = "v23RelinkFile"; inp.accept = "video/mp4,video/quicktime,video/webm,video/*"; inp.className = "hidden";
+    document.body.appendChild(inp);
+    inp.addEventListener("change", function () {
+      var f = inp.files && inp.files[0];
+      inp.value = "";
+      var was = v23RelinkPending;
+      v23RelinkPending = false;
+      if (f && was) v23RelinkLoad(f);
+    });
+  })();
 })();
 </script>
 </body>
