@@ -5,7 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.35
+  TennisTracker Tagger  v0.36
+  v0.36: Trim tab moves on to the next point when you set its End to the current time (E or End "Use current time"),
+      without moving the video (E keeps it playing, the button leaves it paused). The old timer that switched to
+      the next point 2.5 s after playback passed a clip's end is removed, so Trim no longer jumps on its own while
+      you watch. +/- fine-tuning of the End stays on the same point. Ctrl+Z / Undo returns to the point whose End
+      was set and puts back anything the change moved.
+  v0.36 fix: Trim keeps each End after its Start, and keeps each point's Start at or after the previous point's End.
+      - Moving the Start to or past the point's End clears that old End (Undo brings it back).
+      - E / End "Use current time" at or before the Start changes nothing and shows "End must be after Start".
+      - Nudging the End backward stops just after the Start.
+      - T / Start "Use current time" before the previous point's End changes nothing and shows
+        "Start can't be before previous point's End"; nudging the Start backward stops at that previous End.
+      - Moving the End to or past the next point's Start moves that next Start up to the End (and clears that next
+        point's End if it would then be at or before its Start). Undo restores both points.
   v0.35 fix: on the Trim tab, T now sets the selected point's Start to the current video time and E sets its End
       (the same as the Start / End "Use current time" buttons, and the same keys as Point Entry's Set Start / Set End).
       Before, T on the Trim tab set the End, and both T and E did nothing while a checkbox or slider kept focus
@@ -759,7 +772,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.35</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.36</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1286,6 +1299,8 @@
       <li><kbd>E</kbd>: Set End to the current video time (these keys keep the video playing)</li>
       <li><kbd>Ctrl+Z</kbd>: Undo</li>
     </ul>
+    <div class="ff-note">Setting the End to the current time (<kbd>E</kbd> or End <b>Use current time</b>) moves on to the next point without moving the video, so <kbd>T</kbd> / <kbd>S</kbd> then set that next point's Start. The +/- End buttons stay on the same point.</div>
+    <div class="ff-note">Each End always stays after its Start, and each Start stays at or after the previous point's End. If a change would break this, the old End is cleared, the next Start is moved up, or the change is stopped with a short message.</div>
     <div class="ff-note">Pausing keeps Preview Tight-Cut running so you can resume.</div>
     <h3>Countdowns on the video</h3>
     <ul class="trim-help-list">
@@ -6067,8 +6082,18 @@
 
   /* v0.11: undo stack for Trim nudges / Set Now. */
   var trimUndoStack = [];
+  function trimSnapTimes(q) { // v0.36: copy of one point's Start / End (and serve marks) for Undo
+    var o = { t: q.t, tRaw: q.tRaw, endTime: q.endTime, endTimeRaw: q.endTimeRaw };
+    S2_FIELDS.forEach(function (k) { if (isNum(q[k])) o[k] = q[k]; });
+    return o;
+  }
+  function trimRestoreTimes(q, o) { // v0.36
+    q.t = o.t; q.tRaw = o.tRaw; q.endTime = o.endTime; q.endTimeRaw = o.endTimeRaw;
+    S2_FIELDS.forEach(function (k) { if (isNum(o[k])) q[k] = o[k]; else delete q[k]; });
+  }
   function pushTrimUndo(p, field) {
-    var snapU = { id: p.id, field: field, t: p.t, tRaw: p.tRaw, endTime: p.endTime, endTimeRaw: p.endTimeRaw };
+    var snapU = { id: p.id, field: field, t: p.t, tRaw: p.tRaw, endTime: p.endTime, endTimeRaw: p.endTimeRaw,
+      activeIdBefore: M.activeId }; // v0.36: Undo also goes back to the point that was selected
     S2_FIELDS.forEach(function (k) { if (isNum(p[k])) snapU[k] = p[k]; }); // v0.18
     trimUndoStack.push(snapU);
     if (trimUndoStack.length > 50) trimUndoStack.shift();
@@ -6084,9 +6109,15 @@
       var idx = rowIndex(snap.id);
       if (idx < 0) continue;
       var p = M.rows[idx];
-      p.t = snap.t; p.tRaw = snap.tRaw; p.endTime = snap.endTime; p.endTimeRaw = snap.endTimeRaw;
-      S2_FIELDS.forEach(function (k) { if (isNum(snap[k])) p[k] = snap[k]; else delete p[k]; }); // v0.18
-      if (M.activeId !== p.id) { M.activeId = p.id; renderPointsList(); }
+      trimRestoreTimes(p, snap); // v0.18 / v0.36
+      // v0.36: put back the next point if this change moved its Start (or cleared its End).
+      if (snap.next) {
+        var nIdx = rowIndex(snap.next.id);
+        if (nIdx >= 0) trimRestoreTimes(M.rows[nIdx], snap.next);
+      }
+      // v0.36: go back to the point that was selected when the change was made (for an End set, the point whose End was set).
+      var selBack = snap.activeIdBefore && rowIndex(snap.activeIdBefore) >= 0 ? snap.activeIdBefore : p.id;
+      if (M.activeId !== selBack) { M.activeId = selBack; renderPointsList(); }
       save();
       playerPause();
       var ti = tightInputs();
@@ -6113,26 +6144,77 @@
     updateTrimUndoBtn();
   }
 
+  /* v0.36: helpers for the Trim Start / End guards. */
+  function v36Fmt(t) { t = Math.max(0, Number(t) || 0); var m = Math.floor(t / 60), sec = t - m * 60; return m + ":" + (sec < 10 ? "0" : "") + sec.toFixed(1); }
+  function trimStartOf(q) { return isNum(q.tRaw) ? q.tRaw : (Number(q.t) || 0); }
+  function trimEndOf(q) { return (isNum(q.endTimeRaw) || isNum(q.endTime)) ? (isNum(q.endTimeRaw) ? q.endTimeRaw : q.endTime) : null; }
+  function trimNote36(msg) { try { libToast(msg); } catch (e36) {} }
+
   function nudgeTrimTime(which, delta, keepPlaying) {
     var p = activeRow();
     if (!p) return;
-    pushTrimUndo(p, which === "start" ? "start" : "end"); // v0.11
-    if (!keepPlaying) playerPause(); // v0.09: buttons pause; no auto-resume (user presses Space). v0.12: keyboard S/T/E keep playing.
-    var targetVal = 0;
     // v0.10: "-1f" / "1f" move by one frame (1/30 s); everything stored to 3 decimals.
     var dNum = (delta === "-1f") ? -TRIM_FRAME_SEC : (delta === "1f" ? TRIM_FRAME_SEC : Number(delta));
+    var targetVal = 0;
+    var pts36 = trimPointRows(), idx36 = pts36.indexOf(p);
+    var curS = trimStartOf(p);
     if (which === "start") {
-      var curS = isNum(p.tRaw) ? p.tRaw : (Number(p.t) || 0);
       targetVal = delta === "now" ? Math.max(0, round3(playerTime())) : Math.max(0, round3(curS + dNum));
+      // v0.36: a Start can't be before the previous point's End.
+      var prev36 = idx36 > 0 ? pts36[idx36 - 1] : null;
+      var prevEnd36 = prev36 ? trimEndOf(prev36) : null;
+      if (prevEnd36 != null && targetVal < prevEnd36) {
+        if (delta === "now") {
+          trimNote36("Start can't be before previous point's End (" + v36Fmt(prevEnd36) + "). Move the video to or past it, then set Start.");
+          return;
+        }
+        targetVal = prevEnd36;
+      }
+    } else {
+      var hasE0 = trimEndOf(p) != null;
+      var baseE = hasE0 ? trimEndOf(p) : Math.max(curS + 1, round3(playerTime()));
+      targetVal = delta === "now" ? Math.max(0, round3(playerTime())) : Math.max(0, round3(baseE + dNum));
+      // v0.36: E / End "Use current time" at or before the Start changes nothing and does not move on.
+      if (delta === "now" && targetVal <= curS) {
+        trimNote36("End must be after Start. Move the video past the Start, then set End.");
+        return;
+      }
+    }
+    pushTrimUndo(p, which === "start" ? "start" : "end"); // v0.11
+    var snap36 = trimUndoStack[trimUndoStack.length - 1];
+    if (!keepPlaying) playerPause(); // v0.09: buttons pause; no auto-resume (user presses Space). v0.12: keyboard S/T/E keep playing.
+    if (which === "start") {
       p.tRaw = targetVal;
       p.t = Math.floor(targetVal);
+      // v0.36: if the Start moved to or past the old End, clear that End so End is never at or before Start. Undo restores both.
+      var oldEnd36 = trimEndOf(p);
+      if (oldEnd36 != null && oldEnd36 <= targetVal) {
+        p.endTime = null;
+        p.endTimeRaw = null;
+        if (trimEndSetAt && trimEndSetAt.id === p.id) trimEndSetAt = null;
+        trimNote36("Start moved to or past the End, so the End was cleared. Set the End again (E), or press Ctrl+Z to undo.");
+      }
     } else {
-      var hasE = isNum(p.endTimeRaw) || isNum(p.endTime);
-      var baseE = hasE ? (isNum(p.endTimeRaw) ? p.endTimeRaw : p.endTime) : Math.max((isNum(p.tRaw) ? p.tRaw : (Number(p.t) || 0)) + 1, round3(playerTime()));
-      targetVal = delta === "now" ? Math.max(0, round3(playerTime())) : Math.max(0, round3(baseE + dNum));
+      // v0.36: nudging the End backward stops just after the Start.
+      if (delta !== "now" && targetVal <= curS) targetVal = round3(curS + (delta === "-1f" ? TRIM_FRAME_SEC : 0.1));
       p.endTimeRaw = targetVal;
       p.endTime = Math.floor(targetVal);
       trimEndSetAt = { id: p.id, t: Math.max(playerTime(), targetVal) }; // v0.12
+      // v0.36: the next point's Start can't be before this End; move it up (and clear its End if that End is then too early).
+      var next36 = (idx36 >= 0 && idx36 < pts36.length - 1) ? pts36[idx36 + 1] : null;
+      if (next36 && trimStartOf(next36) < targetVal) {
+        if (snap36) { snap36.next = trimSnapTimes(next36); snap36.next.id = next36.id; }
+        next36.tRaw = targetVal;
+        next36.t = Math.floor(targetVal);
+        var nEnd36 = trimEndOf(next36);
+        if (nEnd36 != null && nEnd36 <= targetVal) { next36.endTime = null; next36.endTimeRaw = null; }
+        trimNote36("End is past the next point's Start, so the next point's Start moved to " + v36Fmt(targetVal) + ". Ctrl+Z undoes both.");
+      }
+      // v0.36: setting the End to the current time moves on to the next point without moving the video.
+      if (delta === "now" && next36) {
+        M.activeId = next36.id;
+        if (snap36) snap36.activeIdBefore = p.id;
+      }
     }
     save();
     renderTrimTab();
@@ -6290,36 +6372,10 @@
     }
   });
 
-  /* v0.12: during normal playback on the Trim tab (no preview), once playback passes the active point's
-     End cut + 2.5s, select the next visible point without seeking, so S sets the upcoming point's Start. */
-  var trimAutoAdvLastT = null;
+  /* v0.12-v0.35: a timer used to switch to the next point 2.5 s after playback passed the active clip's end.
+     v0.36: removed. The Trim tab now moves to the next point only when its End is set to the current time
+     (E or End "Use current time"), in nudgeTrimTime. */
   var trimEndSetAt = null; // v0.12
-  function trimAutoAdvanceCheck() {
-    if (currentTab !== "trim" || previewState.running || !(VP.mode === "yt" || VP.mode === "local")) { trimAutoAdvLastT = null; return; }
-    var now = playerTime();
-    var prevT = trimAutoAdvLastT;
-    trimAutoAdvLastT = now;
-    if (!playerIsPlaying()) return;
-    var p = activeRow();
-    if (!p || p.id === trimBlankTailId()) return;
-    var hasE = isNum(p.endTimeRaw) || isNum(p.endTime);
-    if (!hasE) return;
-    var ti = tightInputs();
-    var endCut = round3((isNum(p.endTimeRaw) ? p.endTimeRaw : p.endTime) + ti.tail);
-    var thr = endCut + 2.5;
-    if (!(now > thr)) return;
-    // Only when playback crosses the line (not when the user jumps ahead or picks an earlier point).
-    if (prevT == null || prevT > thr || now - prevT > 2) return;
-    // Right after the End was just set (Set Now / nudge), wait until playback moves on past that moment.
-    if (trimEndSetAt && trimEndSetAt.id === p.id && now <= trimEndSetAt.t + 2.5) return;
-    var pts = trimPointRows(), idx = pts.indexOf(p);
-    if (idx < 0 || idx >= pts.length - 1) return;
-    M.activeId = pts[idx + 1].id;
-    save();
-    renderTrimTab();
-    updateCutCountdown();
-  }
-  setInterval(trimAutoAdvanceCheck, 100);
 
   /* v0.12: middle-click on the Trim tab = Next point. v0.23: right-click is left to the browser. */
   function trimClickNavBlocked(target) {
