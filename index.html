@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.23
+  TennisTracker Tagger  v0.24
+  v0.24: Reopen and YouTube fixes.
+      Reopen is now per match: local video shortcuts are remembered for each file name, and the Reopen button only shows
+      when a remembered file matches the open match's own local video name(s). Switching to a different match (e.g. Mike G)
+      no longer offers to reopen the previous match's video; it just shows Open Local Video.
+      Pasting a YouTube link or code while the open match already has work now asks in a 3-button popup: Add to this match /
+      Start a new match / Cancel. Add to this match attaches the YouTube video to the open match without losing points.
+      YouTube Studio links (studio.youtube.com/video/...) are recognized too.
   v0.23: Usability fixes.
       Local is the default when a match has both a local video file and a YouTube code: switching to such a match no longer
       loads YouTube over it (the stage stays on the local side with Reopen / Open Local Video). A Local | YouTube toggle in
@@ -601,7 +608,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.23</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.24</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1146,6 +1153,19 @@
       <button type="button" class="btn" id="btnDateAskCancel">Cancel</button>
       <button type="button" class="btn" id="btnDateAskKeep"></button>
       <button type="button" class="btn primary" id="btnDateAskUse"></button>
+    </div>
+  </div>
+</div>
+
+<!-- v0.24 popup -->
+<div class="ff-modal hidden" id="ytAskModal">
+  <div class="ff-dialog" role="dialog" aria-modal="true" style="max-width:520px;">
+    <div class="ff-head"><h2>Add YouTube video</h2><button type="button" class="x" id="btnYtAskX" title="Close">&times;</button></div>
+    <div class="ff-note" id="ytAskText" style="font-size:13px;"></div>
+    <div class="v23-btns">
+      <button type="button" class="btn" id="btnYtAskCancel">Cancel</button>
+      <button type="button" class="btn" id="btnYtAskNew">Start a new match</button>
+      <button type="button" class="btn primary" id="btnYtAskAdd">Add to this match</button>
     </div>
   </div>
 </div>
@@ -2967,7 +2987,7 @@
     var s = String(input || "").trim();
     if (!s) return "";
     if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
-    var m = s.match(/(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+    var m = s.match(/(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/|studio\.youtube\.com\/video\/)([A-Za-z0-9_-]{11})/i); // v0.24: + Studio links
     if (m) return m[1];
     m = s.match(/[?&]v=([A-Za-z0-9_-]{11})/);
     return m ? m[1] : "";
@@ -3070,7 +3090,10 @@
     return fsDbOpen().then(function (db) {
       return new Promise(function (resolve, reject) {
         var tx = db.transaction("handles", "readwrite");
-        tx.objectStore("handles").put({ handle: handle, name: name }, "lastLocalVideo");
+        var st = tx.objectStore("handles");
+        st.put({ handle: handle, name: name }, "lastLocalVideo");
+        var kn = v24NameKey(name); // v0.24: also remember this file by its name
+        if (kn) st.put({ handle: handle, name: name, savedAt: Date.now() }, "file:" + kn);
         tx.oncomplete = function () { resolve(); };
         tx.onerror = function () { reject(tx.error); };
       });
@@ -3097,9 +3120,85 @@
     m.textContent = text || "";
     m.classList.toggle("ok", Boolean(ok));
   }
+  /* v0.24: remember local video shortcuts per file name, and only offer Reopen for the open match's own video. */
+  var localHandleByName = {}; // v0.24: name key -> { handle, name }
+  var matchedLocalHandle = null; // v0.24: stored handle whose name matches the open match's local video
+  function v24NameKey(n) {
+    n = String(n || "").trim();
+    if (!n) return "";
+    try { if (typeof libBaseName === "function") n = libBaseName(n); } catch (x) {}
+    return n.trim().toLowerCase();
+  }
+  function v24RememberHandle(rec) {
+    if (!rec || !rec.handle) return;
+    var k = v24NameKey(rec.name);
+    if (k) localHandleByName[k] = rec;
+  }
+  function fsLoadAllLocalHandles() {
+    return fsDbOpen().then(function (db) {
+      return new Promise(function (resolve) {
+        var out = [];
+        var tx = db.transaction("handles", "readonly");
+        var st = tx.objectStore("handles");
+        if (typeof st.getAllKeys === "function" && typeof st.getAll === "function") {
+          var rk = st.getAllKeys(), rv = st.getAll();
+          tx.oncomplete = function () {
+            var ks = rk.result || [], vs = rv.result || [];
+            for (var i = 0; i < ks.length; i++) out.push({ key: ks[i], rec: vs[i] });
+            resolve(out);
+          };
+        } else {
+          var rc = st.openCursor();
+          rc.onsuccess = function () { var c = rc.result; if (c) { out.push({ key: c.key, rec: c.value }); c.continue(); } };
+          tx.oncomplete = function () { resolve(out); };
+        }
+        tx.onerror = function () { resolve(out); };
+      });
+    }).catch(function () { return []; });
+  }
+  // The open match's expected local video names: M.localName first, then the library entry's video names / aliases.
+  function v24ExpectedLocalNames() {
+    var out = [], seen = {};
+    function add(n) {
+      n = String(n || "").trim();
+      var k = v24NameKey(n);
+      if (!k || seen[k]) return;
+      seen[k] = true;
+      out.push(n);
+    }
+    try { add(M && M.localName); } catch (x0) {}
+    try {
+      var e = (typeof libEntry === "function" && typeof libCurId !== "undefined") ? libEntry(libCurId) : null;
+      if (e) {
+        add(e.localVideoName);
+        if (Array.isArray(e.localVideoAlts)) e.localVideoAlts.forEach(add);
+        if (Array.isArray(e.videoFiles)) e.videoFiles.forEach(add);
+        var p = e.match;
+        if (p) {
+          add(p.localName); add(p.videoFile);
+          add(p.localVideoName);
+          if (Array.isArray(p.localVideoAlts)) p.localVideoAlts.forEach(add);
+        }
+        if (e.state) add(e.state.localName);
+      }
+    } catch (x1) {}
+    return out;
+  }
+  function v24FindMatchedHandle() {
+    matchedLocalHandle = null;
+    var names = v24ExpectedLocalNames();
+    for (var i = 0; i < names.length && !matchedLocalHandle; i++) {
+      var k = v24NameKey(names[i]);
+      var rec = localHandleByName[k];
+      if (rec && rec.handle) matchedLocalHandle = rec;
+      else if (lastLocalHandle && lastLocalHandle.handle && v24NameKey(lastLocalHandle.name) === k) matchedLocalHandle = lastLocalHandle;
+    }
+    return matchedLocalHandle;
+  }
   function updateReopenButtons() {
-    var show = Boolean(lastLocalHandle && lastLocalHandle.handle) && VP.mode !== "local" && VP.mode !== "yt";
-    var name = show ? (lastLocalHandle.name || "video") : "";
+    var rec = v24FindMatchedHandle(); // v0.24: only a handle matching this match's video
+    var show = Boolean(rec && rec.handle) && VP.mode !== "local" && VP.mode !== "yt";
+    var name = show ? (rec.name || "video") : "";
     ["btnReopenLocal", "btnReopenLocal2"].forEach(function (id) {
       var b = el(id);
       if (!b) return;
@@ -3111,15 +3210,18 @@
     if (!show) setReopenMsg("");
   }
   function refreshLastLocalHandle() {
-    if (typeof window.showOpenFilePicker !== "function") { lastLocalHandle = null; updateReopenButtons(); return; }
-    fsLoadLastLocal().then(function (rec) {
+    if (typeof window.showOpenFilePicker !== "function") { lastLocalHandle = null; matchedLocalHandle = null; updateReopenButtons(); return; }
+    Promise.all([fsLoadLastLocal(), fsLoadAllLocalHandles()]).then(function (res) {
+      var rec = res[0];
       lastLocalHandle = (rec && rec.handle) ? rec : null;
+      v24RememberHandle(lastLocalHandle);
+      (res[1] || []).forEach(function (it) { if (it && it.rec && it.rec.handle) v24RememberHandle(it.rec); });
       updateReopenButtons();
     });
   }
   function reopenLastLocal() {
-    var rec = lastLocalHandle;
-    if (!rec || !rec.handle) return;
+    var rec = v24FindMatchedHandle(); // v0.24: this match's own video only
+    if (!rec || !rec.handle) { updateReopenButtons(); return; }
     var h = rec.handle;
     setReopenMsg("");
     Promise.resolve().then(function () {
@@ -3154,6 +3256,7 @@
         return handle.getFile().then(function (file) {
           loadLocalFile(file);
           lastLocalHandle = { handle: handle, name: file.name };
+          v24RememberHandle(lastLocalHandle); // v0.24
           updateReopenButtons();
           return fsSaveLastLocal(handle, file.name);
         });
@@ -4483,6 +4586,11 @@
     saveActivePoint();
     save(); // stores the current match under its own YouTube code before switching
     var saved = savedMatchForYt(id);
+    // v0.24: the open match has work and this is a different video: ask whether to add it here or start a new match.
+    if (id !== M.youtubeId && currentHasWork()) {
+      v24AskYouTube(id);
+      return;
+    }
     if (saved && matchHasWork(saved)) {
       resumePrevSnapshot = JSON.stringify(M);
       normalizeMatch(saved);
@@ -4496,16 +4604,13 @@
       showResumeBanner("Resumed saved match (" + n + (n === 1 ? " point)" : " points)"), true);
       return;
     }
-    if (currentHasWork()) {
-      var msg = M.youtubeId
-        ? "Start a new match for this video? Your current match stays saved under its YouTube code " + M.youtubeId + "."
-        : "Start a new match for this video? Your current match has no YouTube code, it stays saved in the Match Library.";
-      if (!confirm(msg)) { renderYtBadge(); return; }
-      var keepType = M.matchType, keepPlayers = M.players.slice();
-      if (libReady && LIB) { var eYt = libEntryNew(); LIB.matches.push(eYt); libCurId = eYt.id; } // v0.13
-      M = freshMatch();
-      M.matchType = keepType; M.players = keepPlayers;
-      startPointOne();
+    if (id === M.youtubeId && VP.mode !== "yt") {
+      // v0.24: same YouTube code as the open match (e.g. it is on the local side): just show that video, no new match.
+      hideResumeBanner();
+      loadYouTube(id);
+      renderSetup();
+      selectPoint(M.activeId, true);
+      return;
     }
     hideResumeBanner();
     loadYouTube(id);
@@ -4513,6 +4618,61 @@
     selectPoint(M.activeId, true);
     updateRolesUi();
   }
+
+  /* v0.24: start a fresh match (new library entry) for this YouTube video. */
+  function v24StartNewMatchForYt(id) {
+    var keepType = M.matchType, keepPlayers = M.players.slice();
+    if (libReady && LIB) { var eYt = libEntryNew(); LIB.matches.push(eYt); libCurId = eYt.id; } // v0.13
+    M = freshMatch();
+    M.matchType = keepType; M.players = keepPlayers;
+    startPointOne();
+    hideResumeBanner();
+    loadYouTube(id);
+    renderSetup();
+    selectPoint(M.activeId, true);
+    updateRolesUi();
+  }
+  /* v0.24: attach this YouTube video to the open match, keeping all its points and data. */
+  function v24AttachYtToCurrent(id) {
+    hideResumeBanner();
+    M.youtubeId = id;
+    loadYouTube(id);
+    save();
+    try { if (typeof libSyncCurrent === "function") libSyncCurrent(); } catch (x1) {}
+    try { if (typeof lib16QuietFileSave === "function") lib16QuietFileSave(); } catch (x2) {}
+    renderSetup();
+    renderYtBadge();
+    try { if (typeof v23RenderSrcToggle === "function") v23RenderSrcToggle(); } catch (x3) {}
+    selectPoint(M.activeId, true);
+    updateRolesUi();
+    libToast("Added YouTube video to this match.");
+  }
+  var v24YtAskId = "";
+  function v24MatchTitle() {
+    var t = "";
+    try { var e = libEntry(libCurId); if (e && String(e.title || "").trim()) t = String(e.title).trim(); } catch (x) {}
+    if (!t) t = String(M.matchNickname || "").trim();
+    return t || "this match";
+  }
+  function v24AskYouTube(id) {
+    v24YtAskId = id;
+    el("ytAskText").innerHTML = 'Add YouTube video <b>' + escapeHtmlV6(id) + '</b> to "<b>' + escapeHtmlV6(v24MatchTitle()) + '</b>" or start a new match?';
+    v23Open("ytAskModal");
+    setTimeout(function () { try { el("btnYtAskAdd").focus(); } catch (x) {} }, 0);
+  }
+  function v24YtAskDone(choice) {
+    var id = v24YtAskId;
+    v24YtAskId = "";
+    v23Close("ytAskModal");
+    if (!id || (choice !== "add" && choice !== "new")) { renderYtBadge(); return; } // Cancel: nothing changes
+    if (choice === "add") v24AttachYtToCurrent(id);
+    else v24StartNewMatchForYt(id);
+  }
+  el("btnYtAskAdd").addEventListener("click", function () { v24YtAskDone("add"); });
+  el("btnYtAskNew").addEventListener("click", function () { v24YtAskDone("new"); });
+  el("btnYtAskCancel").addEventListener("click", function () { v24YtAskDone("cancel"); });
+  el("btnYtAskX").addEventListener("click", function () { v24YtAskDone("cancel"); });
+  el("ytAskModal").addEventListener("mousedown", function (ev) { if (ev.target === this) v24YtAskDone("cancel"); });
 
   function newMatchFlow(askAlways) {
     saveActivePoint();
@@ -8194,6 +8354,7 @@
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Escape") return;
     if (!el("dateAskModal").classList.contains("hidden")) { ev.preventDefault(); ev.stopPropagation(); v23DateDone("cancel"); }
+    else if (!el("ytAskModal").classList.contains("hidden")) { ev.preventDefault(); ev.stopPropagation(); v24YtAskDone("cancel"); } // v0.24
     else if (!el("reopenMissingModal").classList.contains("hidden")) { v23Close("reopenMissingModal"); }
     else if (!el("trimHelpModal").classList.contains("hidden")) { v23Close("trimHelpModal"); }
   }, true);
@@ -8223,6 +8384,7 @@
     }
     v23StashedLocal = sn.stash;
     lastLocalHandle = sn.lastHandle;
+    v24RememberHandle(lastLocalHandle); // v0.24
     if (sn.mode === "local" && sn.localUrl && !sn.revoked) {
       destroyYt();
       VP.mode = "local"; VP.localUrl = sn.localUrl; VP.localFileName = sn.localFileName;
@@ -8266,6 +8428,7 @@
         return handle.getFile().then(function (file) {
           v23RelinkLoad(file);
           lastLocalHandle = { handle: handle, name: file.name };
+          v24RememberHandle(lastLocalHandle); // v0.24
           updateReopenButtons();
           return fsSaveLastLocal(handle, file.name);
         });
