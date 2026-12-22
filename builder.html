@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.19
+  TennisTracker Builder v0.20
+  - v0.20: Receives points from Stats Deep Dive (its Review Points / Build Reel button). A "builder-jump" note
+    (localStorage tennisTracker.builderJump plus a BroadcastChannel "tt-sync" message) is read when Builder opens
+    (if it is under 5 minutes old) or while it is open, once only. Builder re-reads the Library saved in this browser
+    (a Library file you dropped in is kept when it already has those matches), checks only the matches Stats used,
+    fills in the matching filters (player, role, serve, outcome, shot, miss detail, return quality) and then lists
+    exactly the same points Stats showed. A banner above Available Points says "From Stats Deep Dive: ... (N points)"
+    with + Add all N to reel and Clear Stats filter. Changing any filter yourself ends the Stats filter.
   - v0.19: New "Subtle watermark" checkbox beside the reel export options (off by default, remembered in this
     browser). When checked, the PowerShell ffmpeg script burns a subtle bottom-left "TennisTracker" watermark
     into the finished reel: the final join (or the overlay burn, when the point info overlay is on) re-encodes the
@@ -127,6 +134,8 @@
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 13px; color: #202124; background: #f1f3f4; }
   button { font-family: inherit; }
   .hidden { display: none !important; }
+  .stats-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 5px 10px; margin-bottom: 6px; background: #e8f0fe; border: 1px solid #aecbfa; border-radius: 8px; font-size: 12px; color: #174ea6; }
+  .stats-banner .spacer { flex: 1 1 auto; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   .app-bar { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: #fff; border-bottom: 1px solid #dadce0; position: sticky; top: 0; z-index: 20; }
   .brand { font-size: 16px; font-weight: 800; color: #174ea6; white-space: nowrap; }
@@ -360,7 +369,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.19</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.20</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html" class="active">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -518,6 +527,7 @@
         <span class="spacer"></span>
         <label class="mo-toggle" title="Hide points that do not match the current filter"><input type="checkbox" id="matchingOnly"> Matching only</label>
       </div>
+      <div class="stats-banner hidden" id="statsBanner"><span id="statsBannerText" title="The filters above show the closest match. The exact list of points from Stats is used until you change a filter yourself."></span><span class="spacer"></span><button type="button" class="btn small gold" id="btnStatsAddAll">+ Add all to reel</button><button type="button" class="btn small" id="btnStatsClear">Clear Stats filter</button></div>
       <div class="note" style="margin-bottom:4px;">Check a point, drag it into the reel, or click <b>+</b>. <b>Skip</b> greys out a point you do not want and moves it to the bottom. Click rows (Ctrl or Shift click for several) to select a group, then drag the group. Drag a reel clip back here to take it out.</div>
       <div class="plist" id="availList"><div class="empty">Load a match to see its points.</div></div>
     </div>
@@ -628,6 +638,7 @@
   var registry = {};     // v0.08: every match loaded this session, by mid (so reel clips from un-checked matches stay usable)
   var included = [];     // point keys in reel order (v0.08: "<mid>::ptN")
   var filters = { player: "", role: "", serve: "", outcome: "", shots: [], miss: "", rq: "", len: "" };
+  var statsFilter = null; // v0.20: { ts, label, keys: { "mid|pointNo": true }, sent, missing } while a Stats Deep Dive list is active
   var outNameTouched = false;
   var settings = {};
   try { settings = JSON.parse(localStorage.getItem(RB_KEY) || "{}") || {}; } catch (e) { settings = {}; }
@@ -652,12 +663,12 @@
     settings.fps = el("reelFps").value;
     settings.outName = el("outFileName").value;
     settings.outNameTouched = outNameTouched;
-    settings.matchingOnly = el("matchingOnly").checked; // v0.10
+    settings.matchingOnly = statsFilter ? false : el("matchingOnly").checked; // v0.10 (v0.20: a Stats filter is not remembered)
     settings.subtleWatermark = el("chkSubtleWatermark").checked; // v0.19
     settings.selectedMids = matches.map(function (m) { return m.mid; });
     settings.included = included.slice();
     settings.skipped = skipped.slice(); // v0.11
-    settings.filters = { player: filters.player, role: filters.role, serve: filters.serve, outcome: filters.outcome,
+    settings.filters = statsFilter ? {} : { player: filters.player, role: filters.role, serve: filters.serve, outcome: filters.outcome,
       shots: filters.shots.slice(), miss: filters.miss, rq: filters.rq, len: filters.len }; // v0.11
     if (matches.length === 1) settings.matchKey = matches[0].key;
     try { localStorage.setItem(RB_KEY, JSON.stringify(settings)); } catch (e) {}
@@ -1121,10 +1132,11 @@
     return sh.indexOf(c) >= 0;
   }
   function filtersActive() {
-    return Boolean(filters.player !== "" || filters.serve || filters.outcome || filters.shots.length || filters.miss || filters.rq || filters.len);
+    return Boolean(statsFilter || filters.player !== "" || filters.serve || filters.outcome || filters.shots.length || filters.miss || filters.rq || filters.len);
   }
   function pointMatches(p, m) {
     m = m || p.owner || match;
+    if (statsFilter) return Boolean(statsFilter.keys[(p.owner || m).mid + "|" + p.no]); // v0.20: exact list from Stats
     var f = facts(p, m);
     var dbl = m.matchType === "doubles";
     if (filters.player !== "") {
@@ -1192,6 +1204,7 @@
     if (filters.miss) parts.push(MISS_NAMES[filters.miss]);
     if (filters.rq) parts.push({ "-rw": "weak-returns", "-ra": "avg-returns", "-rg": "good-returns" }[filters.rq]);
     if (filters.len) parts.push(filters.len + "-rallies");
+    if (statsFilter) parts.push("stats-" + String(statsFilter.label || "").slice(0, 40));
     var s = parts.join("-").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
     return s;
   }
@@ -1323,6 +1336,7 @@
 
   function renderLists() {
     var av = el("availList"), inc = el("inclList");
+    renderStatsBanner(); // v0.20
     pruneSelection(); // v0.11
     if (!matches.length && !included.length) {
       av.innerHTML = '<div class="empty">' + (library ? "Check one or more matches above to see their points." : "Load a match to see its points.") + '</div>';
@@ -1389,6 +1403,7 @@
 
   var FILTER_IDS = ["fPlayer", "fRole", "fServe", "fOutcome", "fMiss", "fRQ", "fLen"];
   function resetFilters() {
+    statsFilter = null; // v0.20
     FILTER_IDS.forEach(function (id) { el(id).value = ""; });
     filters.shots = [];
     renderShotChoices();
@@ -2076,6 +2091,7 @@
   var prevPlayerChoice = ""; // v0.11
   ["fPlayer", "fRole", "fServe", "fOutcome", "fMiss", "fRQ", "fLen"].forEach(function (id) {
     el(id).addEventListener("change", function () {
+      statsFilter = null; // v0.20: changing a filter yourself ends the Stats filter
       if (id === "fPlayer") { // v0.11: picking a player defaults Player Role to Final-shot hitter
         if (prevPlayerChoice === "" && el("fPlayer").value !== "" && el("fRole").value === "") el("fRole").value = "hitter";
         prevPlayerChoice = el("fPlayer").value;
@@ -2087,6 +2103,7 @@
     });
   });
   el("fShots").addEventListener("change", function () {
+    statsFilter = null; // v0.20
     readFilters();
     renderLists();
     renderExportInfo();
@@ -3355,6 +3372,167 @@
   renderAll();
   renderExportInfo();
   window.addEventListener("storage", function () { updateLatestInfo(); });
+
+  /* =====================================================================
+     v0.20: points sent from Stats Deep Dive ("builder-jump")
+     ===================================================================== */
+  var JUMP_KEY = "tennisTracker.builderJump";
+  var JUMP_DONE_KEY = "tennisTracker.builderJump.doneTs";
+  var jumpDoneTs = 0;
+  try { jumpDoneTs = Number(localStorage.getItem(JUMP_DONE_KEY)) || 0; } catch (e) {}
+
+  function renderStatsBanner() {
+    var b = el("statsBanner");
+    if (!statsFilter) { b.classList.add("hidden"); return; }
+    var n = 0, addable = 0;
+    selectedPoints().forEach(function (p) {
+      if (!statsFilter.keys[p.owner.mid + "|" + p.no]) return;
+      n++;
+      if (included.indexOf(p.key) < 0 && !isSkipped(p.key)) addable++;
+    });
+    var note = statsFilter.sent > n ? " \u00b7 " + (statsFilter.sent - n) + " not found in Builder" : "";
+    el("statsBannerText").innerHTML = "From Stats Deep Dive: <b>" + esc(statsFilter.label) + "</b> (" + n + (n === 1 ? " point" : " points") + ")" + esc(note);
+    el("btnStatsAddAll").textContent = "+ Add all " + addable + " to reel";
+    el("btnStatsAddAll").disabled = addable === 0;
+    b.classList.remove("hidden");
+  }
+  function jumpResolveMatch(id, title) {
+    if (id && registry[id]) return registry[id];
+    var t = String(title || "").trim().toLowerCase();
+    if (!t) return null;
+    for (var k in registry) {
+      var m = registry[k];
+      if (String(m.libTitle || m.nickname || "").trim().toLowerCase() === t) return m;
+    }
+    return null;
+  }
+  function jumpTargets(payload) {
+    var out = [], seen = {};
+    (payload.pointKeys || []).forEach(function (pk) {
+      var k = (pk.matchId || "") + "|" + (pk.matchTitle || "");
+      if (!seen[k]) { seen[k] = true; out.push({ id: pk.matchId || "", title: pk.matchTitle || "" }); }
+    });
+    return out;
+  }
+  function jumpResolveAll(targets) {
+    var list = [], missing = 0;
+    targets.forEach(function (t) {
+      var m = jumpResolveMatch(t.id, t.title);
+      if (!m) missing++;
+      else if (list.indexOf(m) < 0) list.push(m);
+    });
+    return { list: list, missing: missing };
+  }
+  function jumpLibCovers(lib, targets) {
+    return targets.every(function (t) {
+      var tl = String(t.title || "").trim().toLowerCase();
+      return lib.matches.some(function (e) { return (t.id && e.id === t.id) || (tl && String(e.title || "").trim().toLowerCase() === tl); });
+    });
+  }
+  // Fill in the Builder filters that map cleanly from the Stats Deep Dive filters (display only: the exact list is used).
+  function jumpApplyControls(payload) {
+    var fl = payload.filters || {};
+    var dd = fl.dd || {};
+    var dk = (fl.drill && fl.drill.key) || "";
+    resetFilters();
+    var setSel = function (id, v) { var x = el(id); for (var i = 0; i < x.options.length; i++) if (x.options[i].value === v) { x.value = v; return true; } return false; };
+    var pl = String(payload.player || "").trim().toLowerCase();
+    if (pl) {
+      var ps = el("fPlayer");
+      for (var i = 0; i < ps.options.length; i++) if (ps.options[i].value.toLowerCase() === pl) ps.value = ps.options[i].value;
+    }
+    readFilters();
+    if (filters.player !== "") {
+      var role = dd.attribution === "player" ? "hitter" : (dd.role === "s" || dd.role === "servingTeam" ? "server" : (dd.role === "rd" || dd.role === "ra" || dd.role === "returningTeam" ? "returner" : ""));
+      if (role) setSel("fRole", role);
+    }
+    var serve = { first: "1", second: "2", ace: "ace", df: "df" }[dd.serve] || "";
+    if (!serve && dd.ending === "df") serve = "df";
+    if (serve) setSel("fServe", serve);
+    var outcome = { winner: "winner", ue: "error", fe: "fe" }[dd.ending] || "";
+    if (!outcome && (dk === "errors" || dk.indexOf("shotE:") === 0 || dk.indexOf("miss_") === 0)) outcome = "error";
+    if (outcome) setSel("fOutcome", outcome);
+    var miss = { net: "n", wide: "w", long: "g", cod: "c" }[dd.missDirection] || "";
+    if (!miss && /^miss_(net|wide|long)$/.test(dk)) miss = { net: "n", wide: "w", long: "g" }[dk.slice(5)];
+    if (miss) setSel("fMiss", miss);
+    var rq = { weak: "-rw", avg: "-ra", good: "-rg" }[dd.returnQuality] || "";
+    if (!rq && /^rq_(weak|avg|good)$/.test(dk)) rq = { weak: "-rw", avg: "-ra", good: "-rg" }[dk.slice(3)];
+    if (rq) setSel("fRQ", rq);
+    var shot = { fh: "f", bh: "b", volley: "v", half: "h", overhead: "o", lob: "l", approach: "a" }[dd.shotType] || "";
+    if (!shot && /^shot[WE]?:/.test(dk)) {
+      var lab = dk.slice(dk.indexOf(":") + 1);
+      shot = { "Forehand": "f", "Backhand": "b", "FH Volley": "v", "BH Volley": "v", "Volley (FH/BH not marked)": "v", "Overhead": "o", "Drop Shot": "d", "Lob": "l", "Half-Volley": "h", "Serve": "serve" }[lab] || "";
+    }
+    filters.shots = shot ? [shot] : [];
+    renderShotChoices();
+    readFilters();
+    prevPlayerChoice = el("fPlayer").value;
+  }
+  function consumeJump(payload, from) {
+    if (!payload || typeof payload !== "object" || payload.source !== "stats-deep-dive" || !payload.ts) return;
+    if (payload.ts <= jumpDoneTs) return; // each jump is used once
+    if (from === "load" && Date.now() - payload.ts > 5 * 60 * 1000) return;
+    jumpDoneTs = payload.ts;
+    try { localStorage.setItem(JUMP_DONE_KEY, String(jumpDoneTs)); } catch (e) {}
+    var targets = jumpTargets(payload);
+    if (!targets.length) { setMsg("loadMsg", "Stats sent no points to Builder.", "err"); return; }
+    // Keep the Library fresh: re-read the one saved in this browser unless a dropped file already has these matches.
+    if (loadedFromBrowser || (!library && !matches.length)) {
+      if (!library || readBrowserLibRaw() !== lastBrowserLibRaw) loadFromBrowser("sync");
+    }
+    var r = jumpResolveAll(targets);
+    if (r.missing || !r.list.length) {
+      var got = readLibraryFromStorage();
+      if (got && jumpLibCovers(got, targets)) { loadFromBrowser("sync"); r = jumpResolveAll(targets); }
+    }
+    if (!r.list.length) { setMsg("loadMsg", "Stats sent points from matches Builder could not find. Load the same Library in Builder and try again.", "err"); return; }
+    var keys = {}, found = 0;
+    (payload.pointKeys || []).forEach(function (pk) {
+      var m = jumpResolveMatch(pk.matchId, pk.matchTitle);
+      if (!m) return;
+      keys[m.mid + "|" + pk.ptNo] = true; found++;
+    });
+    if (library) applyCheckedIds(r.list.map(function (m) { return m.mid; }));
+    else setSelection(r.list, {});
+    jumpApplyControls(payload);
+    statsFilter = { ts: payload.ts, label: String(payload.label || "Stats Deep Dive"), keys: keys, sent: (payload.pointKeys || []).length };
+    el("matchingOnly").checked = true;
+    renderAll();
+    renderExportInfo();
+    saveSettings();
+    setMsg("loadMsg", "Loaded " + found + " point" + (found === 1 ? "" : "s") + " from Stats Deep Dive.");
+  }
+  function readJump() {
+    try { var raw = localStorage.getItem(JUMP_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  el("btnStatsClear").addEventListener("click", function () {
+    statsFilter = null;
+    resetFilters();
+    el("matchingOnly").checked = false;
+    prevPlayerChoice = "";
+    renderLists();
+    renderExportInfo();
+    saveSettings();
+  });
+  el("btnStatsAddAll").addEventListener("click", function () {
+    if (!statsFilter) return;
+    var add = matchingAvailable();
+    add.forEach(function (p) { included.push(p.key); });
+    renderLists(); saveSettings();
+    setMsg("expMsg", "Added " + add.length + (add.length === 1 ? " point" : " points") + " from Stats Deep Dive to the end of the reel.");
+  });
+  window.addEventListener("storage", function (ev) {
+    if (!ev || ev.key !== JUMP_KEY || !ev.newValue) return;
+    try { consumeJump(JSON.parse(ev.newValue), "storage"); } catch (e) {}
+  });
+  try {
+    var jumpChan = new BroadcastChannel("tt-sync");
+    jumpChan.addEventListener("message", function (ev) {
+      var d = ev && ev.data;
+      if (d && d.type === "builder-jump") consumeJump(d.payload || readJump(), "channel");
+    });
+  } catch (e) {}
+  consumeJump(readJump(), "load");
   /* =====================================================================
      v0.06: pseudo-tab switcher shared by Tagger, Builder, Stats and Library.
      Each tool lives in one named browser tab (tt-tagger, tt-builder, tt-stats, tt-library).

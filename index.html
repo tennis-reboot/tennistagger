@@ -5,7 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.26
+  TennisTracker Tagger  v0.28
+  v0.28: Dead Zones. A compact Dead Zones bar under the video controls: "Mark Dead Start" / "Mark Dead End
+      (from m:ss)" with a Cancel link, a "Skip dead zones" checkbox (on by default, remembered in this browser),
+      and removable chips for each saved dead zone. Dead zones are saved on the match as match.deadZones
+      (separate from the point rows), so points, scores, Stats, Builder and Sheets exports are unchanged.
+      During normal playback (local video or YouTube, only while playing) with Skip dead zones checked, playback
+      inside a dead zone jumps to its end and a short note says which dead zone was skipped. While paused,
+      scrubbing inside a dead zone does nothing. Dead zones marked while trimmed timestamps are showing only
+      apply on the trimmed timeline.
+  v0.27: New "Subtle watermark" checkbox on the Trim tab beside the FFmpeg Export button, and the same checkbox
+  v0.27: New "Subtle watermark" checkbox on the Trim tab beside the FFmpeg Export button, and the same checkbox
+      on the Tight-Cut Video (FFmpeg) card of the Export tab (the two stay in step). Off by default, remembered in
+      this browser. When checked, the PowerShell ffmpeg script burns a subtle bottom-left "TennisTracker" watermark
+      into the trimmed video: the final join re-encodes the video with libx264 crf 18 instead of stream-copying it,
+      and audio is copied. When unchecked, the script is exactly the same as v0.26.
   v0.26: When you jump into Tagger from Builder's Re-tag button, a compact "← Back to Builder" button appears
       beside Keyboard shortcuts in Point Entry; clicking it saves your edit and switches straight back to your
       open Builder tab (which auto-reloads the updated point).
@@ -630,12 +644,29 @@
   .pe-under-row .shortcut-help { flex: 1 1 auto; min-width: 0; }
   .btn-back-builder { flex: 0 0 auto; height: 28px; padding: 0 11px; font-size: 12px; font-weight: 700; border: 1px solid #174ea6; border-radius: 6px; background: #e8f0fe; color: #174ea6; cursor: pointer; white-space: nowrap; }
   .btn-back-builder:hover { background: #174ea6; color: #fff; }
+  /* v0.28: Dead Zones bar */
+  .dz-row { gap: 6px; font-size: 12px; color: #3c4043; }
+  .dz-lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; color: #5f6368; }
+  .dz-btn { font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid #dadce0; border-radius: 6px; background: #f8f9fa; color: #202124; cursor: pointer; }
+  .dz-btn:hover:not(:disabled) { background: #eef1f4; }
+  .dz-btn:disabled { opacity: 0.5; cursor: default; }
+  .dz-btn.pending { background: #fef7e0; border-color: #f9ab00; }
+  .dz-cancel { font: inherit; font-size: 11.5px; border: 0; background: none; color: #5f6368; text-decoration: underline; cursor: pointer; padding: 0 2px; }
+  .dz-skip { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin-left: 4px; }
+  .dz-chips { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .dz-chip { display: inline-flex; align-items: center; border: 1px solid #d2d6da; border-radius: 10px; background: #f1f3f4; overflow: hidden; }
+  .dz-chip button { font: inherit; font-size: 11.5px; border: 0; background: none; cursor: pointer; padding: 1px 5px; color: #3c4043; }
+  .dz-chip .dz-x { color: #80868b; padding: 1px 6px 1px 2px; }
+  .dz-chip .dz-x:hover { color: #c5221f; }
+  .dz-msg { font-size: 11.5px; color: #5f6368; }
+  .dz-msg.err { color: #c5221f; }
+  .dz-other { font-size: 11px; color: #80868b; }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.26</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.28</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -763,6 +794,15 @@
         <label class="ap-toggle" title="Pause the video automatically when a point ending (x, S, R, Ace, Double Fault) is entered. Enter saves and resumes."><input type="checkbox" id="autoPauseChk" checked> Auto-pause</label>
         <label class="ap-toggle" title="Middle-click anywhere in Point Entry (outside text boxes) to Save &amp; Next Point. Right-click opens the normal browser menu."><input type="checkbox" id="rightClickSaveChk" checked> Middle-click = Save &amp; Next</label>
         <span class="keys-hint"><kbd>Enter</kbd> Save &amp; Next &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> &plusmn;5s &middot; <kbd>J</kbd> -5s &middot; <kbd>P</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> / <kbd>Left Shift</kbd> Play/Pause &middot; <kbd>T</kbd> Tag Point &middot; <kbd>E</kbd> Set End</span>
+      </div>
+      <div class="crow dz-row" id="dzBar">
+        <span class="dz-lbl" title="Mark warmup, set breaks and other dead time. With Skip dead zones checked, playback jumps past them.">Dead Zones</span>
+        <button type="button" class="dz-btn" id="btnDzMark" disabled title="Mark the start of a dead zone (warmup, between sets, and so on) at the current video time, then mark its end.">Mark Dead Start</button>
+        <button type="button" class="dz-cancel hidden" id="btnDzCancel" title="Forget the dead zone start">Cancel</button>
+        <label class="dz-skip" title="When checked, normal playback jumps past dead zones. Scrubbing while paused is never changed."><input type="checkbox" id="dzSkipChk" checked> Skip dead zones</label>
+        <span class="dz-chips" id="dzChips"></span>
+        <span class="dz-other" id="dzOther"></span>
+        <span class="dz-msg" id="dzMsg" aria-live="polite"></span>
       </div>
       <div class="crow reopen-row hidden" id="reopenRow">
         <button type="button" class="reopen-btn" id="btnReopenLocal2"></button>
@@ -938,6 +978,7 @@
           <div class="trim-row2">
             <button type="button" class="btn-small" id="btnTrimGoExport" title="Open Tight-Cut Video (FFmpeg) export settings">FFmpeg Export</button>
             <label class="trim-opt sub" id="cutBetweenWrap" title="When checked, Preview Tight-Cut and FFmpeg Export cut out the dead time between a 1st-serve fault and the 2nd serve (saved per match in the JSON). Unchecking keeps the point as one continuous clip without erasing your saved marks."><input type="checkbox" id="chkCutBetweenServes" checked> Cut space between 1st &amp; 2nd serve</label>
+            <label class="trim-opt sub" id="wmWrapTrim" title="When checked, the PowerShell ffmpeg script burns a subtle bottom-left &quot;TennisTracker&quot; watermark into the trimmed video. The video is re-encoded (libx264) instead of the fast final stream-copy, so it takes a little longer. LosslessCut .llc files ignore it."><input type="checkbox" id="chkSubtleWatermarkTrim"> Subtle watermark</label>
           </div>
         </div>
 
@@ -1067,6 +1108,7 @@
           </div>
           <div class="ff-summary" id="ffSummary"></div>
           <div class="ff-missing hidden" id="ffMissing"></div>
+          <label class="trim-opt sub" id="wmWrapExport" style="margin:2px 0 6px;" title="When checked, the PowerShell ffmpeg script burns a subtle bottom-left &quot;TennisTracker&quot; watermark into the trimmed video. The video is re-encoded (libx264) instead of the fast final stream-copy, so it takes a little longer. LosslessCut .llc files ignore it."><input type="checkbox" id="chkSubtleWatermark"> Subtle watermark</label><br>
           <button type="button" class="btn primary" id="btnExportFfmpeg">Export FFmpeg Script</button>
           <button type="button" class="btn" id="btnCopyPsCmd" title="Copy a PowerShell command that runs the downloaded .ps1 script from your Downloads folder">Copy PowerShell Command</button>
           <div class="exp-msg" id="ffCardMsg"></div>
@@ -1230,7 +1272,8 @@
       autoPause: true,
       ads: true,            // v0.07: match-wide scoring (true = Ads, false = No-Ad)
       g1ReminderDone: false, // v0.07: Game 1 of Set 1 Ads / No-Ad check answered
-      cutBetweenServes: true // v0.18: cut dead time between 1st-serve fault and 2nd serve
+      cutBetweenServes: true, // v0.18: cut dead time between 1st-serve fault and 2nd serve
+      deadZones: [] // v0.28: match-level dead zones [{ id, start, end }]
     };
   }
   var M = freshMatch();
@@ -1275,6 +1318,7 @@
       }
       M.g1ReminderDone = Boolean(o.g1ReminderDone);
       M.cutBetweenServes = o.cutBetweenServes === undefined ? true : Boolean(o.cutBetweenServes); // v0.18
+      M.deadZones = dzNormalize(o.deadZones); // v0.28: older matches without dead zones get []
       if (Array.isArray(o.rows)) {
         M.rows = o.rows.filter(function (r) { return r && (r.type === "set" || r.type === "game" || r.type === "tb" || r.type === "point"); })
           .map(function (r) {
@@ -2995,6 +3039,7 @@
     updateRolesUi();
     renderAdsUi();
     el("autoPauseChk").checked = M.autoPause !== false;
+    if (typeof dzRender === "function") dzRender(); // v0.28
   }
   function renderSetupSummary() {
     var bits = [];
@@ -4031,7 +4076,27 @@
     var sep = f.indexOf("/") >= 0 && f.indexOf("\\") < 0 ? "/" : "\\";
     return f + sep + file;
   }
+  /* v0.27: subtle bottom-left "TennisTracker" watermark for the FFmpeg PowerShell export (off by default). */
+  var WATERMARK_KEY = "tennisTrackerWebTagger.subtleWatermark";
+  var WM_DRAWTEXT = "drawtext=fontfile='C\\:/Windows/Fonts/arial.ttf':text='TennisTracker':x=24:y=h-th-20:fontsize=h*0.026:fontcolor=white@0.35:shadowcolor=black@0.35:shadowx=1:shadowy=1";
+  function subtleWatermarkOn() { try { return localStorage.getItem(WATERMARK_KEY) === "1"; } catch (e) { return false; } }
+  function syncWatermarkCheckboxes() {
+    var on = subtleWatermarkOn();
+    if (el("chkSubtleWatermark")) el("chkSubtleWatermark").checked = on;
+    if (el("chkSubtleWatermarkTrim")) el("chkSubtleWatermarkTrim").checked = on;
+  }
+  ["chkSubtleWatermark", "chkSubtleWatermarkTrim"].forEach(function (id) {
+    if (!el(id)) return;
+    el(id).addEventListener("change", function () {
+      try { localStorage.setItem(WATERMARK_KEY, this.checked ? "1" : "0"); } catch (e) {}
+      syncWatermarkCheckboxes();
+      this.blur();
+    });
+  });
+  syncWatermarkCheckboxes();
+
   function buildFfmpegPowerShellScript(plan, inputFile, outputFile, folderPath) {
+    var wmOn = subtleWatermarkOn(); // v0.27
     var fullIn = joinWinPath(folderPath, inputFile);
     var fullOut = joinWinPath(folderPath, outputFile);
     var hasFolder = Boolean(String(folderPath || "").trim());
@@ -4044,6 +4109,7 @@
       L.push("# \"Run with PowerShell\", or open PowerShell in that folder and run:  .\\" + cleanFileName(outputFile).replace(/\.[^.]*$/, "") + ".ps1");
     }
     L.push("# Needs ffmpeg (https://ffmpeg.org). Each clip is re-encoded so the cuts are frame-accurate.");
+    if (wmOn) L.push("# Subtle bottom-left TennisTracker watermark is on: the final join re-encodes the video.");
     L.push("");
     L.push("$InputVideo = " + psQuote(fullIn));
     L.push("$InputFile  = $InputVideo");
@@ -4097,7 +4163,11 @@
     L.push("[System.IO.File]::WriteAllLines($concatPath, [string[]]$listLines, (New-Object System.Text.UTF8Encoding($false)))");
     L.push("");
     L.push("Write-Host \"Joining $total clips into $OutputFile...\" -ForegroundColor Cyan");
+    if (wmOn) {
+      L.push("& ffmpeg -hide_banner -loglevel warning -stats -y -f concat -safe 0 -i \"$concatPath\" -vf \"" + WM_DRAWTEXT + "\" -c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p -c:a copy \"$OutputFile\"");
+    } else {
     L.push("& ffmpeg -hide_banner -loglevel warning -stats -y -f concat -safe 0 -i \"$concatPath\" -c copy \"$OutputFile\"");
+    }
     L.push("if ($LASTEXITCODE -ne 0) {");
     L.push("  Write-Host \"ffmpeg could not join the clips. The pieces are still in _tt_clips.\" -ForegroundColor Red");
     L.push("  exit 1");
@@ -4566,6 +4636,7 @@
       leadSec: tiJ.lead,
       tailSec: tiJ.tail,
       cutBetweenServes: M.cutBetweenServes !== false, // v0.18
+      deadZones: dzNormalize(M.deadZones), // v0.28
       rows: rows
     }, null, 2);
   }
@@ -4980,6 +5051,7 @@
         M.youtubeId = /^[A-Za-z0-9_-]{11}$/.test(String(o.youtubeId || "")) ? String(o.youtubeId) : "";
         M.rows = rows;
         M.cutBetweenServes = o.cutBetweenServes === undefined ? true : Boolean(o.cutBetweenServes); // v0.18
+        M.deadZones = dzNormalize(o.deadZones); // v0.28
         // v0.12: restore video file name, Video folder path and lead-in / tail when present.
         if (typeof o.localName === "string" && o.localName) M.localName = o.localName;
         else if (typeof o.videoFile === "string" && o.videoFile) M.localName = o.videoFile;
@@ -6400,6 +6472,7 @@
     M.youtubeId = /^[A-Za-z0-9_-]{11}$/.test(String(o.youtubeId || "")) ? String(o.youtubeId) : "";
     M.rows = rows;
     M.cutBetweenServes = o.cutBetweenServes === undefined ? true : Boolean(o.cutBetweenServes); // v0.18
+    M.deadZones = dzNormalize(o.deadZones); // v0.28
     if (typeof o.localName === "string" && o.localName) M.localName = o.localName;
     else if (typeof o.videoFile === "string" && o.videoFile) M.localName = o.videoFile;
     if (typeof o.ads === "boolean") M.ads = o.ads;
@@ -6435,6 +6508,7 @@
       if (!M.rows.length || !pointRows().length) startPointOne();
       if (typeof syncAutoMarkers === "function") syncAutoMarkers();
       if (!activeRow()) { var pp = pointRows(); M.activeId = pp.length ? pp[pp.length - 1].id : ""; }
+      if (!(Array.isArray(e.state.deadZones)) && e.match && Array.isArray(e.match.deadZones)) M.deadZones = dzNormalize(e.match.deadZones); // v0.28
       libApplyVideoFields(e.match || {});
     } else {
       libApplyMatchObject(e.match || {});
@@ -8700,6 +8774,194 @@
       if (f && was) v23RelinkLoad(f);
     });
   })();
+  /* =====================================================================
+     v0.28: Dead Zones. Match-level list match.deadZones = [{ id, start, end }] (seconds, 0.1 s),
+     kept apart from match.rows, so point numbers, scores, Stats, Builder and Sheets exports are unchanged.
+     During normal playback (playing, not paused) with "Skip dead zones" checked, playback inside a dead
+     zone jumps to its end.
+     ===================================================================== */
+  /* DZ_CORE_START */
+  var DZ_EDGE = 0.15;      // no jump when less than 0.15 s of the dead zone is left
+  var DZ_DEBOUNCE_MS = 400; // minimum time between two automatic jumps
+  function dzRound1(t) { return Math.round((Number(t) || 0) * 10) / 10; }
+  function dzUid() { return "dz" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  // Clean a saved list: drop bad entries, round to 0.1 s, sort by start, merge overlapping / touching zones.
+  function dzNormalize(list) {
+    var out = [];
+    if (!Array.isArray(list)) return out;
+    list.forEach(function (z) {
+      if (!z || typeof z !== "object") return;
+      var s = Number(z.start), e = Number(z.end);
+      if (!isFinite(s) || !isFinite(e)) return;
+      s = Math.max(0, dzRound1(s)); e = Math.max(0, dzRound1(e));
+      if (!(e > s)) return;
+      var o = { id: (typeof z.id === "string" && z.id) ? z.id : dzUid(), start: s, end: e };
+      if (z.tl === "trim") o.tl = "trim"; // optional: marked while trimmed timestamps were active
+      out.push(o);
+    });
+    out.sort(function (a, b) { return a.start - b.start || a.end - b.end; });
+    var merged = [], lastByTl = {};
+    out.forEach(function (z) {
+      var key = z.tl === "trim" ? "trim" : "orig";
+      var prev = lastByTl[key];
+      if (prev && z.start <= prev.end) { if (z.end > prev.end) prev.end = z.end; return; }
+      merged.push(z);
+      lastByTl[key] = z;
+    });
+    merged.sort(function (a, b) { return a.start - b.start || a.end - b.end; });
+    return merged;
+  }
+  // Add a zone; returns { ok, list, zone, reason }.
+  function dzAdd(list, start, end, trimmed) {
+    var s = dzRound1(start), e = dzRound1(end);
+    var cur = dzNormalize(list);
+    if (!isFinite(s) || !isFinite(e) || !(e > s)) return { ok: false, list: cur, reason: "end" };
+    var z = { id: dzUid(), start: Math.max(0, s), end: e };
+    if (trimmed) z.tl = "trim";
+    var next = dzNormalize(cur.concat([z]));
+    var saved = null;
+    for (var i = 0; i < next.length; i++) if (next[i].start <= z.start && next[i].end >= z.end && (next[i].tl || "") === (z.tl || "")) { saved = next[i]; break; }
+    return { ok: true, list: next, zone: saved || z };
+  }
+  function dzRemove(list, id) {
+    return dzNormalize(list).filter(function (z) { return z.id !== id; });
+  }
+  // Zones that belong to the timeline now showing (trimmed vs original).
+  function dzForTimeline(list, trimmed) {
+    return dzNormalize(list).filter(function (z) { return (z.tl === "trim") === Boolean(trimmed); });
+  }
+  // The dead zone containing t, if any: t >= start && t < end - 0.15.
+  function dzZoneAt(zones, t) {
+    t = Number(t);
+    if (!isFinite(t)) return null;
+    for (var i = 0; i < zones.length; i++) {
+      var z = zones[i];
+      if (t >= z.start && t < z.end - DZ_EDGE) return z;
+    }
+    return null;
+  }
+  // Decide whether to jump. o = { skipOn, playing, preview, t, zones, now, lastSkipAt }.
+  function dzSkipDecision(o) {
+    if (!o || !o.skipOn || !o.playing || o.preview) return null;
+    if (o.lastSkipAt && o.now - o.lastSkipAt < DZ_DEBOUNCE_MS) return null;
+    return dzZoneAt(o.zones || [], o.t);
+  }
+  /* DZ_CORE_END */
+
+  var DZ_SKIP_KEY = "tennisTrackerWebTagger.skipDeadZones";
+  var dzPendingStart = null;   // start time waiting for "Mark Dead End"
+  var dzPendingTrim = false;
+  var dzPendingMatch = null;   // the M object the pending start belongs to
+  var dzLastSkipAt = 0;
+  var dzMsgTimer = null;
+  function dzSkipOn() { try { return localStorage.getItem(DZ_SKIP_KEY) !== "0"; } catch (e) { return true; } }
+  function dzZones() {
+    if (!Array.isArray(M.deadZones)) M.deadZones = dzNormalize(M.deadZones);
+    return dzForTimeline(M.deadZones, M.trimmedActive && M.originalTimeline);
+  }
+  function dzMsg(text, isErr) {
+    var m = el("dzMsg");
+    if (!m) return;
+    m.textContent = text || "";
+    m.className = "dz-msg" + (isErr ? " err" : "");
+    clearTimeout(dzMsgTimer);
+    if (text) dzMsgTimer = setTimeout(function () { m.textContent = ""; }, 3500);
+  }
+  function dzResetPending() { dzPendingStart = null; dzPendingTrim = false; dzPendingMatch = null; }
+  function dzRender() {
+    var bar = el("dzBar");
+    if (!bar) return;
+    if (dzPendingStart != null && dzPendingMatch !== M) dzResetPending();
+    var btn = el("btnDzMark"), cancel = el("btnDzCancel");
+    var hasVideo = VP.mode === "yt" || VP.mode === "local";
+    if (dzPendingStart != null) {
+      btn.textContent = "Mark Dead End (from " + fmtTime(dzPendingStart) + ")";
+      btn.classList.add("pending");
+      cancel.classList.remove("hidden");
+    } else {
+      btn.textContent = "Mark Dead Start";
+      btn.classList.remove("pending");
+      cancel.classList.add("hidden");
+    }
+    btn.disabled = !hasVideo;
+    var chk = el("dzSkipChk");
+    if (chk) chk.checked = dzSkipOn();
+    var host = el("dzChips");
+    var zones = dzZones();
+    var html = zones.map(function (z) {
+      var lbl = fmtTime(z.start) + "\u2013" + fmtTime(z.end);
+      var id = String(z.id).replace(/"/g, "");
+      return '<span class="dz-chip" data-dz-id="' + id + '"><button type="button" class="dz-go" data-dz-go="' + id + '" title="Jump to this dead zone">' + lbl + '</button><button type="button" class="dz-x" data-dz-del="' + id + '" title="Delete this dead zone">&times;</button></span>';
+    }).join("");
+    if (host.innerHTML !== html) host.innerHTML = html;
+    var other = dzNormalize(M.deadZones).length - zones.length;
+    el("dzOther").textContent = other > 0 ? ("+" + other + " on the " + (M.trimmedActive && M.originalTimeline ? "original" : "trimmed") + " timeline") : "";
+  }
+  function dzOnMark() {
+    if (!(VP.mode === "yt" || VP.mode === "local")) return;
+    var t = dzRound1(playerTime());
+    var trimmed = Boolean(M.trimmedActive && M.originalTimeline);
+    if (dzPendingStart == null || dzPendingMatch !== M) {
+      dzPendingStart = t; dzPendingTrim = trimmed; dzPendingMatch = M;
+      dzMsg("");
+      dzRender();
+      return;
+    }
+    if (dzPendingTrim !== trimmed) { dzResetPending(); dzMsg("The timeline changed, so the dead zone start was cleared.", true); dzRender(); return; }
+    var res = dzAdd(M.deadZones, dzPendingStart, t, trimmed);
+    if (!res.ok) { dzMsg("Dead zone end (" + fmtTime(t) + ") must be after its start (" + fmtTime(dzPendingStart) + ").", true); return; }
+    M.deadZones = res.list;
+    dzResetPending();
+    save();
+    dzMsg("Dead zone saved: " + fmtTime(res.zone.start) + "\u2013" + fmtTime(res.zone.end));
+    dzRender();
+  }
+  function dzOnChipsClick(ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+    if (!b) return;
+    var del = b.getAttribute("data-dz-del"), go = b.getAttribute("data-dz-go");
+    if (del) {
+      M.deadZones = dzRemove(M.deadZones, del);
+      save();
+      dzRender();
+    } else if (go) {
+      var z = dzNormalize(M.deadZones).filter(function (x) { return x.id === go; })[0];
+      if (z && (VP.mode === "yt" || VP.mode === "local")) playerSeek(dzSkipOn() ? z.end : z.start);
+    }
+    b.blur();
+  }
+  function dzCheck() {
+    if (!(VP.mode === "yt" || VP.mode === "local")) return;
+    if (!Array.isArray(M.deadZones) || !M.deadZones.length) return;
+    var z = dzSkipDecision({
+      skipOn: dzSkipOn(),
+      playing: playerIsPlaying(),
+      preview: Boolean(typeof previewState !== "undefined" && previewState && previewState.running),
+      t: playerTime(),
+      zones: dzZones(),
+      now: Date.now(),
+      lastSkipAt: dzLastSkipAt
+    });
+    if (!z) return;
+    dzLastSkipAt = Date.now();
+    playerSeek(z.end);
+    dzMsg("Skipped dead zone " + fmtTime(z.start) + "\u2013" + fmtTime(z.end));
+  }
+  (function dzInit() {
+    if (!el("dzBar")) return;
+    el("btnDzMark").addEventListener("click", function () { dzOnMark(); this.blur(); });
+    el("btnDzCancel").addEventListener("click", function () { dzResetPending(); dzMsg(""); dzRender(); this.blur(); });
+    el("dzChips").addEventListener("click", dzOnChipsClick);
+    el("dzSkipChk").addEventListener("change", function () {
+      try { localStorage.setItem(DZ_SKIP_KEY, this.checked ? "1" : "0"); } catch (e) {}
+      dzRender();
+    });
+    localVideo.addEventListener("timeupdate", dzCheck);
+    setInterval(dzCheck, 150); // covers YouTube, which has no timeupdate event
+    setInterval(dzRender, 1000); // keeps the bar in step when the match or video changes
+    dzRender();
+  })();
+
 })();
 </script>
 </body>

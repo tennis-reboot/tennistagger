@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.09
+  TennisTracker Stats v0.10
+  - v0.10: Overview to Deep Dive to Builder. (1) Winners and errors are split and clickable in Overview: a new
+    Winners and Errors card row (Winners, Aces, Total Errors, Unforced Errors, Forced Errors, Double Faults), and every
+    Shot Types row now has separate clickable Winners (W) and Errors (E) numbers that open Deep Dive on exactly those
+    points (the row name still opens both). (2) New button in the Deep Dive filter bar, Review Points / Build Reel,
+    shows how many points match and sends them to Builder: it opens (or switches to) the Builder tab with the same
+    matches, the same player, matching filters, and the exact same list of points you see here. Nothing is changed
+    in the saved JSON.
   - v0.09: Four-page suite. The top bar now reads Tagger | Builder | Stats | Library (index.html, builder.html,
     stats.html, library.html), and the pseudo-tab switcher reuses each tool's named tab (tt-tagger, tt-builder,
     tt-stats, tt-library). The Deep Dive match-title jump opens the Tagger tab (tt-tagger). Match dates: when a
@@ -255,13 +262,19 @@
     border: 1px solid #aecbfa; border-radius: 8px; font-size: 12px; color: #174ea6; }
   .drill-bar .btn { height: 24px; padding: 0 8px; font-size: 11.5px; }
   .drill-bar .spacer { flex: 1 1 auto; }
+  /* v0.10: separate clickable Winners / Errors numbers inside a row */
+  #results .dl { cursor: pointer; border-radius: 4px; padding: 0 3px; color: #174ea6; text-decoration: underline dotted #8ab4f8; text-underline-offset: 2px; }
+  #results .dl:hover { background: #d2e3fc; text-decoration: underline; }
+  #results .kpis.we-row { margin-top: 0; }
+  .dd-head .btn.send-builder { height: 28px; padding: 0 12px; font-weight: 700; }
+  .dd-head .btn.send-builder:disabled { opacity: 0.5; cursor: default; }
   @media print { .drill-bar { display: none !important; } }
   @media print { .load-bar, .side, .side-rail { display: none !important; } .workspace { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.09</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.10</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./builder.html">Builder</a>
@@ -335,6 +348,7 @@
         <h2>Deep Dive Filters</h2>
         <span class="dd-scope" id="ddScope"></span>
         <span class="spacer"></span>
+        <button class="btn primary send-builder" type="button" id="btnToBuilder" disabled title="Open Builder with these matches, this player and exactly these points">Review Points / Build Reel &rarr;</button>
         <button class="btn small" type="button" id="btnDdReset">Reset Filters</button>
       </div>
       <div class="dd-filters" id="ddFilters"></div>
@@ -756,7 +770,7 @@
       ret1Faced: 0, ret1Won: 0, ret2Faced: 0, ret2Won: 0, missedRet: 0, missedR1: 0,
       rq: { weak: { n: 0, w: 0 }, avg: { n: 0, w: 0 }, good: { n: 0, w: 0 }, putaway: { n: 0, w: 0 } }, rqTagged: 0,
       rally: [ { p: 0, w: 0 }, { p: 0, w: 0 }, { p: 0, w: 0 }, { p: 0, w: 0 } ],
-      shots: {}, winners: 0, errors: 0, miss: { net: 0, long: 0, wide: 0, unmarked: 0 },
+      shots: {}, winners: 0, errors: 0, ue: 0, fe: 0, miss: { net: 0, long: 0, wide: 0, unmarked: 0 },
       untaggedTeam: 0
     };
   }
@@ -824,6 +838,7 @@
         shotRow(st, shotType(p, h.n)).w++;
       } else {
         st.errors++;
+        if (!p.df) { if (hasFlag(pt.code, "fe")) st.fe++; else st.ue++; } // v0.10
         if (p.df) shotRow(st, "Serve").e++;
         else shotRow(st, shotType(p, h.n)).e++;
         if (!p.df) {
@@ -930,7 +945,7 @@
       if (r.sec) { h += '<tr class="sec"><td colspan="' + (columns.length + 1) + '">' + esc(r.label) + '</td></tr>'; return; }
       var dk = r.drill ? ' data-drill="' + esc(r.drill) + '"' : "";
       h += '<tr' + (r.drill ? ' class="drill' + (r.total ? " total" : "") + '" title="' + DRILL_TIP + '"' : (r.total ? ' class="total"' : "")) + dk + '><td' + (r.sub ? ' class="sub"' : "") + '>' + esc(r.label) + '</td>' +
-        columns.map(function (c) { return '<td class="' + (c.focus ? "focus" : "") + (c.drillName ? " drill-cell" : "") + '"' + (c.drillName ? ' data-drill-player="' + esc(c.drillName) + '"' : "") + '>' + esc(r.fn(c.st)) + '</td>'; }).join("") + '</tr>';
+        columns.map(function (c) { return '<td class="' + (c.focus ? "focus" : "") + (c.drillName ? " drill-cell" : "") + '"' + (c.drillName ? ' data-drill-player="' + esc(c.drillName) + '"' : "") + '>' + (r.html ? r.html(c.st) : esc(r.fn(c.st))) + '</td>'; }).join("") + '</tr>';
     });
     h += '</tbody></table></div>' + (foot ? '<div class="foot">' + foot + '</div>' : "") + '</section>';
     return h;
@@ -939,6 +954,11 @@
   var SHOT_ORDER = ["Forehand", "Backhand", "FH Volley", "BH Volley", "Volley (FH/BH not marked)", "Overhead", "Drop Shot", "Lob", "Half-Volley", "Serve", "Return (shot not marked)", "Other (shot not marked)"];
   var RALLY_LABELS = ["1\u20132 shots (Serve / Return)", "3\u20134 shots", "5\u20138 shots", "9+ shots"];
   var RQ = [["weak", "Weak return (-rw)"], ["avg", "Average return (-ra)"], ["good", "Good return (-rg)"], ["putaway", "Putaway / pressure return (-rp)"]];
+
+  // v0.10: separate clickable Winners (W) and Errors (E) numbers
+  function weHtml(w, e, wKey, eKey) {
+    return '<span class="dl" data-drill="' + esc(wKey) + '" title="View these winners in Deep Dive">' + w + ' W</span> / <span class="dl" data-drill="' + esc(eKey) + '" title="View these errors in Deep Dive">' + e + ' E</span>';
+  }
 
   function renderResults() {
     var out = el("results");
@@ -972,8 +992,13 @@
       kpi("Points Won", pct(S.won, S.teamPts), S.won + "/" + S.teamPts + " by " + (sel.some(function (e) { return e.m.dbl; }) ? "team" : "player"), "all") +
       kpi("Serve Points Won", pct(S.srvWon, S.srvPts), S.srvWon + "/" + S.srvPts, "serve") +
       kpi("Return Points Won", pct(S.retWon, S.retPts), S.retWon + "/" + S.retPts, "ret") +
-      kpi("Winners / Errors", S.winners + " / " + S.errors, "W/E " + (S.errors ? (S.winners / S.errors).toFixed(2) : (S.winners ? "\u221e" : "\u2014")) + ", aces not included", "shotTotal") +
+      '</div>' +
+      '<div class="kpis we-row">' +
+      kpi("Winners", String(S.winners), "aces not included", "winners") +
       kpi("Aces", String(S.aces), "", "aces") +
+      kpi("Total Errors", String(S.errors), "W/E " + (S.errors ? (S.winners / S.errors).toFixed(2) : (S.winners ? "\u221e" : "\u2014")) + ", incl. double faults", "errors") +
+      kpi("Unforced Errors", String(S.ue), "", "ue") +
+      kpi("Forced Errors", String(S.fe), "-fe", "fe") +
       kpi("Double Faults", String(S.dfs), "", "dfs") +
       '</div>';
 
@@ -1014,9 +1039,9 @@
     var shotRows = [];
     SHOT_ORDER.forEach(function (t) {
       if (!columns.some(function (c) { return c.st.shots[t]; })) return;
-      shotRows.push({ drill: "shot:" + t, label: t, fn: function (s) { var o = s.shots[t] || { w: 0, e: 0 }; return o.w + " W / " + o.e + " E \u00b7 " + (o.w + o.e) + " \u00b7 net " + (o.w - o.e > 0 ? "+" : "") + (o.w - o.e); } });
+      shotRows.push({ drill: "shot:" + t, label: t, html: function (s) { var o = s.shots[t] || { w: 0, e: 0 }; return weHtml(o.w, o.e, "shotW:" + t, "shotE:" + t) + esc(" \u00b7 " + (o.w + o.e) + " \u00b7 net " + (o.w - o.e > 0 ? "+" : "") + (o.w - o.e)); } });
     });
-    shotRows.push({ drill: "shotTotal", label: "Total (winners / errors \u00b7 ending shots \u00b7 net)", total: true, fn: function (s) { return s.winners + " W / " + s.errors + " E \u00b7 " + (s.winners + s.errors) + " \u00b7 net " + (s.winners - s.errors > 0 ? "+" : "") + (s.winners - s.errors); } });
+    shotRows.push({ drill: "shotTotal", label: "Total (winners / errors \u00b7 ending shots \u00b7 net)", total: true, html: function (s) { return weHtml(s.winners, s.errors, "winners", "errors") + esc(" \u00b7 " + (s.winners + s.errors) + " \u00b7 net " + (s.winners - s.errors > 0 ? "+" : "") + (s.winners - s.errors)); } });
     shotRows.push({ label: "Miss detail (errors)", sec: true });
     [["net", "Net"], ["long", "Long"], ["wide", "Wide"], ["unmarked", "Not marked"]].forEach(function (x) {
       shotRows.push({ drill: "miss_" + x[0], label: x[1], sub: true, fn: function (s) { var t = s.miss.net + s.miss.long + s.miss.wide + s.miss.unmarked; return s.miss[x[0]] + (t ? " (" + (100 * s.miss[x[0]] / t).toFixed(0) + "%)" : ""); } });
@@ -1293,6 +1318,7 @@
       ' <span class="note">(change these in the Matches and Player list on the left)</span>';
     var data = ddRecords();
     var rows = data.rows.filter(ddMatches);
+    lastDdRows = rows; updateBuilderBtn(); // v0.10
     var won = 0, decided = 0, winners = 0, ue = 0, fe = 0, dfs = 0, rallySum = 0, rallyN = 0;
     rows.forEach(function (r) {
       if (r.won !== null) { decided++; if (r.won) won++; }
@@ -1615,6 +1641,10 @@
     rally2: { label: "Rally length 5\u20138 shots", filters: { rallyLength: "5-8" } },
     rally3: { label: "Rally length 9+ shots", filters: { rallyLength: "9+" } },
     shotTotal: { label: "Winners / Errors (player's own ending shots)", filters: { attribution: "player" }, test: function (r) { return dPlayerEnding(r); }, note: "aces not included" },
+    winners: { label: "Winners (player's own, aces not included)", filters: { attribution: "player", ending: "winner" }, test: function (r) { return dPlayerEnding(r) && r.h.isWinner; } },
+    errors: { label: "Total errors (incl. double faults)", filters: { attribution: "player" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner; } },
+    ue: { label: "Unforced errors", filters: { attribution: "player", ending: "ue" }, test: function (r) { return dPlayerEnding(r) && r.ending === "ue"; } },
+    fe: { label: "Forced errors (-fe)", filters: { attribution: "player", ending: "fe" }, test: function (r) { return dPlayerEnding(r) && r.ending === "fe"; } },
     miss_net: { label: "Errors into the net", filters: { attribution: "player", missDirection: "net" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "net"; } },
     miss_long: { label: "Errors long", filters: { attribution: "player", missDirection: "long" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "long"; } },
     miss_wide: { label: "Errors wide", filters: { attribution: "player", missDirection: "wide" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "wide"; } },
@@ -1622,6 +1652,11 @@
   };
   function drillFor(key) {
     if (DRILLS[key]) return DRILLS[key];
+    if (key.indexOf("shotW:") === 0 || key.indexOf("shotE:") === 0) {
+      var isW = key.charAt(4) === "W", lab2 = key.slice(6);
+      return { label: (isW ? "Winners: " : "Errors: ") + lab2, filters: isW ? { attribution: "player", ending: "winner" } : { attribution: "player" },
+        test: function (r) { return dPlayerEnding(r) && dShotLabel(r) === lab2 && (isW ? r.h.isWinner : !r.h.isWinner); }, note: isW ? "player's winners" : "player's errors" };
+    }
     if (key.indexOf("shot:") === 0) {
       var lab = key.slice(5);
       var f = { attribution: "player" };
@@ -1646,7 +1681,61 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  // v0.10: named helper for Overview clicks (same as startDrill)
+  function openDeepDiveWithPreset(key, who) { startDrill(key, who); }
+
+  /* ======================= v0.10: Review Points / Build Reel (send to Builder) ======================= */
+  var lastDdRows = [];
+  var BUILDER_JUMP_KEY = "tennisTracker.builderJump";
+  function ddLabel() {
+    var parts = [];
+    if (player) parts.push(player);
+    if (drill) parts.push(drill.label);
+    DD_FIELDS.forEach(function (f) {
+      var v = dd[f[0]];
+      if (v === "all") return;
+      var o = f[3].filter(function (x) { return x[0] === v; })[0];
+      var t = o ? o[1] : v;
+      if (drill && drill.label.toLowerCase().indexOf(t.toLowerCase()) >= 0) return;
+      parts.push(t);
+    });
+    if (str(dd.search)) parts.push('"' + str(dd.search) + '"');
+    return parts.join(" \u00b7 ") || "All points";
+  }
+  function updateBuilderBtn() {
+    var b = el("btnToBuilder"), n = lastDdRows.length;
+    b.disabled = n === 0;
+    b.innerHTML = "Review Points / Build Reel (" + n + ") &rarr;";
+  }
+  function sendToBuilder() {
+    var rows = lastDdRows;
+    if (!rows.length) return;
+    var sel = selectedEntries();
+    var keys = rows.filter(function (r) { return typeof r.pt.pointIndex === "number"; }).map(function (r) {
+      return { matchId: r.e.fromSingle ? "" : r.e.id, matchTitle: r.e.title, rowIdx: r.pt.pointIndex, ptNo: r.pt.pointIndex + 1, start: r.pt.sec };
+    });
+    var payload = {
+      ts: Date.now(),
+      source: "stats-deep-dive",
+      label: ddLabel(),
+      player: player,
+      matchIds: sel.map(function (e) { return e.fromSingle ? "" : e.id; }),
+      matchTitles: sel.map(function (e) { return e.title; }),
+      filters: { dd: Object.assign({}, dd), drill: drill ? { key: drill.key, label: drill.label, note: drill.note } : null },
+      pointKeys: keys
+    };
+    try { localStorage.setItem(BUILDER_JUMP_KEY, JSON.stringify(payload)); } catch (e) {}
+    try {
+      var ch = new BroadcastChannel("tt-sync");
+      ch.postMessage({ type: "builder-jump", payload: payload });
+      setTimeout(function () { try { ch.close(); } catch (_) {} }, 1500);
+    } catch (_) {}
+    if (window.TTTabs && typeof window.TTTabs.switchTo === "function") window.TTTabs.switchTo("builder");
+    else { try { window.open("./builder.html", "tt-builder"); } catch (_) {} }
+  }
+
   /* ======================= Events ======================= */
+  el("btnToBuilder").addEventListener("click", sendToBuilder);
 
   el("btnLoadWT").addEventListener("click", function () { libHandle = null; libFileName = ""; loadFromWebTagger(); });
   buildDdFilters();
