@@ -5,7 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.10
+  TennisTracker Builder v0.11
+  - v0.11: Reloading the page or clicking Reload Library keeps your checked matches, your full reel (clips from every
+    match), your filters and your output file name. Compact top strip: Library bar (status, Reload Library, Open JSON...,
+    drag and drop a JSON file onto the bar) and the video folder controls on the left, the video preview on the right, with
+    no empty space beside the video. Match Picker and Source video files are collapsible; Source video files shows a
+    one-line summary, closes by itself when every file is found in the folder, and opens by itself when a file is missing.
+    The Match Picker no longer shows file names inside its boxes, so full match titles fit; a small green or amber dot shows
+    whether the video is in the folder. The video folder is checked again quietly when you come back to the Builder tab, and
+    a Rescan button does the same. When the Library has a new video file name for a match, an older remembered name no
+    longer hides it. Choosing a Player sets Player Role to Final-shot hitter (you can still pick any role). Select several
+    points by clicking rows (Ctrl / Cmd click or Shift click), with Select visible and Clear, and drag the whole selected
+    group into the reel, within the reel, or back out; Add selected adds the selected Available points at once. Skip: each
+    Available point has a Skip button that greys it out, removes its highlight, leaves it out of matching counts, Add
+    Matching and Replace with Matching, hides it while Matching only is checked, and moves it to the bottom of the list
+    with an Unskip button. Restore N skipped brings them all back. Adding a skipped point to the reel unskips it. Skipped
+    points are remembered in this browser.
   - v0.10: Auto-load Library. When Builder opens and a Library is saved in this browser, it loads that Library
     automatically (same as clicking the load button), so you land straight in your matches. The drop box and the
     load button still work for a different file or to reload after another tab changed the Library. The load button
@@ -225,6 +240,45 @@
   .pill-nofolder { background: #f1f3f4; border: 1px solid #dadce0; color: #5f6368; }
   .mrow .mv .pill-found, .mrow .mv .pill-notfound { margin-left: 4px; }
   .folder-miss { font-size: 11.5px; color: #7a4b00; background: #fef7e0; border: 1px solid #f9e3a1; border-radius: 8px; padding: 4px 8px; margin-top: 6px; }
+  /* v0.11: compact top strip, collapsible sections, selection, skip */
+  .top-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); gap: 12px; align-items: start; }
+  .top-left { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .lib-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border: 1px dashed #bdc1c6; border-radius: 8px; padding: 5px 8px; background: #f8f9fa; cursor: pointer; }
+  .lib-bar:hover, .lib-bar.over { border-color: #1a73e8; background: #e8f0fe; }
+  .lib-bar .spacer { flex: 1 1 auto; }
+  .lib-status { font-size: 13px; color: #174ea6; }
+  .lib-info { font-size: 11.5px; }
+  .folder-block .row { display: flex; gap: 6px; align-items: center; }
+  .folder-block .row input[type=text] { flex: 1 1 auto; min-width: 0; }
+  .folder-block .row.btns { flex-wrap: wrap; margin-top: 6px; }
+  .top-right { min-width: 0; }
+  .preview-box { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #111; border-radius: 8px; overflow: hidden; }
+  .preview-box video { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; margin: 0; border-radius: 8px; background: #000; }
+  .preview-idle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #9aa0a6; font-weight: 700; font-size: 13px; text-align: center; pointer-events: none; }
+  .preview-idle span { font-weight: 400; font-size: 11.5px; margin-top: 2px; }
+  .preview-box.playing .preview-idle { display: none; }
+  .preview-cap { margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .collapse-head { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid #e0e0e0; border-radius: 7px; background: #f8f9fa; cursor: pointer; user-select: none; font-weight: 700; font-size: 12.5px; color: #3c4043; }
+  .collapse-head:hover { background: #eef3fd; }
+  .collapse-head .chev { width: 12px; color: #5f6368; }
+  .collapse-head.ok { background: #e6f4ea; border-color: #81c995; color: #137333; }
+  .collapse-head.warn { background: #fef7e0; border-color: #f9ab00; color: #7a4b00; }
+  .collapse-body { padding-top: 6px; }
+  .collapse-body.closed { display: none; }
+  .mlist { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .mrow .mpc { color: #5f6368; font-size: 11.5px; white-space: nowrap; }
+  .fdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
+  .fdot.ok { background: #1e8e3e; }
+  .fdot.miss { background: #f9ab00; }
+  .pt.picked { border-color: #1a73e8; box-shadow: 0 0 0 2px rgba(26,115,232,0.25); background: #e8f0fe; }
+  .pt.picked.match { background: #fff8e1; }
+  .pt.skipped { opacity: 0.62; background: #f8f9fa; }
+  .pill-skipped { font-size: 10.5px; font-weight: 700; background: #e8eaed; color: #5f6368; border-radius: 999px; padding: 0 7px; }
+  .ib.skip { font-size: 11px; width: auto; padding: 0 6px; color: #5f6368; }
+  .selinfo { font-size: 11.5px; font-weight: 700; color: #174ea6; }
+  .linkbtn { border: none; background: none; color: #174ea6; font-size: 11.5px; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0 4px; }
+  .drag-badge { position: fixed; top: -100px; left: -100px; background: #174ea6; color: #fff; font-weight: 700; font-size: 12px; padding: 4px 10px; border-radius: 999px; }
+  @media (max-width: 1100px) { .top-grid { grid-template-columns: 1fr; } .preview-box { max-width: 560px; } }
   /* Suite nav links */
   .tt-suite-nav { display:inline-flex; align-items:center; gap:4px; background:rgba(255,255,255,0.08); padding:3px; border-radius:7px; }
   .tt-suite-nav a { color:#cbd5e1; text-decoration:none; font-size:12px; font-weight:600; padding:3px 9px; border-radius:5px; white-space:nowrap; transition:background .15s, color .15s; }
@@ -234,71 +288,85 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.10</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.11</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html" class="active">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
 </div>
 
 <div class="wrap">
-  <!-- ===================== 1. Load match ===================== -->
+  <!-- ===================== 1. Load match (v0.11: compact two-column strip) ===================== -->
   <div class="card" id="loadCard">
-    <h2>1. Load your matches</h2>
-    <div class="load-grid">
-      <div>
-        <div class="drop" id="dropZone" tabindex="0">
-          <div id="dropText">
-          <b>Drag and drop your Match JSON or Library JSON here</b><br>or click to choose the .json file<br>
-          <span class="note">(the Match JSON or Library JSON you downloaded from WebTagger, saved in Downloads)</span>
-          </div>
+    <div class="top-grid">
+      <div class="top-left">
+        <div class="lib-bar" id="dropZone" tabindex="0" title="Drag and drop a Match JSON or Library JSON file onto this bar to open it">
+          <span class="lib-status" id="dropText"><b>No Library loaded yet</b></span>
+          <span class="spacer"></span>
+          <button type="button" class="btn primary" id="btnLoadLatest" disabled>Load Library from Browser</button>
+          <button type="button" class="btn" id="btnOpenJson">Open JSON&hellip;</button>
+          <input type="file" id="jsonFile" accept=".json,application/json" class="hidden">
         </div>
-        <input type="file" id="jsonFile" accept=".json,application/json" class="hidden">
-      </div>
-      <div class="latest-box">
-        <div class="note" id="latestInfo">Checking for a Library saved in this browser&hellip;</div>
-        <div><button type="button" class="btn primary" id="btnLoadLatest" disabled>Load Library from Browser</button></div>
-        <div class="note">This works when Builder and Tagger/Library are opened from the same website (for example your GitHub Pages site).</div>
-      </div>
-      <div class="fields">
-        <div><span class="lbl">Video folder path</span>
+        <div class="note lib-info" id="latestInfo">Checking for a Library saved in this browser&hellip;</div>
+
+        <div class="folder-block">
+          <span class="lbl">Video folder path</span>
           <div class="row"><input type="text" id="videoFolder" placeholder="e.g. C:\Video Workshop\TennisTagger"></div>
+          <input type="hidden" id="videoFile">
+          <div class="row btns">
+            <button type="button" class="btn" id="btnPickFolder">Pick Video Folder&hellip;</button>
+            <button type="button" class="btn hidden" id="btnReopenFolder">Reopen Folder</button>
+            <button type="button" class="btn hidden" id="btnRescanFolder" title="Look in the video folder again for new or renamed files">Rescan</button>
+            <button type="button" class="btn" id="btnOpenVideo">Open Local Video&hellip;</button>
+            <button type="button" class="btn" id="btnPreviewReel" disabled>&#9654; Preview Reel</button>
+            <button type="button" class="btn" id="btnStopPreview" disabled>Stop</button>
+            <input type="file" id="videoPick" accept="video/*" class="hidden">
+          </div>
+          <div class="folder-row"><span class="note" id="folderStatus"></span></div>
+          <div class="folder-miss hidden" id="folderMiss"></div>
+          <div class="note" id="videoNote">Pick your video folder to preview clips from any match in the browser, or open one local video. Each match's video file name is set in Source video files below.</div>
         </div>
-        <input type="hidden" id="videoFile">
-        <div class="row">
-          <button type="button" class="btn" id="btnOpenVideo">Open Local Video&hellip;</button>
-          <button type="button" class="btn" id="btnPickFolder">Pick Video Folder&hellip;</button>
-          <button type="button" class="btn hidden" id="btnReopenFolder">Reopen Folder</button>
-          <button type="button" class="btn" id="btnPreviewReel" disabled>&#9654; Preview Reel</button>
-          <button type="button" class="btn" id="btnStopPreview" disabled>Stop</button>
-          <input type="file" id="videoPick" accept="video/*" class="hidden">
+      </div>
+      <div class="top-right">
+        <div class="preview-box" id="previewBox">
+          <video id="player" controls preload="metadata"></video>
+          <div class="preview-idle" id="previewIdle">Video preview<br><span>Click &#9654; on a point to watch it here</span></div>
         </div>
-        <div class="folder-row"><span class="note" id="folderStatus"></span></div>
-        <div class="folder-miss hidden" id="folderMiss"></div>
-        <div class="note" id="videoNote">Pick your video folder to preview clips from any match in the browser, or open one local video. Each match's video file name is set in Source video files below.</div>
-        <video id="player" controls class="hidden" preload="metadata"></video>
+        <div class="note preview-cap" id="previewCaption">No video playing yet</div>
       </div>
     </div>
+
     <div class="picker hidden" id="matchPicker">
-      <span class="lbl">Matches (newest first) - check one match, several matches, or all matches</span>
-      <div class="mp-tools">
-        <button type="button" class="btn small on" data-mpfilter="all">All</button>
-        <button type="button" class="btn small" data-mpfilter="doubles">Doubles</button>
-        <button type="button" class="btn small" data-mpfilter="singles">Singles</button>
-        <span class="spacer"></span>
-        <input type="text" id="mpSearch" placeholder="Type to find a match" aria-label="Find a match">
-        <button type="button" class="btn small" id="mpSelectAll">Select All</button>
-        <button type="button" class="btn small" id="mpClear">Clear</button>
+      <div class="collapse-head" id="mpHead" role="button" tabindex="0" aria-expanded="true">
+        <span class="chev" id="mpChev">&#9662;</span>
+        <span class="collapse-title" id="mpSummary">Matches</span>
       </div>
-      <div class="mlist" id="mpList"></div>
-      <div class="mfoot" id="mpFoot"></div>
+      <div class="collapse-body" id="mpBody">
+        <div class="mp-tools">
+          <button type="button" class="btn small on" data-mpfilter="all">All</button>
+          <button type="button" class="btn small" data-mpfilter="doubles">Doubles</button>
+          <button type="button" class="btn small" data-mpfilter="singles">Singles</button>
+          <span class="spacer"></span>
+          <input type="text" id="mpSearch" placeholder="Type to find a match" aria-label="Find a match">
+          <button type="button" class="btn small" id="mpSelectAll">Select All</button>
+          <button type="button" class="btn small" id="mpClear">Clear</button>
+        </div>
+        <div class="mlist" id="mpList"></div>
+        <div class="mfoot" id="mpFoot"></div>
+      </div>
       <select id="pickerSelect" class="hidden" aria-hidden="true"></select>
       <input type="text" id="pickerSearch" class="hidden" aria-hidden="true">
     </div>
+
     <div class="src-panel hidden" id="srcPanel">
-      <span class="lbl">Source video files</span>
-      <div class="note" style="margin-bottom:6px;">One line for each match that has clips in your reel (or the matches you checked, before any clips are added). The file name comes from the Library JSON when it is there. If it says <b>Missing file name</b>, type the file name or click <b>Pick file...</b> to choose the video (only its name is used). <b>All of these video files must be in the Video folder</b> when you run the PowerShell command. File names you type or pick are remembered for next time.</div>
-      <div class="src-table" id="srcTable"></div>
-      <div class="folder-miss hidden" id="srcFolderMiss"></div>
+      <div class="collapse-head" id="srcHead" role="button" tabindex="0" aria-expanded="true">
+        <span class="chev" id="srcChev">&#9662;</span>
+        <span class="collapse-title" id="srcSummary">Source video files</span>
+      </div>
+      <div class="collapse-body" id="srcBody">
+        <div class="note" style="margin:4px 0 6px;">One line for each match that has clips in your reel (or the matches you checked, before any clips are added). The file name comes from the Library JSON when it is there. If it says <b>Missing file name</b>, type the file name or click <b>Pick file...</b> to choose the video (only its name is used). <b>All of these video files must be in the Video folder</b> when you run the PowerShell command. File names you type or pick are remembered for next time.</div>
+        <div class="src-table" id="srcTable"></div>
+        <div class="folder-miss hidden" id="srcFolderMiss"></div>
+      </div>
       <input type="file" id="srcPick" accept="video/*" class="hidden">
     </div>
     <div class="msg" id="loadMsg"></div>
@@ -338,20 +406,28 @@
     <div class="card list-card">
       <div class="list-head">
         <h2>Available Points</h2><span class="count" id="availCount"></span>
+        <button type="button" class="btn small" id="btnSelVisAvail" title="Select every point shown in this list">Select visible</button>
+        <span class="selinfo hidden" id="selInfoAvail"></span>
+        <button type="button" class="btn small hidden" id="btnClearSelAvail">Clear</button>
+        <button type="button" class="btn small hidden" id="btnAddSelected" title="Add the selected points to the end of the reel">Add selected &rarr;</button>
+        <button type="button" class="linkbtn hidden" id="btnRestoreSkipped" title="Bring all skipped points back">Restore skipped</button>
         <span class="spacer"></span>
         <label class="mo-toggle" title="Hide points that do not match the current filter"><input type="checkbox" id="matchingOnly"> Matching only</label>
       </div>
-      <div class="note" style="margin-bottom:4px;">Check a point, drag it into the reel, or click <b>+</b>. Drag a reel point back here to take it out.</div>
+      <div class="note" style="margin-bottom:4px;">Check a point, drag it into the reel, or click <b>+</b>. <b>Skip</b> greys out a point you do not want and moves it to the bottom. Click rows (Ctrl or Shift click for several) to select a group, then drag the group. Drag a reel clip back here to take it out.</div>
       <div class="plist" id="availList"><div class="empty">Load a match to see its points.</div></div>
     </div>
     <div class="card list-card">
       <div class="list-head">
         <h2>Included &amp; Ordering</h2><span class="count" id="inclCount"></span>
+        <button type="button" class="btn small" id="btnSelVisIncl" title="Select every clip shown in this list">Select visible</button>
+        <span class="selinfo hidden" id="selInfoIncl"></span>
+        <button type="button" class="btn small hidden" id="btnClearSelIncl">Clear</button>
         <span class="spacer"></span>
         <button type="button" class="btn" id="btnSortChrono" disabled>Sort Chronologically</button>
         <button type="button" class="btn" id="btnClearReel" disabled>Clear Reel</button>
       </div>
-      <div class="note" style="margin-bottom:4px;">Uncheck a clip to take it out. The reel plays these clips from top to bottom. Drag to reorder, or use &#9650; &#9660;. &#10005; puts a point back in Available.</div>
+      <div class="note" style="margin-bottom:4px;">Uncheck a clip to take it out. The reel plays these clips from top to bottom. Drag to reorder, or use &#9650; &#9660;. Click rows (Ctrl or Shift click for several) to select a group and drag the group together. &#10005; puts a point back in Available.</div>
       <div class="plist" id="inclList"><div class="empty">Your reel is empty. Add points from the left.</div></div>
     </div>
   </div>
@@ -424,6 +500,7 @@
   var WT_FOLDER_KEY = "tennisTrackerWebTagger.videoFolder";     // WebTagger saved Video folder path
   var RB_KEY = "tennisTrackerReelBuilder.v1";                   // Reel Builder settings + reel
   var RB_FILES_KEY = "tennisTrackerReelBuilder.videoNamesV1";   // v0.08: video file names typed / picked per match
+  var RB_JSONNAMES_KEY = "tennisTrackerReelBuilder.jsonNamesV1"; // v0.11: video file name last seen in the Library JSON per match
 
   var DEFAULT_NAMES = {
     doubles: ["Team 1, Player 1", "Team 1, Player 2", "Team 2, Player 1", "Team 2, Player 2"],
@@ -449,6 +526,16 @@
   try { settings = JSON.parse(localStorage.getItem(RB_KEY) || "{}") || {}; } catch (e) { settings = {}; }
   var savedNames = {};   // v0.08: match file key -> file name typed / picked by the user
   try { savedNames = JSON.parse(localStorage.getItem(RB_FILES_KEY) || "{}") || {}; } catch (e) { savedNames = {}; }
+  var lastJsonNames = {}; // v0.11
+  try { lastJsonNames = JSON.parse(localStorage.getItem(RB_JSONNAMES_KEY) || "{}") || {}; } catch (e) { lastJsonNames = {}; }
+  function saveLastJsonNames() { try { localStorage.setItem(RB_JSONNAMES_KEY, JSON.stringify(lastJsonNames)); } catch (e) {} }
+  var skipped = Array.isArray(settings.skipped) ? settings.skipped.map(String) : []; // v0.11: Available points skipped by the user
+  function isSkipped(k) { return skipped.indexOf(k) >= 0; }
+  function unskipKeys(keys) {
+    var before = skipped.length;
+    skipped = skipped.filter(function (k) { return keys.indexOf(k) < 0; });
+    return skipped.length !== before;
+  }
 
   function saveSettings() {
     settings.videoFolder = el("videoFolder").value.trim();
@@ -461,6 +548,9 @@
     settings.matchingOnly = el("matchingOnly").checked; // v0.10
     settings.selectedMids = matches.map(function (m) { return m.mid; });
     settings.included = included.slice();
+    settings.skipped = skipped.slice(); // v0.11
+    settings.filters = { player: filters.player, role: filters.role, serve: filters.serve, outcome: filters.outcome,
+      shots: filters.shots.slice(), miss: filters.miss, rq: filters.rq, len: filters.len }; // v0.11
     if (matches.length === 1) settings.matchKey = matches[0].key;
     try { localStorage.setItem(RB_KEY, JSON.stringify(settings)); } catch (e) {}
   }
@@ -1033,6 +1123,7 @@
     if (atIndex == null || atIndex > included.length) atIndex = included.length;
     if (atIndex < 0) atIndex = 0;
     included.splice(atIndex, 0, key);
+    unskipKeys([key]); // v0.11: a point added to the reel is no longer skipped
   }
   function removeFromIncluded(key) { var i = included.indexOf(key); if (i >= 0) included.splice(i, 1); }
   // Matches that matter for the reel: matches with clips in the reel, or (when the reel is empty) the selected matches.
@@ -1070,9 +1161,11 @@
 
   function rowHtml(p, where, idx) {
     var f = facts(p, p.owner);
-    var isMatch = where === "avail" && filtersActive() && pointMatches(p, p.owner);
+    var skip = where === "avail" && isSkipped(p.key); // v0.11
+    var isMatch = where === "avail" && !skip && filtersActive() && pointMatches(p, p.owner);
+    var picked = where === "avail" ? Boolean(selAvail[p.key]) : Boolean(selReel[p.key]);
     var cb = clipBounds(p);
-    var h = '<div class="pt' + (isMatch ? " match" : "") + '" draggable="true" data-key="' + p.key + '" data-where="' + where + '">';
+    var h = '<div class="pt' + (isMatch ? " match" : "") + (skip ? " skipped" : "") + (picked ? " picked" : "") + '" draggable="true" data-key="' + p.key + '" data-where="' + where + '">';
     if (where === "incl") h += '<span class="ord">' + (idx + 1) + '.</span>';
     var inReel = included.indexOf(p.key) >= 0;
     h += '<input type="checkbox" class="pcb" data-act="chk" title="' + (inReel ? "Uncheck to take this clip out of the reel" : "Check to add this point to the reel") + '"' + (inReel ? " checked" : "") + '>';
@@ -1083,12 +1176,17 @@
     h += '<span class="psum">' + esc(summaryText(p, p.owner)) + '</span>';
     h += '<span class="code">' + esc(p.code || "(blank)") + '</span>';
     if (isMatch) h += '<span class="pill-match">Match</span>';
+    if (skip) h += '<span class="pill-skipped">Skipped</span>';
     h += '</div>';
     h += '<div class="ptime">' + fmtClock(cb.start, 3) + ' &rarr; ' + fmtClock(cb.end, 3) + ' &middot; ' + cb.dur.toFixed(3) + 's' + (p.endToNext ? ' <span class="tonext">(to next pt)</span>' : p.estimatedEnd ? ' <span class="est">(est.)</span>' : '') + '</div>';
     if (p.notes.trim()) h += '<div class="pnotes">' + esc(p.notes) + '</div>';
     h += '</div><div class="pbtns">';
     if (canPreviewPoint(p)) h += '<button type="button" class="ib" data-act="play" title="Preview this clip">&#9654;</button>';
-    if (where === "avail") h += '<button type="button" class="ib add" data-act="add" title="Add to reel">+</button>';
+    if (where === "avail") {
+      h += '<button type="button" class="ib add" data-act="add" title="Add to reel">+</button>';
+      if (skip) h += '<button type="button" class="ib skip" data-act="unskip" title="Unskip: show this point as a normal available point again">Unskip</button>';
+      else h += '<button type="button" class="ib skip" data-act="skip" title="Skip / hide this point from Available Points">Skip</button>';
+    }
     else {
       h += '<button type="button" class="ib" data-act="up" title="Move up"' + (idx === 0 ? " disabled" : "") + '>&#9650;</button>';
       h += '<button type="button" class="ib" data-act="down" title="Move down"' + (idx === included.length - 1 ? " disabled" : "") + '>&#9660;</button>';
@@ -1100,17 +1198,21 @@
 
   function renderLists() {
     var av = el("availList"), inc = el("inclList");
+    pruneSelection(); // v0.11
     if (!matches.length && !included.length) {
       av.innerHTML = '<div class="empty">' + (library ? "Check one or more matches above to see their points." : "Load a match to see its points.") + '</div>';
       inc.innerHTML = '<div class="empty">Your reel is empty. Add points from the left.</div>';
       el("availCount").textContent = ""; el("inclCount").textContent = "";
+      updateSelUi();
       el("matchingOnly").disabled = !filtersActive(); // v0.10
       return;
     }
     cleanIncluded();
     var availAll = availablePoints();
     var moOn = el("matchingOnly").checked && filtersActive(); // v0.10: "Matching only" hides non-matching points
-    var avail = moOn ? availAll.filter(function (p) { return pointMatches(p, p.owner); }) : availAll;
+    // v0.11: skipped points are hidden while Matching only is on; otherwise they move to the bottom.
+    var avail = moOn ? availAll.filter(function (p) { return !isSkipped(p.key) && pointMatches(p, p.owner); })
+      : availAll.filter(function (p) { return !isSkipped(p.key); }).concat(availAll.filter(function (p) { return isSkipped(p.key); }));
     av.innerHTML = avail.length ? avail.map(function (p) { return rowHtml(p, "avail", 0); }).join("") : '<div class="empty">' + (matches.length ? (moOn && availAll.length ? "No available points match the current filter." : "Every point from the checked matches is in your reel.") : "Check one or more matches above to see their points.") + '</div>';
     var incl = includedPoints();
     inc.innerHTML = incl.length ? incl.map(function (p, i) { return rowHtml(p, "incl", i); }).join("") : '<div class="empty">Your reel is empty. Drag points here, click +, or use Add Matching.</div>';
@@ -1120,6 +1222,7 @@
     el("inclCount").textContent = incl.length + (incl.length === 1 ? " clip" : " clips") + " \u00b7 " + fmtClock(total, 1);
     el("btnSortChrono").disabled = incl.length < 2;
     el("btnClearReel").disabled = incl.length === 0;
+    updateSelUi(); // v0.11
     renderBadge();
     renderExportInfo();
     renderSources();
@@ -1130,7 +1233,7 @@
   }
   function matchingAvailable() {
     if (!matches.length) return [];
-    var av = availablePoints();
+    var av = availablePoints().filter(function (p) { return !isSkipped(p.key); }); // v0.11: skipped points never count as matching
     return filtersActive() ? av.filter(function (p) { return pointMatches(p, p.owner); }) : av;
   }
   function renderBadge() {
@@ -1248,6 +1351,15 @@
       m.matchDate = extractExplicitDateFromText(jsonVideoName(m.payload || null, null) || m.videoFile || "") || extractExplicitDateFromText(m.nickname || ""); // v0.09
     }
     m.jsonFile = jsonVideoName(m.payload || null, entry);
+    if (m.libId) { // v0.11: if the Library JSON file name changed since Builder last saw it, drop the older remembered name
+      var jk = fileKeyOf(m);
+      var seen = Object.prototype.hasOwnProperty.call(lastJsonNames, jk);
+      if (seen && baseName(lastJsonNames[jk]) !== baseName(m.jsonFile) && Object.prototype.hasOwnProperty.call(savedNames, jk)) {
+        delete savedNames[jk];
+        saveNames();
+      }
+      if (!seen || lastJsonNames[jk] !== (m.jsonFile || "")) { lastJsonNames[jk] = m.jsonFile || ""; saveLastJsonNames(); }
+    }
     m.points.forEach(function (p) { p.localKey = p.localKey || p.key; p.key = mid + "::" + p.localKey; p.owner = m; });
     registry[mid] = m;
     return m;
@@ -1454,11 +1566,12 @@
         '<span class="md">' + esc(shortDate(e.matchDate) || "No date") + '</span>' +
         '<span class="mt" title="' + esc(playersTitle(e.payload)) + '">' + esc(e.title) + (library && e.id === library.latestMatchId ? ' <span class="note">(Latest)</span>' : "") + '</span>' +
         '<span class="tag' + (dbl ? "" : " s") + '">' + (dbl ? "Dbl" : "Sgl") + '</span>' +
-        '<span class="note">' + e.points + ' pt' + (e.points === 1 ? "" : "s") + '</span>' +
-        '<span class="mv' + (fn ? "" : " none") + '" title="' + esc(fn) + '">' + (fn ? esc(fn) : "no video file name") + folderPillHtml(m || null, fn, e) + '</span></label>';
+        '<span class="mpc">' + e.points + ' pt' + (e.points === 1 ? "" : "s") + '</span>' +
+        folderDotHtml(fn) + '</label>';
     }).join("") : '<div class="empty">No matches to show.</div>';
     Array.prototype.forEach.call(document.querySelectorAll("[data-mpfilter]"), function (b) { b.classList.toggle("on", b.getAttribute("data-mpfilter") === mpFilter); });
     var n = library.matches.length;
+    updateMpSummary(); // v0.11
     el("mpFoot").textContent = matches.length + "/" + n + (n === 1 ? " match" : " matches") + " checked" + (shown.length !== n ? " \u00b7 " + shown.length + " shown" : "") +
       ". Checking or unchecking matches never removes clips already in your reel.";
   }
@@ -1491,15 +1604,50 @@
     return { m: m, e: e };
   }
   function loadLibrary(lib, sourceLabel) {
+    // v0.11: remember the checked matches and the reel before the Library is re-read.
+    var prevMids = Array.isArray(settings.selectedMids) ? settings.selectedMids.slice() : [];
+    var prevIncluded = Array.isArray(settings.included) ? settings.included.slice() : [];
+    var hadSavedSelection = Array.isArray(settings.selectedMids);
     library = lib;
     updateDropText();
     librarySelectedId = null;
-    el("mpSearch").value = "";
-    mpFilter = "all";
     registerLibrary(lib);
-    included = [];
-    var r = openLibraryMatch(lib.latestMatchId, false, sourceLabel);
-    return r;
+    var restored = libMatchesInOrder(prevMids);
+    // Keep "no matches checked" when that was saved; otherwise fall back to the latest match.
+    if (!restored.length && !(hadSavedSelection && prevMids.length === 0)) {
+      var fb = registry[lib.latestMatchId] || (lib.matches.length ? registry[lib.matches[0].id] : null);
+      restored = fb ? [fb] : [];
+    }
+    included = prevIncluded.slice();
+    setSelection(restored, { loadFolder: false }); // keeps filters and output name
+    included = prevIncluded.slice();
+    cleanIncluded(); // keeps every reel clip whose point still exists anywhere in the Library
+    applySavedFiltersOnce();
+    renderAll();
+    saveSettings();
+    var shown = restored[0] || registry[lib.latestMatchId] || (lib.matches.length ? registry[lib.matches[0].id] : null);
+    var e = shown ? libEntry(shown.mid) : null;
+    return shown && e ? { m: shown, e: e } : null;
+  }
+  // v0.11: restore saved filters once, after the player choices exist.
+  var savedFiltersApplied = false;
+  var startupFilters = settings.filters; // v0.11: copy saved at startup, before any saveSettings() can rewrite it
+  function applySavedFiltersOnce() {
+    if (savedFiltersApplied) return;
+    savedFiltersApplied = true;
+    var f = startupFilters;
+    if (!f || typeof f !== "object") return;
+    var setSel = function (id, v) { var x = el(id); v = typeof v === "string" ? v : ""; for (var i = 0; i < x.options.length; i++) if (x.options[i].value === v) { x.value = v; return; } };
+    if (typeof f.player === "string" && f.player) {
+      var sel = el("fPlayer");
+      for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value.toLowerCase() === f.player.toLowerCase()) sel.value = sel.options[i].value;
+    }
+    setSel("fRole", f.role); setSel("fServe", f.serve); setSel("fOutcome", f.outcome);
+    setSel("fMiss", f.miss); setSel("fRQ", f.rq); setSel("fLen", f.len);
+    filters.shots = Array.isArray(f.shots) ? f.shots.filter(function (c) { return SHOT_CHOICES.some(function (x) { return x[0] === c; }); }) : [];
+    renderShotChoices();
+    readFilters();
+    prevPlayerChoice = el("fPlayer").value;
   }
   function clearLibrary() {
     library = null;
@@ -1508,17 +1656,16 @@
     renderPicker();
   }
   // v0.04: drop box text reflects whether a library is loaded.
-  var DROP_TEXT_DEFAULT = null;
+  function libOwnerText() {
+    if (!library || !library.owner) return "Library";
+    return library.owner + (/(s|S)$/.test(library.owner) ? "'" : "'s") + " Library";
+  }
   function updateDropText() {
     var box = el("dropText");
     if (!box) return;
-    if (DROP_TEXT_DEFAULT === null) DROP_TEXT_DEFAULT = box.innerHTML;
-    if (!library || !library.matches.length) { box.innerHTML = DROP_TEXT_DEFAULT; return; }
+    if (!library || !library.matches.length) { box.innerHTML = "<b>No Library loaded yet</b> <span class=\"note\">(drop a JSON file here or click Open JSON...)</span>"; return; }
     var n = library.matches.length;
-    var who = library.owner ? esc(library.owner) + (/(s|S)$/.test(library.owner) ? "'" : "'s") + " library loaded" : "Library loaded";
-    box.innerHTML = "<b>" + who + " (" + n + (n === 1 ? " match" : " matches") + ")</b><br>" +
-      "Drag &amp; drop a file to open a different library<br>" +
-      '<span class="note">or click to choose a different .json file</span>';
+    box.innerHTML = "<b>" + esc(libOwnerText()) + "</b> &middot; " + n + (n === 1 ? " match" : " matches");
   }
 
   function librarySummary(r) {
@@ -1607,7 +1754,7 @@
       e = e || got.lib.matches[0];
       var n = got.lib.matches.length;
       btn.disabled = false;
-      btn.textContent = library ? "Reload Library from Browser" : "Load Library from Browser";
+      btn.textContent = library ? "Reload Library" : "Load Library from Browser";
       info.innerHTML = "Library in browser: <b>" + n + (n === 1 ? " match" : " matches") + "</b> (latest: <b>" + esc(e.title) + "</b>)";
       return;
     }
@@ -1672,7 +1819,8 @@
   // JSON drop box: drag and drop or click to choose a Match JSON or Library JSON file.
   (function () {
     var dz = el("dropZone");
-    dz.addEventListener("click", function () { el("jsonFile").click(); });
+    dz.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("button")) return; el("jsonFile").click(); }); // v0.11: buttons in the bar keep their own action
+    el("btnOpenJson").addEventListener("click", function () { el("jsonFile").click(); });
     dz.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el("jsonFile").click(); } });
     ["dragenter", "dragover"].forEach(function (ev) { dz.addEventListener(ev, function (e) { if (dragKey) return; e.preventDefault(); dz.classList.add("over"); }); });
     ["dragleave", "drop"].forEach(function (ev) { dz.addEventListener(ev, function (e) { dz.classList.remove("over"); }); });
@@ -1717,6 +1865,7 @@
     var list = sourceMatches();
     if (!list.length) { panel.classList.add("hidden"); return; }
     panel.classList.remove("hidden");
+    updateSrcSummary(list); // v0.11
     var active = document.activeElement;
     var focusMid = active && active.getAttribute && active.classList.contains("src-name") ? active.getAttribute("data-mid") : null;
     var caret = focusMid ? active.selectionStart : null;
@@ -1749,6 +1898,7 @@
     row.classList.toggle("missing", !baseName(inp.value));
     renderExportInfo();
     renderFolderMissing(); // v0.10
+    updateSrcSummary(sourceMatches()); // v0.11
     updatePreviewButtons();
   });
   el("srcTable").addEventListener("change", function (e) {
@@ -1774,23 +1924,32 @@
   /* =====================================================================
      Filter controls
      ===================================================================== */
+  var prevPlayerChoice = ""; // v0.11
   ["fPlayer", "fRole", "fServe", "fOutcome", "fMiss", "fRQ", "fLen"].forEach(function (id) {
     el(id).addEventListener("change", function () {
+      if (id === "fPlayer") { // v0.11: picking a player defaults Player Role to Final-shot hitter
+        if (prevPlayerChoice === "" && el("fPlayer").value !== "" && el("fRole").value === "") el("fRole").value = "hitter";
+        prevPlayerChoice = el("fPlayer").value;
+      }
       readFilters();
       renderLists();
       renderExportInfo();
+      saveSettings(); // v0.11: remember filters
     });
   });
   el("fShots").addEventListener("change", function () {
     readFilters();
     renderLists();
     renderExportInfo();
+    saveSettings(); // v0.11
   });
   el("matchingOnly").addEventListener("change", function () { renderLists(); saveSettings(); }); // v0.10
   el("btnClearFilters").addEventListener("click", function () {
     resetFilters();
+    prevPlayerChoice = "";
     renderLists();
     renderExportInfo();
+    saveSettings(); // v0.11
   });
   el("btnAddMatching").addEventListener("click", function () {
     if (!matches.length) return;
@@ -1801,7 +1960,7 @@
   });
   el("btnReplaceMatching").addEventListener("click", function () {
     if (!matches.length) return;
-    var all = selectedPoints();
+    var all = selectedPoints().filter(function (p) { return !isSkipped(p.key); }); // v0.11
     var pick = filtersActive() ? all.filter(function (p) { return pointMatches(p, p.owner); }) : all;
     included = pick.map(function (p) { return p.key; });
     renderLists(); saveSettings();
@@ -1825,6 +1984,92 @@
     renderLists(); saveSettings();
   });
 
+  /* =====================================================================
+     v0.11: selecting several clips (click, Ctrl / Cmd click, Shift click) in each list
+     ===================================================================== */
+  var selAvail = {}, selReel = {};
+  var lastPick = { avail: "", incl: "" };
+  function selCount(map) { return Object.keys(map).length; }
+  function listRowKeys(where) {
+    var box = el(where === "avail" ? "availList" : "inclList");
+    return Array.prototype.map.call(box.querySelectorAll(".pt"), function (r) { return r.getAttribute("data-key"); });
+  }
+  function selKeysInOrder(where) {
+    var map = where === "avail" ? selAvail : selReel;
+    return listRowKeys(where).filter(function (k) { return map[k]; });
+  }
+  function pruneSelection() {
+    var a = listRowKeysSafe("availList"), b = listRowKeysSafe("inclList");
+    Object.keys(selAvail).forEach(function (k) { if (a.indexOf(k) < 0) delete selAvail[k]; });
+    Object.keys(selReel).forEach(function (k) { if (b.indexOf(k) < 0) delete selReel[k]; });
+  }
+  function listRowKeysSafe(id) {
+    var box = el(id);
+    return Array.prototype.map.call(box.querySelectorAll(".pt"), function (r) { return r.getAttribute("data-key"); });
+  }
+  function paintSelection() {
+    document.querySelectorAll(".pt").forEach(function (r) {
+      var map = r.getAttribute("data-where") === "avail" ? selAvail : selReel;
+      r.classList.toggle("picked", Boolean(map[r.getAttribute("data-key")]));
+    });
+    updateSelUi();
+  }
+  function updateSelUi() {
+    var na = selCount(selAvail), nr = selCount(selReel);
+    el("selInfoAvail").textContent = na + " selected";
+    el("selInfoAvail").classList.toggle("hidden", na === 0);
+    el("btnClearSelAvail").classList.toggle("hidden", na === 0);
+    el("btnAddSelected").classList.toggle("hidden", na === 0);
+    el("selInfoIncl").textContent = nr + " selected";
+    el("selInfoIncl").classList.toggle("hidden", nr === 0);
+    el("btnClearSelIncl").classList.toggle("hidden", nr === 0);
+    var ns = skipped.filter(function (k) { return included.indexOf(k) < 0 && pointByKey(k); }).length;
+    var rs = el("btnRestoreSkipped");
+    rs.textContent = "Restore " + ns + " skipped";
+    rs.classList.toggle("hidden", ns === 0);
+  }
+  function onRowPick(e) {
+    if (e.target.closest("button, input, select, a, label")) return;
+    var row = e.target.closest(".pt");
+    if (!row) return;
+    var where = row.getAttribute("data-where");
+    var key = row.getAttribute("data-key");
+    var map = where === "avail" ? selAvail : selReel;
+    if (e.shiftKey) {
+      e.preventDefault();
+      var keys = listRowKeys(where);
+      var a = keys.indexOf(lastPick[where]), b = keys.indexOf(key);
+      if (a < 0) a = b;
+      if (!e.ctrlKey && !e.metaKey) Object.keys(map).forEach(function (k) { delete map[k]; });
+      for (var i = Math.min(a, b); i <= Math.max(a, b); i++) map[keys[i]] = true;
+    } else if (e.ctrlKey || e.metaKey) {
+      if (map[key]) delete map[key]; else map[key] = true;
+      lastPick[where] = key;
+    } else {
+      var only = map[key] && selCount(map) === 1;
+      Object.keys(map).forEach(function (k) { delete map[k]; });
+      if (!only) map[key] = true;
+      lastPick[where] = key;
+    }
+    paintSelection();
+  }
+  el("availList").addEventListener("click", onRowPick);
+  el("inclList").addEventListener("click", onRowPick);
+  el("btnSelVisAvail").addEventListener("click", function () { listRowKeys("avail").forEach(function (k) { selAvail[k] = true; }); paintSelection(); });
+  el("btnSelVisIncl").addEventListener("click", function () { listRowKeys("incl").forEach(function (k) { selReel[k] = true; }); paintSelection(); });
+  el("btnClearSelAvail").addEventListener("click", function () { selAvail = {}; paintSelection(); });
+  el("btnClearSelIncl").addEventListener("click", function () { selReel = {}; paintSelection(); });
+  el("btnAddSelected").addEventListener("click", function () {
+    var keys = selKeysInOrder("avail");
+    keys.forEach(function (k) { if (included.indexOf(k) < 0) addToIncluded(k, null); });
+    selAvail = {};
+    renderLists(); saveSettings();
+  });
+  el("btnRestoreSkipped").addEventListener("click", function () {
+    skipped = [];
+    renderLists(); saveSettings();
+  });
+
   /* Row buttons */
   function onListClick(e) {
     var b = e.target.closest("button[data-act]");
@@ -1839,6 +2084,11 @@
     else if (act === "up" && i > 0) { included.splice(i, 1); included.splice(i - 1, 0, key); }
     else if (act === "down" && i >= 0 && i < included.length - 1) { included.splice(i, 1); included.splice(i + 1, 0, key); }
     else if (act === "play") { previewClip(pointByKey(key)); return; }
+    else if (act === "skip") { // v0.11: skip this point, or every selected Available point when this one is selected
+      var sk = (selAvail[key] && selCount(selAvail) > 1) ? selKeysInOrder("avail") : [key];
+      sk.forEach(function (k) { if (!isSkipped(k)) skipped.push(k); });
+      sk.forEach(function (k) { delete selAvail[k]; });
+    } else if (act === "unskip") unskipKeys([key]);
     renderLists(); saveSettings();
   }
   function onListCheck(e) {
@@ -1859,6 +2109,7 @@
      Drag and drop between / within lists
      ===================================================================== */
   var dragKey = null, dragFrom = "";
+  var dragKeys = []; // v0.11: every clip being dragged (one clip, or the selected group in list order)
   function clearDropMarks() {
     document.querySelectorAll(".drop-before, .drop-after").forEach(function (n) { n.classList.remove("drop-before", "drop-after"); });
     document.querySelectorAll(".plist").forEach(function (n) { n.classList.remove("over", "drop-end"); });
@@ -1868,11 +2119,28 @@
     if (!row) return;
     dragKey = row.getAttribute("data-key");
     dragFrom = row.getAttribute("data-where");
+    var map = dragFrom === "avail" ? selAvail : selReel;
+    dragKeys = (map[dragKey] && selCount(map) > 1) ? selKeysInOrder(dragFrom) : [dragKey];
+    if (dragKeys.indexOf(dragKey) < 0) dragKeys = [dragKey];
     row.classList.add("dragging");
-    try { e.dataTransfer.setData("text/plain", dragKey); e.dataTransfer.effectAllowed = "move"; } catch (err) {}
+    if (dragKeys.length > 1) {
+      dragKeys.forEach(function (k) {
+        var r2 = document.querySelector('.pt[data-key="' + k.replace(/"/g, "") + '"][data-where="' + dragFrom + '"]');
+        if (r2) r2.classList.add("dragging");
+      });
+      try {
+        var badge = document.createElement("div");
+        badge.className = "drag-badge";
+        badge.textContent = dragKeys.length + " clips";
+        document.body.appendChild(badge);
+        e.dataTransfer.setDragImage(badge, 12, 12);
+        setTimeout(function () { if (badge.parentNode) badge.parentNode.removeChild(badge); }, 0);
+      } catch (err2) {}
+    }
+    try { e.dataTransfer.setData("text/plain", dragKeys.join("\n")); e.dataTransfer.effectAllowed = "move"; } catch (err) {}
   });
   document.addEventListener("dragend", function () {
-    dragKey = null; dragFrom = "";
+    dragKey = null; dragFrom = ""; dragKeys = [];
     clearDropMarks();
     document.querySelectorAll(".pt.dragging").forEach(function (n) { n.classList.remove("dragging"); });
   });
@@ -1899,8 +2167,25 @@
     if (!dragKey) return;
     e.preventDefault();
     var d = inclDropIndex(incl, e.clientY);
-    addToIncluded(dragKey, d.index);
-    dragKey = null;
+    var keys = dragKeys.length ? dragKeys.slice() : [dragKey];
+    if (dragFrom === "incl") {
+      // v0.11: move the dragged clips together as one block, keeping their relative order.
+      var at = d.index;
+      var before = included.slice(0, at).filter(function (k) { return keys.indexOf(k) < 0; }).length;
+      included = included.filter(function (k) { return keys.indexOf(k) < 0; });
+      keys.forEach(function (k, i) { included.splice(before + i, 0, k); });
+      selReel = {};
+      keys.forEach(function (k) { selReel[k] = true; }); // keep them selected so you can see where they landed
+    } else {
+      var at2 = d.index;
+      keys.forEach(function (k) {
+        if (included.indexOf(k) >= 0) return; // already in the reel
+        addToIncluded(k, at2);
+        at2++;
+      });
+      selAvail = {};
+    }
+    dragKey = null; dragKeys = [];
     clearDropMarks();
     renderLists(); saveSettings();
   });
@@ -1915,8 +2200,12 @@
   availEl.addEventListener("drop", function (e) {
     if (!dragKey) return;
     e.preventDefault();
-    removeFromIncluded(dragKey); // back to Available in match order automatically
-    dragKey = null;
+    var keys = dragKeys.length ? dragKeys.slice() : [dragKey];
+    if (dragFrom === "incl") {
+      keys.forEach(function (k) { removeFromIncluded(k); }); // back to Available in match order automatically
+      selReel = {};
+    }
+    dragKey = null; dragKeys = [];
     clearDropMarks();
     renderLists(); saveSettings();
   });
@@ -1961,12 +2250,23 @@
     player.classList.remove("hidden");
     videoLoaded = true;
     el("videoNote").textContent = "Previewing: " + f.name;
+    setPreviewCaption("Opened video: " + f.name); // v0.11
     // v0.08: if this video belongs to a selected match (or the only match) that has no file name yet, fill it in.
+    // v0.11: when one match is checked, or exactly one listed match has no file name / its file is not in the folder,
+    // the opened video becomes that match's video file name, even if an older name was remembered.
     var low = f.name.toLowerCase();
     var owner = null;
     matches.forEach(function (m) { if (!owner && matchFileName(m).toLowerCase() === low) owner = m; });
-    if (!owner && matches.length === 1 && !matchFileName(matches[0])) owner = matches[0];
-    if (owner && !matchFileName(owner)) { setMatchFileName(owner, f.name); renderSources(); renderPicker(); }
+    if (!owner && matches.length === 1) owner = matches[0];
+    if (!owner) {
+      var lacking = sourceMatches().filter(function (m) { var fn = matchFileName(m); return !fn || (folderConnected && !folderHit(fn)); });
+      if (lacking.length === 1) owner = lacking[0];
+    }
+    if (owner && matchFileName(owner).toLowerCase() !== low) {
+      setMatchFileName(owner, f.name);
+      renderSources(); renderPicker(); renderExportInfo(); saveSettings();
+      setMsg("loadMsg", "Video file for " + matchLabel(owner) + " set to " + f.name + ".");
+    } else if (owner && !matchFileName(owner)) { setMatchFileName(owner, f.name); renderSources(); renderPicker(); }
     if (matchedTitle) setMsg("loadMsg", 'Matched video to "' + matchedTitle + '" (' + (match ? match.points.length : 0) + " points).");
     updatePreviewButtons();
     renderLists();
@@ -2056,11 +2356,13 @@
     if (!folderSupported()) {
       pick.classList.add("hidden");
       re.classList.add("hidden");
+      el("btnRescanFolder").classList.add("hidden");
       setFolderStatus("Picking a video folder is not available in this browser. Use Google Chrome on your computer, or open one local video to preview.");
       return;
     }
     pick.classList.remove("hidden");
     pick.textContent = folderConnected ? "Pick Different Video Folder\u2026" : "Pick Video Folder\u2026";
+    el("btnRescanFolder").classList.toggle("hidden", !folderConnected); // v0.11
     if (!folderConnected && savedFolderHandle) {
       re.classList.remove("hidden");
       re.textContent = "Reopen Folder (" + (savedFolderHandle.name || "video folder") + ")";
@@ -2131,6 +2433,48 @@
   el("btnPickFolder").addEventListener("click", pickFolder);
   el("btnReopenFolder").addEventListener("click", reopenFolder);
 
+  // v0.11: quiet rescan. Updates the folder file list without stopping a preview that is playing.
+  var rescanning = false;
+  function rescanFolderQuiet() {
+    if (!folderConnected || !folderHandle || rescanning) return Promise.resolve(false);
+    rescanning = true;
+    var h = folderHandle;
+    return scanFolder(h).then(function (res) {
+      rescanning = false;
+      if (h !== folderHandle || !folderConnected) return false;
+      folderFiles = res.map;
+      folderCount = res.count;
+      Object.keys(folderUrls).forEach(function (k) {
+        if (folderFiles[k]) return; // same name still there: keep the cached video
+        var url = folderUrls[k];
+        delete folderUrls[k];
+        if (url === currentSrcUrl && !player.paused) return; // never interrupt a preview that is playing
+        try { URL.revokeObjectURL(url); } catch (e) {}
+        if (url === currentSrcUrl) { currentSrcUrl = ""; }
+      });
+      refreshFolderUi();
+      renderPicker();
+      renderLists();
+      return true;
+    }).catch(function () { rescanning = false; return false; });
+  }
+  el("btnRescanFolder").addEventListener("click", function () { rescanFolderQuiet(); });
+  var rescanTimer = null;
+  function scheduleFolderRescan() {
+    if (!folderConnected || !folderHandle) return;
+    clearTimeout(rescanTimer);
+    rescanTimer = setTimeout(function () { rescanFolderQuiet(); }, 800);
+  }
+  window.addEventListener("focus", scheduleFolderRescan);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) scheduleFolderRescan(); });
+
+  // v0.11: tiny dot in the Match Picker instead of the file name.
+  function folderDotHtml(fn) {
+    if (!folderConnected) return "";
+    var hit = fn ? folderHit(fn) : null;
+    if (hit) return '<span class="fdot ok" title="Found in folder: ' + esc(hit.name) + '"></span>';
+    return '<span class="fdot miss" title="Not found in folder: ' + esc(fn || "(no video file name)") + '"></span>';
+  }
   // Filename check helpers
   function folderHit(name) {
     var k = baseName(name).toLowerCase();
@@ -2686,6 +3030,80 @@
   ["ovOn", "ovLen", "ovOutcome", "ovHitter", "ovDetails", "ovScore", "ovMatch", "reelFps"].forEach(function (id) { el(id).addEventListener("change", function () { renderExportInfo(); saveSettings(); }); });
   document.querySelectorAll('input[name="ovTiming"], input[name="ovCorner"]').forEach(function (r) { r.addEventListener("change", function () { saveSettings(); }); });
 
+
+  /* =====================================================================
+     v0.11: collapsible Match Picker and Source video files, preview caption
+     ===================================================================== */
+  var mpOpen = settings.mpOpen !== false; // Match Picker starts open unless you closed it
+  function applyMpOpen() {
+    el("mpBody").classList.toggle("closed", !mpOpen);
+    el("mpChev").innerHTML = mpOpen ? "&#9662;" : "&#9656;";
+    el("mpHead").setAttribute("aria-expanded", mpOpen ? "true" : "false");
+  }
+  function updateMpSummary() {
+    if (!library) return;
+    var n = library.matches.length, pts = 0;
+    matches.forEach(function (m) { pts += m.points.length; });
+    el("mpSummary").textContent = "Matches \u00b7 " + matches.length + "/" + n + " checked \u00b7 " + pts + (pts === 1 ? " point" : " points");
+  }
+  function toggleMp() { mpOpen = !mpOpen; settings.mpOpen = mpOpen; applyMpOpen(); saveSettings(); }
+  el("mpHead").addEventListener("click", toggleMp);
+  el("mpHead").addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleMp(); } });
+  applyMpOpen();
+
+  // Source video files: srcChoice is "" (automatic), "open" or "closed" (your last click).
+  var srcChoice = settings.srcChoice === "open" || settings.srcChoice === "closed" ? settings.srcChoice : "";
+  var srcOpen = true;
+  function applySrcOpen() {
+    el("srcBody").classList.toggle("closed", !srcOpen);
+    el("srcChev").innerHTML = srcOpen ? "&#9662;" : "&#9656;";
+    el("srcHead").setAttribute("aria-expanded", srcOpen ? "true" : "false");
+  }
+  function updateSrcSummary(list) {
+    var head = el("srcHead"), sum = el("srcSummary");
+    var total = list.length, missing = 0, noName = 0;
+    list.forEach(function (m) {
+      var fn = matchFileName(m);
+      if (!fn) noName++;
+      if (folderConnected ? (!fn || !folderHit(fn)) : !fn) missing++;
+    });
+    head.classList.remove("ok", "warn");
+    if (missing) {
+      head.classList.add("warn");
+      sum.textContent = "Source video files \u00b7 " + missing + (folderConnected ? " missing / not in folder" : (missing === 1 ? " missing file name" : " missing file names"));
+    } else if (folderConnected) {
+      head.classList.add("ok");
+      sum.textContent = "Source video files \u00b7 " + total + "/" + total + " found in folder";
+    } else {
+      sum.textContent = "Source video files \u00b7 " + total + (total === 1 ? " match" : " matches");
+    }
+    // Automatic: open when something is missing, closed when everything is found in the folder.
+    if (srcChoice === "open") srcOpen = true;
+    else if (srcChoice === "closed") srcOpen = false;
+    else srcOpen = missing > 0 || !folderConnected;
+    applySrcOpen();
+  }
+  function toggleSrc() {
+    srcOpen = !srcOpen;
+    srcChoice = srcOpen ? "open" : "closed";
+    settings.srcChoice = srcChoice;
+    applySrcOpen();
+    saveSettings();
+  }
+  el("srcHead").addEventListener("click", toggleSrc);
+  el("srcHead").addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleSrc(); } });
+
+  function setPreviewCaption(text) { el("previewCaption").textContent = text || "No video playing yet"; }
+  function refreshPreviewBox() {
+    var has = Boolean(player.getAttribute("src"));
+    el("previewBox").classList.toggle("playing", has);
+  }
+  player.addEventListener("emptied", refreshPreviewBox);
+  player.addEventListener("loadedmetadata", refreshPreviewBox);
+  var previewObserver = new MutationObserver(refreshPreviewBox);
+  previewObserver.observe(player, { attributes: true, attributeFilter: ["src"] });
+  refreshPreviewBox();
+
   (function restoreSettings() {
     el("matchingOnly").checked = settings.matchingOnly === true; // v0.10
     if (settings.videoFolder) el("videoFolder").value = settings.videoFolder;
@@ -2716,6 +3134,7 @@
   })();
   restoreSavedFolder(); // v0.10
   updateDropText();
+  if (!library) applySavedFiltersOnce(); // v0.11: single-match path (the Library path applies them while loading)
   renderAll();
   renderExportInfo();
   window.addEventListener("storage", function () { updateLatestInfo(); });
