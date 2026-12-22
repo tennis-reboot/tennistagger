@@ -5,7 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.31
+  TennisTracker Tagger  v0.33
+  v0.33: Edit a saved dead zone. Clicking the time range of a saved dead zone chip (for example "0:00-0:39") selects it
+      for editing: the chip gets a blue outline and the video does not move. While a saved dead zone is selected, the Dead
+      Zones strip shows three buttons: "Move Start", "Move End" and "Cancel". Move Start sets that dead zone's start to the
+      current video time (keeping its end), Move End sets its end to the current video time (keeping its start); if the new
+      time is on the other side, the two swap so the range stays in order. After either move the dead zone is saved,
+      re-sorted and merged with any overlapping dead zones, and the buttons return to normal. If the new time is the same as
+      the other end, a short message says so and the selection stays. Cancel, or clicking the selected chip again, leaves
+      the dead zone unchanged and returns the buttons to normal. Clicking a different saved chip selects that one instead.
+      Deleting any dead zone, switching matches, loading a new video or starting a New Match clears the selection. The x on a
+      chip still deletes that dead zone right away. Marking new dead zones works as in v0.32.
+  v0.32: Dead Zones: Mark Start / Mark End. The Dead Zones strip now has two buttons, "Mark Start" and "Mark End", and
+      either one can open a dead zone. A match with no saved dead zones starts with a default open start at 0:00
+      (chip "0:00-... x"), so one click on Mark End at the first serve saves "0:00-<time>". Mark Start at time t while an
+      end is open (chip "...-m:ss x") closes the dead zone, and Mark End while a start is open closes it; the two times can
+      be marked in either order. Clicking the same kind of button again moves the open mark to the new time. A dead zone
+      whose start and end are the same time is not saved. The x on an open chip clears it; for the default 0:00 start it
+      stays cleared for that match until Mark Start or Mark End is clicked. The button that would close the open dead
+      zone is highlighted. While a start is open the Start button reads "Move Start"; while an end is open the End
+      button reads "Move End". Saved dead zones, overlap merging, timeline separation and playback auto-skip are unchanged.
   v0.31: Plain-English clarity pass. (1) Library bar and labels use everyday words: Open Library File..., Save Library, Download Backup,
       Match Details..., Library owner, Match name, Set Start, Use current time, -1 frame / +1 frame, Change of direction, Return
       quality, Code (locked), Copy match data / Save match file. (2) The Dead Zones bar is its own bordered strip under the video
@@ -694,6 +713,11 @@
   .dz-msg { font-size: 11.5px; color: #5f6368; }
   .dz-msg.err { color: #c5221f; }
   .dz-other { font-size: 11px; color: #80868b; }
+  /* v0.33: a saved dead zone selected for editing */
+  .dz-chip .dz-go { cursor: pointer; }
+  .dz-chip.dz-editing { border-color: #1a73e8; background: #e8f0fe; box-shadow: 0 0 0 2px rgba(26,115,232,0.35); }
+  .dz-chip.dz-editing .dz-go { color: #174ea6; font-weight: 700; }
+  .dz-btn.dz-cancel { border-color: #aecbfa; color: #174ea6; background: #fff; }
 
   /* v0.31 clarity pass */
   .lib-bar .lib-setup-toggle .sum { max-width: 200px; }
@@ -714,7 +738,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.31</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.33</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -843,7 +867,9 @@
       </div>
       <div class="crow dz-row" id="dzBar">
         <span class="dz-lbl" title="Mark warmup, set breaks and other dead time. With Skip dead zones checked, playback jumps past them.">Start/stop dead zone</span>
-        <button type="button" class="dz-btn" id="btnDzMark" disabled title="Click Start where a dead zone begins (warmup, between sets, and so on), scrub ahead, then click Stop where play resumes.">Start</button>
+        <button type="button" class="dz-btn" id="btnDzMark" disabled title="Mark where a dead zone starts at the current video time. If an end is already open, this saves the dead zone.">Mark Start</button>
+        <button type="button" class="dz-btn" id="btnDzEnd" disabled title="Mark where a dead zone ends at the current video time. If a start is already open, this saves the dead zone.">Mark End</button>
+        <button type="button" class="dz-btn dz-cancel hidden" id="btnDzCancel" title="Stop editing this saved dead zone without changing it">Cancel</button>
         <label class="dz-skip" title="When checked, normal playback jumps past dead zones. Scrubbing while paused is never changed."><input type="checkbox" id="dzSkipChk" checked> Skip dead zones</label>
         <span class="dz-chips" id="dzChips"></span>
         <span class="dz-other" id="dzOther"></span>
@@ -8991,9 +9017,19 @@
   /* DZ_CORE_END */
 
   var DZ_SKIP_KEY = "tennisTrackerWebTagger.skipDeadZones";
-  var dzPendingStart = null;   // start time waiting for "Stop"
+  var dzPendingStart = null;   // v0.32: open start time (waiting for the other end), or null
+  var dzPendingEnd = null;     // v0.32: open end time (waiting for the other end), or null
   var dzPendingTrim = false;
-  var dzPendingMatch = null;   // the M object the pending start belongs to
+  var dzPendingMatch = null;   // the M object the open mark belongs to
+  // v0.32: matches that were already offered the default 0:00 start (or cleared it). Created lazily, because the
+  // page can redraw the Dead Zones strip before this line runs.
+  var dzDefaultSeenMap = null;
+  function dzDefaultSeen(m) { return Boolean(dzDefaultSeenMap && dzDefaultSeenMap.has(m)); }
+  function dzDefaultMark(m) { if (!dzDefaultSeenMap) dzDefaultSeenMap = new WeakMap(); dzDefaultSeenMap.set(m, true); }
+  // v0.33: editing a saved dead zone. editingDeadIdx is the id of the selected saved zone (null = not editing).
+  var editingDeadIdx = null;
+  var editingDeadMatch = null;   // the M object the selection belongs to
+  var editingDeadVideo = "";     // the video the selection was made on
   var dzLastSkipAt = 0;
   var dzMsgTimer = null;
   function dzSkipOn() { try { return localStorage.getItem(DZ_SKIP_KEY) !== "0"; } catch (e) { return true; } }
@@ -9009,55 +9045,119 @@
     clearTimeout(dzMsgTimer);
     if (text) dzMsgTimer = setTimeout(function () { m.textContent = ""; }, 3500);
   }
-  function dzResetPending() { dzPendingStart = null; dzPendingTrim = false; dzPendingMatch = null; }
+  function dzResetPending() { dzPendingStart = null; dzPendingEnd = null; dzPendingTrim = false; dzPendingMatch = null; }
+  function dzHasPending() { return dzPendingStart != null || dzPendingEnd != null; }
+  function dzTrimmedNow() { return Boolean(M.trimmedActive && M.originalTimeline); }
+  // v0.33: a key for the video now loaded, so loading a new video clears a dead zone selection.
+  function dzVideoKey() { return String(VP.mode || "") + "|" + String(VP.localUrl || "") + "|" + String(M && M.youtubeId || ""); }
+  function dzClearEdit() { editingDeadIdx = null; editingDeadMatch = null; editingDeadVideo = ""; }
+  // The selected saved dead zone, or null. Clears the selection if the match, video or zone changed.
+  function dzEditZone() {
+    if (editingDeadIdx == null) return null;
+    if (editingDeadMatch !== M || editingDeadVideo !== dzVideoKey()) { dzClearEdit(); return null; }
+    var z = dzZones().filter(function (x) { return x.id === editingDeadIdx; })[0];
+    if (!z) { dzClearEdit(); return null; }
+    return z;
+  }
+  // v0.32: a match with no saved dead zones gets a default open start at 0:00, once.
+  function dzOfferDefault() {
+    if (!M || typeof M !== "object" || dzDefaultSeen(M)) return;
+    if (dzHasPending()) return;
+    if (dzNormalize(M.deadZones).length) return;
+    dzDefaultMark(M);
+    dzPendingStart = 0; dzPendingEnd = null; dzPendingTrim = dzTrimmedNow(); dzPendingMatch = M;
+  }
   function dzRender() {
     var bar = el("dzBar");
     if (!bar) return;
-    if (dzPendingStart != null && dzPendingMatch !== M) dzResetPending();
-    var btn = el("btnDzMark"); // v0.30
+    if (dzHasPending() && dzPendingMatch !== M) dzResetPending();
+    dzOfferDefault(); // v0.32
+    var btnS = el("btnDzMark"), btnE = el("btnDzEnd"), btnC = el("btnDzCancel"); // v0.32, v0.33
     var hasVideo = VP.mode === "yt" || VP.mode === "local";
-    if (dzPendingStart != null) {
-      btn.textContent = "Stop"; // v0.30
-      btn.title = "Click Stop where play resumes to save this dead zone.";
-      btn.classList.add("pending");
+    var ez = dzEditZone(); // v0.33
+    if (btnC) btnC.classList.toggle("hidden", !ez);
+    if (ez) {
+      // v0.33: editing a saved dead zone: Move Start / Move End / Cancel
+      if (btnS) { btnS.disabled = !hasVideo; btnS.classList.remove("pending"); btnS.textContent = "Move Start";
+        btnS.title = "Move the start of the selected dead zone " + fmtTime(ez.start) + "–" + fmtTime(ez.end) + " to the current video time."; }
+      if (btnE) { btnE.disabled = !hasVideo; btnE.classList.remove("pending"); btnE.textContent = "Move End";
+        btnE.title = "Move the end of the selected dead zone " + fmtTime(ez.start) + "–" + fmtTime(ez.end) + " to the current video time."; }
     } else {
-      btn.textContent = "Start"; // v0.30
-      btn.title = "Click Start where a dead zone begins (warmup, between sets, and so on), scrub ahead, then click Stop where play resumes.";
-      btn.classList.remove("pending");
+    if (btnS) {
+      btnS.disabled = !hasVideo;
+      btnS.classList.toggle("pending", dzPendingEnd != null); // an open end is closed by Mark Start
+      btnS.textContent = dzPendingStart != null ? "Move Start" : "Mark Start"; // v0.32
+      btnS.title = dzPendingEnd != null ? "Mark where this dead zone starts. This saves the dead zone ending at " + fmtTime(dzPendingEnd) + "."
+        : (dzPendingStart != null ? "Move the open dead zone start to the current video time." : "Mark where a dead zone starts at the current video time.");
     }
-    btn.disabled = !hasVideo;
+    if (btnE) {
+      btnE.disabled = !hasVideo;
+      btnE.classList.toggle("pending", dzPendingStart != null); // an open start is closed by Mark End
+      btnE.textContent = dzPendingEnd != null ? "Move End" : "Mark End"; // v0.32
+      btnE.title = dzPendingStart != null ? "Mark where this dead zone ends. This saves the dead zone starting at " + fmtTime(dzPendingStart) + "."
+        : (dzPendingEnd != null ? "Move the open dead zone end to the current video time." : "Mark where a dead zone ends at the current video time.");
+    }
+    }
     var chk = el("dzSkipChk");
     if (chk) chk.checked = dzSkipOn();
     var host = el("dzChips");
     var zones = dzZones();
-    // v0.31: while a dead zone is being marked, show an open-ended chip like 2:15-... (x cancels it)
-    var openChip = dzPendingStart != null ? '<span class="dz-chip dz-open"><span class="dz-go" style="font-size:11.5px;padding:1px 5px;color:#3c4043;">' + fmtTime(dzPendingStart) + '\u2013\u2026</span><button type="button" class="dz-x" data-dz-cancel="1" title="Cancel this dead zone start">&times;</button></span>' : "";
+    // v0.32: an open dead zone shows as "2:15-..." or "...-3:12" (x clears it)
+    var openLbl = dzPendingStart != null ? fmtTime(dzPendingStart) + "–…" : (dzPendingEnd != null ? "…–" + fmtTime(dzPendingEnd) : "");
+    var openChip = openLbl ? '<span class="dz-chip dz-open"><span class="dz-go" style="font-size:11.5px;padding:1px 5px;color:#3c4043;">' + openLbl + '</span><button type="button" class="dz-x" data-dz-cancel="1" title="Clear this open dead zone mark">&times;</button></span>' : "";
     var html = openChip + zones.map(function (z) {
-      var lbl = fmtTime(z.start) + "\u2013" + fmtTime(z.end);
+      var lbl = fmtTime(z.start) + "–" + fmtTime(z.end);
       var id = String(z.id).replace(/"/g, "");
-      return '<span class="dz-chip" data-dz-id="' + id + '"><button type="button" class="dz-go" data-dz-go="' + id + '" title="Jump to this dead zone">' + lbl + '</button><button type="button" class="dz-x" data-dz-del="' + id + '" title="Delete this dead zone">&times;</button></span>';
+      var sel = Boolean(ez && ez.id === z.id); // v0.33
+      return '<span class="dz-chip' + (sel ? ' dz-editing' : '') + '" data-dz-id="' + id + '"><button type="button" class="dz-go" data-dz-go="' + id + '" title="' + (sel ? 'Selected for editing. Click again to cancel.' : 'Click to move start or end') + '">' + lbl + '</button><button type="button" class="dz-x" data-dz-del="' + id + '" title="Delete this dead zone">&times;</button></span>';
     }).join("");
     if (host.innerHTML !== html) host.innerHTML = html;
     var other = dzNormalize(M.deadZones).length - zones.length;
     el("dzOther").textContent = other > 0 ? ("+" + other + " on the " + (M.trimmedActive && M.originalTimeline ? "original" : "trimmed") + " timeline") : "";
   }
-  function dzOnMark() {
-    if (!(VP.mode === "yt" || VP.mode === "local")) return;
+  // v0.33: Move Start / Move End on a selected saved dead zone.
+  function dzOnEditMove(which, z) {
     var t = dzRound1(playerTime());
-    var trimmed = Boolean(M.trimmedActive && M.originalTimeline);
-    if (dzPendingStart == null || dzPendingMatch !== M) {
-      dzPendingStart = t; dzPendingTrim = trimmed; dzPendingMatch = M;
+    var keep = which === "start" ? z.end : z.start;
+    if (t === keep) { dzMsg("A dead zone needs a start and an end at different times (both are " + fmtTime(t) + ").", true); return; }
+    var s0 = Math.min(t, keep), e0 = Math.max(t, keep);
+    var rest = dzRemove(M.deadZones, z.id);
+    var res = dzAdd(rest, s0, e0, z.tl === "trim");
+    if (!res.ok) { dzMsg("A dead zone needs a start and an end at different times.", true); return; }
+    M.deadZones = res.list;
+    dzClearEdit();
+    save();
+    dzMsg("Dead zone " + (which === "start" ? "start" : "end") + " moved: " + fmtTime(res.zone.start) + "–" + fmtTime(res.zone.end));
+    dzRender();
+  }
+  // v0.32: which = "start" (Mark Start) or "end" (Mark End). Either one can open or close a dead zone.
+  function dzOnMark(which) {
+    if (!(VP.mode === "yt" || VP.mode === "local")) return;
+    var ezM = dzEditZone(); // v0.33
+    if (ezM) { dzOnEditMove(which, ezM); return; }
+    if (dzHasPending() && dzPendingMatch !== M) dzResetPending();
+    dzOfferDefault();
+    var t = dzRound1(playerTime());
+    var trimmed = dzTrimmedNow();
+    var closesWith = which === "start" ? dzPendingEnd : dzPendingStart; // the open mark this button would close
+    if (closesWith == null) {
+      // open (or move) this side
+      if (which === "start") { dzPendingStart = t; dzPendingEnd = null; } else { dzPendingEnd = t; dzPendingStart = null; }
+      dzPendingTrim = trimmed; dzPendingMatch = M;
       dzMsg("");
       dzRender();
       return;
     }
-    if (dzPendingTrim !== trimmed) { dzResetPending(); dzMsg("The timeline changed, so the dead zone start was cleared.", true); dzRender(); return; }
-    var res = dzAdd(M.deadZones, dzPendingStart, t, trimmed);
-    if (!res.ok) { dzMsg("Dead zone end (" + fmtTime(t) + ") must be after its start (" + fmtTime(dzPendingStart) + ").", true); return; }
+    if (dzPendingTrim !== trimmed) { dzResetPending(); dzMsg("The timeline changed, so the open dead zone mark was cleared.", true); dzRender(); return; }
+    var s0 = Math.min(closesWith, t), e0 = Math.max(closesWith, t);
+    if (!(e0 > s0)) { dzMsg("A dead zone needs a start and an end at different times (both are " + fmtTime(t) + ").", true); return; }
+    var res = dzAdd(M.deadZones, s0, e0, trimmed);
+    if (!res.ok) { dzMsg("A dead zone needs a start and an end at different times.", true); return; }
     M.deadZones = res.list;
+    dzDefaultMark(M); // the match now has a saved dead zone
     dzResetPending();
     save();
-    dzMsg("Dead zone saved: " + fmtTime(res.zone.start) + "\u2013" + fmtTime(res.zone.end));
+    dzMsg("Dead zone saved: " + fmtTime(res.zone.start) + "–" + fmtTime(res.zone.end));
     dzRender();
   }
   function dzOnChipsClick(ev) {
@@ -9065,14 +9165,22 @@
     if (!b) return;
     var del = b.getAttribute("data-dz-del"), go = b.getAttribute("data-dz-go");
     if (b.getAttribute("data-dz-cancel")) {
-      dzResetPending(); dzMsg(""); dzRender();
+      dzResetPending(); dzDefaultMark(M); // v0.32: stays cleared for this match until Mark Start / Mark End
+      dzMsg(""); dzRender();
     } else if (del) {
       M.deadZones = dzRemove(M.deadZones, del);
+      dzClearEdit(); // v0.33
       save();
       dzRender();
     } else if (go) {
-      var z = dzNormalize(M.deadZones).filter(function (x) { return x.id === go; })[0];
-      if (z && (VP.mode === "yt" || VP.mode === "local")) playerSeek(dzSkipOn() ? z.end : z.start);
+      // v0.33: clicking a saved dead zone's range selects it for editing (or cancels if already selected).
+      // The video playhead is not moved.
+      if (editingDeadIdx === go && dzEditZone()) { dzClearEdit(); dzMsg(""); }
+      else {
+        var z = dzZones().filter(function (x) { return x.id === go; })[0];
+        if (z) { editingDeadIdx = z.id; editingDeadMatch = M; editingDeadVideo = dzVideoKey(); dzMsg("Editing dead zone " + fmtTime(z.start) + "–" + fmtTime(z.end) + ": go to the new time, then click Move Start or Move End."); }
+      }
+      dzRender();
     }
     b.blur();
   }
@@ -9095,7 +9203,9 @@
   }
   (function dzInit() {
     if (!el("dzBar")) return;
-    el("btnDzMark").addEventListener("click", function () { dzOnMark(); this.blur(); });
+    el("btnDzMark").addEventListener("click", function () { dzOnMark("start"); this.blur(); });
+    el("btnDzEnd").addEventListener("click", function () { dzOnMark("end"); this.blur(); });
+    if (el("btnDzCancel")) el("btnDzCancel").addEventListener("click", function () { dzClearEdit(); dzMsg(""); dzRender(); this.blur(); }); // v0.33
     el("dzChips").addEventListener("click", dzOnChipsClick);
     el("dzSkipChk").addEventListener("change", function () {
       try { localStorage.setItem(DZ_SKIP_KEY, this.checked ? "1" : "0"); } catch (e) {}
