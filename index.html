@@ -5,7 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.24
+  TennisTracker Tagger  v0.26
+  v0.26: When you jump into Tagger from Builder's Re-tag button, a compact "← Back to Builder" button appears
+      beside Keyboard shortcuts in Point Entry; clicking it saves your edit and switches straight back to your
+      open Builder tab (which auto-reloads the updated point).
+  TennisTracker Tagger  v0.25
+  v0.25: Re-tag jump from Builder, Start / End display and a manual End key.
+      - Builder's pencil button on a point row opens that exact point here. Tagger listens for "retag-jump" on BroadcastChannel
+        "tt-sync" and also reads localStorage tennisTracker.retagJump (at start-up after the Library loads, and when this tab gets
+        focus or becomes visible). A note older than 5 minutes is ignored; a note is removed as soon as it is used and its time stamp
+        is remembered, so it runs once only (never twice, never again on reload).
+      - Same match already open: nothing is reloaded. Another match: the point being edited and the open match are saved into
+        the browser Library first (the same safe switch as Library / Stats jumps), then the target match is loaded from the Library.
+      - Video: a video that is already open is kept. Otherwise the match's YouTube video loads by itself; with no YouTube link the
+        remembered local video opens by itself when the browser already allows it, else the matching Reopen button is shown.
+      - The point is opened in Point Entry, its row is scrolled into view, and the video seeks to its Start time.
+      - Point Entry shows the active point's Start and End right at the top ("Start 1:23.4 | End 1:36.2", a dash when not set),
+        updating live. New Set End button and E key stamp the End to the current video time (extra to the automatic End that is still
+        set when a final shot is entered). E had no Point Entry binding before (on the Trim tab E already means Set End Now); it is
+        ignored while typing in a box.
   v0.24: Reopen and YouTube fixes.
       Reopen is now per match: local video shortcuts are remembered for each file name, and the Reopen button only shows
       when a remembered file matches the open match's own local video name(s). Switching to a different match (e.g. Mike G)
@@ -267,6 +285,10 @@
   .pe-head .sg { font-size: 11.5px; font-weight: 700; color: #202124; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pe-head .nav { margin-left: auto; display: flex; gap: 3px; }
   .pe-head .r2 { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+  .pe-head .se-row { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; color: #5f6368; flex-wrap: wrap; } /* v0.25 */
+  .pe-head .se-row b { color: #202124; font-variant-numeric: tabular-nums; font-weight: 800; }
+  .pe-head .se-row .se-sep { color: #9aa0a6; }
+  .pe-head .se-row .btn-small { margin-left: auto; }
   .pe-head .roles { margin-top: 3px; font-size: 10.5px; color: #5f6368; line-height: 1.3; }
   .ts-input { flex: 0 0 78px; width: 78px; min-width: 0; text-align: center; height: 26px; padding: 2px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; border: 1px solid #bdc1c6; border-radius: 6px; color: #202124; background: #fff; }
   .ts-input:focus { outline: none; border-color: #1a73e8; box-shadow: 0 0 0 2px rgba(26,115,232,0.15); }
@@ -603,12 +625,17 @@
   .speed-wrap { display: inline-flex; align-items: center; gap: 6px; }
   .speed-slider { width: 108px; accent-color: #1a73e8; cursor: pointer; margin: 0; }
   .speed-val { font-size: 12px; font-weight: 700; color: #1a73e8; min-width: 34px; font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; }
+  /* v0.26: Back to Builder button beside Keyboard shortcuts in Point Entry */
+  .pe-under-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-top: 2px; }
+  .pe-under-row .shortcut-help { flex: 1 1 auto; min-width: 0; }
+  .btn-back-builder { flex: 0 0 auto; height: 28px; padding: 0 11px; font-size: 12px; font-weight: 700; border: 1px solid #174ea6; border-radius: 6px; background: #e8f0fe; color: #174ea6; cursor: pointer; white-space: nowrap; }
+  .btn-back-builder:hover { background: #174ea6; color: #fff; }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.24</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.26</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -735,7 +762,7 @@
         <span class="time-read" id="timeRead">0:00 <small>/ 0:00</small></span>
         <label class="ap-toggle" title="Pause the video automatically when a point ending (x, S, R, Ace, Double Fault) is entered. Enter saves and resumes."><input type="checkbox" id="autoPauseChk" checked> Auto-pause</label>
         <label class="ap-toggle" title="Middle-click anywhere in Point Entry (outside text boxes) to Save &amp; Next Point. Right-click opens the normal browser menu."><input type="checkbox" id="rightClickSaveChk" checked> Middle-click = Save &amp; Next</label>
-        <span class="keys-hint"><kbd>Enter</kbd> Save &amp; Next &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> &plusmn;5s &middot; <kbd>J</kbd> -5s &middot; <kbd>P</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> / <kbd>Left Shift</kbd> Play/Pause &middot; <kbd>T</kbd> Tag Point</span>
+        <span class="keys-hint"><kbd>Enter</kbd> Save &amp; Next &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> &plusmn;5s &middot; <kbd>J</kbd> -5s &middot; <kbd>P</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> / <kbd>Left Shift</kbd> Play/Pause &middot; <kbd>T</kbd> Tag Point &middot; <kbd>E</kbd> Set End</span>
       </div>
       <div class="crow reopen-row hidden" id="reopenRow">
         <button type="button" class="reopen-btn" id="btnReopenLocal2"></button>
@@ -766,6 +793,7 @@
                 <button type="button" class="btn-small" id="btnNextPoint" title="Next point">Next &#9654;</button>
               </span>
             </div>
+            <div class="se-row" id="peStartEnd"><span>Start <b id="peStartVal">&mdash;</b></span><span class="se-sep">&middot;</span><span>End <b id="peEndVal">&mdash;</b></span><button type="button" class="btn-small" id="btnSetEnd" title="Set this point's End to the current video time (E when not typing in a box)">Set End <kbd class="space-hint" style="position:static; margin-left:4px;">E</kbd></button></div>
             <div class="r2">
               <input id="tsInput" class="ts-input" type="text" autocomplete="off" spellcheck="false" placeholder="m:ss" title="Point timestamp (whole seconds)">
               <button type="button" class="btn-small" id="btnSeekPoint" title="Jump the video to this point's timestamp and play">Replay Point</button>
@@ -872,12 +900,15 @@
             </div>
           </div>
 
+          <div class="pe-under-row">
           <details class="shortcut-help">
             <summary>Keyboard shortcuts</summary>
             Before the point ends: <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> serve (<kbd>123</kbd> = double fault), <kbd>Space</kbd> Rally Shot (or lowercase <kbd>r</kbd> when Returner is next, <kbd>s</kbd> when Server is next), <kbd>F</kbd> Serve Fault, <kbd>A</kbd> Ace, <kbd>X</kbd> Error, <kbd>Shift+S</kbd> Srv Winner, <kbd>Shift+R</kbd> Ret Winner. During the rally: <kbd>W</kbd>/<kbd>A</kbd>/<kbd>G</kbd> Weak/Avg/Good return. After an ending: <kbd>F</kbd> FH, <kbd>B</kbd> BH, <kbd>A</kbd> Approach, <kbd>V</kbd> Volley, <kbd>H</kbd> Half Vol, <kbd>O</kbd> Overhead, <kbd>L</kbd> Lob; after an Error, <kbd>W</kbd> Wide, <kbd>N</kbd> Net, <kbd>G</kbd> Long, <kbd>C</kbd> COD.<br>
             Video: <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 5s, <kbd>J</kbd> back 5s, <kbd>P</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> or a quick tap of <kbd>Left Shift</kbd> Play/Pause, <kbd>Shift</kbd> + <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 2s, <kbd>Backspace</kbd> Go back 1 shot after an Error, once per Error (otherwise deletes the last character).<br>
-            Points: <kbd>Enter</kbd> (or middle-click in Point Entry outside text boxes) Save &amp; Next / New Point, <kbd>T</kbd> Tag Point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>); after a 1st-serve fault, when "Tag 2nd serve start?" is checked, <kbd>T</kbd> marks when the 2nd serve starts. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
+            Points: <kbd>Enter</kbd> (or middle-click in Point Entry outside text boxes) Save &amp; Next / New Point, <kbd>E</kbd> sets the point's End to the current video time (the End is also set automatically when a final shot is entered), <kbd>T</kbd> Tag Point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>); after a 1st-serve fault, when "Tag 2nd serve start?" is checked, <kbd>T</kbd> marks when the 2nd serve starts. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
           </details>
+          <button type="button" id="btnBackToBuilder" class="btn-back-builder hidden" title="Save this point and jump back to Builder">&larr; Back to Builder</button>
+          </div>
         </div>
       </div>
 
@@ -3362,6 +3393,44 @@
     save(); renderPointsList();
   });
   el("tsInput").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); ev.stopPropagation(); el("tsInput").blur(); saveAndAdvance(); } });
+
+  /* v0.25: Start / End display at the top of Point Entry, and a manual End stamp (Set End button / E key).
+     The automatic End on a final shot (checkAutoPause) is unchanged; this is an extra manual stamp / override. */
+  function v25FmtTenths(sec) {
+    sec = Math.max(0, Math.floor((Number(sec) || 0) * 10 + 1e-6) / 10);
+    var whole = Math.floor(sec), tenth = Math.round((sec - whole) * 10);
+    var h = Math.floor(whole / 3600), m = Math.floor((whole % 3600) / 60), r = whole % 60;
+    return (h > 0 ? h + ":" + (m < 10 ? "0" : "") + m : String(m)) + ":" + (r < 10 ? "0" : "") + r + "." + tenth;
+  }
+  function v25StartOf(p) { return isNum(p.tRaw) ? p.tRaw : (isNum(p.t) ? p.t : null); }
+  function v25EndOf(p) { return isNum(p.endTimeRaw) ? p.endTimeRaw : (isNum(p.endTime) ? p.endTime : null); }
+  var v25SeShown = "";
+  function v25RenderStartEnd() {
+    var a = el("peStartVal"), b = el("peEndVal");
+    if (!a || !b) return;
+    var p = activeRow();
+    var sv = p ? v25StartOf(p) : null, ev2 = p ? v25EndOf(p) : null;
+    var txt = (sv == null ? "-" : v25FmtTenths(sv)) + "|" + (ev2 == null ? "-" : v25FmtTenths(ev2));
+    if (txt === v25SeShown) return;
+    v25SeShown = txt;
+    a.textContent = sv == null ? "\u2014" : v25FmtTenths(sv);
+    b.textContent = ev2 == null ? "\u2014" : v25FmtTenths(ev2);
+  }
+  setInterval(v25RenderStartEnd, 250);
+  function v25SetEndNow() {
+    var p = activeRow(); if (!p) return;
+    if (!(VP.mode === "yt" || VP.mode === "local")) { setStatus("warn", "Open a video first, then set the End time."); return; }
+    var raw = Math.max(0, round3(playerTime()));
+    var st = v25StartOf(p);
+    if (st != null && raw <= st) { setStatus("warn", "End must be after Start. Move the video past the Start, then set End."); return; }
+    p.endTimeRaw = raw;
+    p.endTime = Math.floor(raw);
+    markPointDirty();
+    save(); renderPointsList();
+    v25RenderStartEnd();
+    try { libToast("End set to " + v25FmtTenths(raw)); } catch (e) {}
+  }
+  el("btnSetEnd").addEventListener("click", function () { v25SetEndNow(); this.blur(); });
   el("notesInput").addEventListener("input", function () {
     var p = activeRow(); if (!p) return;
     p.notes = el("notesInput").value;
@@ -3595,6 +3664,14 @@
       if ((splitCode(elCodeInput.value).core || "").trim()) return;
       var tagBtn = el("btnStampNow");
       if (tagBtn && !tagBtn.disabled && activeRow()) tagBtn.click();
+      return;
+    }
+
+    // v0.25: E = Set End (same as the Set End button) in Point Entry, outside text boxes.
+    if (!typing && lk === "e" && hasPoint) {
+      ev.preventDefault();
+      if (ev.repeat) return;
+      v25SetEndNow();
       return;
     }
 
@@ -7304,6 +7381,7 @@
         var d = ev && ev.data;
         if (!d || typeof d !== "object") return;
         if (d.type === "ping") { try { ttSync16.postMessage({ type: "webtagger-here" }); } catch (_) {} return; }
+        if (d.type === "retag-jump") { try { v25ConsumeRetag(d); } catch (e25) {} return; } // v0.25
         if (d.type !== "open-match") return;
         var ok = false;
         try { ok = openMatchAndPointFromExternal(d.matchId, d.matchTitle, d.pointIndex); } catch (e) { ok = false; }
@@ -7327,9 +7405,137 @@
       try { history.replaceState(null, "", window.location.pathname + window.location.hash); } catch (_) {}
     }
   } catch (_) {}
+  /* =====================================================================
+     v0.25: Re-tag jump from Builder ("retag-jump" on BroadcastChannel "tt-sync" and localStorage tennisTracker.retagJump).
+     The note is removed from localStorage the moment it is used and its time stamp is remembered, so a note that arrives
+     both ways runs once, and a reload never replays it. Notes older than 5 minutes are ignored.
+     ===================================================================== */
+  var V25_RETAG_KEY = "tennisTracker.retagJump";
+  var V25_RETAG_MAX_AGE = 5 * 60 * 1000;
+  var v25LastRetagTs = 0;
+  function v25ClearStoredRetag(ts) {
+    try {
+      var raw = localStorage.getItem(V25_RETAG_KEY);
+      if (!raw) return;
+      var o = null;
+      try { o = JSON.parse(raw); } catch (e) { o = null; }
+      if (!o || ts == null || Number(o.ts) === Number(ts)) localStorage.removeItem(V25_RETAG_KEY);
+    } catch (e2) {}
+  }
+  function v25ConsumeRetag(d) {
+    if (!d || typeof d !== "object") return false;
+    var ts = Number(d.ts) || 0;
+    if (!ts) return false;
+    if (ts === v25LastRetagTs) { v25ClearStoredRetag(ts); return false; } // already handled (arrived both ways)
+    if (Date.now() - ts > V25_RETAG_MAX_AGE) { v25ClearStoredRetag(ts); return false; } // stale
+    if (!(LIB && libReady)) return false; // Library not loaded yet: leave the note for the next check
+    v25LastRetagTs = ts;
+    v25ClearStoredRetag(ts);
+    var ok = false;
+    try { ok = v25OpenRetag(d); } catch (e3) { ok = false; }
+    try { window.focus(); } catch (e4) {}
+    return ok;
+  }
+  var v25StoredTries = 0;
+  function v25CheckStoredRetag() {
+    var raw = null;
+    try { raw = localStorage.getItem(V25_RETAG_KEY); } catch (e) {}
+    if (!raw) return;
+    var d = null;
+    try { d = JSON.parse(raw); } catch (e2) { try { localStorage.removeItem(V25_RETAG_KEY); } catch (e3) {} return; }
+    if (!d || typeof d !== "object" || !(Number(d.ts) > 0)) { try { localStorage.removeItem(V25_RETAG_KEY); } catch (e4) {} return; }
+    if (!(LIB && libReady)) { // wait for the Library, a few seconds at most
+      if (v25StoredTries++ < 30) setTimeout(v25CheckStoredRetag, 300);
+      return;
+    }
+    v25ConsumeRetag(d);
+  }
+  // Keep an already-open video; else YouTube first; else try the remembered local video quietly (Reopen button stays as fallback).
+  function v25EnsureVideo() {
+    if (VP.mode === "yt" || VP.mode === "local") return "kept";
+    if (M.youtubeId) { loadYouTube(M.youtubeId); return "youtube"; }
+    v25TryLocalQuietly(0, libCurId);
+    return "local";
+  }
+  function v25TryLocalQuietly(attempt, matchId) {
+    if (libCurId !== matchId || VP.mode === "yt" || VP.mode === "local") return;
+    var rec = null;
+    try { rec = v24FindMatchedHandle(); } catch (e) { rec = null; }
+    if (!rec || !rec.handle) {
+      if (attempt < 3) setTimeout(function () { v25TryLocalQuietly(attempt + 1, matchId); }, 700); // handles load a moment after start-up
+      return;
+    }
+    var h = rec.handle;
+    Promise.resolve().then(function () { return h.queryPermission ? h.queryPermission({ mode: "read" }) : "denied"; }).then(function (perm) {
+      if (perm !== "granted") return null; // never pop a permission question here: the Reopen button is right there
+      return h.getFile();
+    }).then(function (file) {
+      if (!file || libCurId !== matchId || VP.mode === "yt" || VP.mode === "local") return;
+      loadLocalFile(file); // seeks to the active point once the video has loaded
+      updateReopenButtons();
+    }).catch(function () { try { updateReopenButtons(); } catch (e2) {} });
+  }
+  function v25OpenRetag(d) {
+    var e = lib16FindMatch(d.matchId, d.matchTitle);
+    if (!e) { libToast("Could not find that match in the Match Library."); return false; }
+    var switched = e.id !== libCurId;
+    // Saves the open point and match first (typed code, notes, time), then switches without reloading the page.
+    // Already on this match: nothing is reloaded.
+    if (!openMatchAndPointFromExternal(e.id, e.title || "", -1)) return false;
+    var pts = pointRows();
+    if (!pts.length) { libToast("Opened " + (e.title || "the match") + "."); return true; }
+    var p = null;
+    if (d.pointId) { for (var i = 0; i < pts.length; i++) if (pts[i].id === d.pointId) { p = pts[i]; break; } }
+    var clamped = false;
+    if (!p) {
+      var idx = Number(d.pointIndex);
+      if (!isFinite(idx) || idx < 0) idx = 0;
+      idx = Math.floor(idx);
+      if (idx > pts.length - 1) { idx = pts.length - 1; clamped = true; }
+      p = pts[idx];
+    }
+    var vid = v25EnsureVideo();
+    selectPoint(p.id, true);
+    if (currentTab !== "entry") showTab("entry");
+    v25RenderStartEnd();
+    var startT = isNum(p.tRaw) ? p.tRaw : (isNum(p.t) ? p.t : (isNum(Number(d.startSec)) ? Number(d.startSec) : 0));
+    var doSeek = function () { if (VP.mode === "yt" || VP.mode === "local") { try { seekWhenReady(startT); } catch (e5) {} } };
+    setTimeout(function () {
+      var row = document.querySelector('#pointsList .prow.point[data-id="' + p.id + '"]');
+      if (row && row.scrollIntoView) { try { row.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e6) { row.scrollIntoView(); } }
+      doSeek();
+    }, 60);
+    if (vid === "youtube" || switched) { setTimeout(doSeek, 900); setTimeout(doSeek, 2200); } // a YouTube player that is still starting up
+    var info = infoForRow(p.id) || {};
+    var msg = "Jumped to Point #" + (info.pointNo || (pts.indexOf(p) + 1)) + " from Builder";
+    if (switched) msg += " (opened " + (e.title || "match") + ")";
+    if (clamped) msg += " - that point number was out of range, so the last point opened";
+    if (vid === "local") msg += ". Click Reopen / Open Local Video to load the video.";
+    if (el("btnBackToBuilder")) el("btnBackToBuilder").classList.remove("hidden"); // v0.26
+    libToast(msg);
+    return true;
+  }
+  if (el("btnBackToBuilder")) {
+    el("btnBackToBuilder").addEventListener("click", function () {
+      try { if (activeRow()) saveActivePoint(); } catch (e0) {}
+      try { if (typeof save === "function") save(); } catch (e1) {}
+      try { if (typeof libUpsertCurrent === "function") libUpsertCurrent(false); } catch (e2) {}
+      el("btnBackToBuilder").classList.add("hidden");
+      if (typeof TTTabs !== "undefined" && TTTabs && typeof TTTabs.switchTo === "function") {
+        TTTabs.switchTo("builder");
+      } else {
+        var lnk = document.querySelector('a[data-tt-tool="builder"], a[href*="builder.html"]');
+        if (lnk) lnk.click();
+      }
+    });
+  }
+  window.addEventListener("focus", function () { v25CheckStoredRetag(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) v25CheckStoredRetag(); });
+  v25CheckStoredRetag();
   renderPointsList();
   renderTrimBanner();
   setTimeout(layoutVideo, 50);
+  v25RenderStartEnd();
   /* =====================================================================
      v0.17: pseudo-tab switcher shared by Tagger, Builder, Stats and Library.
      Each tool lives in one named browser tab (tt-tagger, tt-builder, tt-stats, tt-library).

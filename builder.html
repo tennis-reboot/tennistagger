@@ -5,7 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.15
+  TennisTracker Builder v0.19
+  - v0.19: New "Subtle watermark" checkbox beside the reel export options (off by default, remembered in this
+    browser). When checked, the PowerShell ffmpeg script burns a subtle bottom-left "TennisTracker" watermark
+    into the finished reel: the final join (or the overlay burn, when the point info overlay is on) re-encodes the
+    video with libx264 crf 18 instead of stream-copying it, and audio is copied. When unchecked, the script is
+    exactly the same as v0.18.
+  - v0.18: Auto-reloads the Library from browser storage whenever Tagger saves an update (on storage change
+    or when returning to the Builder tab), keeping checked matches, reel, filters, skipped points and output
+    file name intact. Does not overwrite a manually dropped external JSON file.
+  - v0.17: Fixed a preview seek/stop race where jumping to an earlier point could clear the end-of-clip stop
+    timer before the seek finished; added a tighter stop check so 2x/3x previews pause cleanly at End. Preview
+    -3s/-5s/-8s/-10s now falls back to Full on points with no saved End time (marked "(to next pt)" or "(est.)")
+    instead of jumping into the dead time between points.
+  - v0.16: Re-tag button (a pencil) on every point row in Available Points and Included & Ordering, right beside the play button.
+    It opens that exact point in the Tagger tab (an already open Tagger tab is reused and never reloaded): Builder leaves a
+    "retag-jump" note (localStorage tennisTracker.retagJump plus a BroadcastChannel "tt-sync" message) with the match and the
+    point number, then switches to Tagger. Tagger opens the match, loads its YouTube or local video, and selects the point.
   - v0.15: Video Preview title, Preview Reel, Stop and caption sit directly above the centered video player;
     Size, Speed and Preview controls sit centered directly below the video player.
   - v0.14: The Video Preview controls (Preview Reel, Stop, caption, Size, Speed) now sit right under
@@ -344,7 +360,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.15</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.19</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html" class="active">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -559,6 +575,9 @@
           <div class="f"><span class="lbl">Tail (sec)</span><input type="number" id="tailSec" value="0" min="0" step="0.1"></div>
           <div class="f"><span class="lbl">Frame rate</span><select id="reelFps" title="Output frame rate for the finished reel (constant across all clips)"><option value="60" selected>60 fps (SwingVision)</option><option value="auto">Match source</option><option value="30">30 fps</option></select></div>
         </div>
+        <div class="exp-row" style="margin-top:2px;">
+          <label class="chk" title="When checked, the PowerShell ffmpeg script burns a subtle bottom-left &quot;TennisTracker&quot; watermark into the finished reel. The video is re-encoded (libx264) instead of the fast final stream-copy, so it takes a little longer. LosslessCut .llc files ignore it."><input type="checkbox" id="chkSubtleWatermark"> Subtle watermark</label>
+        </div>
         <div class="note">Reel file: <span class="mono" id="outNameLabel"></span> (saved in the Video folder; your original videos are never overwritten)</div>
         <div class="note">Script file: <span class="mono" id="scriptNameLabel"></span></div>
         <div style="margin:6px 0;" class="totals" id="reelTotals">0 clips &middot; 0.000 sec</div>
@@ -634,6 +653,7 @@
     settings.outName = el("outFileName").value;
     settings.outNameTouched = outNameTouched;
     settings.matchingOnly = el("matchingOnly").checked; // v0.10
+    settings.subtleWatermark = el("chkSubtleWatermark").checked; // v0.19
     settings.selectedMids = matches.map(function (m) { return m.mid; });
     settings.included = included.slice();
     settings.skipped = skipped.slice(); // v0.11
@@ -1273,6 +1293,7 @@
       if (p.notes.trim()) h += '<span class="rnote" title="' + esc(p.notes) + '">\u201c' + esc(p.notes) + '\u201d</span>';
       h += '</div></div><div class="pbtns">';
       if (canPreviewPoint(p)) h += '<button type="button" class="ib" data-act="play" title="Preview this clip">&#9654;</button>';
+      h += '<button type="button" class="ib" data-act="retag" title="Open this point in Tagger to re-tag">&#9998;</button>'; // v0.16
       h += '<button type="button" class="ib" data-act="up" title="Move up"' + (idx === 0 ? " disabled" : "") + '>&#9650;</button>';
       h += '<button type="button" class="ib" data-act="down" title="Move down"' + (idx === included.length - 1 ? " disabled" : "") + '>&#9660;</button>';
       h += '<button type="button" class="ib rm" data-act="rm" title="Remove from reel">&#10005;</button>';
@@ -1292,6 +1313,7 @@
     if (p.notes.trim()) h += '<div class="pnotes">' + esc(p.notes) + '</div>';
     h += '</div><div class="pbtns">';
     if (canPreviewPoint(p)) h += '<button type="button" class="ib" data-act="play" title="Preview this clip">&#9654;</button>';
+    h += '<button type="button" class="ib" data-act="retag" title="Open this point in Tagger to re-tag">&#9998;</button>'; // v0.16
     h += '<button type="button" class="ib add" data-act="add" title="Add to reel">+</button>';
     if (skip) h += '<button type="button" class="ib skip" data-act="unskip" title="Unskip: show this point as a normal available point again">Unskip</button>';
     else h += '<button type="button" class="ib skip" data-act="skip" title="Skip / hide this point from Available Points">Skip</button>';
@@ -1872,15 +1894,24 @@
       info.textContent = "The match saved in this browser could not be read.";
     }
   }
+  var loadedFromBrowser = false;
+  var lastBrowserLibRaw = "";
+  function readBrowserLibRaw() {
+    try { return localStorage.getItem(WT_LIBRARY_KEY) || ""; } catch (e) { return ""; }
+  }
   function loadFromBrowser(auto) {
     var got = readLatestFromWebTagger();
     if (!got) { if (!auto) setMsg("loadMsg", "No Library saved in this browser was found.", "err"); return false; }
     try {
       if (got.lib) {
         var r = loadLibrary(got.lib, "library");
+        loadedFromBrowser = true;
+        lastBrowserLibRaw = readBrowserLibRaw();
         var n = got.lib.matches.length;
-        setMsg("loadMsg", (auto ? "Loaded your Library from this browser automatically: " : "Loaded ") + librarySummary(r) + (auto ? "" : " from the browser") + " (" + r.m.points.length + " points)." +
-          (n > 1 ? " Check the matches you want in the match list." : ""));
+        var prefix = auto === "sync" ? "Auto-reloaded updated Library from this browser: "
+          : (auto ? "Loaded your Library from this browser automatically: " : "Loaded ");
+        setMsg("loadMsg", prefix + librarySummary(r) + (auto ? "" : " from the browser") + " (" + r.m.points.length + " points)." +
+          (n > 1 && auto !== "sync" ? " Check the matches you want in the match list." : ""));
         updateLatestInfo();
         return true;
       }
@@ -1894,6 +1925,21 @@
     } catch (e) { if (!auto) setMsg("loadMsg", "The Library saved in this browser could not be read.", "err"); return false; }
   }
   el("btnLoadLatest").addEventListener("click", function () { loadFromBrowser(false); });
+  // v0.18: quietly auto-reload when Tagger updates the browser Library
+  function checkBrowserLibraryAutoReload() {
+    if (!loadedFromBrowser) return;
+    var curRaw = readBrowserLibRaw();
+    if (!curRaw || curRaw === lastBrowserLibRaw) return;
+    if (player && !player.paused) return;
+    loadFromBrowser("sync");
+  }
+  window.addEventListener("storage", function (ev) {
+    if (!ev || !ev.key || ev.key === WT_LIBRARY_KEY) checkBrowserLibraryAutoReload();
+  });
+  window.addEventListener("focus", checkBrowserLibraryAutoReload);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) checkBrowserLibraryAutoReload();
+  });
 
   function readJsonFile(f) {
     if (!f) return;
@@ -2173,6 +2219,33 @@
     renderLists(); saveSettings();
   });
 
+  /* v0.16: Re-tag - open this exact point in Tagger.
+     pointIndex is the 0-based position among all "point" rows of the match (point #N is index N-1),
+     the same order as Tagger's Points list. pointId (the row id saved by Tagger) is sent too so Tagger can match it exactly. */
+  var RETAG_KEY = "tennisTracker.retagJump";
+  function retagPoint(p) {
+    if (!p || !p.owner) return;
+    var m = p.owner;
+    var title = m.libTitle || m.nickname || "";
+    var note = {
+      matchId: m.libId || "",
+      matchTitle: title,
+      pointIndex: Math.max(0, (Number(p.no) || 1) - 1),
+      pointId: p.id || "",
+      startSec: p.start,
+      endSec: p.end,
+      ts: Date.now()
+    };
+    try { localStorage.setItem(RETAG_KEY, JSON.stringify(note)); } catch (_) {}
+    try {
+      var ch = new BroadcastChannel("tt-sync");
+      ch.postMessage({ type: "retag-jump", matchId: note.matchId, matchTitle: note.matchTitle, pointIndex: note.pointIndex, pointId: note.pointId, startSec: note.startSec, endSec: note.endSec, ts: note.ts });
+      setTimeout(function () { try { ch.close(); } catch (_) {} }, 1500);
+    } catch (_) {}
+    if (window.TTTabs && typeof window.TTTabs.switchTo === "function") window.TTTabs.switchTo("tagger");
+    else { try { window.open("./index.html", "tt-tagger"); } catch (_) {} }
+  }
+
   /* Row buttons */
   function onListClick(e) {
     var b = e.target.closest("button[data-act]");
@@ -2187,6 +2260,7 @@
     else if (act === "up" && i > 0) { included.splice(i, 1); included.splice(i - 1, 0, key); }
     else if (act === "down" && i >= 0 && i < included.length - 1) { included.splice(i, 1); included.splice(i + 1, 0, key); }
     else if (act === "play") { previewClip(pointByKey(key)); return; }
+    else if (act === "retag") { retagPoint(pointByKey(key)); return; } // v0.16
     else if (act === "skip") { // v0.11: skip this point, or every selected Available point when this one is selected
       var sk = (selAvail[key] && selCount(selAvail) > 1) ? selKeysInOrder("avail") : [key];
       sk.forEach(function (k) { if (!isSkipped(k)) skipped.push(k); });
@@ -2379,26 +2453,53 @@
 
   var currentSrcUrl = "";
   var previewToken = 0; // v0.10: cancels waiting video switches when preview is stopped or restarted
-  function stopPreview() { previewSeq = null; clipStopAt = null; previewToken++; try { player.pause(); } catch (e) {} }
-  // v0.14: preview-only start. With Preview -Ns chosen, start N seconds before the clip ends (never before the clip start).
-  function previewPlayStart(start, end) {
+  var playRangeSeq = 0;
+  var clipStopTimer = null;
+  function clearClipStopTimer() { if (clipStopTimer) { clearInterval(clipStopTimer); clipStopTimer = null; } }
+  function stopPreview() { previewSeq = null; clipStopAt = null; playRangeSeq++; previewToken++; clearClipStopTimer(); try { player.pause(); } catch (e) {} }
+  // v0.14 / v0.17: preview-only start. With Preview -Ns chosen, start N seconds before the clip ends
+  // (never before clip start), falling back to Full on points with no saved End time.
+  function previewPlayStart(start, end, hasRealEnd) {
+    if (hasRealEnd === false) return start;
     return (previewTailSec > 0 && isFinite(start) && isFinite(end) && end > start) ? Math.max(start, end - previewTailSec) : start;
   }
-  function playRange(start, end, done) {
-    clipStopAt = { end: end, done: done };
-    var playStart = previewPlayStart(start, end); // v0.14
-    var go = function () { try { player.currentTime = playStart; } catch (e) {} applyPreviewSpeed(); var pr = player.play(); if (pr && pr.catch) pr.catch(function () {}); };
+  function checkClipStop() {
+    if (!clipStopAt || player.seeking || clipStopAt.seq !== playRangeSeq) return;
+    if (player.currentTime >= clipStopAt.end - 0.03) {
+      var d = clipStopAt.done;
+      clipStopAt = null;
+      clearClipStopTimer();
+      if (d) d(); else player.pause();
+    }
+  }
+  function playRange(start, end, done, hasRealEnd) {
+    var seq = ++playRangeSeq;
+    clipStopAt = null;
+    clearClipStopTimer();
+    var playStart = previewPlayStart(start, end, hasRealEnd);
+    var armAndPlay = function () {
+      if (seq !== playRangeSeq) return;
+      clipStopAt = { end: end, done: done, seq: seq };
+      clearClipStopTimer();
+      clipStopTimer = setInterval(checkClipStop, 50);
+      applyPreviewSpeed();
+      var pr = player.play();
+      if (pr && pr.catch) pr.catch(function () {});
+    };
+    var go = function () {
+      if (seq !== playRangeSeq) return;
+      var needSeek = !isFinite(player.currentTime) || Math.abs(player.currentTime - playStart) > 0.05;
+      try { player.currentTime = playStart; } catch (e) {}
+      if (needSeek && player.seeking) {
+        player.addEventListener("seeked", armAndPlay, { once: true });
+      } else {
+        armAndPlay();
+      }
+    };
     if (player.readyState >= 1) go();
     else player.addEventListener("loadedmetadata", go, { once: true });
   }
-  player.addEventListener("timeupdate", function () {
-    if (!clipStopAt) return;
-    if (player.currentTime >= clipStopAt.end - 0.02) {
-      var d = clipStopAt.done;
-      clipStopAt = null;
-      if (d) d(); else player.pause();
-    }
-  });
+  player.addEventListener("timeupdate", checkClipStop);
 
   /* =====================================================================
      v0.10: video folder (Pick Video Folder...) for multi-match preview + filename checks
@@ -2697,7 +2798,7 @@
       if (token !== previewToken) return;
       if (!ok) { setMsg("loadMsg", "Could not open the video for " + clipSourceLabel(p) + ".", "warn"); return; }
       var cb = clipBounds(p);
-      playRange(cb.start, cb.end, null);
+      playRange(cb.start, cb.end, null, !p.endToNext && !p.estimatedEnd);
     });
   }
   function previewReelFrom(i, skipped) {
@@ -2715,7 +2816,7 @@
       if (!previewSeq || token !== previewToken) return;
       if (!ok) { skipped.push("#" + p.no + " (" + clipSourceLabel(p) + ")"); previewReelFrom(i + 1, skipped); return; }
       var cb = clipBounds(p);
-      playRange(cb.start, cb.end, function () { previewReelFrom(i + 1, skipped); });
+      playRange(cb.start, cb.end, function () { previewReelFrom(i + 1, skipped); }, !p.endToNext && !p.estimatedEnd);
     });
   }
   el("btnPreviewReel").addEventListener("click", function () {
@@ -2920,9 +3021,11 @@
       return files[0].full;
     }
     var fpsMode = el("reelFps").value || "60";
+    var wmOn = el("chkSubtleWatermark").checked; // v0.19
+    var WM = "drawtext=fontfile='C\\:/Windows/Fonts/arial.ttf':text='TennisTracker':x=24:y=h-th-20:fontsize=h*0.026:fontcolor=white@0.35:shadowcolor=black@0.35:shadowx=1:shadowy=1"; // v0.19
     var L = [];
     L.push("# TennisTracker Builder v0.09 - highlight reel script");
-    L.push("# Reel: " + clips.length + " clips, " + reelTotal().toFixed(3) + " seconds, from " + files.length + (files.length === 1 ? " video file" : " video files") + (opt.on ? ", with point info overlay" : ""));
+    L.push("# Reel: " + clips.length + " clips, " + reelTotal().toFixed(3) + " seconds, from " + files.length + (files.length === 1 ? " video file" : " video files") + (opt.on ? ", with point info overlay" : "") + (wmOn ? ", with subtle TennisTracker watermark" : ""));
     L.push("# The .ps1 can stay in your Downloads folder. Run it with:");
     L.push("#   " + psCommand());
     L.push("# Needs ffmpeg (https://ffmpeg.org). Each clip is re-encoded so the cuts are frame-accurate.");
@@ -3059,13 +3162,18 @@
     L.push("  Write-Host \"Burning the point info overlay into $OutputFile...\" -ForegroundColor Cyan");
     L.push("  # Run inside the temp folder and use the plain file name, so Windows drive-letter colons never confuse the ass filter.");
     L.push("  Push-Location -LiteralPath $ClipDir");
-    L.push("  & ffmpeg -hide_banner -loglevel warning -stats -y -i \"joined.mp4\" -vf \"ass=overlay.ass\" -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -c:a copy -movflags +faststart \"$OutputFile\"");
+    L.push("  & ffmpeg -hide_banner -loglevel warning -stats -y -i \"joined.mp4\" -vf \"ass=overlay.ass" + (wmOn ? "," + WM : "") + "\" -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -c:a copy -movflags +faststart \"$OutputFile\"");
     L.push("  $code = $LASTEXITCODE");
     L.push("  Pop-Location");
     L.push("  if ($code -ne 0) { Write-Host \"ffmpeg could not add the overlay.\" -ForegroundColor Red; exit 1 }");
     L.push("} else {");
     L.push("  Write-Host \"Joining $total clips into $OutputFile...\" -ForegroundColor Cyan");
+    if (wmOn) {
+      L.push("  Write-Host \"Adding the subtle TennisTracker watermark...\" -ForegroundColor Cyan");
+      L.push("  & ffmpeg -hide_banner -loglevel warning -stats -y -f concat -safe 0 -i \"$concatPath\" -vf \"" + WM + "\" -c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p -c:a copy -movflags +faststart \"$OutputFile\"");
+    } else {
     L.push("  & ffmpeg -hide_banner -loglevel warning -stats -y -f concat -safe 0 -i \"$concatPath\" -c copy -movflags +faststart \"$OutputFile\"");
+    }
     L.push("  if ($LASTEXITCODE -ne 0) { Write-Host \"ffmpeg could not join the clips.\" -ForegroundColor Red; exit 1 }");
     L.push("}");
     L.push("");
@@ -3135,7 +3243,7 @@
     renderExportInfo(); saveSettings();
   });
   el("reelFps").addEventListener("change", function () { fpsChoice = el("reelFps").value; });
-  ["ovOn", "ovLen", "ovOutcome", "ovHitter", "ovDetails", "ovScore", "ovMatch", "reelFps"].forEach(function (id) { el(id).addEventListener("change", function () { renderExportInfo(); saveSettings(); }); });
+  ["ovOn", "ovLen", "ovOutcome", "ovHitter", "ovDetails", "ovScore", "ovMatch", "reelFps", "chkSubtleWatermark"].forEach(function (id) { el(id).addEventListener("change", function () { renderExportInfo(); saveSettings(); }); });
   document.querySelectorAll('input[name="ovTiming"], input[name="ovCorner"]').forEach(function (r) { r.addEventListener("change", function () { saveSettings(); }); });
 
 
@@ -3214,6 +3322,7 @@
 
   (function restoreSettings() {
     el("matchingOnly").checked = settings.matchingOnly === true; // v0.10
+    el("chkSubtleWatermark").checked = settings.subtleWatermark === true; // v0.19, off by default
     if (settings.videoFolder) el("videoFolder").value = settings.videoFolder;
     else if (wtFolder()) el("videoFolder").value = wtFolder();
     if (settings.lead != null && settings.lead !== "") el("leadSec").value = settings.lead;
