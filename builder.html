@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.12
+  TennisTracker Builder v0.13
+  - v0.13: The Video Preview bar has a Speed choice (0.5x, 1x, 1.5x, 2x, 3x) beside Size. The speed is
+    remembered in this browser and stays the same when the preview switches to another clip or another match video.
+    The S | M | L size code is now inside the main script, so the size choice works.
   - v0.12: The video preview moved out of the top-right corner into its own strip directly above
     "2. Find points by category", and Step 1 (Library bar, video folder controls, Match Picker, Source video files)
     uses the full width at the top. The video is much bigger, with an S | M | L size choice (540, 820 or 1120 px wide)
@@ -334,7 +337,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.12</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.13</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html" class="active">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -425,6 +428,13 @@
         <button type="button" class="btn small" data-vsize="s" title="Small video (540 px wide)">S</button>
         <button type="button" class="btn small" data-vsize="m" title="Medium video (820 px wide)">M</button>
         <button type="button" class="btn small" data-vsize="l" title="Large video (1120 px wide)">L</button>
+      </span></span>
+      <span class="size-toggle speed-toggle" role="group" aria-label="Playback speed"><span class="lbl" style="margin:0;">Speed</span><span class="seg">
+        <button type="button" class="btn small" data-pspeed="0.5" title="Play at 0.5x speed">0.5x</button>
+        <button type="button" class="btn small" data-pspeed="1" title="Play at normal speed">1x</button>
+        <button type="button" class="btn small" data-pspeed="1.5" title="Play at 1.5x speed">1.5x</button>
+        <button type="button" class="btn small" data-pspeed="2" title="Play at 2x speed">2x</button>
+        <button type="button" class="btn small" data-pspeed="3" title="Play at 3x speed">3x</button>
       </span></span>
     </div>
     <div class="preview-stage">
@@ -2356,7 +2366,7 @@
   function stopPreview() { previewSeq = null; clipStopAt = null; previewToken++; try { player.pause(); } catch (e) {} }
   function playRange(start, end, done) {
     clipStopAt = { end: end, done: done };
-    var go = function () { try { player.currentTime = start; } catch (e) {} var pr = player.play(); if (pr && pr.catch) pr.catch(function () {}); };
+    var go = function () { try { player.currentTime = start; } catch (e) {} applyPreviewSpeed(); var pr = player.play(); if (pr && pr.catch) pr.catch(function () {}); };
     if (player.readyState >= 1) go();
     else player.addEventListener("loadedmetadata", go, { once: true });
   }
@@ -3408,7 +3418,6 @@
     window.TTTabs = { switchTo: switchToTool, peerAlive: peerAlive, peerBye: peerBye, refs: refs, myTool: MY_TOOL };
   })();
 
-})();
 
   /* v0.12: video preview size S | M | L, remembered in this browser */
   var videoSize = settings.videoSize === "s" || settings.videoSize === "l" ? settings.videoSize : "m";
@@ -3433,6 +3442,41 @@
     });
     applyVideoSize();
   })();
+
+  /* v0.13: video preview speed 0.5x | 1x | 1.5x | 2x | 3x, remembered in this browser and kept across clips and videos.
+     The Speed buttons are the only thing that changes the speed: the browser's automatic reset to 1x when the video
+     source changes is never copied back, it is simply overwritten with the chosen speed. */
+  var PREVIEW_SPEEDS = [0.5, 1, 1.5, 2, 3];
+  var previewSpeed = PREVIEW_SPEEDS.indexOf(Number(settings.previewSpeed)) >= 0 ? Number(settings.previewSpeed) : 1;
+  function applyPreviewSpeed() {
+    try {
+      if (player.defaultPlaybackRate !== previewSpeed) player.defaultPlaybackRate = previewSpeed;
+      if (player.playbackRate !== previewSpeed) player.playbackRate = previewSpeed;
+    } catch (e) {}
+    var btns = document.querySelectorAll(".speed-toggle [data-pspeed]");
+    for (var i = 0; i < btns.length; i++) {
+      var on = Number(btns[i].getAttribute("data-pspeed")) === previewSpeed;
+      btns[i].classList.toggle("on", on);
+      btns[i].setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+  (function () {
+    var btns = document.querySelectorAll(".speed-toggle [data-pspeed]");
+    for (var i = 0; i < btns.length; i++) btns[i].addEventListener("click", function () {
+      var v = Number(this.getAttribute("data-pspeed"));
+      if (PREVIEW_SPEEDS.indexOf(v) < 0) return;
+      previewSpeed = v;
+      settings.previewSpeed = previewSpeed;
+      applyPreviewSpeed();
+      saveSettings();
+    });
+    ["loadstart", "loadedmetadata", "loadeddata", "canplay", "play", "playing", "ratechange"].forEach(function (ev) {
+      player.addEventListener(ev, applyPreviewSpeed);
+    });
+    applyPreviewSpeed();
+  })();
+
+})();
 </script>
 </body>
 </html>
