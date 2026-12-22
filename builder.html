@@ -5,7 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.22
+  TennisTracker Builder v0.24
+  - v0.24: Trim each clip in the reel. In Included & Ordering click Trim on a clip (or double-click the clip) to open a small
+    panel right under it: Full point, Start offset (front) and End offset (back) in seconds with -1 / -0.5 / +0.5 / +1 nudges and
+    Set from player, a live range readout, and Preview output. Offsets are measured from the point's own start and end, and a clip
+    with custom offsets OVERRIDES the global Seconds before / Seconds after padding (Full point still uses that padding). Trimmed clips
+    show a Trimmed badge and their trimmed range on the row. Total reel length, the PowerShell ffmpeg script and saved playlists use
+    the trimmed range (playlist items get trimStartOffset / trimEndOffset; older playlists load unchanged). Previewing on the
+    Included side (a clip's play button and Preview Reel) now plays exactly what will be exported and ignores the Whole point /
+    Last 3s-10s choice, which still works for Available Points.
+  - v0.23: New XL video size (1600 px wide, capped by the page width) beside S | M | L, remembered in this browser.
+    Fixed Preview Last 3s / 5s / 8s / 10s: points with no saved End time (shown "(to next pt)" or "(est.)") now also
+    start N seconds before the clip end shown on the row, instead of playing the whole point like Whole point.
   - v0.22: Plain-English clarity pass. Library buttons now read Load My Library, Open Library File..., and the Matches section has a
     numbered heading ("1. Load your library and videos"). Rally Length uses the same buckets as Stats (1-2, 3-4, 5-8, 9+ shots), preview
     buttons read Whole point / Last 3s ..., filters and export labels use everyday words, and the PowerShell export is numbered
@@ -334,6 +345,7 @@
   .preview-box.vs-s { max-width: 540px; }
   .preview-box.vs-m { max-width: 820px; }
   .preview-box.vs-l { max-width: 1120px; }
+  .preview-box.vs-xl { max-width: 1600px; } /* v0.23 */
   .preview-idle { font-size: 15px; }
   .preview-idle span { font-size: 12.5px; }
   /* v0.12: cleaner Available rows */
@@ -347,6 +359,25 @@
   .pt.incl .ib { width: 22px; height: 22px; font-size: 11px; border-radius: 5px; }
   .pt.incl .pmatch { display: inline-block; vertical-align: bottom; max-width: 230px; overflow: hidden; text-overflow: ellipsis; font-weight: 600; background: #f1f3f4; }
   .pt.incl .psum { font-weight: 600; min-width: 0; }
+  .pt.incl .trimbtn { width: auto; padding: 0 6px; font-weight: 600; }
+  .pt.incl .trimbtn.set { color: #b06000; border-color: #f9ab00; background: #fff8e1; }
+  .pt.incl .trimbtn.on { background: #e8f0fe; border-color: #1a73e8; color: #1a73e8; }
+  .pt.incl .trimbadge { font-size: 10.5px; font-weight: 700; color: #b06000; background: #fff3cd; border: 1px solid #f9ab00; border-radius: 9px; padding: 0 6px; white-space: nowrap; }
+  .pt.incl .rrange { font-size: 11px; color: #b06000; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .trimdrawer { margin: -1px 0 4px 18px; padding: 7px 10px; background: #f8fbff; border: 1px solid #1a73e8; border-top: 0; border-radius: 0 0 7px 7px; font-size: 12px; }
+  .trimhead, .trimrow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+  .trimrange { font-weight: 700; font-variant-numeric: tabular-nums; color: #202124; margin-right: auto; }
+  .tlab { min-width: 130px; font-weight: 600; color: #3c4043; }
+  .tbtn { border: 1px solid #dadce0; background: #fff; border-radius: 5px; padding: 2px 8px; font-size: 12px; cursor: pointer; font-family: inherit; }
+  .tbtn:hover { background: #f1f3f4; }
+  .tbtn.full.on { background: #1a73e8; border-color: #1a73e8; color: #fff; font-weight: 600; }
+  .tbtn.nudge { padding: 2px 6px; font-variant-numeric: tabular-nums; }
+  .tin { width: 64px; padding: 2px 5px; border: 1px solid #dadce0; border-radius: 5px; font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; font-family: inherit; }
+  .tunit { color: #5f6368; }
+  .thint { color: #80868b; font-size: 11px; }
+  .trimnote { font-size: 11.5px; color: #5f6368; }
+  .trimnote.custom { color: #b06000; font-weight: 600; }
+  .trimmsg { font-size: 11.5px; color: #c5221f; }
   .pt.incl .rdur { font-size: 11px; color: #80868b; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .pt.incl .rnote { font-size: 11px; color: #80868b; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pt.incl .pline1 { flex-wrap: nowrap; gap: 6px; overflow: hidden; }
@@ -398,7 +429,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.22</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.24</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html" class="active">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -500,6 +531,7 @@
         <button type="button" class="btn small" data-vsize="s" title="Small video (540 px wide)">S</button>
         <button type="button" class="btn small" data-vsize="m" title="Medium video (820 px wide)">M</button>
         <button type="button" class="btn small" data-vsize="l" title="Large video (1120 px wide)">L</button>
+        <button type="button" class="btn small" data-vsize="xl" title="Extra large video (1600 px wide)">XL</button>
       </span></span>
       <span class="size-toggle speed-toggle" role="group" aria-label="Playback speed"><span class="lbl" style="margin:0;">Speed</span><span class="seg">
         <button type="button" class="btn small" data-pspeed="0.5" title="Play at 0.5x speed">0.5x</button>
@@ -691,6 +723,19 @@
   function saveLastJsonNames() { try { localStorage.setItem(RB_JSONNAMES_KEY, JSON.stringify(lastJsonNames)); } catch (e) {} }
   var skipped = Array.isArray(settings.skipped) ? settings.skipped.map(String) : []; // v0.11: Available points skipped by the user
   function isSkipped(k) { return skipped.indexOf(k) >= 0; }
+  // v0.24: per-clip trim of reel clips: key -> { s: start offset, e: end offset } in seconds, measured from the point's own start / end.
+  // A clip with a non-zero offset uses start+s .. end+e and ignores Seconds before / after; no entry = Full point.
+  var trims = {};
+  (function () {
+    var t = settings.trims;
+    if (!t || typeof t !== "object") return;
+    Object.keys(t).forEach(function (k) {
+      var v = t[k], a = v ? Number(v.s) : 0, b = v ? Number(v.e) : 0;
+      if (isFinite(a) && isFinite(b) && (a || b)) trims[k] = { s: round3(a), e: round3(b) };
+    });
+  })();
+  var trimOpen = ""; // key of the reel clip whose trim panel is open
+  function trimOf(k) { var t = trims[k]; return t && (t.s || t.e) ? t : null; }
   function unskipKeys(keys) {
     var before = skipped.length;
     skipped = skipped.filter(function (k) { return keys.indexOf(k) < 0; });
@@ -711,7 +756,7 @@
 
   function plNowIso() { return new Date().toISOString(); }
   function plNewId() { return "pl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6); }
-  function plSig() { return included.join("\n"); }
+  function plSig() { return included.map(function (k) { var t = trimOf(k); return t ? k + "|" + t.s + "|" + t.e : k; }).join("\n"); }
   function plRaw() { try { return localStorage.getItem(WT_LIBRARY_KEY) || ""; } catch (e) { return ""; } }
   // Playlists of the Library saved in this browser. Libraries without playlists give [].
   function plList() {
@@ -753,6 +798,8 @@
     var item = { matchId: m.mid, matchTitle: m.libTitle || m.nickname || "", ptNo: p.no, rowIdx: typeof p.rowIdx === "number" ? p.rowIdx : null,
       start: typeof p.start === "number" ? p.start : null, end: typeof p.end === "number" ? p.end : null, note: prevNote };
     if (p.id) item.pointId = p.id;
+    var tr = trimOf(p.key);
+    if (tr) { item.trimStartOffset = tr.s; item.trimEndOffset = tr.e; } // v0.24
     return item;
   }
   // Find the point a playlist item stands for in the loaded Library (null when its match or point is not there).
@@ -778,14 +825,17 @@
     return null;
   }
   function plResolveAll(pl) {
-    var points = [], missing = [], seen = {};
+    var points = [], missing = [], seen = {}, trimByKey = {};
     (pl.items || []).forEach(function (it) {
       var p = plResolve(it);
       if (!p) { missing.push(it); return; }
       if (seen[p.key]) return;
       seen[p.key] = true; points.push(p);
+      var a = Number(it.trimStartOffset), b = Number(it.trimEndOffset); // v0.24: older playlists have none
+      a = isFinite(a) ? a : 0; b = isFinite(b) ? b : 0;
+      if (a || b) trimByKey[p.key] = { s: round3(a), e: round3(b) };
     });
-    return { points: points, missing: missing };
+    return { points: points, missing: missing, trimByKey: trimByKey };
   }
   // Writes library.playlists into the Library saved in this browser. Every other key stays exactly as it was.
   function plWrite(mutator) {
@@ -866,6 +916,7 @@
     plSuppress++;
     try {
       included = r.points.map(function (p) { return p.key; });
+      trims = r.trimByKey || {}; trimOpen = ""; // v0.24
       unskipKeys(included);
       plActiveId = id;
       plMissingCount = r.missing.length;
@@ -908,6 +959,7 @@
     settings.activePlaylistId = typeof plActiveId === "string" ? plActiveId : ""; // v0.21
     settings.selectedMids = matches.map(function (m) { return m.mid; });
     settings.included = included.slice();
+    settings.trims = trims; // v0.24
     settings.skipped = skipped.slice(); // v0.11
     settings.filters = statsFilter ? {} : { player: filters.player, role: filters.role, serve: filters.serve, outcome: filters.outcome,
       shots: filters.shots.slice(), miss: filters.miss, rq: filters.rq, len: filters.len }; // v0.11
@@ -1489,7 +1541,7 @@
     included.splice(atIndex, 0, key);
     unskipKeys([key]); // v0.11: a point added to the reel is no longer skipped
   }
-  function removeFromIncluded(key) { var i = included.indexOf(key); if (i >= 0) included.splice(i, 1); }
+  function removeFromIncluded(key) { var i = included.indexOf(key); if (i >= 0) included.splice(i, 1); delete trims[key]; if (trimOpen === key) trimOpen = ""; }
   // Matches that matter for the reel: matches with clips in the reel, or (when the reel is empty) the selected matches.
   function reelMatches() {
     var out = [], seen = {};
@@ -1514,7 +1566,14 @@
   /* =====================================================================
      Rendering
      ===================================================================== */
+  // v0.24: a reel clip with custom trim offsets plays start+s .. end+e (overriding Seconds before / after); otherwise Full point with the padding.
   function clipBounds(p) {
+    var t = included.indexOf(p.key) >= 0 ? trimOf(p.key) : null;
+    if (t) {
+      var ts = Math.max(0, round3(p.start + t.s));
+      var te = Math.max(round3(ts + 0.25), round3(p.end + t.e));
+      return { start: ts, end: te, dur: round3(te - ts), custom: true };
+    }
     var lead = leadVal(), tail = tailVal();
     var s = Math.max(0, round3(p.start - lead));
     var e = round3(p.end + tail);
@@ -1527,6 +1586,30 @@
   function shortSummaryText(p, m) {
     var full = summaryText(p, m);
     return full.replace(/^\d+ shots?( \u00b7 )?/, "") || full;
+  }
+
+  // v0.24: trim panel helpers
+  function fmtOff(v) { v = round3(v); var t = (Math.abs(v - Math.round(v * 10) / 10) < 0.0005) ? v.toFixed(1) : v.toFixed(2); return (v > 0 ? "+" : "") + t; }
+  function trimDrawerHtml(p) {
+    var t = trimOf(p.key), cb = clipBounds(p), custom = Boolean(t);
+    var so = t ? t.s : 0, eo = t ? t.e : 0;
+    var h = '<div class="trimdrawer" data-key="' + p.key + '">';
+    h += '<div class="trimhead"><button type="button" class="tbtn full' + (custom ? "" : " on") + '" data-tact="full" title="Use the whole point again (with the Seconds before / after padding)">Full point</button>';
+    h += '<span class="trimrange">' + fmtClock(cb.start, 1) + ' \u2192 ' + fmtClock(cb.end, 1) + ' \u00b7 ' + cb.dur.toFixed(1) + 's</span>';
+    if (canPreviewPoint(p)) h += '<button type="button" class="tbtn" data-tact="prev" title="Play this clip exactly as it will end up in the reel">&#9654; Preview output</button>';
+    h += '<button type="button" class="tbtn" data-tact="close" title="Close this trim panel">Done</button></div>';
+    [["s", "Start offset (front)", so, "+ trims the front, \u2212 adds earlier padding"], ["e", "End offset (back)", eo, "\u2212 trims the end, + adds extra at the end"]].forEach(function (f) {
+      h += '<div class="trimrow"><span class="tlab">' + f[1] + '</span>';
+      [-1, -0.5, 0.5, 1].forEach(function (d) { h += '<button type="button" class="tbtn nudge" data-tact="nudge" data-f="' + f[0] + '" data-d="' + d + '">' + (d > 0 ? "+" : "\u2212") + Math.abs(d) + 's</button>'; });
+      h += '<input type="text" inputmode="decimal" class="tin" data-tfield="' + f[0] + '" value="' + fmtOff(f[2]) + '" title="Seconds. ' + f[3] + '"> <span class="tunit">s</span>';
+      h += '<button type="button" class="tbtn" data-tact="set" data-f="' + f[0] + '" title="Use the video player\'s current position">Set from player</button>';
+      h += '<span class="thint">' + f[3] + '</span></div>';
+    });
+    h += '<div class="trimnote' + (custom ? " custom" : "") + '">' + (custom
+      ? 'Custom trim: overrides the Seconds before / after padding for this clip. Offsets are measured from the point\'s own start (' + fmtClock(p.start, 1) + ') and end (' + fmtClock(p.end, 1) + ').'
+      : 'Full point: this clip uses the Seconds before / after padding (' + leadVal() + 's / ' + tailVal() + 's). Change an offset below to trim just this clip; that overrides the padding.') + '</div>';
+    h += '<div class="trimmsg" data-trimmsg></div></div>';
+    return h;
   }
 
   function rowHtml(p, where, idx) {
@@ -1545,10 +1628,16 @@
       h += '<div class="pmain"><div class="pline1">';
       h += '<span class="pmatch" title="' + esc(matchLabel(p.owner)) + ' \u00b7 point #' + p.no + (p.score ? " \u00b7 " + esc(p.score) : "") + '">' + esc(mShort) + '</span>';
       h += '<span class="psum" title="Point #' + p.no + (p.score ? " \u00b7 " + esc(p.score) : "") + '">' + esc(shortSummaryText(p, p.owner)) + '</span>';
+      if (cb.custom) {
+        var tt = trimOf(p.key);
+        h += '<span class="trimbadge" title="Custom trim: overrides the Seconds before / after padding for this clip">Trimmed ' + fmtOff(tt.s) + 's / ' + fmtOff(tt.e) + 's</span>';
+        h += '<span class="rrange">' + fmtClock(cb.start, 1) + ' \u2192 ' + fmtClock(cb.end, 1) + '</span>';
+      }
       h += '<span class="rdur" title="' + fmtClock(cb.start, 3) + ' to ' + fmtClock(cb.end, 3) + '">' + cb.dur.toFixed(1) + 's</span>';
       if (p.notes.trim()) h += '<span class="rnote" title="' + esc(p.notes) + '">\u201c' + esc(p.notes) + '\u201d</span>';
       h += '</div></div><div class="pbtns">';
-      if (canPreviewPoint(p)) h += '<button type="button" class="ib" data-act="play" title="Preview this clip">&#9654;</button>';
+      h += '<button type="button" class="ib trimbtn' + (trimOpen === p.key ? " on" : "") + (cb.custom ? " set" : "") + '" data-act="trim" title="Trim this clip: set a start and end offset for just this clip">Trim</button>'; // v0.24
+      if (canPreviewPoint(p)) h += '<button type="button" class="ib" data-act="play" title="Preview this clip exactly as it will be in the reel">&#9654;</button>';
       h += '<button type="button" class="ib" data-act="retag" title="Open this point in Tagger to re-tag">&#9998;</button>'; // v0.16
       h += '<button type="button" class="ib" data-act="up" title="Move up"' + (idx === 0 ? " disabled" : "") + '>&#9650;</button>';
       h += '<button type="button" class="ib" data-act="down" title="Move down"' + (idx === included.length - 1 ? " disabled" : "") + '>&#9660;</button>';
@@ -1591,6 +1680,8 @@
       return;
     }
     cleanIncluded();
+    if (included.length) Object.keys(trims).forEach(function (k) { if (included.indexOf(k) < 0) delete trims[k]; }); // v0.24: a clip taken out of the reel loses its trim
+    if (trimOpen && included.indexOf(trimOpen) < 0) trimOpen = "";
     var availAll = availablePoints();
     var moOn = el("matchingOnly").checked && filtersActive(); // v0.10: "Matching only" hides non-matching points
     // v0.11: skipped points are hidden while Matching only is on; otherwise they move to the bottom.
@@ -1598,7 +1689,7 @@
       : availAll.filter(function (p) { return !isSkipped(p.key); }).concat(availAll.filter(function (p) { return isSkipped(p.key); }));
     av.innerHTML = avail.length ? avail.map(function (p) { return rowHtml(p, "avail", 0); }).join("") : '<div class="empty">' + (matches.length ? (moOn && availAll.length ? "No available points match the current filter." : "Every point from the checked matches is in your reel.") : "Check one or more matches above to see their points.") + '</div>';
     var incl = includedPoints();
-    inc.innerHTML = incl.length ? incl.map(function (p, i) { return rowHtml(p, "incl", i); }).join("") : '<div class="empty">Your reel is empty. Drag points here, click +, or use Add matching to reel.</div>';
+    inc.innerHTML = incl.length ? incl.map(function (p, i) { return rowHtml(p, "incl", i) + (trimOpen === p.key ? trimDrawerHtml(p) : ""); }).join("") : '<div class="empty">Your reel is empty. Drag points here, click +, or use Add matching to reel.</div>';
     el("availCount").textContent = moOn ? avail.length + " matching of " + availAll.length + (availAll.length === 1 ? " point" : " points") : avail.length + (avail.length === 1 ? " point" : " points");
     el("matchingOnly").disabled = !filtersActive();
     var total = reelTotal();
@@ -2524,10 +2615,11 @@
     var pick = filtersActive() ? all.filter(function (p) { return pointMatches(p, p.owner); }) : all;
     plDetach(); // v0.21: starting the reel over never changes a saved playlist
     included = pick.map(function (p) { return p.key; });
+    trims = {}; trimOpen = ""; // v0.24
     renderLists(); saveSettings();
     setMsg("expMsg", "Reel replaced with " + pick.length + (pick.length === 1 ? " point" : " points") + (filtersActive() ? " matching the filter" : "") + ", in match order.");
   });
-  el("btnClearReel").addEventListener("click", function () { plDetach(); included = []; renderLists(); saveSettings(); }); // v0.21: the playlist itself is not changed
+  el("btnClearReel").addEventListener("click", function () { plDetach(); included = []; trims = {}; trimOpen = ""; renderLists(); saveSettings(); }); // v0.21: the playlist itself is not changed
   el("btnSortChrono").addEventListener("click", function () {
     var order = {};
     var ids = library ? library.matches.map(function (e) { return e.id; }).reverse() : Object.keys(registry);
@@ -2671,7 +2763,8 @@
     else if (act === "rm") removeFromIncluded(key);
     else if (act === "up" && i > 0) { included.splice(i, 1); included.splice(i - 1, 0, key); }
     else if (act === "down" && i >= 0 && i < included.length - 1) { included.splice(i, 1); included.splice(i + 1, 0, key); }
-    else if (act === "play") { previewClip(pointByKey(key)); return; }
+    else if (act === "play") { previewClip(pointByKey(key), row.getAttribute("data-where") === "incl"); return; } // v0.24: Included side plays the exact output
+    else if (act === "trim") { trimOpen = trimOpen === key ? "" : key; renderLists(); return; } // v0.24
     else if (act === "retag") { retagPoint(pointByKey(key)); return; } // v0.16
     else if (act === "skip") { // v0.11: skip this point, or every selected Available point when this one is selected
       var sk = (selAvail[key] && selCount(selAvail) > 1) ? selKeysInOrder("avail") : [key];
@@ -2693,6 +2786,75 @@
   el("inclList").addEventListener("change", onListCheck);
   el("availList").addEventListener("click", onListClick);
   el("inclList").addEventListener("click", onListClick);
+  el("inclList").addEventListener("dblclick", function (e) { // v0.24: double-click a clip to open / close its trim panel
+    if (e.target.closest("button, input, select, a, label, .trimdrawer")) return;
+    var row = e.target.closest(".pt");
+    if (!row) return;
+    var k = row.getAttribute("data-key");
+    trimOpen = trimOpen === k ? "" : k;
+    renderLists();
+  });
+
+  /* =====================================================================
+     v0.24: per-clip trim panel (Included side)
+     ===================================================================== */
+  function trimMsg(key, text) {
+    var box = el("inclList").querySelector('.trimdrawer[data-key="' + String(key).replace(/"/g, "") + '"] [data-trimmsg]');
+    if (box) box.textContent = text || "";
+  }
+  // Does the video player currently hold this clip's video file?
+  function playerHoldsClip(p) {
+    if (!p || !player.getAttribute("src") || player.readyState < 1) return false;
+    var url = "";
+    if (folderConnected && folderHit(matchFileName(p.owner))) url = folderUrls[baseName(matchFileName(p.owner)).toLowerCase()] || "";
+    else if (previewMatchesPoint(p)) url = videoUrl;
+    return Boolean(url) && url === currentSrcUrl;
+  }
+  // Sets one offset ("s" or "e") of a reel clip, keeping start >= 0 and end >= start + 0.25. v = seconds.
+  function setTrim(key, f, v) {
+    var p = pointByKey(key);
+    if (!p || !isFinite(v)) return;
+    var t = trims[key] || { s: 0, e: 0 };
+    var so = t.s, eo = t.e;
+    if (f === "s") {
+      so = Math.max(-p.start, Math.min(v, (p.end + eo - 0.25) - p.start));
+    } else {
+      eo = Math.max(p.start + so + 0.25 - p.end, v);
+    }
+    so = round3(so); eo = round3(eo);
+    if (so || eo) trims[key] = { s: so, e: eo }; else delete trims[key];
+    renderLists(); saveSettings();
+  }
+  el("inclList").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-tact]");
+    if (!b) return;
+    var dr = b.closest(".trimdrawer");
+    if (!dr) return;
+    var key = dr.getAttribute("data-key"), act = b.getAttribute("data-tact"), f = b.getAttribute("data-f");
+    var p = pointByKey(key);
+    if (!p) return;
+    var t = trims[key] || { s: 0, e: 0 };
+    if (act === "full") { delete trims[key]; renderLists(); saveSettings(); }
+    else if (act === "close") { trimOpen = ""; renderLists(); }
+    else if (act === "prev") { previewClip(p, true); }
+    else if (act === "nudge") { setTrim(key, f, (f === "s" ? t.s : t.e) + Number(b.getAttribute("data-d"))); }
+    else if (act === "set") {
+      if (!playerHoldsClip(p)) { trimMsg(key, "Play or pause this clip's video in the player first, then click Set from player."); return; }
+      var now = player.currentTime;
+      if (!isFinite(now)) return;
+      setTrim(key, f, f === "s" ? now - p.start : now - p.end);
+    }
+  });
+  el("inclList").addEventListener("change", function (e) {
+    var inp = e.target;
+    if (!inp || !inp.getAttribute || !inp.getAttribute("data-tfield")) return;
+    var dr = inp.closest(".trimdrawer");
+    if (!dr) return;
+    var key = dr.getAttribute("data-key");
+    var v = parseFloat(String(inp.value).replace(/\u2212/g, "-").replace(",", "."));
+    if (!isFinite(v)) { renderLists(); return; }
+    setTrim(key, inp.getAttribute("data-tfield"), v);
+  });
 
   /* =====================================================================
      Drag and drop between / within lists
@@ -2869,10 +3031,10 @@
   var clipStopTimer = null;
   function clearClipStopTimer() { if (clipStopTimer) { clearInterval(clipStopTimer); clipStopTimer = null; } }
   function stopPreview() { previewSeq = null; clipStopAt = null; playRangeSeq++; previewToken++; clearClipStopTimer(); try { player.pause(); } catch (e) {} }
-  // v0.14 / v0.17: preview-only start. With Preview -Ns chosen, start N seconds before the clip ends
-  // (never before clip start), falling back to Full on points with no saved End time.
-  function previewPlayStart(start, end, hasRealEnd) {
-    if (hasRealEnd === false) return start;
+  // v0.14: preview-only start. With Preview Last Ns chosen, start N seconds before the clip ends
+  // (never before clip start). v0.23: points with no saved End time (end = next point start, or +15s) use the
+  // clip end shown on the row too, so Last Ns no longer plays the whole point.
+  function previewPlayStart(start, end) {
     return (previewTailSec > 0 && isFinite(start) && isFinite(end) && end > start) ? Math.max(start, end - previewTailSec) : start;
   }
   function checkClipStop() {
@@ -2884,11 +3046,11 @@
       if (d) d(); else player.pause();
     }
   }
-  function playRange(start, end, done, hasRealEnd) {
+  function playRange(start, end, done, exact) {
     var seq = ++playRangeSeq;
     clipStopAt = null;
     clearClipStopTimer();
-    var playStart = previewPlayStart(start, end, hasRealEnd);
+    var playStart = exact ? start : previewPlayStart(start, end);
     var armAndPlay = function () {
       if (seq !== playRangeSeq) return;
       clipStopAt = { end: end, done: done, seq: seq };
@@ -3202,7 +3364,7 @@
   }
   function clipSourceLabel(p) { return matchFileName(p.owner) || matchLabel(p.owner); }
 
-  function previewClip(p) {
+  function previewClip(p, exact) { // v0.24: exact = Included side, play the clip's real output (no Last Ns)
     if (!p || !canPreviewPoint(p)) return;
     stopPreview();
     var token = previewToken;
@@ -3210,7 +3372,7 @@
       if (token !== previewToken) return;
       if (!ok) { setMsg("loadMsg", "Could not open the video for " + clipSourceLabel(p) + ".", "warn"); return; }
       var cb = clipBounds(p);
-      playRange(cb.start, cb.end, null, !p.endToNext && !p.estimatedEnd);
+      playRange(cb.start, cb.end, null, Boolean(exact));
     });
   }
   function previewReelFrom(i, skipped) {
@@ -3228,7 +3390,7 @@
       if (!previewSeq || token !== previewToken) return;
       if (!ok) { skipped.push("#" + p.no + " (" + clipSourceLabel(p) + ")"); previewReelFrom(i + 1, skipped); return; }
       var cb = clipBounds(p);
-      playRange(cb.start, cb.end, function () { previewReelFrom(i + 1, skipped); }, !p.endToNext && !p.estimatedEnd);
+      playRange(cb.start, cb.end, function () { previewReelFrom(i + 1, skipped); }, true); // v0.24: the reel preview is the exact output
     });
   }
   el("btnPreviewReel").addEventListener("click", function () {
@@ -4129,11 +4291,11 @@
   })();
 
 
-  /* v0.12: video preview size S | M | L, remembered in this browser */
-  var videoSize = settings.videoSize === "s" || settings.videoSize === "l" ? settings.videoSize : "m";
+  /* v0.12: video preview size S | M | L (v0.23: + XL), remembered in this browser */
+  var videoSize = settings.videoSize === "s" || settings.videoSize === "l" || settings.videoSize === "xl" ? settings.videoSize : "m"; // v0.23: XL
   function applyVideoSize() {
     var box = el("previewBox");
-    box.classList.remove("vs-s", "vs-m", "vs-l");
+    box.classList.remove("vs-s", "vs-m", "vs-l", "vs-xl");
     box.classList.add("vs-" + videoSize);
     var btns = document.querySelectorAll(".size-toggle [data-vsize]");
     for (var i = 0; i < btns.length; i++) {
