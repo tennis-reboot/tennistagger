@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.13
+  TennisTracker Builder v0.14
+  - v0.14: The Video Preview controls (Preview Reel, Stop, caption, Size, Speed) now sit right under
+    the video instead of above it. A new Preview choice (Full, -3s, -5s, -8s, -10s) plays only the last few seconds
+    before each clip ends, in single-clip preview and in Preview Reel. It only changes what you watch; the exported
+    clips, reel length, ffmpeg commands and LosslessCut cuts stay the same. The choice is remembered in this browser.
   - v0.13: The Video Preview bar has a Speed choice (0.5x, 1x, 1.5x, 2x, 3x) beside Size. The speed is
     remembered in this browser and stays the same when the preview switches to another clip or another match video.
     The S | M | L size code is now inside the main script, so the size choice works.
@@ -263,7 +267,7 @@
   .lib-line .lib-bar { flex: 1 1 480px; }
   /* v0.12: video preview strip above Find points by category */
   .preview-strip { padding: 8px 12px 10px; }
-  .preview-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .preview-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; margin-bottom: 0; } /* v0.14: controls sit under the video */
   .preview-bar .pv-title { font-weight: 800; font-size: 13px; color: #174ea6; white-space: nowrap; }
   .preview-bar .preview-cap { flex: 1 1 240px; min-width: 0; margin: 0; }
   .size-toggle { display: inline-flex; align-items: center; gap: 4px; }
@@ -337,7 +341,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.13</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.14</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html" class="active">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -419,6 +423,12 @@
 
   <!-- ===================== Video preview (v0.12: right above Find points by category) ===================== -->
   <div class="card preview-strip" id="previewCard">
+    <div class="preview-stage">
+      <div class="preview-box vs-m" id="previewBox">
+        <video id="player" controls preload="metadata"></video>
+        <div class="preview-idle" id="previewIdle">Video preview<br><span>Click &#9654; on a point to watch it here</span></div>
+      </div>
+    </div>
     <div class="preview-bar">
       <span class="pv-title">Video Preview</span>
       <button type="button" class="btn" id="btnPreviewReel" disabled>&#9654; Preview Reel</button>
@@ -436,12 +446,13 @@
         <button type="button" class="btn small" data-pspeed="2" title="Play at 2x speed">2x</button>
         <button type="button" class="btn small" data-pspeed="3" title="Play at 3x speed">3x</button>
       </span></span>
-    </div>
-    <div class="preview-stage">
-      <div class="preview-box vs-m" id="previewBox">
-        <video id="player" controls preload="metadata"></video>
-        <div class="preview-idle" id="previewIdle">Video preview<br><span>Click &#9654; on a point to watch it here</span></div>
-      </div>
+      <span class="size-toggle tail-toggle" role="group" aria-label="Preview start"><span class="lbl" style="margin:0;">Preview</span><span class="seg">
+        <button type="button" class="btn small" data-ptail="0" title="Preview from the start of each point">Full</button>
+        <button type="button" class="btn small" data-ptail="3" title="Preview only the last 3 seconds before each point ends (does not change exported cuts)">-3s</button>
+        <button type="button" class="btn small" data-ptail="5" title="Preview only the last 5 seconds before each point ends (does not change exported cuts)">-5s</button>
+        <button type="button" class="btn small" data-ptail="8" title="Preview only the last 8 seconds before each point ends (does not change exported cuts)">-8s</button>
+        <button type="button" class="btn small" data-ptail="10" title="Preview only the last 10 seconds before each point ends (does not change exported cuts)">-10s</button>
+      </span></span>
     </div>
   </div>
 
@@ -2364,9 +2375,14 @@
   var currentSrcUrl = "";
   var previewToken = 0; // v0.10: cancels waiting video switches when preview is stopped or restarted
   function stopPreview() { previewSeq = null; clipStopAt = null; previewToken++; try { player.pause(); } catch (e) {} }
+  // v0.14: preview-only start. With Preview -Ns chosen, start N seconds before the clip ends (never before the clip start).
+  function previewPlayStart(start, end) {
+    return (previewTailSec > 0 && isFinite(start) && isFinite(end) && end > start) ? Math.max(start, end - previewTailSec) : start;
+  }
   function playRange(start, end, done) {
     clipStopAt = { end: end, done: done };
-    var go = function () { try { player.currentTime = start; } catch (e) {} applyPreviewSpeed(); var pr = player.play(); if (pr && pr.catch) pr.catch(function () {}); };
+    var playStart = previewPlayStart(start, end); // v0.14
+    var go = function () { try { player.currentTime = playStart; } catch (e) {} applyPreviewSpeed(); var pr = player.play(); if (pr && pr.catch) pr.catch(function () {}); };
     if (player.readyState >= 1) go();
     else player.addEventListener("loadedmetadata", go, { once: true });
   }
@@ -3476,6 +3492,31 @@
     applyPreviewSpeed();
   })();
 
+
+  /* v0.14: preview-only start Full | -3s | -5s | -8s | -10s, remembered in this browser.
+     Only preview playback (playRange) uses it; clip bounds, reel length, ffmpeg and LosslessCut output are untouched. */
+  var PREVIEW_TAILS = [0, 3, 5, 8, 10];
+  var previewTailSec = PREVIEW_TAILS.indexOf(Number(settings.previewTailSec)) >= 0 ? Number(settings.previewTailSec) : 0;
+  function applyPreviewTail() {
+    var btns = document.querySelectorAll(".tail-toggle [data-ptail]");
+    for (var i = 0; i < btns.length; i++) {
+      var on = Number(btns[i].getAttribute("data-ptail")) === previewTailSec;
+      btns[i].classList.toggle("on", on);
+      btns[i].setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+  (function () {
+    var btns = document.querySelectorAll(".tail-toggle [data-ptail]");
+    for (var i = 0; i < btns.length; i++) btns[i].addEventListener("click", function () {
+      var v = Number(this.getAttribute("data-ptail"));
+      if (PREVIEW_TAILS.indexOf(v) < 0) return;
+      previewTailSec = v;
+      settings.previewTailSec = previewTailSec;
+      applyPreviewTail();
+      saveSettings();
+    });
+    applyPreviewTail();
+  })();
 })();
 </script>
 </body>
