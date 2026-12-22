@@ -5,7 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.09
+  TennisTracker Builder v0.10
+  - v0.10: Auto-load Library. When Builder opens and a Library is saved in this browser, it loads that Library
+    automatically (same as clicking the load button), so you land straight in your matches. The drop box and the
+    load button still work for a different file or to reload after another tab changed the Library. The load button
+    now says "Load Library from Browser" ("Reload Library from Browser" once loaded), and "Load Latest Match from
+    Tagger" only when there is no Library and only a single saved match. Video folder: a new "Pick Video Folder..."
+    button lets you choose the folder with your match videos. Builder remembers the folder; after a reload it shows
+    "Reopen Folder (<folder name>)" so one click lets Chrome allow reading it again. When a folder is open, each match
+    in Source video files (and in the match list) shows "Found in folder" or "Not in folder", with a hint when a
+    similar file name is in the folder, and a short summary lists missing file names. Preview: clips from any match
+    whose video is in the folder can be previewed in the browser, and Preview Reel switches from one match's video to
+    the next automatically. "Open Local Video..." still works as a single-video preview. Missing End times: a point with no End time now ends at
+    the start of the next point (only the last point of a match falls back to 15 seconds after its start), and the yellow
+    "points have no End time" banners are gone. Such clips show a quiet "(to next pt)" on the clip row ("(est.)" only
+    when there is no next point), and exporting no longer shows a warning for them. "Matching only": a new checkbox in
+    the Available Points header hides points that do not match the current filter, so you can see only the matching
+    points across many matches. It is off by default, only takes effect while a filter is chosen (greyed out
+    otherwise), shows the count as "N matching of M points", and remembers its setting in this browser. Add Matching
+    and Replace with Matching work the same as before.
   - v0.09: Four-page suite. The top bar now reads Tagger | Builder | Stats | Library (index.html, builder.html,
     stats.html, library.html), and the pseudo-tab switcher reuses each tool's named tab (tt-tagger, tt-builder,
     tt-stats, tt-library). When a match was tight-cut and Builder uses its saved original-video times, the video
@@ -133,6 +151,8 @@
   .pill-match { font-size: 10.5px; font-weight: 800; background: #f9ab00; color: #202124; border-radius: 999px; padding: 0 7px; }
   .ptime { font-size: 11.5px; color: #5f6368; margin-top: 1px; }
   .ptime .est { color: #b06000; }
+  .ptime .tonext { color: #9aa0a6; }
+  .mo-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; cursor: pointer; user-select: none; }
   .pnotes { font-size: 11px; color: #80868b; font-style: italic; }
   .pbtns { display: flex; gap: 3px; }
   .ib { width: 26px; height: 26px; border: 1px solid #dadce0; border-radius: 6px; background: #fff; cursor: pointer; font-size: 13px; font-weight: 700; color: #3c4043; padding: 0; }
@@ -195,6 +215,16 @@
   .src-ok { color: #137333; font-size: 11.5px; white-space: nowrap; }
   .src-json { color: #80868b; font-size: 11px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #outFileName { width: 300px; }
+  /* v0.10: video folder picker + filename checks */
+  .folder-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+  #folderStatus { font-size: 11.5px; }
+  #folderStatus.ok { color: #137333; font-weight: 600; }
+  .pill-found, .pill-notfound, .pill-nofolder { display: inline-block; font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 0 7px; line-height: 17px; white-space: nowrap; margin-left: 4px; vertical-align: middle; }
+  .pill-found { background: #e6f4ea; border: 1px solid #81c995; color: #137333; }
+  .pill-notfound { background: #fef7e0; border: 1px solid #f9ab00; color: #7a4b00; }
+  .pill-nofolder { background: #f1f3f4; border: 1px solid #dadce0; color: #5f6368; }
+  .mrow .mv .pill-found, .mrow .mv .pill-notfound { margin-left: 4px; }
+  .folder-miss { font-size: 11.5px; color: #7a4b00; background: #fef7e0; border: 1px solid #f9e3a1; border-radius: 8px; padding: 4px 8px; margin-top: 6px; }
   /* Suite nav links */
   .tt-suite-nav { display:inline-flex; align-items:center; gap:4px; background:rgba(255,255,255,0.08); padding:3px; border-radius:7px; }
   .tt-suite-nav a { color:#cbd5e1; text-decoration:none; font-size:12px; font-weight:600; padding:3px 9px; border-radius:5px; white-space:nowrap; transition:background .15s, color .15s; }
@@ -204,7 +234,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.09</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.10</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html" class="active">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -225,9 +255,9 @@
         <input type="file" id="jsonFile" accept=".json,application/json" class="hidden">
       </div>
       <div class="latest-box">
-        <div class="note" id="latestInfo">Checking for a match saved by WebTagger in this browser&hellip;</div>
-        <div><button type="button" class="btn primary" id="btnLoadLatest" disabled>Load Latest Match from WebTagger</button></div>
-        <div class="note">This works when Reel Builder and WebTagger are opened from the same website (for example your GitHub Pages site).</div>
+        <div class="note" id="latestInfo">Checking for a Library saved in this browser&hellip;</div>
+        <div><button type="button" class="btn primary" id="btnLoadLatest" disabled>Load Library from Browser</button></div>
+        <div class="note">This works when Builder and Tagger/Library are opened from the same website (for example your GitHub Pages site).</div>
       </div>
       <div class="fields">
         <div><span class="lbl">Video folder path</span>
@@ -236,11 +266,15 @@
         <input type="hidden" id="videoFile">
         <div class="row">
           <button type="button" class="btn" id="btnOpenVideo">Open Local Video&hellip;</button>
+          <button type="button" class="btn" id="btnPickFolder">Pick Video Folder&hellip;</button>
+          <button type="button" class="btn hidden" id="btnReopenFolder">Reopen Folder</button>
           <button type="button" class="btn" id="btnPreviewReel" disabled>&#9654; Preview Reel</button>
           <button type="button" class="btn" id="btnStopPreview" disabled>Stop</button>
           <input type="file" id="videoPick" accept="video/*" class="hidden">
         </div>
-        <div class="note" id="videoNote">Open the video here only if you want to preview clips in the browser. Each match's video file name is set in Source video files below.</div>
+        <div class="folder-row"><span class="note" id="folderStatus"></span></div>
+        <div class="folder-miss hidden" id="folderMiss"></div>
+        <div class="note" id="videoNote">Pick your video folder to preview clips from any match in the browser, or open one local video. Each match's video file name is set in Source video files below.</div>
         <video id="player" controls class="hidden" preload="metadata"></video>
       </div>
     </div>
@@ -264,6 +298,7 @@
       <span class="lbl">Source video files</span>
       <div class="note" style="margin-bottom:6px;">One line for each match that has clips in your reel (or the matches you checked, before any clips are added). The file name comes from the Library JSON when it is there. If it says <b>Missing file name</b>, type the file name or click <b>Pick file...</b> to choose the video (only its name is used). <b>All of these video files must be in the Video folder</b> when you run the PowerShell command. File names you type or pick are remembered for next time.</div>
       <div class="src-table" id="srcTable"></div>
+      <div class="folder-miss hidden" id="srcFolderMiss"></div>
       <input type="file" id="srcPick" accept="video/*" class="hidden">
     </div>
     <div class="msg" id="loadMsg"></div>
@@ -303,6 +338,8 @@
     <div class="card list-card">
       <div class="list-head">
         <h2>Available Points</h2><span class="count" id="availCount"></span>
+        <span class="spacer"></span>
+        <label class="mo-toggle" title="Hide points that do not match the current filter"><input type="checkbox" id="matchingOnly"> Matching only</label>
       </div>
       <div class="note" style="margin-bottom:4px;">Check a point, drag it into the reel, or click <b>+</b>. Drag a reel point back here to take it out.</div>
       <div class="plist" id="availList"><div class="empty">Load a match to see its points.</div></div>
@@ -421,6 +458,7 @@
     settings.fps = el("reelFps").value;
     settings.outName = el("outFileName").value;
     settings.outNameTouched = outNameTouched;
+    settings.matchingOnly = el("matchingOnly").checked; // v0.10
     settings.selectedMids = matches.map(function (m) { return m.mid; });
     settings.included = included.slice();
     if (matches.length === 1) settings.matchKey = matches[0].key;
@@ -680,15 +718,15 @@
     }
 
     // Fill missing times.
-    var missingEnd = 0, missingStart = 0;
+    var missingStart = 0;
     raw.forEach(function (p, i) {
       if (p.start == null) { p.start = 0; missingStart++; }
       if (p.end == null || p.end <= p.start) {
-        missingEnd++;
         p.estimatedEnd = true;
         var nextStart = null;
         for (var j = i + 1; j < raw.length; j++) if (raw[j].start != null && raw[j].start > p.start) { nextStart = raw[j].start; break; }
-        p.end = nextStart != null ? Math.min(nextStart, p.start + 15) : p.start + 15;
+        p.end = nextStart != null ? nextStart : p.start + 15; // v0.10: no End time -> start of next point (last point: +15s)
+        p.endToNext = nextStart != null;
       }
       if (p.end < p.start + 0.5) p.end = p.start + 0.5;
       p.start = round3(p.start); p.end = round3(p.end);
@@ -713,7 +751,6 @@
     if (!m.videoFile && usedOriginal && o.originalTimeline && o.originalTimeline.localFileName) m.videoFile = String(o.originalTimeline.localFileName);
     m.key = (m.nickname || "") + "|" + m.matchType + "|" + players.join(",") + "|" + raw.length + "|" + raw.map(function (p) { return p.code; }).join(";");
     if (usedOriginal) m.warnings.push("WebTagger was showing trimmed timestamps for this match, so Reel Builder is using the saved original-video times.");
-    if (missingEnd) m.warnings.push(missingEnd + (missingEnd === 1 ? " point has" : " points have") + " no End time" + (sourceLabel && /v0\.11|older/i.test(sourceLabel) ? " (older Match JSON files don't store End times)" : "") + ". Those ends are estimated (shown as \"est.\"). For exact End times, open the match in WebTagger v0.12 and use Load Latest Match from WebTagger, or download the Match JSON again from v0.12.");
     return m;
   }
 
@@ -1047,10 +1084,10 @@
     h += '<span class="code">' + esc(p.code || "(blank)") + '</span>';
     if (isMatch) h += '<span class="pill-match">Match</span>';
     h += '</div>';
-    h += '<div class="ptime">' + fmtClock(cb.start, 3) + ' &rarr; ' + fmtClock(cb.end, 3) + ' &middot; ' + cb.dur.toFixed(3) + 's' + (p.estimatedEnd ? ' <span class="est">(end est.)</span>' : '') + '</div>';
+    h += '<div class="ptime">' + fmtClock(cb.start, 3) + ' &rarr; ' + fmtClock(cb.end, 3) + ' &middot; ' + cb.dur.toFixed(3) + 's' + (p.endToNext ? ' <span class="tonext">(to next pt)</span>' : p.estimatedEnd ? ' <span class="est">(est.)</span>' : '') + '</div>';
     if (p.notes.trim()) h += '<div class="pnotes">' + esc(p.notes) + '</div>';
     h += '</div><div class="pbtns">';
-    if (videoLoaded && previewMatchesPoint(p)) h += '<button type="button" class="ib" data-act="play" title="Preview this clip">&#9654;</button>';
+    if (canPreviewPoint(p)) h += '<button type="button" class="ib" data-act="play" title="Preview this clip">&#9654;</button>';
     if (where === "avail") h += '<button type="button" class="ib add" data-act="add" title="Add to reel">+</button>';
     else {
       h += '<button type="button" class="ib" data-act="up" title="Move up"' + (idx === 0 ? " disabled" : "") + '>&#9650;</button>';
@@ -1067,14 +1104,18 @@
       av.innerHTML = '<div class="empty">' + (library ? "Check one or more matches above to see their points." : "Load a match to see its points.") + '</div>';
       inc.innerHTML = '<div class="empty">Your reel is empty. Add points from the left.</div>';
       el("availCount").textContent = ""; el("inclCount").textContent = "";
+      el("matchingOnly").disabled = !filtersActive(); // v0.10
       return;
     }
     cleanIncluded();
-    var avail = availablePoints();
-    av.innerHTML = avail.length ? avail.map(function (p) { return rowHtml(p, "avail", 0); }).join("") : '<div class="empty">' + (matches.length ? "Every point from the checked matches is in your reel." : "Check one or more matches above to see their points.") + '</div>';
+    var availAll = availablePoints();
+    var moOn = el("matchingOnly").checked && filtersActive(); // v0.10: "Matching only" hides non-matching points
+    var avail = moOn ? availAll.filter(function (p) { return pointMatches(p, p.owner); }) : availAll;
+    av.innerHTML = avail.length ? avail.map(function (p) { return rowHtml(p, "avail", 0); }).join("") : '<div class="empty">' + (matches.length ? (moOn && availAll.length ? "No available points match the current filter." : "Every point from the checked matches is in your reel.") : "Check one or more matches above to see their points.") + '</div>';
     var incl = includedPoints();
     inc.innerHTML = incl.length ? incl.map(function (p, i) { return rowHtml(p, "incl", i); }).join("") : '<div class="empty">Your reel is empty. Drag points here, click +, or use Add Matching.</div>';
-    el("availCount").textContent = avail.length + (avail.length === 1 ? " point" : " points");
+    el("availCount").textContent = moOn ? avail.length + " matching of " + availAll.length + (availAll.length === 1 ? " point" : " points") : avail.length + (avail.length === 1 ? " point" : " points");
+    el("matchingOnly").disabled = !filtersActive();
     var total = reelTotal();
     el("inclCount").textContent = incl.length + (incl.length === 1 ? " clip" : " clips") + " \u00b7 " + fmtClock(total, 1);
     el("btnSortChrono").disabled = incl.length < 2;
@@ -1082,6 +1123,7 @@
     renderBadge();
     renderExportInfo();
     renderSources();
+    updatePreviewButtons(); // v0.10
   }
   function reelTotal() {
     return round3(includedPoints().reduce(function (s, p) { return s + clipBounds(p).dur; }, 0));
@@ -1413,7 +1455,7 @@
         '<span class="mt" title="' + esc(playersTitle(e.payload)) + '">' + esc(e.title) + (library && e.id === library.latestMatchId ? ' <span class="note">(Latest)</span>' : "") + '</span>' +
         '<span class="tag' + (dbl ? "" : " s") + '">' + (dbl ? "Dbl" : "Sgl") + '</span>' +
         '<span class="note">' + e.points + ' pt' + (e.points === 1 ? "" : "s") + '</span>' +
-        '<span class="mv' + (fn ? "" : " none") + '" title="' + esc(fn) + '">' + (fn ? esc(fn) : "no video file name") + '</span></label>';
+        '<span class="mv' + (fn ? "" : " none") + '" title="' + esc(fn) + '">' + (fn ? esc(fn) : "no video file name") + folderPillHtml(m || null, fn, e) + '</span></label>';
     }).join("") : '<div class="empty">No matches to show.</div>';
     Array.prototype.forEach.call(document.querySelectorAll("[data-mpfilter]"), function (b) { b.classList.toggle("on", b.getAttribute("data-mpfilter") === mpFilter); });
     var n = library.matches.length;
@@ -1549,50 +1591,59 @@
     } catch (e2) {}
     return null;
   }
+  // v0.10: button + info line wording depends on whether a Library is saved in this browser.
   function updateLatestInfo() {
     var got = readLatestFromWebTagger();
     var btn = el("btnLoadLatest"), info = el("latestInfo");
     if (!got) {
       btn.disabled = true;
-      info.textContent = "No match saved by WebTagger was found in this browser. (Open WebTagger on the same website first, or drop a Match JSON or Library JSON file.)";
+      btn.textContent = "Load Library from Browser";
+      info.textContent = "No Library saved in this browser was found. (Open Tagger or Library on the same website first, or drop a Match JSON or Library JSON file.)";
       return;
     }
     if (got.lib) {
       var e = null;
       got.lib.matches.forEach(function (x) { if (x.id === got.lib.latestMatchId) e = x; });
       e = e || got.lib.matches[0];
-      btn.disabled = false;
       var n = got.lib.matches.length;
-      info.innerHTML = "Latest match saved by WebTagger: <b>" + esc(e.title) + "</b>" +
-        (e.matchDate ? " &middot; " + esc(e.matchDate) : "") + " &middot; " + e.points + (e.points === 1 ? " point" : " points") +
-        (n > 1 ? "<br>Library: " + n + " matches (newest first in the Match Picker)" : "");
+      btn.disabled = false;
+      btn.textContent = library ? "Reload Library from Browser" : "Load Library from Browser";
+      info.innerHTML = "Library in browser: <b>" + n + (n === 1 ? " match" : " matches") + "</b> (latest: <b>" + esc(e.title) + "</b>)";
       return;
     }
     try {
       var m = normalizeMatch(got.obj, got.from);
       btn.disabled = false;
-      info.innerHTML = "Latest match saved by WebTagger: <b>" + esc(m.nickname || "Untitled match") + "</b> &middot; " + m.points.length + (m.points.length === 1 ? " point" : " points");
+      btn.textContent = "Load Latest Match from Tagger";
+      info.innerHTML = "Latest match saved by Tagger: <b>" + esc(m.nickname || "Untitled match") + "</b> &middot; " + m.points.length + (m.points.length === 1 ? " point" : " points");
     } catch (e) {
       btn.disabled = true;
-      info.textContent = "The match saved by WebTagger could not be read.";
+      btn.textContent = "Load Library from Browser";
+      info.textContent = "The match saved in this browser could not be read.";
     }
   }
-  el("btnLoadLatest").addEventListener("click", function () {
+  function loadFromBrowser(auto) {
     var got = readLatestFromWebTagger();
-    if (!got) { setMsg("loadMsg", "No match saved by WebTagger was found in this browser.", "err"); return; }
+    if (!got) { if (!auto) setMsg("loadMsg", "No Library saved in this browser was found.", "err"); return false; }
     try {
       if (got.lib) {
         var r = loadLibrary(got.lib, "library");
-        setMsg("loadMsg", "Loaded " + librarySummary(r) + " from WebTagger (" + r.m.points.length + " points)." +
-          (got.lib.matches.length > 1 ? " Use the Match Picker to open another match." : ""));
-        return;
+        var n = got.lib.matches.length;
+        setMsg("loadMsg", (auto ? "Loaded your Library from this browser automatically: " : "Loaded ") + librarySummary(r) + (auto ? "" : " from the browser") + " (" + r.m.points.length + " points)." +
+          (n > 1 ? " Check the matches you want in the match list." : ""));
+        updateLatestInfo();
+        return true;
       }
+      if (auto) return false;
       clearLibrary();
       registry = {};
       var m = loadMatchObject(got.obj, got.from, { reset: true });
-      setMsg("loadMsg", "Loaded " + (m.nickname || "Untitled match") + " from WebTagger (" + m.points.length + " points).");
-    } catch (e) { setMsg("loadMsg", "The match saved by WebTagger could not be read.", "err"); }
-  });
+      setMsg("loadMsg", "Loaded " + (m.nickname || "Untitled match") + " from the browser (" + m.points.length + " points).");
+      updateLatestInfo();
+      return true;
+    } catch (e) { if (!auto) setMsg("loadMsg", "The Library saved in this browser could not be read.", "err"); return false; }
+  }
+  el("btnLoadLatest").addEventListener("click", function () { loadFromBrowser(false); });
 
   function readJsonFile(f) {
     if (!f) return;
@@ -1679,9 +1730,10 @@
       h += '<div class="' + (fn ? "" : "missing") + '"><input type="text" class="src-name" data-mid="' + esc(m.mid) + '" value="' + esc(fn) + '" placeholder="e.g. 20261214_193155.mp4">' +
         (m.jsonFile ? '<div class="src-json" title="Video file name saved in the JSON">In JSON: ' + esc(m.jsonFile) + '</div>' : "") + '</div>';
       h += '<div><button type="button" class="btn small" data-pick="' + esc(m.mid) + '">Pick file...</button></div>';
-      h += '<div>' + (fn ? '<span class="src-ok">OK</span>' : '<span class="src-miss">Missing file name</span>') + '</div>';
+      h += '<div>' + (fn ? '<span class="src-ok">OK</span>' : '<span class="src-miss">Missing file name</span>') + folderPillHtml(m, fn, null) + '</div>';
     });
     el("srcTable").innerHTML = h;
+    renderFolderMissing(); // v0.10
     if (focusMid) {
       var again = el("srcTable").querySelector('input[data-mid="' + focusMid.replace(/"/g, "") + '"]');
       if (again) { again.focus(); try { again.setSelectionRange(caret, caret); } catch (e) {} }
@@ -1696,6 +1748,8 @@
     var row = inp.parentNode;
     row.classList.toggle("missing", !baseName(inp.value));
     renderExportInfo();
+    renderFolderMissing(); // v0.10
+    updatePreviewButtons();
   });
   el("srcTable").addEventListener("change", function (e) {
     var inp = e.target;
@@ -1732,6 +1786,7 @@
     renderLists();
     renderExportInfo();
   });
+  el("matchingOnly").addEventListener("change", function () { renderLists(); saveSettings(); }); // v0.10
   el("btnClearFilters").addEventListener("click", function () {
     resetFilters();
     renderLists();
@@ -1901,6 +1956,7 @@
     var matchedTitle = autoSelectByVideo(f.name);
     if (videoUrl) { try { URL.revokeObjectURL(videoUrl); } catch (e) {} }
     videoUrl = URL.createObjectURL(f);
+    currentSrcUrl = videoUrl;
     player.src = videoUrl;
     player.classList.remove("hidden");
     videoLoaded = true;
@@ -1912,14 +1968,15 @@
     if (!owner && matches.length === 1 && !matchFileName(matches[0])) owner = matches[0];
     if (owner && !matchFileName(owner)) { setMatchFileName(owner, f.name); renderSources(); renderPicker(); }
     if (matchedTitle) setMsg("loadMsg", 'Matched video to "' + matchedTitle + '" (' + (match ? match.points.length : 0) + " points).");
-    el("btnPreviewReel").disabled = false;
-    el("btnStopPreview").disabled = false;
+    updatePreviewButtons();
     renderLists();
   }
   el("btnOpenVideo").addEventListener("click", function () { el("videoPick").click(); });
   el("videoPick").addEventListener("change", function () { var f = el("videoPick").files && el("videoPick").files[0]; el("videoPick").value = ""; openVideoFile(f); });
 
-  function stopPreview() { previewSeq = null; clipStopAt = null; try { player.pause(); } catch (e) {} }
+  var currentSrcUrl = "";
+  var previewToken = 0; // v0.10: cancels waiting video switches when preview is stopped or restarted
+  function stopPreview() { previewSeq = null; clipStopAt = null; previewToken++; try { player.pause(); } catch (e) {} }
   function playRange(start, end, done) {
     clipStopAt = { end: end, done: done };
     var go = function () { try { player.currentTime = start; } catch (e) {} var pr = player.play(); if (pr && pr.catch) pr.catch(function () {}); };
@@ -1934,23 +1991,288 @@
       if (d) d(); else player.pause();
     }
   });
-  function previewClip(p) {
-    if (!videoLoaded || !p) return;
-    previewSeq = null;
-    var cb = clipBounds(p);
-    playRange(cb.start, cb.end, null);
+
+  /* =====================================================================
+     v0.10: video folder (Pick Video Folder...) for multi-match preview + filename checks
+     ===================================================================== */
+  var FOLDER_DB = "tt-builder-handles", FOLDER_STORE = "handles", FOLDER_KEY = "videoFolder";
+  var VIDEO_EXT = /\.(mp4|mov|mkv|webm|m4v|avi)$/i;
+  var folderHandle = null;       // connected folder
+  var savedFolderHandle = null;  // remembered folder that still needs a click to allow reading
+  var folderConnected = false;
+  var folderName = "";
+  var folderFiles = {};          // lower-case file name -> { handle, name }
+  var folderUrls = {};           // lower-case file name -> object URL (cached)
+  var folderCount = 0;
+
+  function folderSupported() { return typeof window.showDirectoryPicker === "function"; }
+  function idbOpen() {
+    return new Promise(function (resolve, reject) {
+      try {
+        var req = indexedDB.open(FOLDER_DB, 1);
+        req.onupgradeneeded = function () { var db = req.result; if (!db.objectStoreNames.contains(FOLDER_STORE)) db.createObjectStore(FOLDER_STORE); };
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { reject(req.error); };
+      } catch (e) { reject(e); }
+    });
   }
-  function previewReelFrom(i) {
+  function idbGet(key) {
+    return idbOpen().then(function (db) {
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(FOLDER_STORE, "readonly");
+          var rq = tx.objectStore(FOLDER_STORE).get(key);
+          rq.onsuccess = function () { resolve(rq.result || null); };
+          rq.onerror = function () { resolve(null); };
+        } catch (e) { resolve(null); }
+      });
+    }).catch(function () { return null; });
+  }
+  function idbPut(key, val) {
+    return idbOpen().then(function (db) {
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(FOLDER_STORE, "readwrite");
+          tx.objectStore(FOLDER_STORE).put(val, key);
+          tx.oncomplete = function () { resolve(true); };
+          tx.onerror = function () { resolve(false); };
+        } catch (e) { resolve(false); }
+      });
+    }).catch(function () { return false; });
+  }
+  function revokeFolderUrls() {
+    var wasFolderSrc = currentSrcUrl && Object.keys(folderUrls).some(function (k) { return folderUrls[k] === currentSrcUrl; });
+    Object.keys(folderUrls).forEach(function (k) { try { URL.revokeObjectURL(folderUrls[k]); } catch (e) {} });
+    folderUrls = {};
+    if (wasFolderSrc) { currentSrcUrl = ""; try { player.removeAttribute("src"); player.load(); } catch (e) {} if (!videoLoaded) player.classList.add("hidden"); }
+  }
+  function setFolderStatus(text, ok) {
+    var st = el("folderStatus");
+    st.textContent = text || "";
+    st.className = "note" + (ok ? " ok" : "");
+  }
+  function refreshFolderUi() {
+    var pick = el("btnPickFolder"), re = el("btnReopenFolder");
+    if (!folderSupported()) {
+      pick.classList.add("hidden");
+      re.classList.add("hidden");
+      setFolderStatus("Picking a video folder is not available in this browser. Use Google Chrome on your computer, or open one local video to preview.");
+      return;
+    }
+    pick.classList.remove("hidden");
+    pick.textContent = folderConnected ? "Pick Different Video Folder\u2026" : "Pick Video Folder\u2026";
+    if (!folderConnected && savedFolderHandle) {
+      re.classList.remove("hidden");
+      re.textContent = "Reopen Folder (" + (savedFolderHandle.name || "video folder") + ")";
+    } else re.classList.add("hidden");
+    if (folderConnected) setFolderStatus("Folder: " + folderName + " \u00b7 " + folderCount + (folderCount === 1 ? " video" : " videos"), true);
+    else if (savedFolderHandle) setFolderStatus("Click Reopen Folder to use " + (savedFolderHandle.name || "your video folder") + " again.");
+    else setFolderStatus("");
+  }
+  function scanFolder(handle) {
+    var map = {}, count = 0;
+    var it = handle.values();
+    function step() {
+      return it.next().then(function (r) {
+        if (r.done) return { map: map, count: count };
+        var h = r.value;
+        if (h && h.kind === "file" && VIDEO_EXT.test(h.name)) { map[h.name.toLowerCase()] = { handle: h, name: h.name }; count++; }
+        return step();
+      });
+    }
+    return step();
+  }
+  function connectFolder(handle, remember) {
+    return scanFolder(handle).then(function (res) {
+      stopPreview();
+      revokeFolderUrls();
+      folderHandle = handle;
+      savedFolderHandle = null;
+      folderConnected = true;
+      folderName = handle.name || "video folder";
+      folderFiles = res.map;
+      folderCount = res.count;
+      if (remember) idbPut(FOLDER_KEY, handle);
+      refreshFolderUi();
+      renderPicker();
+      renderLists();
+    });
+  }
+  function pickFolder() {
+    if (!folderSupported()) return;
+    window.showDirectoryPicker({ id: "tt-builder-videos", mode: "read" }).then(function (h) {
+      return connectFolder(h, true);
+    }).catch(function (e) {
+      if (e && e.name === "AbortError") return;
+      setFolderStatus("The video folder could not be opened. Try Pick Video Folder again.");
+    });
+  }
+  function reopenFolder() {
+    var h = savedFolderHandle;
+    if (!h) return;
+    var ask = h.requestPermission ? h.requestPermission({ mode: "read" }) : Promise.resolve("granted");
+    Promise.resolve(ask).then(function (perm) {
+      if (perm !== "granted") { setFolderStatus("Chrome did not allow reading that folder. Click Reopen Folder again, or use Pick Video Folder."); return; }
+      return connectFolder(h, false);
+    }).catch(function () { setFolderStatus("The saved video folder could not be opened. Use Pick Video Folder to choose it again."); });
+  }
+  function restoreSavedFolder() {
+    if (!folderSupported()) { refreshFolderUi(); return; }
+    idbGet(FOLDER_KEY).then(function (h) {
+      if (!h || typeof h.values !== "function") { refreshFolderUi(); return; }
+      var q = h.queryPermission ? h.queryPermission({ mode: "read" }) : Promise.resolve("prompt");
+      return Promise.resolve(q).then(function (perm) {
+        if (perm === "granted") return connectFolder(h, false);
+        savedFolderHandle = h;
+        refreshFolderUi();
+      });
+    }).catch(function () { refreshFolderUi(); });
+  }
+  el("btnPickFolder").addEventListener("click", pickFolder);
+  el("btnReopenFolder").addEventListener("click", reopenFolder);
+
+  // Filename check helpers
+  function folderHit(name) {
+    var k = baseName(name).toLowerCase();
+    return (folderConnected && k && folderFiles[k]) ? folderFiles[k] : null;
+  }
+  function similarName(a, b) {
+    a = a.toLowerCase().replace(/\.[a-z0-9]+$/, ""); b = b.toLowerCase().replace(/\.[a-z0-9]+$/, "");
+    if (!a || !b) return false;
+    if (a.indexOf(b) >= 0 || b.indexOf(a) >= 0) return true;
+    var wa = a.split(/[^a-z0-9]+/).filter(function (w) { return w.length >= 4; });
+    return wa.some(function (w) { return b.indexOf(w) >= 0; });
+  }
+  function folderSuggestion(m, fn, entry) {
+    if (!folderConnected) return "";
+    var cands = [];
+    if (m && m.jsonFile) cands.push(m.jsonFile);
+    if (entry && Array.isArray(entry.videoFiles)) cands = cands.concat(entry.videoFiles);
+    if (m && m.libId) { var e2 = libEntry(m.libId); if (e2 && Array.isArray(e2.videoFiles)) cands = cands.concat(e2.videoFiles); }
+    for (var i = 0; i < cands.length; i++) { var hit = folderHit(cands[i]); if (hit) return hit.name; }
+    if (fn) {
+      var keys = Object.keys(folderFiles);
+      for (var j = 0; j < keys.length; j++) if (similarName(fn, folderFiles[keys[j]].name)) return folderFiles[keys[j]].name;
+    }
+    return "";
+  }
+  function folderPillHtml(m, fn, entry) {
+    if (!folderConnected) return "";
+    var hit = fn ? folderHit(fn) : null;
+    if (hit) return ' <span class="pill-found" title="' + esc(hit.name) + ' is in ' + esc(folderName) + '">Found in folder</span>';
+    var sug = folderSuggestion(m, fn, entry);
+    return ' <span class="pill-notfound" title="' + (fn ? esc(fn) + " was not found in " + esc(folderName) : "No video file name yet") + '">Not in folder' +
+      (sug ? ' &middot; folder has ' + esc(sug) : "") + '</span>';
+  }
+  function missingInFolder(list) {
+    return list.filter(function (m) { var fn = matchFileName(m); return !fn || !folderHit(fn); });
+  }
+  function renderFolderMissing() {
+    var a = el("folderMiss"), b = el("srcFolderMiss");
+    var text = "";
+    if (folderConnected) {
+      var list = sourceMatches();
+      var miss = missingInFolder(list);
+      if (list.length && miss.length) {
+        text = miss.length + " selected match filename" + (miss.length === 1 ? "" : "s") + " not found in " + folderName + ": " +
+          miss.map(function (m) { return matchLabel(m) + (matchFileName(m) ? " (" + matchFileName(m) + ")" : " (no file name)"); }).join("; ");
+      }
+    }
+    [a, b].forEach(function (x) { if (!x) return; x.textContent = text; x.classList.toggle("hidden", !text); });
+  }
+
+  // Preview source for a clip: folder file of its match first, else the single opened video when it fits.
+  function canPreviewPoint(p) {
+    if (!p) return false;
+    if (folderConnected && folderHit(matchFileName(p.owner))) return true;
+    return previewMatchesPoint(p);
+  }
+  function updatePreviewButtons() {
+    var ok = videoLoaded;
+    if (!ok && folderConnected) {
+      var list = includedPoints();
+      if (!list.length) list = selectedPoints();
+      ok = list.some(function (p) { return canPreviewPoint(p); });
+    }
+    el("btnPreviewReel").disabled = !ok;
+    el("btnStopPreview").disabled = !ok;
+  }
+  function folderUrlFor(fn) {
+    var k = baseName(fn).toLowerCase();
+    if (folderUrls[k]) return Promise.resolve(folderUrls[k]);
+    var ent = folderFiles[k];
+    if (!ent) return Promise.resolve("");
+    return ent.handle.getFile().then(function (f) {
+      if (!folderUrls[k]) folderUrls[k] = URL.createObjectURL(f);
+      return folderUrls[k];
+    }).catch(function () { return ""; });
+  }
+  function waitForMeta() {
+    return new Promise(function (resolve) {
+      if (player.readyState >= 1) { resolve(true); return; }
+      var t = setTimeout(function () { cleanup(); resolve(player.readyState >= 1); }, 15000);
+      function onOk() { cleanup(); resolve(true); }
+      function onErr() { cleanup(); resolve(false); }
+      function cleanup() { clearTimeout(t); player.removeEventListener("loadedmetadata", onOk); player.removeEventListener("error", onErr); }
+      player.addEventListener("loadedmetadata", onOk);
+      player.addEventListener("error", onErr);
+    });
+  }
+  // Makes sure the player shows this clip's video. Resolves true when ready, false when no video is available.
+  function prepareClipVideo(p) {
+    var useFolder = folderConnected && folderHit(matchFileName(p.owner));
+    var urlP;
+    if (useFolder) urlP = folderUrlFor(matchFileName(p.owner));
+    else if (previewMatchesPoint(p)) urlP = Promise.resolve(videoUrl);
+    else urlP = Promise.resolve("");
+    return urlP.then(function (url) {
+      if (!url) return false;
+      player.classList.remove("hidden");
+      if (currentSrcUrl === url && player.getAttribute("src")) return waitForMeta();
+      currentSrcUrl = url;
+      player.src = url;
+      player.load();
+      return waitForMeta();
+    });
+  }
+  function clipSourceLabel(p) { return matchFileName(p.owner) || matchLabel(p.owner); }
+
+  function previewClip(p) {
+    if (!p || !canPreviewPoint(p)) return;
+    stopPreview();
+    var token = previewToken;
+    prepareClipVideo(p).then(function (ok) {
+      if (token !== previewToken) return;
+      if (!ok) { setMsg("loadMsg", "Could not open the video for " + clipSourceLabel(p) + ".", "warn"); return; }
+      var cb = clipBounds(p);
+      playRange(cb.start, cb.end, null);
+    });
+  }
+  function previewReelFrom(i, skipped) {
     var list = includedPoints();
-    if (!previewSeq || i >= list.length) { previewSeq = null; player.pause(); return; }
-    var cb = clipBounds(list[i]);
-    playRange(cb.start, cb.end, function () { previewReelFrom(i + 1); });
+    skipped = skipped || [];
+    if (!previewSeq || i >= list.length) {
+      previewSeq = null; player.pause();
+      if (skipped.length) setMsg("expMsg", "Preview finished. Skipped " + skipped.length + (skipped.length === 1 ? " clip" : " clips") + " whose video was not available: " + skipped.join(", ") + ".", "warn");
+      return;
+    }
+    var p = list[i];
+    var token = previewToken;
+    if (!canPreviewPoint(p)) { skipped.push("#" + p.no + " (" + clipSourceLabel(p) + ")"); previewReelFrom(i + 1, skipped); return; }
+    prepareClipVideo(p).then(function (ok) {
+      if (!previewSeq || token !== previewToken) return;
+      if (!ok) { skipped.push("#" + p.no + " (" + clipSourceLabel(p) + ")"); previewReelFrom(i + 1, skipped); return; }
+      var cb = clipBounds(p);
+      playRange(cb.start, cb.end, function () { previewReelFrom(i + 1, skipped); });
+    });
   }
   el("btnPreviewReel").addEventListener("click", function () {
-    if (!videoLoaded) return;
+    if (el("btnPreviewReel").disabled) return;
     if (!included.length) { setMsg("expMsg", "Add some points to the reel first.", "warn"); return; }
+    stopPreview();
+    setMsg("expMsg", "");
     previewSeq = true;
-    previewReelFrom(0);
+    previewReelFrom(0, []);
   });
   el("btnStopPreview").addEventListener("click", stopPreview);
 
@@ -2326,8 +2648,8 @@
     var name = scriptName();
     downloadText(buildReelScript(), name, "text/plain");
     var warn = !el("videoFolder").value.trim() ? " The Video folder path is empty, so the script will look for the videos in the folder where PowerShell is open." : "";
-    var est = includedPoints().filter(function (p) { return p.estimatedEnd; }).length;
-    setMsg("expMsg", "Downloaded " + name + " to your Downloads folder. Now click Copy PowerShell Command and paste it into PowerShell." + warn + (est ? " Note: " + est + " clip(s) use an estimated End time." : ""), warn || est ? "warn" : "");
+    var est = includedPoints().filter(function (p) { return p.estimatedEnd && !p.endToNext; }).length; // v0.10: ends that run to the next point are not a warning
+    setMsg("expMsg", "Downloaded " + name + " to your Downloads folder. Now click Copy PowerShell Command and paste it into PowerShell." + warn + (est ? " Note: " + est + " clip(s) had no End time and no later point, so they end 15s after their start." : ""), warn || est ? "warn" : "");
   });
   function copyText(text, ok, fail) {
     function fallback() {
@@ -2365,6 +2687,7 @@
   document.querySelectorAll('input[name="ovTiming"], input[name="ovCorner"]').forEach(function (r) { r.addEventListener("change", function () { saveSettings(); }); });
 
   (function restoreSettings() {
+    el("matchingOnly").checked = settings.matchingOnly === true; // v0.10
     if (settings.videoFolder) el("videoFolder").value = settings.videoFolder;
     else if (wtFolder()) el("videoFolder").value = wtFolder();
     if (settings.lead != null && settings.lead !== "") el("leadSec").value = settings.lead;
@@ -2386,6 +2709,12 @@
   })();
   renderShotChoices();
   updateLatestInfo();
+  // v0.10: load the Library saved in this browser automatically.
+  (function () {
+    var lib = readLibraryFromStorage();
+    if (lib && lib.matches && lib.matches.length) loadFromBrowser(true);
+  })();
+  restoreSavedFolder(); // v0.10
   updateDropText();
   renderAll();
   renderExportInfo();
