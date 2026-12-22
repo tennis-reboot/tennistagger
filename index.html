@@ -5,7 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.28
+  TennisTracker Tagger  v0.30
+  v0.30: Dead Zones bar + New Match names.
+      1) The Dead Zones bar label now reads "Start/stop dead zone". Its single button reads "Start" when idle and
+      switches to "Stop" (highlighted) while a dead zone start is marked, with "from m:ss" beside it and the small
+      Cancel link. Dead zone storage, overlap merging, timeline separation and playback auto-skip are unchanged.
+      2) Starting a new match (any New Match path) keeps only the current P1 / T1P1 name exactly as typed and clears
+      the other player names. Roles start from the default serving order with "Confirm Set 1 serving order" showing.
+  v0.29: Final point + shared videos.
+      1) A compact "Final point" checkbox sits beside the main Save button in Point Entry. When it is checked the main
+      button reads "Save" instead of "Save & Next Point" / "Save & New Point": Save (button, Enter, or middle-click)
+      saves the point and stays on it, with no blank next point or Game row, and says "Saved final point". Tagger
+      checks the box by itself when the point you are on finishes a game or set AND the video is at the end of the
+      match (the point's end time, or the current video time when there is no end time yet, is within 20 seconds of the
+      video length, OR a saved dead zone starts at or just after the point's end time and runs to within 20 seconds of
+      the video length). Check or uncheck it yourself at any time (for example to stop early after Set 1); your choice
+      wins for that point. It resets when you move to another point or start a new match.
+      2) Opening a video file that other saved matches already use no longer jumps to another match. If the open match
+      is already one of them nothing happens. Otherwise a prompt lists "Open <match> (N pts)" for each saved match using
+      that file, plus "Use for this match" and (when the open match has points or notes) "Start a new match with this
+      video", so Set 1 and Set 2 can share one video file. New: libFindAllByVideo(name). Importing a single Match JSON
+      only updates a saved match that looks like the same match; a different set on the same video is added as new.
   v0.28: Dead Zones. A compact Dead Zones bar under the video controls: "Mark Dead Start" / "Mark Dead End
       (from m:ss)" with a Cancel link, a "Skip dead zones" checkbox (on by default, remembered in this browser),
       and removable chips for each saved dead zone. Dead zones are saved on the match as match.deadZones
@@ -373,6 +393,11 @@
   .pe-footer { position: sticky; bottom: 0; display: flex; gap: 5px; padding: 6px; background: #f8f9fa; border-top: 1px solid #dadce0; }
   .pe-footer button { height: 32px; border-radius: 7px; font-size: 12.5px; font-weight: 700; cursor: pointer; border: 1px solid #dadce0; }
   #btnSaveNext { flex: 1 1 auto; background: #1a73e8; border-color: #1a73e8; color: #fff; }
+  /* v0.29: Final point checkbox beside the main Save button */
+  .fp-wrap { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; font-size: 12px; font-weight: 600; color: #3c4043; cursor: pointer; white-space: nowrap; user-select: none; }
+  .fp-wrap input { margin: 0; cursor: pointer; }
+  .fp-wrap.on { color: #137333; }
+  .lib-open-btn { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #btnDeletePoint { flex: 0 0 auto; padding: 0 10px; background: #fff; color: #c5221f; border-color: #f6aea9; }
   .shortcut-help { font-size: 10.5px; color: #5f6368; line-height: 1.6; padding: 2px 4px 6px; }
   .shortcut-help summary { cursor: pointer; font-weight: 600; }
@@ -646,7 +671,8 @@
   .btn-back-builder:hover { background: #174ea6; color: #fff; }
   /* v0.28: Dead Zones bar */
   .dz-row { gap: 6px; font-size: 12px; color: #3c4043; }
-  .dz-lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; color: #5f6368; }
+  .dz-lbl { font-size: 11px; font-weight: 700; color: #5f6368; white-space: nowrap; }
+  .dz-from { font-size: 11.5px; color: #b06000; white-space: nowrap; } /* v0.30 */
   .dz-btn { font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid #dadce0; border-radius: 6px; background: #f8f9fa; color: #202124; cursor: pointer; }
   .dz-btn:hover:not(:disabled) { background: #eef1f4; }
   .dz-btn:disabled { opacity: 0.5; cursor: default; }
@@ -666,7 +692,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.28</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.30</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -690,7 +716,7 @@
 </div>
 <div class="lib-sync-banner hidden" id="libSyncBanner"><span id="libSyncText"></span><button type="button" class="btn-small" id="btnLibSyncReload">Reload latest</button><button type="button" class="btn-small" id="btnLibSyncHide" title="Hide this notice for now">Hide</button></div>
 
-<div class="resume-banner hidden" id="libVideoPrompt"><span id="libVideoPromptText"></span><button type="button" id="btnLibAlias" title="Remember this file name for the match that is open now">Add as alias</button><button type="button" id="btnLibNewForVideo" title="Keep the current match saved and start a new match for this video">Start new match for this video</button><button type="button" class="x" id="btnLibPromptClose" title="Do nothing">&times;</button></div>
+<div class="resume-banner hidden" id="libVideoPrompt"><span id="libVideoPromptText"></span><span id="libVideoPromptOpens"></span><button type="button" id="btnLibAlias" title="Remember this file name for the match that is open now">Add as alias</button><button type="button" id="btnLibNewForVideo" title="Keep the current match saved and start a new match for this video">Start new match for this video</button><button type="button" class="x" id="btnLibPromptClose" title="Do nothing">&times;</button></div>
 
 <div class="trim-banner hidden" id="trimBanner"><span id="trimBannerText"></span><button type="button" id="btnTrimToggle">Switch back to original</button><button type="button" class="x" id="btnTrimClear" title="Forget the saved original / trimmed timestamps">&times;</button></div>
 
@@ -796,8 +822,9 @@
         <span class="keys-hint"><kbd>Enter</kbd> Save &amp; Next &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> &plusmn;5s &middot; <kbd>J</kbd> -5s &middot; <kbd>P</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> / <kbd>Left Shift</kbd> Play/Pause &middot; <kbd>T</kbd> Tag Point &middot; <kbd>E</kbd> Set End</span>
       </div>
       <div class="crow dz-row" id="dzBar">
-        <span class="dz-lbl" title="Mark warmup, set breaks and other dead time. With Skip dead zones checked, playback jumps past them.">Dead Zones</span>
-        <button type="button" class="dz-btn" id="btnDzMark" disabled title="Mark the start of a dead zone (warmup, between sets, and so on) at the current video time, then mark its end.">Mark Dead Start</button>
+        <span class="dz-lbl" title="Mark warmup, set breaks and other dead time. With Skip dead zones checked, playback jumps past them.">Start/stop dead zone</span>
+        <button type="button" class="dz-btn" id="btnDzMark" disabled title="Click Start where a dead zone begins (warmup, between sets, and so on), scrub ahead, then click Stop where play resumes.">Start</button>
+        <span class="dz-from hidden" id="dzFrom"></span>
         <button type="button" class="dz-cancel hidden" id="btnDzCancel" title="Forget the dead zone start">Cancel</button>
         <label class="dz-skip" title="When checked, normal playback jumps past dead zones. Scrubbing while paused is never changed."><input type="checkbox" id="dzSkipChk" checked> Skip dead zones</label>
         <span class="dz-chips" id="dzChips"></span>
@@ -1141,6 +1168,7 @@
     <div class="pe-footer" id="peFooter">
       <button type="button" id="btnDeletePoint" title="Delete this point">Delete Point</button>
       <button type="button" id="btnSaveNext">Save &amp; New Point</button>
+      <label class="fp-wrap" id="fpWrap" title="Check this on the last point you want to tag (for example to stop early after Set 1). The main button then just saves, with no new blank point. Tagger checks it for you when the last game or set ends at the end of the video."><input type="checkbox" id="chkFinalPoint"> Final point</label>
       <button type="button" id="btnSaveOnly" title="Save this point without adding a new point">Save</button>
     </div>
   </div>
@@ -2817,6 +2845,48 @@
 
   /* v0.08: track whether active point has unsaved edits since opened/saved */
   var pointDirty = false;
+
+  /* v0.29: Final point. The checkbox switches the main button to a plain Save (no blank next point). */
+  var FP_NEAR_SECS = 20;
+  var fpManual = null;   // null = automatic; true / false = the user's own choice for the point shown
+  var fpPointId = "";
+  /* FP_CORE_START */
+  // o = { gameDone, endT, duration, zones }. Pure: true when the point finishes a game or set AND the video is at its end.
+  function fpEndOfMatch(o) {
+    var res = { final: false, reason: "" };
+    if (!o || !o.gameDone) return res;
+    var dur = Number(o.duration), endT = Number(o.endT);
+    if (!(dur > 0) || !isFinite(endT)) return res;
+    var near = FP_NEAR_SECS;
+    if (endT >= dur - near) { res.final = true; res.reason = "near video end"; return res; }
+    var zs = o.zones || [];
+    for (var i = 0; i < zs.length; i++) {
+      var z = zs[i];
+      if (z.start >= endT - 3 && z.start <= endT + near && z.end >= dur - near) { res.final = true; res.reason = "tail dead zone"; return res; }
+    }
+    return res;
+  }
+  /* FP_CORE_END */
+  function fpAutoFinal(p) {
+    try {
+      if (!p || !String(p.code || "").trim()) return false;
+      var dur = playerDuration();
+      if (!(dur > 0)) return false;
+      var evs = advanceEvents(), done = false;
+      for (var i = 0; i < evs.length; i++) if (evs[i].id === p.id) { done = Boolean(evs[i].done); break; }
+      if (!done) return false;
+      var endT = v25EndOf(p);
+      if (endT == null) endT = playerTime();
+      return fpEndOfMatch({ gameDone: true, endT: endT, duration: dur, zones: dzZones() }).final;
+    } catch (e) { return false; }
+  }
+  function fpIsFinal(p) {
+    if (!p) return false;
+    if (fpPointId !== p.id) { fpPointId = p.id; fpManual = null; } // another point: back to automatic
+    if (typeof fpManual === "boolean") return fpManual;
+    return fpAutoFinal(p);
+  }
+  function fpReset() { fpManual = null; fpPointId = ""; }
   function updateSaveNextLabel() {
     var btn = el("btnSaveNext");
     if (!btn) return;
@@ -2824,6 +2894,12 @@
     var pts = pointRows();
     var idx = p ? pts.indexOf(p) : -1;
     var isLast = idx === pts.length - 1;
+    var fin = fpIsFinal(p);
+    var chk = el("chkFinalPoint");
+    if (chk) chk.checked = fin;
+    if (el("fpWrap")) el("fpWrap").classList.toggle("on", fin);
+    if (el("btnSaveOnly")) el("btnSaveOnly").classList.toggle("hidden", fin); // the main button is the Save button now
+    if (fin) { btn.textContent = "Save"; return; }
     btn.textContent = pointDirty
       ? (isLast ? "Save & New Point" : "Save & Next Point")
       : (isLast ? "New Point" : "Next Point");
@@ -3517,7 +3593,17 @@
     var p = activeRow();
     if (!p) return;
     holdPaused = false;
+    var finalNow = fpIsFinal(p); // v0.29: Final point checked (or detected): just save, no new blank point
     saveActivePoint();
+    if (finalNow) {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      renderPointsList();
+      refreshEntryHeader();
+      updateJnStrip();
+      if (typeof renderTrimTab === "function") renderTrimTab();
+      setStatus("ok", "Saved final point");
+      return;
+    }
     var pts = pointRows();
     var idx = pts.indexOf(p);
     var seekBackTo = null;
@@ -3562,6 +3648,14 @@
   }
   var holdPaused = false;
   el("btnSaveNext").addEventListener("click", saveAndAdvance);
+  // v0.29: Final point checkbox = the user's own choice for this point (auto-detect stops overriding it).
+  el("chkFinalPoint").addEventListener("change", function () {
+    var p = activeRow();
+    if (p) fpPointId = p.id;
+    fpManual = this.checked;
+    updateSaveNextLabel();
+    this.blur();
+  });
   // v0.12: Save = save this point only (no new blank point, stay on this point).
   if (el("btnSaveOnly")) el("btnSaveOnly").addEventListener("click", function () {
     if (activeRow()) {
@@ -4769,7 +4863,7 @@
 
   /* v0.24: start a fresh match (new library entry) for this YouTube video. */
   function v24StartNewMatchForYt(id) {
-    var keepType = M.matchType, keepPlayers = M.players.slice();
+    var keepType = M.matchType, keepPlayers = v30KeepFirstPlayerOnly(M.players); // v0.30
     if (libReady && LIB) { var eYt = libEntryNew(); LIB.matches.push(eYt); libCurId = eYt.id; } // v0.13
     M = freshMatch();
     M.matchType = keepType; M.players = keepPlayers;
@@ -6286,6 +6380,16 @@
     }
     return null;
   }
+  // v0.29: every saved match that lists this video file (Set 1 and Set 2 can share one file).
+  function libFindAllByVideo(name) {
+    var n = libNormName(name), out = [];
+    if (!n || !LIB) return out;
+    for (var i = 0; i < LIB.matches.length; i++) {
+      var vf = LIB.matches[i].videoFiles || [];
+      for (var j = 0; j < vf.length; j++) if (libNormName(vf[j]) === n) { out.push(LIB.matches[i]); break; }
+    }
+    return out;
+  }
   function libNormEntry(e) {
     if (!e || typeof e !== "object") return null;
     var m = e.match && typeof e.match === "object" ? e.match : (Array.isArray(e.rows) ? e : null);
@@ -6357,7 +6461,7 @@
     try { e.match = JSON.parse(exportJson()); } catch (x) { return; }
     try { e.state = JSON.parse(JSON.stringify(M)); } catch (x2) {}
     e.videoFolder = e.match.videoFolder || e.videoFolder || "";
-    if (!e.videoFiles.length) libCurrentVideoNames().forEach(function (n) { libAddVideoName(e, n); });
+    if (!e.videoFiles.length) libCurrentVideoNames().forEach(function (n) { if (libPromptFor && libNormName(n) === libNormName(libPromptFor)) return; libAddVideoName(e, n); }); // v0.29: not while the shared-video question is open
     if (e.titleAuto) e.title = libAutoTitle(e);
     if (JSON.stringify([e.match, e.state, e.videoFolder, e.title]) !== before) e.updatedAt = libNow();
     libSaveStore();
@@ -6548,13 +6652,19 @@
     libRenderBar();
     return true;
   }
+  // v0.30: a new match keeps only the current P1 / T1P1 name (players[0]) exactly as typed; the other names are cleared.
+  function v30KeepFirstPlayerOnly(players) {
+    var p = Array.isArray(players) ? players : [];
+    return [String(p[0] || ""), "", "", ""];
+  }
   function libStartNewMatch(videoName) {
     saveActivePoint();
     save();
-    var keepType = M.matchType, keepPlayers = M.players.slice(), ap = M.autoPause;
+    var keepType = M.matchType, keepPlayers = v30KeepFirstPlayerOnly(M.players), ap = M.autoPause; // v0.30
     var e = libEntryNew();
     LIB.matches.push(e);
     libCurId = e.id;
+    fpReset(); // v0.29
     M = freshMatch();
     M.matchType = keepType; M.players = keepPlayers; M.autoPause = ap;
     startPointOne();
@@ -6636,16 +6746,14 @@
   function libOnVideoOpened(name) {
     if (!libReady || !LIB || !name) return;
     libHideVideoPrompt();
-    var found = libFindByVideo(name);
-    if (found) {
-      if (found.id !== libCurId) {
-        libSwitchTo(found.id, { keepVideo: true });
-        libToast('Loaded matching match: "' + (found.title || "Untitled match") + '"');
-      }
-      return;
-    }
+    var all = libFindAllByVideo(name);
+    var others = all.filter(function (x) { return x.id !== libCurId; });
+    var curLinked = all.length > others.length;
+    // v0.29: never jump to another match by itself. Reopening the open match's own video is quiet.
+    if (all.length && curLinked) return;
     var cur = libEntry(libCurId);
     if (!cur) return;
+    if (others.length) { libShowVideoPrompt(name, others, libEntryHasContent(cur)); return; }
     if (!cur.videoFiles.length) {
       // Current match has no linked video yet: link this file automatically.
       libAddVideoName(cur, name);
@@ -6659,17 +6767,36 @@
     }
     libShowVideoPrompt(name);
   }
-  function libShowVideoPrompt(name) {
+  // others = saved matches that already use this video (v0.29). Without others: the old "not linked" question.
+  function libShowVideoPrompt(name, others, curHasContent) {
     var p = el("libVideoPrompt");
     if (!p) return;
     libPromptFor = libBaseName(name);
-    el("libVideoPromptText").innerHTML = 'The video <b>' + escapeHtmlV6(libPromptFor) + '</b> is not linked to any saved match. What should happen?';
+    var shared = others && others.length;
+    var html;
+    if (shared) html = 'The video <b>' + escapeHtmlV6(libPromptFor) + '</b> is already used by ' + others.length + (others.length === 1 ? ' saved match.' : ' saved matches.') + ' What should happen?';
+    else html = 'The video <b>' + escapeHtmlV6(libPromptFor) + '</b> is not linked to any saved match. What should happen?';
+    el("libVideoPromptText").innerHTML = html;
+    var box = el("libVideoPromptOpens");
+    if (box) {
+      var b = "";
+      if (shared) others.forEach(function (x) {
+        var n = libPointCount(x.match);
+        b += '<button type="button" class="lib-open-btn" data-lib-open="' + escapeHtmlV6(x.id) + '" title="Switch to this saved match and keep this video open">Open &quot;' + escapeHtmlV6(x.title || "Untitled match") + '&quot; (' + n + (n === 1 ? ' pt)' : ' pts)') + '</button>';
+      });
+      box.innerHTML = b;
+    }
+    el("btnLibAlias").textContent = shared ? "Use for this match" : "Add as alias";
+    el("btnLibAlias").title = shared ? "Link this video to the match that is open now" : "Remember this file name for the match that is open now";
+    el("btnLibNewForVideo").textContent = shared ? "Start a new match with this video" : "Start new match for this video";
+    el("btnLibNewForVideo").classList.toggle("hidden", Boolean(shared && !curHasContent));
     p.classList.remove("hidden");
     setTimeout(layoutVideo, 0);
   }
   function libHideVideoPrompt() {
     var p = el("libVideoPrompt");
     if (p) p.classList.add("hidden");
+    if (el("libVideoPromptOpens")) el("libVideoPromptOpens").innerHTML = "";
     libPromptFor = "";
     setTimeout(layoutVideo, 0);
   }
@@ -6705,6 +6832,25 @@
     document.body.appendChild(a);
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 500);
+  }
+  // v0.29: of the saved matches using this video, the one a single Match JSON should update, or null (add as new).
+  function libPickImportDup(cands, o) {
+    function nick(m) { return String((m && m.matchNickname) || "").trim().toLowerCase(); }
+    function firstT(m) {
+      var rows = (m && m.rows) || [];
+      for (var i = 0; i < rows.length; i++) if (rows[i] && rows[i].type === "point" && isFinite(Number(rows[i].t))) return Number(rows[i].t);
+      return null;
+    }
+    var a = nick(o), ta = firstT(o);
+    for (var i = 0; i < cands.length; i++) {
+      var m = cands[i].match || {};
+      var b = nick(m);
+      if (a && b) { if (a === b) return cands[i]; continue; }
+      var tb = firstT(m);
+      if (ta != null && tb != null && Math.abs(ta - tb) > 1) continue; // a different set on the same video
+      return cands[i];
+    }
+    return null;
   }
   /* Merge a parsed JSON file (library or single match) into the library. Returns a message. */
   function libImportObject(o, fname) {
@@ -6749,7 +6895,7 @@
       e.titleAuto = !String(o.matchNickname || "").trim();
       e.videoFolder = typeof o.videoFolder === "string" ? o.videoFolder : "";
       // Same video already in the library? Update that entry instead of adding a duplicate.
-      var dup = vn ? libFindByVideo(vn) : null;
+      var dup = vn ? libPickImportDup(libFindAllByVideo(vn), o) : null; // v0.29: several matches can share one video
       if (dup && !libPointCount(dup.match) && !dup.videoFiles.length) dup = null;
       if (dup) {
         dup.match = o; delete dup.state; dup.updatedAt = libNow();
@@ -6985,6 +7131,7 @@
     el("btnLibAlias").addEventListener("click", function () {
       var cur = libEntry(libCurId);
       var aliasName22 = libPromptFor; // v0.22
+      if (cur && libPromptFor && !M.localName) M.localName = libBaseName(libPromptFor); // v0.29: shared video with no saved name yet
       if (cur && libPromptFor) { libAddVideoName(cur, libPromptFor); libSaveStore(); libToast('Linked "' + libPromptFor + '" to "' + (cur.title || "this match") + '".'); }
       libHideVideoPrompt();
       if (cur && aliasName22) { try { lib21AutoDateFromVideo(aliasName22); } catch (eDate22) {} } // v0.22
@@ -6995,6 +7142,17 @@
       if (nm) { libStartNewMatch(nm); libToast('Started a new match for "' + nm + '".'); try { lib21AutoDateFromVideo(nm); } catch (eDate22) {} } // v0.22
     });
     el("btnLibPromptClose").addEventListener("click", libHideVideoPrompt);
+    // v0.29: "Open <match> (N pts)" buttons in the shared-video prompt
+    el("libVideoPromptOpens").addEventListener("click", function (ev) {
+      var b = closestEl(ev.target, "[data-lib-open]");
+      if (!b) return;
+      var id = b.getAttribute("data-lib-open");
+      var found = libEntry(id);
+      libHideVideoPrompt();
+      if (!found) return;
+      libSwitchTo(id, { keepVideo: true });
+      libToast('Opened "' + (found.title || "Untitled match") + '"');
+    });
     libRenderFileNote();
   })();
 
@@ -8849,7 +9007,7 @@
   /* DZ_CORE_END */
 
   var DZ_SKIP_KEY = "tennisTrackerWebTagger.skipDeadZones";
-  var dzPendingStart = null;   // start time waiting for "Mark Dead End"
+  var dzPendingStart = null;   // start time waiting for "Stop"
   var dzPendingTrim = false;
   var dzPendingMatch = null;   // the M object the pending start belongs to
   var dzLastSkipAt = 0;
@@ -8872,15 +9030,19 @@
     var bar = el("dzBar");
     if (!bar) return;
     if (dzPendingStart != null && dzPendingMatch !== M) dzResetPending();
-    var btn = el("btnDzMark"), cancel = el("btnDzCancel");
+    var btn = el("btnDzMark"), cancel = el("btnDzCancel"), from = el("dzFrom"); // v0.30
     var hasVideo = VP.mode === "yt" || VP.mode === "local";
     if (dzPendingStart != null) {
-      btn.textContent = "Mark Dead End (from " + fmtTime(dzPendingStart) + ")";
+      btn.textContent = "Stop"; // v0.30
+      btn.title = "Click Stop where play resumes to save this dead zone.";
       btn.classList.add("pending");
+      if (from) { from.textContent = "from " + fmtTime(dzPendingStart); from.classList.remove("hidden"); }
       cancel.classList.remove("hidden");
     } else {
-      btn.textContent = "Mark Dead Start";
+      btn.textContent = "Start"; // v0.30
+      btn.title = "Click Start where a dead zone begins (warmup, between sets, and so on), scrub ahead, then click Stop where play resumes.";
       btn.classList.remove("pending");
+      if (from) { from.textContent = ""; from.classList.add("hidden"); }
       cancel.classList.add("hidden");
     }
     btn.disabled = !hasVideo;
