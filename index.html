@@ -5,7 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.33
+  TennisTracker Tagger  v0.35
+  v0.35 fix: on the Trim tab, T now sets the selected point's Start to the current video time and E sets its End
+      (the same as the Start / End "Use current time" buttons, and the same keys as Point Entry's Set Start / Set End).
+      Before, T on the Trim tab set the End, and both T and E did nothing while a checkbox or slider kept focus
+      (for example after clicking "Skip dead zones", which keeps focus). On the Trim tab, T / E / S now work unless
+      the cursor is in a text box or a drop-down list. S still sets the Start, and these keys still keep the video playing.
+  v0.34 fix: the "Set X complete" / "Set X tied" question strip only shows while the point being viewed is at the end
+      of the match: the set-clinching point itself when it is the last point, or the newly added point right after it.
+      Jumping back to an earlier point (Points list, Prev / Next, or loading a match that opens on an earlier point)
+      hides the strip; going back to the end shows it again. When the strip is hidden, Save & Next on an earlier point
+      simply moves to the next point as usual.
+  v0.34 addition: the "Set X complete" question strip has a third button, "All points tracked", beside "Start Set 2"
+      and "Keep going (Pro Set)". It hides the question without starting a new set or switching to a Pro Set, and the
+      choice is saved with the match (allPointsTrackedSets), so the question does not come back for that set after a
+      reload or when the match is opened again. Save & New Point at the end then works as usual.
+  v0.34: Point 1 starts at the first valid time. If a dead zone covers 0:00 on the timeline now showing (for example
+      "0:00-13:37"), Point 1's start is set to the end of that dead zone (13:37) instead of 0:00, following any dead
+      zones that touch or overlap after it. This applies to a new Point 1, to a saved match whose Point 1 is still
+      untouched (no code, no notes, no End time, and its start is 0:00 or inside a dead zone), and right away when a
+      dead zone is saved, moved or deleted, or the original / trimmed timeline is switched. Point 1 is never changed
+      once it has a code, notes, an End time, or a start the user set by hand. If a video is open and sitting at the
+      start (under 0.5 s) with "Skip dead zones" checked, the video also jumps to the first valid time.
   v0.33: Edit a saved dead zone. Clicking the time range of a saved dead zone chip (for example "0:00-0:39") selects it
       for editing: the chip gets a blue outline and the video does not move. While a saved dead zone is selected, the Dead
       Zones strip shows three buttons: "Move Start", "Move End" and "Cancel". Move Start sets that dead zone's start to the
@@ -738,7 +759,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.33</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.35</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1261,8 +1282,8 @@
     <ul class="trim-help-list">
       <li><kbd>Space</kbd> / <kbd>Z</kbd> / <kbd>Left Shift</kbd>: Play / Pause</li>
       <li><kbd>,</kbd> / <kbd>.</kbd>: step one frame back / forward</li>
-      <li><kbd>S</kbd>: Set Start Now</li>
-      <li><kbd>T</kbd> / <kbd>E</kbd>: Set End Now (these keys keep the video playing)</li>
+      <li><kbd>T</kbd> / <kbd>S</kbd>: Set Start to the current video time</li>
+      <li><kbd>E</kbd>: Set End to the current video time (these keys keep the video playing)</li>
       <li><kbd>Ctrl+Z</kbd>: Undo</li>
     </ul>
     <div class="ff-note">Pausing keeps Preview Tight-Cut running so you can resume.</div>
@@ -1330,6 +1351,12 @@
   var nextId = 1;
   function uid() { return "r" + (nextId++) + "_" + Math.random().toString(36).slice(2, 7); }
 
+  // v0.34: clean list of set numbers marked "All points tracked".
+  function normTrackedSets(list) {
+    var out = [];
+    if (Array.isArray(list)) list.forEach(function (n) { n = Number(n); if (isFinite(n) && n >= 1 && Math.floor(n) === n && out.indexOf(n) < 0) out.push(n); });
+    return out;
+  }
   function freshMatch() {
     return {
       matchNickname: "",
@@ -1344,7 +1371,8 @@
       ads: true,            // v0.07: match-wide scoring (true = Ads, false = No-Ad)
       g1ReminderDone: false, // v0.07: Game 1 of Set 1 Ads / No-Ad check answered
       cutBetweenServes: true, // v0.18: cut dead time between 1st-serve fault and 2nd serve
-      deadZones: [] // v0.28: match-level dead zones [{ id, start, end }]
+      deadZones: [], // v0.28: match-level dead zones [{ id, start, end }]
+      allPointsTrackedSets: [] // v0.34: set numbers whose "Set complete" question was dismissed with "All points tracked"
     };
   }
   var M = freshMatch();
@@ -1390,6 +1418,7 @@
       M.g1ReminderDone = Boolean(o.g1ReminderDone);
       M.cutBetweenServes = o.cutBetweenServes === undefined ? true : Boolean(o.cutBetweenServes); // v0.18
       M.deadZones = dzNormalize(o.deadZones); // v0.28: older matches without dead zones get []
+      M.allPointsTrackedSets = normTrackedSets(o.allPointsTrackedSets); // v0.34
       if (Array.isArray(o.rows)) {
         M.rows = o.rows.filter(function (r) { return r && (r.type === "set" || r.type === "game" || r.type === "tb" || r.type === "point"); })
           .map(function (r) {
@@ -2876,6 +2905,18 @@
     commitDraft();
   });
 
+  /* v0.35: true only for places where letters are typed (text boxes, text areas, drop-down lists, editable text).
+     Checkboxes, radio buttons and sliders return false, so shortcuts still work while one of them has focus. */
+  function isTextEntryTargetV35(e) {
+    if (!e || !e.tagName) return false;
+    if (e.isContentEditable) return true;
+    var tag = String(e.tagName).toLowerCase();
+    if (tag === "textarea" || tag === "select") return true;
+    if (tag !== "input") return false;
+    var ty = String(e.getAttribute("type") || "text").toLowerCase();
+    return ["checkbox", "radio", "range", "button", "submit", "reset", "file", "color", "image"].indexOf(ty) < 0;
+  }
+
   function isTypingTargetV6(e) {
     if (!e || !e.tagName) return false;
     var tag = String(e.tagName).toLowerCase();
@@ -3817,12 +3858,15 @@
       return;
     }
 
-    // v0.11: on the Trim tab, S = Set Start Now, T or E = Set End Now (same as the Set Now buttons).
-    if (currentTab === "trim" && !typing && (lk === "s" || lk === "t" || lk === "e")) {
+    // v0.11: on the Trim tab, S = Set Start Now (same as the Start "Use current time" button).
+    // v0.35: on the Trim tab, T = set Start and E = set End to the current video time (T used to set the End).
+    // v0.35: a focused checkbox or slider (for example "Skip dead zones") does not block these keys; only text boxes / drop-downs do.
+    var typingTextV35 = isTextEntryTargetV35(ev.target) || isTextEntryTargetV35(document.activeElement);
+    if (currentTab === "trim" && !typingTextV35 && (lk === "s" || lk === "t" || lk === "e")) {
       ev.preventDefault();
       if (ev.repeat) return;
       // v0.12: keyboard Set Now keeps playback running and does not move the video.
-      if (activeRow() && (VP.mode === "yt" || VP.mode === "local")) nudgeTrimTime(lk === "s" ? "start" : "end", "now", true);
+      if (activeRow() && (VP.mode === "yt" || VP.mode === "local")) nudgeTrimTime(lk === "e" ? "end" : "start", "now", true);
       return;
     }
 
@@ -4771,6 +4815,7 @@
       tailSec: tiJ.tail,
       cutBetweenServes: M.cutBetweenServes !== false, // v0.18
       deadZones: dzNormalize(M.deadZones), // v0.28
+      allPointsTrackedSets: normTrackedSets(M.allPointsTrackedSets), // v0.34
       rows: rows
     }, null, 2);
   }
@@ -4834,6 +4879,11 @@
     addSetRow();
     M.rows.push({ id: uid(), type: "game", roles: rolesForNewMarkerAtEnd() });
     var p = { id: uid(), type: "point", t: 0, code: "", notes: "" };
+    // v0.34: a new Point 1 starts at the first valid time if a dead zone covers 0:00.
+    if (typeof v34FirstValidTime === "function") {
+      var fv0 = v34FirstValidTime();
+      if (fv0 > 0) { p.t = Math.floor(fv0); p.tRaw = fv0; }
+    }
     M.rows.push(p);
     M.activeId = p.id;
   }
@@ -5186,6 +5236,7 @@
         M.rows = rows;
         M.cutBetweenServes = o.cutBetweenServes === undefined ? true : Boolean(o.cutBetweenServes); // v0.18
         M.deadZones = dzNormalize(o.deadZones); // v0.28
+        M.allPointsTrackedSets = normTrackedSets(o.allPointsTrackedSets); // v0.34
         // v0.12: restore video file name, Video folder path and lead-in / tail when present.
         if (typeof o.localName === "string" && o.localName) M.localName = o.localName;
         else if (typeof o.videoFile === "string" && o.videoFile) M.localName = o.videoFile;
@@ -5299,7 +5350,11 @@
     var evs = advanceEvents();
     for (var k = evs.length - 1; k >= 0; k--) {
       var e = evs[k];
-      if (e.done && !e.resolved) return e;
+      if (e.done && !e.resolved) {
+        // v0.34: a set marked "All points tracked" no longer asks the Set complete question.
+        if (e.kind === "setEnd" && Array.isArray(M.allPointsTrackedSets) && M.allPointsTrackedSets.indexOf(e.setNo) >= 0) continue;
+        return e;
+      }
     }
     return null;
   }
@@ -5337,13 +5392,25 @@
     return null;
   }
   var jnTbLen = "";
+  // v0.34: is the point being viewed at the active end of the match (where a set / tiebreak question belongs)?
+  function jnActiveAtEnd(st) {
+    var a = activeRow();
+    if (!a || !st) return false;
+    var pts = pointRows();
+    if (!pts.length || pts[pts.length - 1].id !== a.id) return false;
+    if (st.type === "g1") return true;
+    var ci = rowIndex(st.ev.id), ai = rowIndex(a.id);
+    return ci >= 0 && ai >= ci;
+  }
   function updateJnStrip() {
     var strip = el("jnStrip");
     if (!strip) return;
     var st = activeRow() ? jnState() : null;
+    if (st && !jnActiveAtEnd(st)) st = null; // v0.34: never show the question while reviewing an earlier point
     strip.classList.toggle("hidden", !st);
     if (!st) return;
     var e = st.ev, text = "", btns = "", note = "";
+    var allTrackedBtn = '<button type="button" data-jn="allTracked" title="The match is fully tracked. Hide this question without starting another set.">All points tracked</button>'; // v0.34
     var cur = adsName(M.ads), other = M.ads === false ? "Ads" : "No-Ad";
     if (st.type === "g1") {
       text = "Game 1 done. Scoring is set to <b>" + cur + "</b>. Is that right?";
@@ -5363,10 +5430,10 @@
       if (split) {
         text = "Set " + e.setNo + " complete (" + score + "). Sets tied 1&ndash;1. How are you playing Set 3?";
         btns = '<button type="button" class="jn-main" data-jn="set3tb">10-pt Match TB (TB10)</button>' +
-          '<button type="button" data-jn="set3full">Full Set (Set 3)</button>' + proBtn;
+          '<button type="button" data-jn="set3full">Full Set (Set 3)</button>' + proBtn + allTrackedBtn;
       } else {
         text = "Set " + e.setNo + " complete (" + score + ").";
-        btns = '<button type="button" class="jn-main" data-jn="nextSet">Start Set ' + (e.setNo + 1) + '</button>' + proBtn;
+        btns = '<button type="button" class="jn-main" data-jn="nextSet">Start Set ' + (e.setNo + 1) + '</button>' + proBtn + allTrackedBtn;
       }
     }
     if (st.type !== "g1") note = "The video stays paused until you pick. You can also fix rows by hand on the Points tab.";
@@ -5403,6 +5470,15 @@
       save();
       selectPoint(M.activeId, true);
       updateJnStrip();
+      return;
+    }
+    if (action === "allTracked" && st.type === "setEnd") {
+      // v0.34: dismiss the Set complete question for this set and remember it with the match.
+      if (!Array.isArray(M.allPointsTrackedSets)) M.allPointsTrackedSets = [];
+      if (M.allPointsTrackedSets.indexOf(e.setNo) < 0) M.allPointsTrackedSets.push(e.setNo);
+      save();
+      updateJnStrip();
+      setStatus("ok", "Set " + e.setNo + " marked as all points tracked. This question will not show again for Set " + e.setNo + ".");
       return;
     }
     var hadLaterPoints = e.nextPointIdx >= 0;
@@ -6585,6 +6661,7 @@
     M.rows = rows;
     M.cutBetweenServes = o.cutBetweenServes === undefined ? true : Boolean(o.cutBetweenServes); // v0.18
     M.deadZones = dzNormalize(o.deadZones); // v0.28
+    M.allPointsTrackedSets = normTrackedSets(o.allPointsTrackedSets); // v0.34
     if (typeof o.localName === "string" && o.localName) M.localName = o.localName;
     else if (typeof o.videoFile === "string" && o.videoFile) M.localName = o.videoFile;
     if (typeof o.ads === "boolean") M.ads = o.ads;
@@ -6621,6 +6698,7 @@
       if (typeof syncAutoMarkers === "function") syncAutoMarkers();
       if (!activeRow()) { var pp = pointRows(); M.activeId = pp.length ? pp[pp.length - 1].id : ""; }
       if (!(Array.isArray(e.state.deadZones)) && e.match && Array.isArray(e.match.deadZones)) M.deadZones = dzNormalize(e.match.deadZones); // v0.28
+      if (!Array.isArray(e.state.allPointsTrackedSets) && e.match && Array.isArray(e.match.allPointsTrackedSets)) M.allPointsTrackedSets = normTrackedSets(e.match.allPointsTrackedSets); // v0.34
       libApplyVideoFields(e.match || {});
     } else {
       libApplyMatchObject(e.match || {});
@@ -9033,6 +9111,85 @@
   var dzLastSkipAt = 0;
   var dzMsgTimer = null;
   function dzSkipOn() { try { return localStorage.getItem(DZ_SKIP_KEY) !== "0"; } catch (e) { return true; } }
+  // v0.34: first valid (non-dead-zone) time on the timeline now showing.
+  function v34FirstValidTime() {
+    var zones = dzZones().slice().sort(function (a, b) { return a.start - b.start || a.end - b.end; });
+    var t = 0, guard = 0, moved = true;
+    while (moved && guard++ < 1000) {
+      moved = false;
+      for (var i = 0; i < zones.length; i++) {
+        var z = zones[i];
+        if (z.start <= t + 0.05 && z.end > t) { t = z.end; moved = true; }
+      }
+    }
+    return dzRound1(t);
+  }
+  var v34P1 = { match: null, sig: null, fv: 0 };
+  function v34Sig() {
+    return (dzTrimmedNow() ? "trim|" : "orig|") + dzZones().map(function (z) { return z.start + "-" + z.end; }).join(",");
+  }
+  function v34P1Untouched(p) {
+    if (!p) return false;
+    if (String(p.code || "").trim() || String(p.notes || "").trim()) return false;
+    if (isNum(p.endTime) || isNum(p.endTimeRaw)) return false;
+    return true;
+  }
+  function v34InDeadZone(t) {
+    return dzZones().some(function (z) { return t >= z.start - 0.001 && t < z.end - 0.001; });
+  }
+  // v0.34: move an untouched Point 1 to the first valid time. prevFv = first valid time before the change (same match), or null.
+  function v34SyncPoint1(prevFv) {
+    var pts = pointRows();
+    var p = pts.length ? pts[0] : null;
+    var fv = v34FirstValidTime();
+    if (!p || !v34P1Untouched(p)) return false;
+    var st = isNum(p.tRaw) ? p.tRaw : (Number(p.t) || 0);
+    var follow = st <= 0.05 || v34InDeadZone(st) || (prevFv != null && Math.abs(st - prevFv) < 0.05);
+    if (!follow || Math.abs(st - fv) < 0.001) return false;
+    p.t = Math.floor(fv);
+    p.tRaw = fv;
+    var a = activeRow();
+    if (a === p && el("tsInput")) el("tsInput").value = fmtTime(p.t);
+    if (typeof v25RenderStartEnd === "function") { v25SeShown = ""; v25RenderStartEnd(); }
+    if (typeof renderPointsList === "function") renderPointsList();
+    if (typeof refreshEntryHeader === "function") refreshEntryHeader();
+    save();
+    return true;
+  }
+  // v0.34: if the open video sits at the very start and Skip dead zones is on, jump to the first valid time.
+  var v34SeekTries = 0;
+  function v34SeekVideoToFirstValid() {
+    if (!(VP.mode === "yt" || VP.mode === "local")) return;
+    if (VP.mode === "yt" && !VP.ytReady) { if (v34SeekTries++ < 20) setTimeout(v34SeekVideoToFirstValid, 300); return; }
+    if (VP.mode === "local" && localVideo.readyState < 1) { if (v34SeekTries++ < 20) setTimeout(v34SeekVideoToFirstValid, 300); return; }
+    v34SeekTries = 0;
+    if (!dzSkipOn()) return;
+    var fv = v34FirstValidTime();
+    if (!(fv > 0)) return;
+    var now = playerTime();
+    if (isFinite(now) && now < 0.5) playerSeek(fv);
+  }
+  var v34VideoKey = null;
+  function v34Watch() {
+    if (!M || typeof M !== "object") return;
+    var sig = v34Sig();
+    var fv = v34FirstValidTime();
+    if (v34P1.match !== M) {
+      v34P1.match = M; v34P1.sig = sig; v34P1.fv = fv;
+      v34SyncPoint1(null); // loaded or new match
+      v34SeekTries = 0; setTimeout(v34SeekVideoToFirstValid, 0);
+    } else if (v34P1.sig !== sig) {
+      var prev = v34P1.fv;
+      v34P1.sig = sig; v34P1.fv = fv;
+      v34SyncPoint1(prev); // dead zones changed, or timeline switched
+      v34SeekTries = 0; setTimeout(v34SeekVideoToFirstValid, 0);
+    }
+    var vk = dzVideoKey();
+    if (v34VideoKey !== null && vk !== v34VideoKey && (VP.mode === "yt" || VP.mode === "local")) {
+      v34SeekTries = 0; setTimeout(v34SeekVideoToFirstValid, 0);
+    }
+    v34VideoKey = vk;
+  }
   function dzZones() {
     if (!Array.isArray(M.deadZones)) M.deadZones = dzNormalize(M.deadZones);
     return dzForTimeline(M.deadZones, M.trimmedActive && M.originalTimeline);
@@ -9070,6 +9227,7 @@
   function dzRender() {
     var bar = el("dzBar");
     if (!bar) return;
+    try { v34Watch(); } catch (e34) {} // v0.34
     if (dzHasPending() && dzPendingMatch !== M) dzResetPending();
     dzOfferDefault(); // v0.32
     var btnS = el("btnDzMark"), btnE = el("btnDzEnd"), btnC = el("btnDzCancel"); // v0.32, v0.33
@@ -9214,6 +9372,7 @@
     localVideo.addEventListener("timeupdate", dzCheck);
     setInterval(dzCheck, 150); // covers YouTube, which has no timeupdate event
     setInterval(dzRender, 1000); // keeps the bar in step when the match or video changes
+    setInterval(function () { try { v34Watch(); } catch (e34) {} }, 250); // v0.34: Point 1 follows the first valid time
     dzRender();
   })();
 
