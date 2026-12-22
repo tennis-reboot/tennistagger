@@ -5,7 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.37
+  TennisTracker Tagger  v0.41
+  v0.41: renamed the Points tab to Audit (Point Entry · Audit · Trim · Generate).
+  v0.40: new 4th tab "Generate" holds the Tight-Cut Video (FFmpeg) card (moved out of the bottom of Trim), so
+      Tagger has four tabs: Point Entry, Points, Trim, Generate. The Trim tab button "FFmpeg Export" is now
+      "Generate Video" and switches to the Generate tab. If the browser last remembered Generate, Tagger opens
+      on Generate again; an unknown or old Export / Load tab still opens Point Entry. Reset Match stays in
+      Match Setup; all v0.38 and v0.39 changes are kept.
+  v0.39: Point Entry header card tidied: row 2 shows Start / End on the left and "Mark 2nd serve start" on the
+      right of the same row; row 3 puts the timestamp box, Replay Point, Set Start (T), and Set End (E) together
+      on one compact button row. No change to any button, key, or ID.
+  v0.38: keyboard sequence 1 -> F -> 2 -> E to re-mark a 2nd-serve / double-fault point without clicking:
+      - Trim tab: T / S / 1 set the Start (1 works on any point), F sets 1st Fault and 2 sets 2nd Serve on a
+        12 / df point, E sets the End (same as v0.37). The video keeps playing and stays where it is
+        (Ctrl+Z undoes). Listed in the Trim ? help.
+      - Point Entry, on a 12 / df point that already has an ending (x, S, R, or a double fault): 1 sets the
+        Start to the current video time and the 2nd-serve bar says "Press F at 1st fault"; F then sets the
+        1st-serve fault (instead of adding Forehand); 2 sets the 2nd-serve start; E sets the End as before.
+        The video keeps playing and the code does not change. Switching point or tab cancels "Press F".
+        Before an ending: on a brand-new point with no code yet (or only -ad / -deuce), 1 sets the Start just
+        like T and puts "1" in the code box; pressing 1 again while the code is just "1" only updates the Start.
+        T is unchanged (sets the Start without typing 1); right after a
+        1st-serve fault (waiting for the 2nd serve), 2 stamps the 2nd-serve start just like T. Otherwise F and 2
+        work as before, so 1 -> F -> 2 works on new points, ended 12 / df points, and the Trim tab. The Set 1st fault / Set 2nd serve buttons show small
+        "1->F" / "2" key badges once the point has an ending.
+  v0.38: Point Entry 2nd-serve bar now works for already-tagged 12 / df points (for example a point opened
+      from Builder that has no 1st-fault / 2nd-serve marks yet):
+      - The bar shows on any 12 / df point when "Mark 2nd serve start" is checked, or when the point already
+        has a 1st-fault or 2nd-serve mark. It no longer needs a mark to be there first.
+      - New "Set 1st fault" button stamps the 1st-fault time from the current video time. "Set 2nd serve"
+        (was "Set 2nd serve start") is always shown while the bar is shown, even after the point has an ending.
+        Neither button changes the point code.
+      - The status always reads both times, e.g. "1st fault: (not set) . 2nd serve: (not set)".
+      - "Go to 1st-serve fault" shows once a fault is set. "Clear marks" (was "Clear 2nd") shows when either
+        time is set and removes both the 1st-fault and 2nd-serve times.
+  v0.38: the Export / Load tab is removed; Tagger now has three tabs: Point Entry, Points, Trim.
+      - The Tight-Cut Video (FFmpeg) card moved to the bottom of the Trim tab. The Trim tab's FFmpeg Export
+        button now scrolls down to that card right inside Trim.
+      - Reset Match moved to the bottom-right of Match Setup (same confirmation as before).
+      - The old Google Sheets copy-paste cards, the separate Match JSON copy / save, and the separate
+        Match / Library JSON or Excel loader were removed (Library's Open Library File still loads those files).
+      - If the browser last remembered the Export / Load tab, Tagger opens on Point Entry instead.
   v0.37: on the Trim tab, setting the End to the current time (E or End "Use current time") moves on to the next
       point and jumps the video to 1 second before that next point's Start. E keeps the video playing from there;
       the button leaves it paused there. On the last point (no next point) nothing changes: the button still goes
@@ -385,11 +425,20 @@
   .pe-head .pn { font-size: 16px; font-weight: 800; color: #174ea6; white-space: nowrap; }
   .pe-head .sg { font-size: 11.5px; font-weight: 700; color: #202124; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pe-head .nav { margin-left: auto; display: flex; gap: 3px; }
-  .pe-head .r2 { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
-  .pe-head .se-row { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; color: #5f6368; flex-wrap: wrap; } /* v0.25 */
+  .pe-head .r2 { display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap; } /* v0.39 */
+  .pe-head .r2 .btn-small { height: 26px; padding: 0 7px; white-space: nowrap; } /* v0.39: compact so all four fit one line */
+  .pe-head .r2 .ts-input { flex: 0 0 66px; width: 66px; } /* v0.39 */
+  @media (max-width: 1400px) { /* v0.39: narrower right panel, keep the four controls on one line */
+    .pe-head .r2 { gap: 3px; }
+    .pe-head .r2 .btn-small { padding: 0 3px; }
+    .pe-head .r2 .btn-small kbd { margin-left: 2px !important; padding: 2px 3px; }
+    .pe-head .r2 .ts-input { flex-basis: 62px; width: 62px; padding: 2px 3px; }
+  }
+  .pe-head .se-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 3px; font-size: 12px; color: #5f6368; flex-wrap: wrap; } /* v0.25, v0.39 */
+  .pe-head .se-times { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } /* v0.39 */
+  .pe-head .se-row .tag2nd-inline { margin-left: auto; } /* v0.39 */
   .pe-head .se-row b { color: #202124; font-variant-numeric: tabular-nums; font-weight: 800; }
   .pe-head .se-row .se-sep { color: #9aa0a6; }
-  .pe-head .se-row .btn-small { margin-left: auto; }
   .pe-head .roles { margin-top: 3px; font-size: 10.5px; color: #5f6368; line-height: 1.3; }
   .ts-input { flex: 0 0 78px; width: 78px; min-width: 0; text-align: center; height: 26px; padding: 2px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; border: 1px solid #bdc1c6; border-radius: 6px; color: #202124; background: #fff; }
   .ts-input:focus { outline: none; border-color: #1a73e8; box-shadow: 0 0 0 2px rgba(26,115,232,0.15); }
@@ -550,6 +599,7 @@
   #btnRally.tag2nd .code { color: #8a5a00; font-weight: 700; }
   .s2-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; padding: 4px 8px; border-radius: 6px; background: #e0f2f1; border: 1px solid #b2dfdb; font-size: 12px; color: #0b5d51; }
   .s2-bar .s2-text { font-weight: 600; margin-right: auto; }
+  .s2-bar button kbd.s2-kbd { margin-left: 5px; font-family: inherit; font-size: 10px; padding: 0 4px; border: 1px solid #80cbc4; border-bottom-width: 2px; border-radius: 4px; background: #f1f8f7; color: #0b5d51; }
   .s2-bar button { border: 1px solid #80cbc4; background: #ffffff; color: #0b5d51; border-radius: 6px; padding: 2px 8px; font-size: 11.5px; font-weight: 700; cursor: pointer; }
 
   /* v0.06: one-click Reopen for the last local video */
@@ -726,7 +776,6 @@
   .trim-help-list { margin: 4px 0 6px; padding-left: 18px; font-size: 12.5px; }
   .trim-help-list li { margin: 2px 0; }
   .tag2nd-inline { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: #5f6368; margin-left: auto; white-space: nowrap; cursor: pointer; }
-  .pe-head .r2 { flex-wrap: wrap; }
   .v23-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 14px; }
   .speed-wrap { display: inline-flex; align-items: center; gap: 6px; }
   .speed-slider { width: 108px; accent-color: #1a73e8; cursor: pointer; margin: 0; }
@@ -776,7 +825,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.37</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.41</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -838,7 +887,7 @@
         <span class="rl" style="min-width:0;">Return sides</span><div class="seg swap" id="segT1Swap"><button type="button" data-v="0">P1 Deuce</button><button type="button" data-v="1">P2 Deuce</button></div></div>
       <div class="rline dbl-only"><span class="rl">Team 2 serve order</span><div class="seg" id="segT2"><button type="button" data-v="0">P1 serves 1st</button><button type="button" data-v="1">P1 serves 2nd</button></div>
         <span class="rl" style="min-width:0;">Return sides</span><div class="seg swap" id="segT2Swap"><button type="button" data-v="0">P1 Deuce</button><button type="button" data-v="1">P2 Deuce</button></div></div>
-      <div class="hint" style="color:#5f6368;">Game roles in this set follow these picks. You can still change any single Game row on the Points tab.</div>
+      <div class="hint" style="color:#5f6368;">Game roles in this set follow these picks. You can still change any single Game row on the Audit tab.</div>
     </div>
   </div>
   <div class="grp video-stack" id="videoStack">
@@ -862,7 +911,11 @@
       <div class="hint" style="color:#5f6368;">Stays on your computer. Nothing is uploaded.</div>
     </div>
     <div class="src-toggle-row hidden" id="srcToggleRow"><span class="src-toggle-lbl">Show:</span><span class="src-toggle" id="srcToggle" role="group" aria-label="Local or YouTube video"><button type="button" data-src="local" title="Show the local video file (default when a match has both)">Local</button><button type="button" data-src="yt" title="Show the YouTube video">YouTube</button></span></div>
+    <div class="grp reset-grp" id="resetGrp" style="margin-left:auto; align-self:flex-end;">
+      <button type="button" class="btn danger" id="btnReset" title="Clears all marked points, codes, and notes for this match. Match Setup stays as it is.">Reset Match</button>
+    </div>
   </div>
+
 </div>
 
 <div class="main">
@@ -923,9 +976,9 @@
   <div class="right">
     <div class="tabs" id="tabs">
       <button type="button" data-tab="entry" class="on">Point Entry</button>
-      <button type="button" data-tab="points" id="tabPoints">Points (0)</button>
+      <button type="button" data-tab="points" id="tabPoints">Audit (0)</button>
       <button type="button" data-tab="trim" id="tabTrim">Trim</button>
-      <button type="button" data-tab="export">Export / Load</button>
+      <button type="button" data-tab="generate">Generate</button>
     </div>
     <div class="tab-body" id="tabBody">
 
@@ -942,14 +995,14 @@
                 <button type="button" class="btn-small" id="btnNextPoint" title="Next point">Next &#9654;</button>
               </span>
             </div>
-            <div class="se-row" id="peStartEnd"><span>Start <b id="peStartVal">&mdash;</b></span><span class="se-sep">&middot;</span><span>End <b id="peEndVal">&mdash;</b></span><button type="button" class="btn-small" id="btnSetEnd" title="Set this point's End to the current video time (E when not typing in a box)">Set End <kbd class="space-hint" style="position:static; margin-left:4px;">E</kbd></button></div>
+            <div class="se-row" id="peStartEnd"><span class="se-times"><span>Start <b id="peStartVal">&mdash;</b></span><span class="se-sep">&middot;</span><span>End <b id="peEndVal">&mdash;</b></span></span><label class="tag2nd-inline" id="tag2ndWrap" title="When checked, after a 1st-serve fault, pressing T marks when the 2nd serve starts, so the dead time between serves can be cut. Space always adds a Rally Shot."><input type="checkbox" id="chkTag2nd"> Mark 2nd serve start</label></div>
             <div class="r2">
               <input id="tsInput" class="ts-input" type="text" autocomplete="off" spellcheck="false" placeholder="m:ss" title="Point timestamp (whole seconds)">
               <button type="button" class="btn-small" id="btnSeekPoint" title="Jump the video to this point's timestamp and play">Replay Point</button>
               <button type="button" class="btn-small" id="btnStampNow" title="Set this point's timestamp to the current video time (T when not typing in a box)">Set Start <kbd class="space-hint" style="position:static; margin-left:4px;">T</kbd></button>
-              <label class="tag2nd-inline" id="tag2ndWrap" title="When checked, after a 1st-serve fault, pressing T marks when the 2nd serve starts, so the dead time between serves can be cut. Space always adds a Rally Shot."><input type="checkbox" id="chkTag2nd"> Mark 2nd serve start</label>
+              <button type="button" class="btn-small" id="btnSetEnd" title="Set this point's End to the current video time (E when not typing in a box)">Set End <kbd class="space-hint" style="position:static; margin-left:4px;">E</kbd></button>
             </div>
-            <div class="s2-bar hidden" id="s2Bar"><span class="s2-text" id="s2Text"></span><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Go to 1st-serve fault</button><button type="button" class="hidden" id="btnS2Retag" title="Set the 2nd serve start to the current video time">Set 2nd serve start</button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 2nd serve split for this point">Clear 2nd</button></div>
+            <div class="s2-bar hidden" id="s2Bar"><span class="s2-text" id="s2Text"></span><button type="button" id="btnS2SetFault" title="Set the 1st-serve fault time to the current video time">Set 1st fault<kbd class="s2-kbd hidden">1&#8594;F</kbd></button><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Go to 1st-serve fault</button><button type="button" id="btnS2Retag" title="Set the 2nd serve start to the current video time">Set 2nd serve<kbd class="s2-kbd hidden">2</kbd></button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 1st-fault and 2nd-serve times for this point (the point code stays as it is)">Clear marks</button></div>
             <div class="roles" id="peRoles"></div>
           </div>
 
@@ -1085,7 +1138,7 @@
             <button type="button" id="btnTrimHelp" title="Trim shortcuts and what the video countdowns mean" aria-label="Trim help">?</button>
           </div>
           <div class="trim-row2">
-            <button type="button" class="btn-small" id="btnTrimGoExport" title="Open Tight-Cut Video (FFmpeg) export settings">FFmpeg Export</button>
+            <button type="button" class="btn-small" id="btnTrimGoExport" title="Open the Generate tab to make the Tight-Cut Video (FFmpeg) script">Generate Video</button>
             <label class="trim-opt sub" id="cutBetweenWrap" title="When checked, Preview Tight-Cut and FFmpeg Export cut out the dead time between a 1st-serve fault and the 2nd serve (saved per match in the JSON). Unchecking keeps the point as one continuous clip without erasing your saved marks."><input type="checkbox" id="chkCutBetweenServes" checked> Cut space between 1st &amp; 2nd serve</label>
             <label class="trim-opt sub" id="wmWrapTrim" title="When checked, the PowerShell ffmpeg script burns a subtle bottom-left &quot;TennisTracker&quot; watermark into the trimmed video. The video is re-encoded (libx264) instead of the fast final stream-copy, so it takes a little longer. LosslessCut .llc files ignore it."><input type="checkbox" id="chkSubtleWatermarkTrim"> Subtle watermark</label>
           </div>
@@ -1175,36 +1228,12 @@
             <div class="trim-list" id="trimClipList"></div>
           </div>
         </div>
+
       </div>
 
-      <!-- ================= Export ================= -->
-      <div class="pane hidden" id="paneExport">
-        <div class="card exp-step">
-          <h3>Before you copy</h3>
-          <p>Open your TennisTracker spreadsheet and make a new match sheet from the Singles or Doubles template, named with your Match Nickname. Then use the buttons below, one at a time.</p>
-        </div>
-        <div class="card exp-step">
-          <h3>1. Timestamps (Column A)</h3>
-          <p>Click <b>Copy Timestamps</b>, then click cell <b>A3</b> on the new match sheet and paste (Ctrl+V).</p>
-          <button type="button" class="btn" id="btnCopyTs">Copy Timestamps (Col A)</button>
-          <div class="exp-msg" id="msgTs"></div>
-        </div>
-        <div class="card exp-step">
-          <h3>2. Codes and YouTube code (Column W / U)</h3>
-          <p>Click <b>Copy Codes</b>, then click cell <b id="codeCell2">W2</b> (Doubles) and paste. In Singles, click <b>U2</b> instead. This pastes the YouTube code into row 2 and every point code lined up with its timestamp below.</p>
-          <button type="button" class="btn" id="btnCopyCodes">Copy Codes (Col W / U)</button>
-          <div class="exp-msg" id="msgCodes"></div>
-        </div>
-        <div class="card exp-step">
-          <h3>3. Notes (Column V / T)</h3>
-          <p>Click <b>Copy Notes</b>, then click cell <b id="notesCell3">V3</b> (Doubles) and paste. In Singles, click <b>T3</b> instead.</p>
-          <button type="button" class="btn" id="btnCopyNotes">Copy Notes (Col V / T)</button>
-          <div class="exp-msg" id="msgNotes"></div>
-        </div>
-        <div class="card exp-step">
-          <h3>4. Roles and Ads</h3>
-          <p id="rolesNote">Check the server and returner roles on each Game row (columns B to E), and the Ads? checkbox on each Set row (column C). They are listed on the <b>Points</b> tab.</p>
-        </div>
+      <!-- ================= Generate ================= -->
+      <div class="pane hidden" id="paneGenerate">
+        <!-- v0.40: Tight-Cut Video (FFmpeg) card moved here from the bottom of the Trim tab -->
         <div class="card exp-step" id="ffCard">
           <h3>Tight-Cut Video (FFmpeg)</h3>
           <p>Makes a PowerShell script that cuts your raw video down to just the points, using each point's start and end. After the script makes the trimmed video, load it here and the timestamps are recalculated to match.</p>
@@ -1223,28 +1252,8 @@
           <div class="exp-msg" id="ffCardMsg"></div>
           <div class="ff-toggle-box hidden" id="ffToggleBox"><span id="ffToggleText"></span><button type="button" class="btn" id="btnFfToggle">Switch back to original</button></div>
         </div>
-        <div class="card exp-step">
-          <h3>Match JSON (for a future one-click import)</h3>
-          <p>Saves everything about this match (nickname, match type, names, YouTube code, sets, games, roles, timestamps, codes and notes) in one block.</p>
-          <button type="button" class="btn" id="btnCopyJson">Copy match data</button>
-          <button type="button" class="btn" id="btnDownloadJson" style="margin-top:4px;">Save match file</button>
-          <div class="exp-msg" id="msgJson"></div>
-          <textarea class="preview hidden" id="jsonPreview" readonly></textarea>
-        </div>
-        <div class="card exp-step">
-          <h3>Start over</h3>
-          <p>Clears all marked rows, codes and notes for this match. Match Setup stays as it is.</p>
-          <button type="button" class="btn danger" id="btnReset">New / Reset Match</button>
-        </div>
-        <div class="card exp-step">
-          <h3>Load a saved Match JSON, Library JSON or Excel file</h3>
-          <p>Open a Match JSON file you downloaded earlier, or a Library JSON file with many matches. A single Match JSON is added to the Match Library as its own match, and the match that is open now stays saved in the library.</p>
-          <p>You can also pick a Google Sheets Excel file (.xlsx). In Google Sheets use File &gt; Download &gt; Microsoft Excel (.xlsx). Every match tab in that file is added to the Match Library, and guide, stats and settings tabs are skipped. Matches already in the library are not overwritten.</p>
-          <button type="button" class="btn" id="btnLoadJson">Load Match / Library JSON or Excel&hellip;</button>
-          <input type="file" id="jsonFile" accept=".json,.xlsx,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden">
-          <div class="exp-msg" id="msgLoadJson"></div>
-        </div>
       </div>
+
     </div>
 
     <div class="pe-footer" id="peFooter">
@@ -1299,8 +1308,10 @@
     <ul class="trim-help-list">
       <li><kbd>Space</kbd> / <kbd>Z</kbd> / <kbd>Left Shift</kbd>: Play / Pause</li>
       <li><kbd>,</kbd> / <kbd>.</kbd>: step one frame back / forward</li>
-      <li><kbd>T</kbd> / <kbd>S</kbd>: Set Start to the current video time</li>
+      <li><kbd>T</kbd> / <kbd>S</kbd> / <kbd>1</kbd>: Set Start to the current video time</li>
       <li><kbd>E</kbd>: Set End to the current video time (these keys keep the video playing)</li>
+      <li><kbd>F</kbd>: on a 2nd-serve or double-fault point, set 1st Fault to the current video time</li>
+      <li><kbd>2</kbd>: on a 2nd-serve or double-fault point, set 2nd Serve to the current video time</li>
       <li><kbd>Ctrl+Z</kbd>: Undo</li>
     </ul>
     <div class="ff-note">Setting the End to the current time (<kbd>E</kbd> or End <b>Use current time</b>) moves on to the next point and jumps the video to about 1 second before that next point's Start, so <kbd>T</kbd> / <kbd>S</kbd> then set that next point's Start. <kbd>E</kbd> keeps playing from there; the button leaves the video paused there. On the last point it stays put. The +/- End buttons stay on the same point.</div>
@@ -3051,6 +3062,8 @@
      ===================================================================== */
   var currentTab = "entry";
   function showTab(name) {
+    if (typeof recaptureFaultPointId !== "undefined" && name !== currentTab) recaptureFaultPointId = null; // v0.38
+    if (name !== "entry" && name !== "points" && name !== "trim" && name !== "generate") name = "entry"; // v0.40: Generate tab added; unknown / old Export / Load tab falls back to Point Entry
     if (currentTab === "trim" && name !== "trim" && typeof stopTightPreview === "function") stopTightPreview();
     currentTab = name;
     if (typeof syncTrimModeToTab === "function") { syncTrimModeToTab(); if (typeof syncButtonHighlights === "function") syncButtonHighlights(); } // v0.15
@@ -3059,18 +3072,18 @@
     el("paneEntry").classList.toggle("hidden", name !== "entry");
     el("panePoints").classList.toggle("hidden", name !== "points");
     el("paneTrim").classList.toggle("hidden", name !== "trim");
-    el("paneExport").classList.toggle("hidden", name !== "export");
+    el("paneGenerate").classList.toggle("hidden", name !== "generate"); // v0.40
     el("peFooter").classList.toggle("hidden", name !== "entry" || !activeRow());
     if (name === "points") renderPointsList();
     if (name === "trim" && typeof renderTrimTab === "function") renderTrimTab();
     if (typeof updateCutCountdown === "function") updateCutCountdown(); // v0.10
-    if (name === "export") { renderExportLabels(); renderTightCard(); }
+    if (name === "trim" || name === "generate") renderTightCard(); // v0.40: Tight-Cut Video card lives on Generate
   }
 
   function refreshEntryHeader() {
     var p = activeRow();
     var pts = pointRows();
-    el("tabPoints").textContent = "Points (" + pts.length + ")";
+    el("tabPoints").textContent = "Audit (" + pts.length + ")";
     el("entryEmpty").classList.toggle("hidden", Boolean(p));
     el("entryBody").classList.toggle("hidden", !p);
     el("peFooter").classList.toggle("hidden", currentTab !== "entry" || !p);
@@ -3094,6 +3107,7 @@
   }
 
   function selectPoint(id, keepTab) {
+    if (typeof recaptureFaultPointId !== "undefined" && recaptureFaultPointId && recaptureFaultPointId !== id) recaptureFaultPointId = null; // v0.38
     var prev = activeRow();
     if (prev && prev.id !== id) saveActivePoint();
     M.activeId = id;
@@ -3129,7 +3143,7 @@
   function renderPointsList() {
     var list = el("pointsList");
     var a = analyze();
-    el("tabPoints").textContent = "Points (" + pointRows().length + ")";
+    el("tabPoints").textContent = "Audit (" + pointRows().length + ")";
     el("pointsEmpty").classList.toggle("hidden", M.rows.length > 0);
     var html = "";
     var dbl = isDoubles();
@@ -3881,11 +3895,23 @@
     // v0.35: on the Trim tab, T = set Start and E = set End to the current video time (T used to set the End).
     // v0.35: a focused checkbox or slider (for example "Skip dead zones") does not block these keys; only text boxes / drop-downs do.
     var typingTextV35 = isTextEntryTargetV35(ev.target) || isTextEntryTargetV35(document.activeElement);
-    if (currentTab === "trim" && !typingTextV35 && (lk === "s" || lk === "t" || lk === "e")) {
+    // v0.38: on the Trim tab, F = set 1st Fault and 2 = set 2nd Serve to the current video time on 12 / df points.
+    if (currentTab === "trim" && !typingTextV35 && (ev.key === "2" || lk === "f")) {
+      var p38t = activeRow();
+      var k38t = p38t ? serveKindOf(p38t.code) : "1";
+      if (p38t && (k38t === "12" || k38t === "df")) {
+        ev.preventDefault();
+        if (ev.repeat) return;
+        if (VP.mode === "yt" || VP.mode === "local") nudgeTrimServeMark(ev.key === "2" ? "s2" : "fault", "now", true);
+        return;
+      }
+    }
+    // v0.38: 1 also sets the Start on the Trim tab (same as T / S), on any point.
+    if (currentTab === "trim" && !typingTextV35 && (lk === "s" || lk === "t" || lk === "e" || ev.key === "1")) {
       ev.preventDefault();
       if (ev.repeat) return;
       // v0.12: keyboard Set Now keeps playback running and does not move the video.
-      if (activeRow() && (VP.mode === "yt" || VP.mode === "local")) nudgeTrimTime(lk === "e" ? "end" : "start", "now", true);
+      if (activeRow() && (VP.mode === "yt" || VP.mode === "local")) nudgeTrimTime((lk === "e") ? "end" : "start", "now", true);
       return;
     }
 
@@ -3945,6 +3971,62 @@
       return;
     }
 
+    // v0.38: on an already-ended 12 / df point in Point Entry: 1 = set Start and wait for F at the 1st fault,
+    // F (after 1) = set 1st-serve fault, 2 = set 2nd-serve start. Video keeps playing; the code does not change.
+    // Before an ending, 1, F and 2 keep their old behavior.
+    if (currentTab === "entry" && (ev.key === "1" || ev.key === "2" || lk === "f")) {
+      var typingText38 = isTextEntryTargetV35(ev.target) || isTextEntryTargetV35(document.activeElement);
+      var p38 = activeRow();
+      var k38 = serveKindOf(elCodeInput.value);
+      var ended38k = p38 && (k38 === "12" || k38 === "df") && s2PointEnded38(elCodeInput.value, k38);
+      if (!typingText38 && !pendingWinnerSwap && ended38k && (ev.key === "1" || ev.key === "2")) {
+        ev.preventDefault();
+        if (ev.repeat) return;
+        if (ev.key === "2") { recaptureFaultPointId = null; s2SetSecondNow38(); return; }
+        var now38 = Math.max(0, playerTime());
+        p38.t = Math.floor(now38);
+        p38.tRaw = Math.round(now38 * 10) / 10;
+        if (el("tsInput")) el("tsInput").value = fmtTime(p38.t);
+        markPointDirty();
+        save(); renderPointsList();
+        recaptureFaultPointId = p38.id;
+        if (typeof v25RenderStartEnd === "function") v25RenderStartEnd();
+        renderSecondServeBar();
+        return;
+      }
+      // v0.38: on a brand-new point (no serve / rally code yet, or just "1"), 1 sets the Start just like T
+      // and puts "1" in the code box (pressing 1 again while the code is just "1" only updates the Start).
+      var core38 = (splitCode(elCodeInput.value).core || "").trim();
+      if (!typingText38 && !pendingWinnerSwap && ev.key === "1" && p38 && (core38 === "" || core38 === "1")) {
+        var tagBtn38 = el("btnStampNow");
+        if (tagBtn38 && !tagBtn38.disabled) {
+          ev.preventDefault();
+          if (ev.repeat) return;
+          tagBtn38.click();
+          if (core38 === "") {
+            elCodeInput.value = setServeByNumber(elCodeInput.value, "1");
+            syncButtonHighlights();
+            commitDraft();
+          }
+          return;
+        }
+      }
+      // v0.38: right after a 1st-serve fault (waiting for the 2nd serve), 2 stamps the 2nd-serve start just like T.
+      if (!typingText38 && !pendingWinnerSwap && ev.key === "2" && p38 && needsSecondServeTag(p38, elCodeInput.value)) {
+        ev.preventDefault();
+        if (ev.repeat) return;
+        tagSecondServeNow();
+        syncButtonHighlights();
+        return;
+      }
+      if (!typingText38 && !pendingWinnerSwap && ended38k && lk === "f" && recaptureFaultPointId === p38.id) {
+        ev.preventDefault();
+        if (ev.repeat) return;
+        recaptureFaultPointId = null;
+        s2SetFaultNow38();
+        return;
+      }
+    }
     if (ev.key === "2" || ev.key === "3") { // v0.31: the 1 key no longer does anything
       if (typing || pendingWinnerSwap) return;
       ev.preventDefault();
@@ -4122,27 +4204,64 @@
     var p = activeRow();
     var code = p ? (activeRow() && elCodeInput ? elCodeInput.value : p.code) : "";
     var k = p ? serveKindOf(code) : "1";
-    var show = Boolean(p && (tag2ndOn || hasSecondMark(p)) && (k === "12" || k === "df") && (hasFaultMark(p) || hasSecondMark(p)));
+    // v0.38: also shown for already-tagged 12 / df points with no marks yet, so they can be stamped later.
+    var armed38 = Boolean(p && recaptureFaultPointId === p.id);
+    var show = Boolean(p && (k === "12" || k === "df") && (tag2ndOn || hasFaultMark(p) || hasSecondMark(p) || armed38));
     bar.classList.toggle("hidden", !show);
     if (!show) return;
     var fault = p.faultTimeRaw != null ? p.faultTimeRaw : p.faultTime;
     var t2 = p.secondServeStartRaw != null ? p.secondServeStartRaw : p.secondServeStart;
+    // v0.38: always spell out both times, "(not set)" when missing.
     var bits = [];
-    if (fault != null) bits.push("1st fault: " + fmtTime(Math.floor(fault)));
+    bits.push("1st fault: " + (fault != null ? fmtTime(Math.floor(fault)) : "(not set)"));
     var tagged = t2 != null;
     if (tagged) bits.push("2nd serve: " + fmtTime(Math.floor(t2)));
-    else if (needsSecondServeTag(p, code)) bits.push("Press T at 2nd serve");
-    else if (k === "12" && parseCoreParts(splitCode(code).core).prefix === "12" && isTag2ndActive()) bits.push("2nd serve not tagged");
+    else if (needsSecondServeTag(p, code)) bits.push("2nd serve: (not set) - press 2 at 2nd serve");
+    else bits.push("2nd serve: (not set)");
+    if (armed38) bits.push("Press F at 1st fault"); // v0.38
     el("s2Text").textContent = bits.join(" \u00b7 ");
+    el("btnS2SetFault").classList.remove("hidden");
     el("btnS2Seek").classList.toggle("hidden", fault == null);
-    el("btnS2Retag").classList.toggle("hidden", !(tagged || (k === "12" && !parseCoreParts(splitCode(code).core).outcome && isTag2ndActive())));
-    el("btnS2Clear").classList.toggle("hidden", !tagged);
+    el("btnS2Retag").classList.remove("hidden"); // v0.38: always available while the bar is shown
+    el("btnS2Clear").classList.toggle("hidden", !(fault != null || tagged));
+    // v0.38: show the 1 / 2 key badges once the point has an ending.
+    var ended38 = s2PointEnded38(code, k);
+    Array.prototype.forEach.call(bar.querySelectorAll("kbd.s2-kbd"), function (kb) { kb.classList.toggle("hidden", !ended38); });
+  }
+  var recaptureFaultPointId = null; // v0.38: set by 1 on an ended 12 / df point; the next F stamps the 1st fault
+  // v0.38: a 12 point has an ending once it has x / S / R; a double fault (df) is itself the ending.
+  function s2PointEnded38(code, k) {
+    if (k === "df") return true;
+    return Boolean(parseCoreParts(splitCode(code).core).outcome);
+  }
+  // v0.38: stamp the 1st-serve fault from the current video time (same as "Set 1st fault").
+  function s2SetFaultNow38() {
+    var p = activeRow();
+    if (!p) return;
+    var now = Math.max(0, playerTime());
+    p.faultTime = Math.floor(now);
+    p.faultTimeRaw = Math.round(now * 10) / 10;
+    commitDraft();
+  }
+  // v0.38: stamp the 2nd-serve start from the current video time (same as "Set 2nd serve").
+  function s2SetSecondNow38() {
+    var p = activeRow();
+    if (!p) return;
+    var now = Math.max(0, playerTime());
+    p.secondServeStart = Math.floor(now);
+    p.secondServeStartRaw = Math.round(now * 10) / 10;
+    save(); syncButtonHighlights(); renderSecondServeBar();
   }
 
   el("chkTag2nd").addEventListener("change", function () {
     tag2ndOn = this.checked;
     saveTrimPrefs(); renderTrimPrefs();
     syncButtonHighlights();
+    this.blur();
+  });
+  el("btnS2SetFault").addEventListener("click", function () {
+    var p = activeRow();
+    s2SetFaultNow38();
     this.blur();
   });
   el("btnS2Seek").addEventListener("click", function () {
@@ -4152,17 +4271,13 @@
   });
   el("btnS2Retag").addEventListener("click", function () {
     var p = activeRow();
-    if (p) {
-      var now = Math.max(0, playerTime());
-      p.secondServeStart = Math.floor(now);
-      p.secondServeStartRaw = Math.round(now * 10) / 10;
-      save(); syncButtonHighlights();
-    }
+    s2SetSecondNow38();
     this.blur();
   });
   el("btnS2Clear").addEventListener("click", function () {
     var p = activeRow();
-    if (p) { delete p.secondServeStart; delete p.secondServeStartRaw; save(); syncButtonHighlights(); }
+    // v0.38: clears both the 2nd-serve start and the 1st-fault mark; the code is untouched.
+    if (p) { clearSecondServeFields(p); save(); syncButtonHighlights(); renderSecondServeBar(); }
     this.blur();
   });
   renderTrimPrefs();
@@ -4838,52 +4953,6 @@
       rows: rows
     }, null, 2);
   }
-  function copyText(text, msgId, okMsg) {
-    var msg = el(msgId);
-    function ok() { msg.textContent = okMsg; msg.className = "exp-msg"; }
-    function fallback() {
-      var ta = document.createElement("textarea");
-      ta.value = text;
-      el("clipFallbackHost").appendChild(ta);
-      ta.select();
-      var done = false;
-      try { done = document.execCommand("copy"); } catch (e) {}
-      el("clipFallbackHost").removeChild(ta);
-      if (done) ok();
-      else {
-        msg.textContent = "Copy didn't work in this browser. Select the text below and copy it with Ctrl+C.";
-        msg.className = "exp-msg err";
-        var pv = el("jsonPreview");
-        pv.value = text;
-        pv.classList.remove("hidden");
-      }
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, fallback);
-    else fallback();
-  }
-  function renderExportLabels() {
-    var dbl = isDoubles();
-    el("codeCell2").textContent = dbl ? "W2" : "U2";
-    el("notesCell3").textContent = dbl ? "V3" : "T3";
-    el("rolesNote").innerHTML = dbl
-      ? "Check the server and returner roles on each Game row (columns B to E), and the Ads? checkbox on each Set row (column C). They are listed on the <b>Points</b> tab."
-      : "Check the server (s) on each Game row (columns B and C). They are listed on the <b>Points</b> tab.";
-  }
-  el("btnCopyTs").addEventListener("click", function () { copyText(exportTimestamps(), "msgTs", "Copied. Now click A3 on the match sheet and paste."); });
-  el("btnCopyCodes").addEventListener("click", function () { copyText(exportCodes(), "msgCodes", "Copied. Now click " + (isDoubles() ? "W2" : "U2") + " on the match sheet and paste."); });
-  el("btnCopyNotes").addEventListener("click", function () { copyText(exportNotes(), "msgNotes", "Copied. Now click " + (isDoubles() ? "V3" : "T3") + " on the match sheet and paste."); });
-  el("btnCopyJson").addEventListener("click", function () { copyText(exportJson(), "msgJson", "Match JSON copied."); });
-  el("btnDownloadJson").addEventListener("click", function () {
-    var blob = new Blob([exportJson()], { type: "application/json" });
-    var a = document.createElement("a");
-    var base = (M.matchNickname || "TennisTracker_Match").replace(BAD_TAB_CHARS, "").trim() || "TennisTracker_Match";
-    a.href = URL.createObjectURL(blob);
-    a.download = base + ".json";
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 500);
-    el("msgJson").textContent = "Downloaded " + a.download;
-  });
   el("btnReset").addEventListener("click", function () {
     newMatchFlow(true);
   });
@@ -5196,106 +5265,7 @@
   }
   el("autoPauseChk").addEventListener("change", function () { M.autoPause = el("autoPauseChk").checked; save(); this.blur(); });
 
-  /* ---- Load Match JSON ---- */
-  el("btnLoadJson").addEventListener("click", function () { el("jsonFile").click(); });
-  el("jsonFile").addEventListener("change", function () {
-    var f = el("jsonFile").files && el("jsonFile").files[0];
-    el("jsonFile").value = "";
-    if (!f) return;
-    if (xlsx19IsXlsxFile(f)) { // v0.19
-      xlsx19ImportFile(f, function (m, err) { var mm = el("msgLoadJson"); mm.textContent = m; mm.className = "exp-msg" + (err ? " err" : ""); });
-      return;
-    }
-    var rd = new FileReader();
-    rd.onload = function () {
-      var msg = el("msgLoadJson");
-      try {
-        var o = JSON.parse(String(rd.result || ""));
-        if (libReady && LIB && o && (o.schema === LIB_SCHEMA || Array.isArray(o.matches) || Array.isArray(o.rows))) {
-          // v0.13: library files are merged; older single-match files are added to the Match Library.
-          msg.textContent = libImportObject(o, f.name);
-          msg.className = "exp-msg";
-          return;
-        }
-        if (!o || !Array.isArray(o.rows)) throw new Error("not a match");
-        if (currentHasWork() && !confirm("Load this match file? It replaces the match currently open" + (M.youtubeId ? " (which stays saved under YouTube code " + M.youtubeId + ")" : "") + ".")) return;
-        saveActivePoint(); save();
-        var rows = o.rows.map(function (r) {
-          var t = String(r && r.type || "");
-          if (t === "set") return { id: uid(), type: "set", ads: r.ads !== false, rolesConfirmed: true, cfg: defaultCfg(), _srcAds: typeof r.ads === "boolean" ? r.ads : null };
-          if (t === "game" || t === "tiebreak" || t === "tb") {
-            var roles = Array.isArray(r.roles) ? r.roles.slice(0, 4).map(function (x) { return String(x || ""); }) : [];
-            while (roles.length < 4) roles.push("");
-            var g = { id: uid(), type: (t === "game") ? "game" : "tb", roles: roles, manualRoles: true };
-            if (g.type === "tb") g.tb = /10/.test(String(r.label || "")) ? "TB10" : "TB7";
-            return g;
-          }
-          var lp = { id: uid(), type: "point", t: parseTime(r.timestamp) || 0, code: String(r.code || ""), notes: String(r.notes || "") };
-          if (r && typeof r === "object") {
-            // v0.12: restore exact Start / End times when the file has them (older files simply omit them).
-            if (typeof r.tRaw === "number" && isFinite(r.tRaw)) lp.tRaw = r.tRaw;
-            if (typeof r.endTime === "number" && isFinite(r.endTime)) lp.endTime = r.endTime;
-            if (typeof r.endTimeRaw === "number" && isFinite(r.endTimeRaw)) lp.endTimeRaw = r.endTimeRaw;
-            ["faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (k) {
-              if (typeof r[k] === "number" && isFinite(r[k])) lp[k] = r[k];
-            });
-          }
-          return lp;
-        });
-        var ap = M.autoPause;
-        M = freshMatch();
-        M.autoPause = ap;
-        M.matchNickname = String(o.matchNickname || "").replace(BAD_TAB_CHARS, "").trim().slice(0, 100);
-        M.matchType = o.matchType === "singles" ? "singles" : "doubles";
-        if (Array.isArray(o.players)) {
-          var dn = DEFAULT_NAMES[M.matchType];
-          for (var i = 0; i < 4; i++) { var nm = String(o.players[i] || "").trim(); M.players[i] = (nm === dn[i]) ? "" : nm; }
-        }
-        M.youtubeId = /^[A-Za-z0-9_-]{11}$/.test(String(o.youtubeId || "")) ? String(o.youtubeId) : "";
-        M.rows = rows;
-        M.cutBetweenServes = o.cutBetweenServes === undefined ? true : Boolean(o.cutBetweenServes); // v0.18
-        M.deadZones = dzNormalize(o.deadZones); // v0.28
-        M.allPointsTrackedSets = normTrackedSets(o.allPointsTrackedSets); // v0.34
-        // v0.12: restore video file name, Video folder path and lead-in / tail when present.
-        if (typeof o.localName === "string" && o.localName) M.localName = o.localName;
-        else if (typeof o.videoFile === "string" && o.videoFile) M.localName = o.videoFile;
-        if (typeof o.videoFolder === "string") {
-          saveVideoFolder(o.videoFolder);
-          if (el("ffFolderPath")) el("ffFolderPath").value = o.videoFolder.trim();
-        }
-        if (typeof o.videoFile === "string" && o.videoFile && el("ffInputName")) {
-          el("ffInputName").value = cleanFileName(o.videoFile);
-          ffInputTouched = true;
-        }
-        if (typeof o.leadSec === "number" && isFinite(o.leadSec) && o.leadSec >= 0 && el("ffLead")) el("ffLead").value = o.leadSec;
-        if (typeof o.tailSec === "number" && isFinite(o.tailSec) && o.tailSec >= 0 && el("ffTail")) el("ffTail").value = o.tailSec;
-        // v0.07: scoring from the file (top-level ads, else Set 1's Ads? setting, else Ads)
-        if (typeof o.ads === "boolean") M.ads = o.ads;
-        else {
-          var s1l = rows.filter(function (r) { return r.type === "set"; })[0];
-          M.ads = (s1l && s1l._srcAds != null) ? s1l._srcAds : true;
-        }
-        M.rows.forEach(function (r) { if (r.type === "set") { r.ads = M.ads; delete r._srcAds; } });
-        if (!M.rows.length) startPointOne();
-        if (typeof syncAutoMarkers === "function") syncAutoMarkers();
-        var pts = pointRows();
-        M.activeId = pts.length ? pts[0].id : "";
-        hideResumeBanner();
-        if (M.youtubeId && !v23MatchHasLocal()) loadYouTube(M.youtubeId); // v0.23: local default when the match has both
-        else if (VP.mode === "yt" || M.youtubeId) { destroyYt(); VP.mode = ""; showStage(); }
-        save();
-        renderSetup();
-        selectPoint(M.activeId, true);
-        showTab("entry");
-        msg.textContent = "Loaded " + f.name + " (" + pts.length + (pts.length === 1 ? " point)." : " points).");
-        msg.className = "exp-msg";
-      } catch (e) {
-        msg.textContent = "That file isn't a Match JSON file saved by this tagger.";
-        msg.className = "exp-msg err";
-      }
-    };
-    rd.readAsText(f);
-  });
+  /* v0.38: the Export / Load tab's Match / Library JSON or Excel loader was removed; Library's Open Library File loads those files. */
 
 
   /* =====================================================================
@@ -5455,7 +5425,7 @@
         btns = '<button type="button" class="jn-main" data-jn="nextSet">Start Set ' + (e.setNo + 1) + '</button>' + proBtn + allTrackedBtn;
       }
     }
-    if (st.type !== "g1") note = "The video stays paused until you pick. You can also fix rows by hand on the Points tab.";
+    if (st.type !== "g1") note = "The video stays paused until you pick. You can also fix rows by hand on the Audit tab.";
     el("jnText").innerHTML = text;
     el("jnBtns").innerHTML = btns;
     el("jnNote").textContent = note;
@@ -6046,11 +6016,11 @@
     updateCutCountdown();
     setTimeout(updateCutCountdown, 150);
   }
-  function nudgeTrimServeMark(which, delta) {
+  function nudgeTrimServeMark(which, delta, keepPlaying) {
     var p = activeRow();
     if (!p) return;
     pushTrimUndo(p, which);
-    playerPause();
+    if (!keepPlaying) playerPause(); // v0.38: keyboard 1 / F / 2 keep the video playing
     var ti = tightInputs();
     var b = trimPointBounds(p);
     var fault = trimServeMarkVal(p, "fault");
@@ -6072,6 +6042,7 @@
     if (which === "fault") { p.faultTimeRaw = target; p.faultTime = Math.floor(target); }
     else { p.secondServeStartRaw = target; p.secondServeStart = Math.floor(target); }
     var seekVal = which === "fault" ? Math.max(0, round3(target + ti.tail)) : Math.max(0, round3(target - ti.lead));
+    if (keepPlaying) seekVal = null; // v0.38: keyboard keeps the video where it is
     afterTrimServeChange(p, which, seekVal);
   }
   function clearTrimServeMark(which) {
@@ -6282,10 +6253,9 @@
 
   if (el("btnPreviewTight")) el("btnPreviewTight").addEventListener("click", function () { startTightPreview(); this.blur(); });
   if (el("btnTrimPlayClip")) el("btnTrimPlayClip").addEventListener("click", function () { playSingleTrimClip(); this.blur(); });
-  if (el("btnTrimGoExport")) el("btnTrimGoExport").addEventListener("click", function () {
+  if (el("btnTrimGoExport")) el("btnTrimGoExport").addEventListener("click", function () { // v0.40: opens the Generate tab
     stopTightPreview();
-    showTab("export");
-    if (el("ffCard") && el("ffCard").scrollIntoView) el("ffCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    showTab("generate");
     this.blur();
   });
   if (el("btnTrimUndo")) el("btnTrimUndo").addEventListener("click", function () { undoTrimEdit(); this.blur(); }); // v0.11
@@ -7507,7 +7477,7 @@
   var lastTabV11 = "entry";
   try {
     var ltV11 = localStorage.getItem("tt_web_last_tab");
-    if (ltV11 === "entry" || ltV11 === "points" || ltV11 === "trim" || ltV11 === "export") lastTabV11 = ltV11;
+    if (ltV11 === "entry" || ltV11 === "points" || ltV11 === "trim" || ltV11 === "generate") lastTabV11 = ltV11; // v0.40
   } catch (e) {}
   showTab(lastTabV11);
   // libInit moved above the startup video choice (v0.23)

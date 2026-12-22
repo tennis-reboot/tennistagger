@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.06
+  TennisTracker Library v0.07
+  - v0.07: NEW Export .xlsx button on each match row (Actions column): downloads just that one match as a
+    Google Sheets-ready .xlsx file named after the match, using the same built-in Unified 1.1 match-tab writer as
+    Export for Google Sheets (.xlsx) above the table (Singles / Doubles layout, names, YouTube code, Set / Game / TB
+    rows, timestamps, roles, Ads?, notes, codes, TRUE / FALSE boxes). In Google Sheets use File > Import > Upload, then
+    run Tennis Tools > Utilities > Convert Booleans to Checkboxes.
   - v0.06: Plain-English clarity pass. Library buttons read Load My Library, Open Library File..., Save Library, Download Backup; table
     headings and labels use everyday words (Match name, Type & Points, Video file, YouTube link, Library owner, Fill dates from video
     names). The one-time Google Sheets .xlsx import guard and the .xlsx export are unchanged. New Help link in the top bar.
@@ -130,7 +135,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.06</small></div>
+  <div class="brand">TennisTracker <small>Library v0.07</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -1435,7 +1440,7 @@
         '<td class="c-fmt"><span class="tag' + (dbl ? "" : " s") + '">' + (dbl ? "Dbl" : "Sgl") + '</span><span class="pts">' + n + ' pt' + (n === 1 ? "" : "s") + '</span>' + (durOf(e) ? '<div class="vdur" title="Length of selected local video">' + esc(fmtDur(durOf(e))) + '</div>' : '') + '</td>' +
         '<td class="c-video"><div class="video-row"><input type="text" data-f="video" class="' + (vid ? "" : "blank") + '" value="' + esc(vid) + '" placeholder="No video file name"><button type="button" class="small" data-act="pick" title="Choose the video file; only its name is used">Pick file...</button></div>' + altPillsHtml(e, vid) + '</td>' +
         '<td class="c-yt"><input type="text" data-f="yt" value="' + esc(ytOf(e)) + '" placeholder="YouTube link or code"><div class="yt-hint hidden"></div></td>' +
-        '<td class="c-act"><button type="button" class="small" data-act="tagger" title="Open this match in Tagger">Open in Tagger</button> <button type="button" class="small" data-act="dup" title="Make a copy of this match">Duplicate</button> <button type="button" class="small danger" data-act="del" title="Remove this match from the library">Delete</button></td>' +
+        '<td class="c-act"><button type="button" class="small" data-act="tagger" title="Open this match in Tagger">Open in Tagger</button> <button type="button" class="small" data-act="xlsx" title="Download a Google Sheets-ready .xlsx file for this match (File → Import in Google Sheets)">Export .xlsx</button> <button type="button" class="small" data-act="dup" title="Make a copy of this match">Duplicate</button> <button type="button" class="small danger" data-act="del" title="Remove this match from the library">Delete</button></td>' +
         '</tr>';
     }).join("") : '<tr><td colspan="7" class="empty">' + (LIB.matches.length ? "No matches to show." : "This library has no matches yet.") + '</td></tr>';
     var total = LIB.matches.length;
@@ -1636,6 +1641,7 @@
       changed(); renderTable();
       msg("Match deleted.");
     }
+    else if (act === "xlsx") exportMatchXlsx(e); // v0.07
     else if (act === "tagger") openInTagger(e);
   });
   el("videoPick").addEventListener("change", function () {
@@ -1862,6 +1868,19 @@
     downloadBlob(new Blob([res.bytes], { type: window.TTXlsx.MIME }), name);
     msg("Downloaded " + name + " with " + list.length + (list.length === 1 ? " match" : " matches") + " and " + res.points + (res.points === 1 ? " point" : " points") +
       ". In Google Sheets use File > Import > Upload and choose Insert new sheet(s). Then run Tennis Tools > Utilities: Convert Booleans to Checkboxes on each tab.");
+  }
+  // v0.07: one match -> its own .xlsx file, same writer as the Export for Google Sheets (.xlsx) buttons.
+  function exportMatchXlsx(e) {
+    var title = titleOf(e) || "Match";
+    var res;
+    try {
+      res = window.TTXlsx.build([{ title: title, match: payloadOf(e) || {} }]);
+    } catch (err) { msg("Could not build the Excel file. " + (err && err.message ? err.message : ""), true); return; }
+    var name = String((res.names && res.names[0]) || title).replace(/[<>:"\/\\|?*\u0000-\u001F]/g, "").trim() || "Match";
+    name += ".xlsx";
+    downloadBlob(new Blob([res.bytes], { type: window.TTXlsx.MIME }), name);
+    msg("Downloaded " + name + " (" + res.points + (res.points === 1 ? " point" : " points") +
+      "). In Google Sheets use File > Import > Upload and choose Insert new sheet(s). Then run Tennis Tools > Utilities: Convert Booleans to Checkboxes on that tab.");
   }
   function importXlsxFile(f) {
     if (!f) return;
