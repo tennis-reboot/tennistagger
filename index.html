@@ -5,7 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.45
+  TennisTracker Tagger  v0.46
+  v0.46: Audit tab: finish the missing "who hit it" tags fast on older Doubles matches. A new strip under the Add-by-hand row
+      (Doubles only) has four buttons with live counts: All points, Missing hitter (N), Team 1: A / B (N), Team 2: C / D (N).
+      "Missing" means a Doubles point that ended on shot 3 or later with no hitter tag yet; the team counts use the same
+      rule as the Final Shot card and Stats (who hit the last shot, from the code and the game's serve / return roles).
+      With a Missing filter on, the list becomes a plain queue of only those points (no Set / Game rows; each row shows
+      e.g. S1 G4 0-30). Each row has a play button and two buttons for the two players on the team that hit the last shot.
+      Press 1 or 2 (or click the player) to save the hitter on that point - the same -t1p1 / -t1p2 / -t2p1 / -t2p2 tag the Final
+      Shot card writes - and Tagger jumps to the next point in the queue and plays it, so you can tag at 3x. R replays the
+      selected point, Space plays / pauses, Undo (or Ctrl+Z) puts the last tag back. At zero left it shows a green "All done".
+      The keys only work on the Audit tab with a Missing filter on, and never while typing in a box. All points (Codes / English),
+      Point Entry, Trim and Generate are unchanged. Singles never shows the strip.
+      Generate tab: new checkbox "Skip missed 1st serves" (saved per match in the JSON as skipMissedFirstServes, off by default).
+      When it is on, every 2nd-serve or double-fault point that has a 2nd-serve time starts right at that 2nd serve (minus the
+      "Seconds before each point" lead) instead of at the point Start, so both the missed 1st serve and the dead gap before the
+      2nd serve are cut. It wins over "Cut space between 1st & 2nd serve" for those points (there is no 1st-serve piece left to
+      cut around); points with no 2nd-serve time keep their 1st serve and are counted in a note under the checkbox. It feeds the
+      same plan as Preview Tight-Cut, the FFmpeg .ps1, LosslessCut and the length summary, so all of them agree.
   v0.45: Point Entry serve-gap bar: cleaner 2-state layout and level buttons. The status is now one line on top:
       "1st fault: — · 2nd serve: —" (real times when set), or while Tag serve gap is on
       "Press F at 1st fault, then T at 2nd serve". The "F is Forehand here..." sentence and the long key hints
@@ -761,6 +778,28 @@
   .pts-tools .view-seg button.on { background: #1a73e8; color: #fff; }
   .prow .peng { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 1.3; color: #202124; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: break-word; word-break: normal; }
   .prow .peng.blank { color: #bdc1c6; font-style: italic; }
+  /* v0.46: Generate - Skip missed 1st serves note */
+  .skip1st-note { margin: 0 0 8px 22px; font-size: 11.5px; line-height: 1.4; color: #5f6368; }
+  /* v0.46: Audit missing-hitter filter + rapid tagging */
+  .aud-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px; padding: 4px 6px; border: 1px solid #dadce0; border-radius: 6px; background: #fff; }
+  .aud-filter .lbl { font-size: 11px; color: #5f6368; }
+  .aud-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid #bdc1c6; border-radius: 6px; overflow: hidden; }
+  .aud-seg button { border: 0; border-radius: 0; padding: 4px 10px; font-size: 12px; font-weight: 600; background: #fff; color: #3c4043; cursor: pointer; }
+  .aud-seg button + button { border-left: 1px solid #bdc1c6; }
+  .aud-seg button:hover { background: #f1f3f4; }
+  .aud-seg button.on { background: #1a73e8; color: #fff; }
+  .rapid-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px; padding: 5px 8px; border: 1px solid #aecbfa; border-radius: 6px; background: #e8f0fe; font-size: 12px; color: #174ea6; line-height: 1.35; }
+  .rapid-bar .rb-text { flex: 1 1 260px; min-width: 0; }
+  .rapid-bar kbd, .prow .rbtn kbd { display: inline-block; min-width: 14px; padding: 0 4px; border: 1px solid #8ab4f8; border-radius: 4px; background: #fff; color: #174ea6; font-family: inherit; font-size: 11px; font-weight: 700; text-align: center; line-height: 16px; }
+  .rapid-bar button { border: 1px solid #8ab4f8; background: #fff; color: #174ea6; border-radius: 6px; padding: 3px 9px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .rapid-bar button:hover { background: #d2e3fc; }
+  .rapid-done { margin: 0 0 6px; padding: 8px 10px; border: 1px solid #ceead6; border-radius: 6px; background: #e6f4ea; color: #137333; font-size: 13px; font-weight: 700; }
+  .prow.rapid.sel { border-color: #1a73e8; background: #e8f0fe; box-shadow: 0 0 0 2px rgba(26,115,232,0.25); }
+  .prow .rctx { flex: 0 0 auto; font-size: 11px; font-weight: 700; color: #137333; white-space: nowrap; }
+  .prow .rbtn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; max-width: 150px; height: 24px; padding: 0 7px; border: 1px solid #1a73e8; border-radius: 6px; background: #fff; color: #1a73e8; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prow .rbtn:hover { background: #1a73e8; color: #fff; }
+  .prow .rbtn:hover kbd { color: #1a73e8; }
+  .prow.rapid .rbtns { display: flex; gap: 4px; margin-left: auto; flex: 0 0 auto; }
   .prow.point.eng { align-items: center; }
   /* v0.13: Match Library bar */
   /* v0.16: notice when another Web Tagger tab changed the open match */
@@ -872,7 +911,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.45</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.46</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1173,6 +1212,12 @@
           <button type="button" id="btnTb10" title="Add a 10-point tiebreak at the end">+ TB10</button>
           <span class="view-seg" id="ptsViewSeg" title="Show point codes, or each point in plain English"><button type="button" data-view="codes" class="on">Codes</button><button type="button" data-view="english">English</button></span>
         </div>
+        <div class="aud-filter hidden" id="audFilterBar" role="group" aria-label="Show only points that still need a hitter">
+          <span class="lbl" title="Doubles points that ended on shot 3 or later and have no hitter tag yet">Show:</span>
+          <span class="aud-seg" id="audFilterSeg"></span>
+        </div>
+        <div class="rapid-bar hidden" id="rapidBar"></div>
+        <div class="rapid-done hidden" id="rapidDone"></div>
         <div class="empty-note" id="pointsEmpty">Nothing marked yet. Use <b>+ Point</b> above when a point starts.</div>
         <div class="plist" id="pointsList"></div>
       </div>
@@ -1294,6 +1339,8 @@
           </div>
           <div class="ff-summary" id="ffSummary"></div>
           <div class="ff-missing hidden" id="ffMissing"></div>
+          <label class="trim-opt sub" id="skip1stWrap" style="margin:2px 0 2px;" title="When checked, every 2nd-serve or double-fault point that has a 2nd-serve time starts right at that 2nd serve. The missed 1st serve and the gap before the 2nd serve are cut out. Saved per match in the JSON."><input type="checkbox" id="chkSkipMissed1st"> Skip missed 1st serves</label>
+          <div class="skip1st-note" id="skip1stNote"></div>
           <label class="trim-opt sub" id="wmWrapExport" style="margin:2px 0 6px;" title="When checked, the PowerShell ffmpeg script burns a subtle bottom-left &quot;TennisTracker&quot; watermark into the trimmed video. The video is re-encoded (libx264) instead of the fast final stream-copy, so it takes a little longer. LosslessCut .llc files ignore it."><input type="checkbox" id="chkSubtleWatermark"> Subtle watermark</label><br>
           <button type="button" class="btn primary" id="btnExportFfmpeg">Export FFmpeg Script</button>
           <button type="button" class="btn" id="btnCopyPsCmd" title="Copy a PowerShell command that runs the downloaded .ps1 script from your Downloads folder">Copy PowerShell Command</button>
@@ -1450,6 +1497,7 @@
       ads: true,            // v0.07: match-wide scoring (true = Ads, false = No-Ad)
       g1ReminderDone: false, // v0.07: Game 1 of Set 1 Ads / No-Ad check answered
       cutBetweenServes: true, // v0.18: cut dead time between 1st-serve fault and 2nd serve
+      skipMissedFirstServes: false, // v0.46: Generate: start 2nd-serve points at the 2nd serve (drops the missed 1st serve)
       deadZones: [], // v0.28: match-level dead zones [{ id, start, end }]
       allPointsTrackedSets: [] // v0.34: set numbers whose "Set complete" question was dismissed with "All points tracked"
     };
@@ -1496,6 +1544,7 @@
       }
       M.g1ReminderDone = Boolean(o.g1ReminderDone);
       M.cutBetweenServes = o.cutBetweenServes === undefined ? true : Boolean(o.cutBetweenServes); // v0.18
+      M.skipMissedFirstServes = o.skipMissedFirstServes === true; // v0.46
       M.deadZones = dzNormalize(o.deadZones); // v0.28: older matches without dead zones get []
       M.allPointsTrackedSets = normTrackedSets(o.allPointsTrackedSets); // v0.34
       if (Array.isArray(o.rows)) {
@@ -3199,6 +3248,8 @@
     el("pointsEmpty").classList.toggle("hidden", M.rows.length > 0);
     var html = "";
     var dbl = isDoubles();
+    var rap46 = renderAuditChrome46(a); // v0.46: Doubles filter strip; returns the queue while a Missing filter is on
+    if (rap46) { list.innerHTML = rapidRowsHtml46(rap46); return; }
     for (var i = 0; i < a.length; i++) {
       var info = a[i], r = info.row;
       if (r.type === "set") {
@@ -3839,6 +3890,7 @@
 
   /* Points list events */
   el("pointsList").addEventListener("click", function (ev) {
+    if (rapidActive46()) { rapidHandleClick46(ev); return; } // v0.46
     var d = closestEl(ev.target, "[data-del]");
     if (d) { deleteRow(d.getAttribute("data-del")); return; }
     var s = closestEl(ev.target, "[data-seekpt]");
@@ -3898,6 +3950,12 @@
      Keyboard shortcuts (SideBar v10 stage-aware keys + video keys)
      ===================================================================== */
   document.addEventListener("keydown", function (ev) {
+    // v0.46: Ctrl+Z on the Audit tab with a Missing filter on = put the last hitter tag back.
+    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && typeof ev.key === "string" && ev.key.toLowerCase() === "z" && currentTab === "points" && rapidActive46() && rapidUndoStack46.length && !(isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement))) {
+      ev.preventDefault();
+      rapidUndo46();
+      return;
+    }
     // v0.11: Ctrl+Z / Cmd+Z on the Trim tab = undo last trim change.
     if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && typeof ev.key === "string" && ev.key.toLowerCase() === "z") {
       if (currentTab === "trim" && !(isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement))) {
@@ -3914,6 +3972,22 @@
     if (typeof s2FaultKey42 !== "undefined") s2FaultKey42 = false; // v0.42
     var typing = isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement);
     var hasPoint = Boolean(activeRow()) && currentTab === "entry";
+    // v0.46: rapid hitter tagging. Only on the Audit tab, with a Missing filter on, a selected point, nothing open on top, and not typing.
+    if (currentTab === "points" && rapidActive46() && !typing && !document.querySelector(".ff-modal:not(.hidden)")) {
+      var rsel46 = rapidSelectedInfo46();
+      var rk46 = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
+      if (rsel46 && (ev.key === "1" || ev.key === "2" || rk46 === "r" || ev.code === "Space" || ev.key === " ")) {
+        ev.preventDefault();
+        if (ev.repeat) return;
+        var ae46 = document.activeElement;
+        if (ae46 && ae46.blur && ae46 !== document.body) ae46.blur();
+        if (ev.key === "1") rapidStamp46(rsel46.row.id, 0);
+        else if (ev.key === "2") rapidStamp46(rsel46.row.id, 1);
+        else if (rk46 === "r") rapidJump46(rsel46.row.id, true);
+        else if (VP.mode === "yt" || VP.mode === "local") playerToggle();
+        return;
+      }
+    }
 
     // Video seek / play keys that never collide with point entry keys.
     if (!typing && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) {
@@ -4457,7 +4531,8 @@
   function computeTightCutPlan(leadSec, tailSec) {
     var lead = Math.max(0, Number(leadSec) || 0), tail = Math.max(0, Number(tailSec) || 0);
     var pts = pointRows();
-    var info = [], missingEndCount = 0, wins = [], splitCount = 0;
+    var info = [], missingEndCount = 0, wins = [], splitCount = 0, skipCount = 0, skipNoTimeCount = 0;
+    var skipOn = M.skipMissedFirstServes === true; // v0.46
     for (var i = 0; i < pts.length; i++) {
       var p = pts[i];
       var start = isNum(p.tRaw) ? p.tRaw : (Number(p.t) || 0);
@@ -4478,9 +4553,18 @@
       var fault = isNum(p.faultTimeRaw) ? p.faultTimeRaw : (isNum(p.faultTime) ? p.faultTime : null);
       var t2 = isNum(p.secondServeStartRaw) ? p.secondServeStartRaw : (isNum(p.secondServeStart) ? p.secondServeStart : null);
       var sk = serveKindOf(p.code);
-      var split = M.cutBetweenServes !== false && fault != null && t2 != null && (sk === "12" || sk === "df") && // v0.18
+      // v0.46: Skip missed 1st serves. A 2nd-serve / double-fault point with a 2nd-serve time starts at that 2nd serve, so the missed 1st serve
+      // and the gap are both cut. This wins over the serve-gap split (nothing is left of the 1st-serve piece).
+      var isSecond46 = (sk === "12" || sk === "df");
+      var skip1st = skipOn && isSecond46 && t2 != null && t2 > start + 0.1 && t2 < end;
+      if (skipOn && isSecond46 && t2 == null) skipNoTimeCount++;
+      var split = !skip1st && M.cutBetweenServes !== false && fault != null && t2 != null && isSecond46 && // v0.18
         fault >= start - 0.05 && t2 > fault + 0.1 && t2 < end;
-      if (split) {
+      if (skip1st) {
+        skipCount++;
+        wins.push({ cStart: Math.max(0, round3(t2 - lead)), cEnd: round3(end + tail), idx: i });
+        start = t2; // the point now begins at its 2nd serve (Preview, Play This Clip and the timestamp recalculation all use this)
+      } else if (split) {
         // Count it as a cut only if the two pieces do not touch (otherwise they merge, nothing is cut).
         if (Math.max(0, round3(t2 - lead)) > round3(fault + tail) + 0.2) splitCount++;
         wins.push({ cStart: Math.max(0, round3(start - lead)), cEnd: round3(fault + tail), idx: i });
@@ -4488,7 +4572,7 @@
       } else {
         wins.push({ cStart: Math.max(0, round3(start - lead)), cEnd: round3(end + tail), idx: i });
       }
-      info.push({ id: p.id, start: start, end: end, missingEnd: !hasEnd, fault: fault, t2: t2, split: split });
+      info.push({ id: p.id, start: start, end: end, missingEnd: !hasEnd, fault: fault, t2: t2, split: split, skip1st: skip1st });
     }
     wins.sort(function (a, b) { return a.cStart - b.cStart || a.cEnd - b.cEnd; });
     var clips = [];
@@ -4539,7 +4623,7 @@
     else if (isNum(M.originalDurationSec)) origDur = M.originalDurationSec;
     var lastEnd = clips.length ? clips[clips.length - 1].cEnd : 0;
     var span = Math.max(origDur, lastEnd);
-    return { clips: clips, pointInfo: info, pointMap: pointMap, totalKeptSec: round3(kept), totalOriginalSpanSec: round3(span), missingEndCount: missingEndCount, pointCount: pts.length, splitCount: splitCount, leadSec: lead, tailSec: tail };
+    return { clips: clips, pointInfo: info, pointMap: pointMap, totalKeptSec: round3(kept), totalOriginalSpanSec: round3(span), missingEndCount: missingEndCount, pointCount: pts.length, splitCount: splitCount, skipCount: skipCount, skipNoTimeCount: skipNoTimeCount, leadSec: lead, tailSec: tail };
   }
 
   function psQuote(s) { return "'" + String(s == null ? "" : s).replace(/'/g, "''") + "'"; }
@@ -4805,9 +4889,10 @@
       el("ffToggleText").textContent = M.trimmedActive ? "Trimmed timestamps active." : "Original timestamps active.";
       el("btnFfToggle").textContent = M.trimmedActive ? "Switch back to original" : "Re-apply trimmed";
     }
+    syncSkip1stUi46();
     var ti = tightInputs();
     var pts = pointRows();
-    if (!pts.length) { el("ffSummary").textContent = "No points yet."; el("btnExportFfmpeg").disabled = true; el("ffMissing").classList.add("hidden"); return; }
+    if (!pts.length) { el("ffSummary").textContent = "No points yet."; syncSkip1stNote46(null); el("btnExportFfmpeg").disabled = true; el("ffMissing").classList.add("hidden"); return; }
     var plan;
     if (M.trimmedActive && M.originalTimeline) {
       // Show the plan as it was made from the original timeline.
@@ -4817,12 +4902,40 @@
     el("btnExportFfmpeg").disabled = !plan.clips.length;
     var cut = Math.max(0, plan.totalOriginalSpanSec - plan.totalKeptSec);
     el("ffSummary").textContent = plan.pointCount + (plan.pointCount === 1 ? " point" : " points") +
-      (plan.splitCount ? " (" + plan.splitCount + (plan.splitCount === 1 ? " 2nd-serve cut" : " 2nd-serve cuts") + ")" : "") + " -> " + plan.clips.length + (plan.clips.length === 1 ? " clip" : " clips") +
+      (plan.splitCount ? " (" + plan.splitCount + (plan.splitCount === 1 ? " 2nd-serve cut" : " 2nd-serve cuts") + ")" : "") +
+      (plan.skipCount ? " (" + plan.skipCount + (plan.skipCount === 1 ? " missed 1st serve skipped" : " missed 1st serves skipped") + ")" : "") + " -> " + plan.clips.length + (plan.clips.length === 1 ? " clip" : " clips") +
       " \u00b7 Keeps " + fmtDur(plan.totalKeptSec) + " (cuts " + fmtDur(cut) + ")" + (M.trimmedActive && M.originalTimeline ? " \u00b7 from the last export" : "");
     var miss = el("ffMissing");
     miss.classList.toggle("hidden", !plan.missingEndCount);
     miss.textContent = plan.missingEndCount ? (plan.missingEndCount + (plan.missingEndCount === 1 ? " point had" : " points had") + " no recorded end time (using fallback)") : "";
+    syncSkip1stNote46(plan);
   }
+  /* v0.46: Generate tab "Skip missed 1st serves" checkbox + plain-English note. */
+  function syncSkip1stUi46() { if (el("chkSkipMissed1st")) el("chkSkipMissed1st").checked = M.skipMissedFirstServes === true; }
+  function syncSkip1stNote46(plan) {
+    var n = el("skip1stNote");
+    if (!n) return;
+    var on = M.skipMissedFirstServes === true;
+    var t = on
+      ? "On: each 2nd-serve or double-fault point that has a 2nd-serve time starts right at its 2nd serve, so the missed 1st serve and the gap before it are both cut. This replaces \"Cut space between 1st & 2nd serve\" (Trim tab) for those points."
+      : "Off: every point starts at its Start time, so missed 1st serves stay in the video. Turn this on to begin each 2nd-serve point right at its 2nd serve.";
+    if (on && plan) {
+      t += " Skipping " + (plan.skipCount || 0) + " now.";
+      if (plan.skipNoTimeCount) t += " " + plan.skipNoTimeCount + (plan.skipNoTimeCount === 1 ? " 2nd-serve point has" : " 2nd-serve points have") + " no 2nd-serve time yet, so " + (plan.skipNoTimeCount === 1 ? "it keeps its" : "they keep their") + " 1st serve (set it in Point Entry or Trim).";
+    }
+    n.textContent = t;
+  }
+  if (el("chkSkipMissed1st")) el("chkSkipMissed1st").addEventListener("change", function () {
+    M.skipMissedFirstServes = this.checked;
+    save();
+    renderTightCard();
+    if (currentTab === "trim") renderTrimTab();
+    if (previewState.running) {
+      var ap46 = activeRow();
+      refreshPreviewPlanAfterNudge(ap46 ? ap46.id : "", "start");
+    }
+    this.blur();
+  });
 
   /* ---- Modal ---- */
   var ffModalPlan = null, ffModalScript = "", ffModalScriptName = "", ffPickedTrimmed = null;
@@ -4841,7 +4954,7 @@
     ffModalPlan = computeTightCutPlan(ti.lead, ti.tail);
     if (!ffModalPlan.clips.length) return;
     if (!M.trimmedActive) { var d = playerDuration(); if (d > 0) M.originalDurationSec = d; }
-    M.lastPlanSummary = { clips: ffModalPlan.clips, totalKeptSec: ffModalPlan.totalKeptSec, totalOriginalSpanSec: ffModalPlan.totalOriginalSpanSec, missingEndCount: ffModalPlan.missingEndCount, pointCount: ffModalPlan.pointCount, splitCount: ffModalPlan.splitCount };
+    M.lastPlanSummary = { clips: ffModalPlan.clips, totalKeptSec: ffModalPlan.totalKeptSec, totalOriginalSpanSec: ffModalPlan.totalOriginalSpanSec, missingEndCount: ffModalPlan.missingEndCount, pointCount: ffModalPlan.pointCount, splitCount: ffModalPlan.splitCount, skipCount: ffModalPlan.skipCount, skipNoTimeCount: ffModalPlan.skipNoTimeCount };
     var folderPath = el("ffFolderPath") ? String(el("ffFolderPath").value || "").trim() : getSavedVideoFolder();
     ffModalScript = buildFfmpegPowerShellScript(ffModalPlan, inputName, outputName, folderPath);
     ffModalScriptName = outputName.replace(/\.[^.]+$/, "") + ".ps1";
@@ -4970,7 +5083,7 @@
       if (m.newSecondServeStartRaw != null && (isNum(p.secondServeStart) || isNum(p.secondServeStartRaw))) { p.secondServeStart = m.newSecondServeStart; p.secondServeStartRaw = m.newSecondServeStartRaw; }
         });
         M.trimmedTimeline = snapshotTimes();
-        M.lastPlanSummary = { clips: plan.clips, totalKeptSec: plan.totalKeptSec, totalOriginalSpanSec: plan.totalOriginalSpanSec, missingEndCount: plan.missingEndCount, pointCount: plan.pointCount, splitCount: plan.splitCount };
+        M.lastPlanSummary = { clips: plan.clips, totalKeptSec: plan.totalKeptSec, totalOriginalSpanSec: plan.totalOriginalSpanSec, missingEndCount: plan.missingEndCount, pointCount: plan.pointCount, splitCount: plan.splitCount, skipCount: plan.skipCount, skipNoTimeCount: plan.skipNoTimeCount };
       }
       M.trimmedActive = true;
       note = restoreVideoSource("trimmed");
@@ -5111,6 +5224,7 @@
       leadSec: tiJ.lead,
       tailSec: tiJ.tail,
       cutBetweenServes: M.cutBetweenServes !== false, // v0.18
+      skipMissedFirstServes: M.skipMissedFirstServes === true, // v0.46
       deadZones: dzNormalize(M.deadZones), // v0.28
       allPointsTrackedSets: normTrackedSets(M.allPointsTrackedSets), // v0.34
       rows: rows
@@ -6861,6 +6975,7 @@
     M.youtubeId = /^[A-Za-z0-9_-]{11}$/.test(String(o.youtubeId || "")) ? String(o.youtubeId) : "";
     M.rows = rows;
     M.cutBetweenServes = o.cutBetweenServes === undefined ? true : Boolean(o.cutBetweenServes); // v0.18
+    M.skipMissedFirstServes = o.skipMissedFirstServes === true; // v0.46
     M.deadZones = dzNormalize(o.deadZones); // v0.28
     M.allPointsTrackedSets = normTrackedSets(o.allPointsTrackedSets); // v0.34
     if (typeof o.localName === "string" && o.localName) M.localName = o.localName;
@@ -7469,6 +7584,212 @@
     renderPointsViewSeg();
   })();
 
+  /* =====================================================================
+     v0.46: Audit missing-hitter filter and rapid tagging (Doubles only)
+     ===================================================================== */
+  var auditFilter46 = "all"; // all | missing-all | missing-t1 | missing-t2
+  var rapidSelId46 = "";
+  var rapidUndoStack46 = [];
+  function rapidActive46() { return isDoubles() && auditFilter46 !== "all"; }
+  /* Same rule as the Final Shot card: shot 3 or later, ended (x, S or R), no explicit hitter tag. The hitting side comes from
+     parseEndingSummary() and the game's roles (server + partner, or the two returners). Returns the hitting team and its two slots. */
+  function missingHitterOf46(info) {
+    var r = info && info.row;
+    if (!isDoubles() || !r || r.type !== "point") return null;
+    var sp = splitCode(r.code);
+    if (extractExplicitSlot(sp.flags)) return null;
+    var end = parseEndingSummary(sp.core);
+    if (!end.hasEnding || end.isServe || end.shotCount < 3) return null;
+    var roles = info.roles || [];
+    var team = 0;
+    for (var k = 0; k < 4; k++) {
+      var role = String(roles[k] || "").toLowerCase();
+      var hits = end.hitSide === "server" ? (role === "s" || role === "sp") : (role === "rd" || role === "ra");
+      if (!hits) continue;
+      var t = teamOfIdx(k);
+      if (team && team !== t) return null;
+      team = t;
+    }
+    if (!team) return null;
+    return { team: team, slots: team === 1 ? ["t1p1", "t1p2"] : ["t2p1", "t2p2"], idxs: team === 1 ? [0, 1] : [2, 3], shotCount: end.shotCount };
+  }
+  function missingList46(a) {
+    var out = [];
+    for (var i = 0; i < a.length; i++) {
+      var mh = missingHitterOf46(a[i]);
+      if (mh) out.push({ info: a[i], mh: mh });
+    }
+    return out;
+  }
+  function queue46(list, filter) {
+    if (filter === "missing-t1") return list.filter(function (q) { return q.mh.team === 1; });
+    if (filter === "missing-t2") return list.filter(function (q) { return q.mh.team === 2; });
+    return list;
+  }
+  function short46(n, max) { n = String(n || "").trim(); return n.length > max ? n.slice(0, max - 1) + "\u2026" : n; }
+  function teamNames46(team) {
+    var i0 = team === 1 ? 0 : 2;
+    var n1 = String(M.players[i0] || "").trim(), n2 = String(M.players[i0 + 1] || "").trim();
+    if (n1 && n2) return short46(n1, 12) + " / " + short46(n2, 12);
+    return "Team " + team;
+  }
+  function ctx46(info) {
+    var sec = String(info.sectionLabel || "");
+    var g = /^Game /.test(sec) ? ("G" + info.gameNo) : sec;
+    var sc = String(info.scoreBefore || "").split(", ")[1] || "";
+    return "S" + (info.setNo || 1) + " " + g + (sc ? " " + sc : "");
+  }
+  function rapidSelectedInfo46() {
+    if (!rapidActive46() || !rapidSelId46) return null;
+    var q = queue46(missingList46(analyze()), auditFilter46);
+    for (var i = 0; i < q.length; i++) if (q[i].info.row.id === rapidSelId46) return q[i].info;
+    return null;
+  }
+  function renderAuditChrome46(a) {
+    var bar = el("audFilterBar"), rb = el("rapidBar"), rd = el("rapidDone");
+    if (!bar || !rb || !rd) return null;
+    if (!isDoubles()) {
+      auditFilter46 = "all"; rapidSelId46 = ""; rapidUndoStack46 = [];
+      bar.classList.add("hidden"); rb.classList.add("hidden"); rd.classList.add("hidden");
+      return null;
+    }
+    var all = missingList46(a);
+    var c1 = all.filter(function (q) { return q.mh.team === 1; }).length;
+    var c2 = all.length - c1;
+    bar.classList.remove("hidden");
+    var defs = [
+      ["all", "All points", "Show every point"],
+      ["missing-all", "Missing hitter (" + all.length + ")", "Doubles points that ended on shot 3 or later with no hitter tag yet, both teams"],
+      ["missing-t1", "Team 1: " + escapeHtmlV6(teamNames46(1)) + " (" + c1 + ")", "Missing-hitter points where Team 1 hit the last shot"],
+      ["missing-t2", "Team 2: " + escapeHtmlV6(teamNames46(2)) + " (" + c2 + ")", "Missing-hitter points where Team 2 hit the last shot"]
+    ];
+    var h = "";
+    for (var d = 0; d < defs.length; d++) h += '<button type="button" data-afilter="' + defs[d][0] + '" class="' + (auditFilter46 === defs[d][0] ? "on" : "") + '" title="' + defs[d][2] + '">' + defs[d][1] + '</button>';
+    el("audFilterSeg").innerHTML = h;
+    if (auditFilter46 === "all") { rb.classList.add("hidden"); rd.classList.add("hidden"); return null; }
+    var queue = queue46(all, auditFilter46);
+    var selOk = false;
+    for (var i = 0; i < queue.length; i++) if (queue[i].info.row.id === rapidSelId46) selOk = true;
+    if (!selOk) rapidSelId46 = queue.length ? queue[0].info.row.id : "";
+    var selQ = null;
+    for (var j = 0; j < queue.length; j++) if (queue[j].info.row.id === rapidSelId46) selQ = queue[j];
+    var undoBtn = rapidUndoStack46.length ? '<button type="button" data-rapidundo="1" title="Put back the last hitter you tagged (Ctrl+Z)">Undo</button>' : "";
+    if (selQ) {
+      rb.innerHTML = '<span class="rb-text"><b>Rapid tag:</b> press <kbd>1</kbd> for ' + escapeHtmlV6(playerName(selQ.mh.idxs[0])) + ', <kbd>2</kbd> for ' + escapeHtmlV6(playerName(selQ.mh.idxs[1])) +
+        ' (jumps to the next point) \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 ' + queue.length + ' left</span>' + undoBtn;
+      rb.classList.remove("hidden");
+      rd.classList.add("hidden");
+    } else {
+      rb.innerHTML = undoBtn ? ('<span class="rb-text">Tagged a wrong one?</span>' + undoBtn) : "";
+      rb.classList.toggle("hidden", !undoBtn);
+      var who = auditFilter46 === "missing-t1" ? ("Team 1 (" + teamNames46(1) + ")") : (auditFilter46 === "missing-t2" ? ("Team 2 (" + teamNames46(2) + ")") : "both teams");
+      rd.textContent = "All done \u2014 0 untagged endings left for " + who + ".";
+      rd.classList.remove("hidden");
+    }
+    return { queue: queue };
+  }
+  function rapidRowsHtml46(rap) {
+    var html = "";
+    for (var i = 0; i < rap.queue.length; i++) {
+      var q = rap.queue[i], r = q.info.row, id = r.id;
+      var n0 = playerName(q.mh.idxs[0]), n1 = playerName(q.mh.idxs[1]);
+      html += '<div class="prow point rapid' + (id === rapidSelId46 ? " sel" : "") + '" data-id="' + id + '" data-rapidrow="' + id + '">' +
+        '<span class="num">' + q.info.pointNo + '</span>' +
+        '<span class="pts">' + fmtTime(r.t) + '</span>' +
+        '<button type="button" class="mini" data-rapidplay="' + id + '" title="Jump the video to this point and play it">&#9654;</button>' +
+        '<span class="rctx" title="Set, game and score before this point">' + escapeHtmlV6(ctx46(q.info)) + '</span>' +
+        '<span class="pcode">' + escapeHtmlV6(r.code) + '</span>' +
+        '<span class="rbtns">' +
+        '<button type="button" class="rbtn" data-rstamp="' + id + '" data-which="0" title="' + escapeHtmlV6(n0) + ' hit the last shot. Saves it and jumps to the next point."><kbd>1</kbd> ' + escapeHtmlV6(short46(n0, 14)) + '</button>' +
+        '<button type="button" class="rbtn" data-rstamp="' + id + '" data-which="1" title="' + escapeHtmlV6(n1) + ' hit the last shot. Saves it and jumps to the next point."><kbd>2</kbd> ' + escapeHtmlV6(short46(n1, 14)) + '</button>' +
+        '</span></div>';
+    }
+    return html;
+  }
+  function rapidJump46(id, play) {
+    var i = rowIndex(id);
+    if (i < 0) return;
+    rapidSelId46 = id;
+    renderPointsList();
+    var node = el("pointsList").querySelector('[data-rapidrow="' + id + '"]');
+    if (node && node.scrollIntoView) node.scrollIntoView({ block: "nearest" });
+    if (VP.mode === "yt" || VP.mode === "local") {
+      seekWhenReady(M.rows[i].t);
+      if (play) playerPlay();
+    }
+  }
+  function rapidSetRowCode46(row, code) {
+    row.code = code;
+    if (row.id === M.activeId) { elCodeInput.value = code; syncButtonHighlights(); } // keep Point Entry's box in step so leaving Audit never writes the old code back
+    syncSecondServeFields(row, code);
+    save();
+  }
+  function rapidStamp46(id, which) {
+    var a = analyze();
+    var info = null;
+    for (var i = 0; i < a.length; i++) if (a[i].row.id === id) { info = a[i]; break; }
+    var mh = info && missingHitterOf46(info);
+    if (!mh) return false;
+    var row = info.row, before = row.code;
+    var after = toggleGroupFlag(before, "-" + mh.slots[which === 1 ? 1 : 0], SLOT_FLAGS);
+    if (after === before) return false;
+    var oldQ = queue46(missingList46(a), auditFilter46);
+    var pos = -1;
+    for (var k = 0; k < oldQ.length; k++) if (oldQ[k].info.row.id === id) { pos = k; break; }
+    rapidSetRowCode46(row, after);
+    rapidUndoStack46.push({ id: id, before: before, after: after });
+    if (rapidUndoStack46.length > 50) rapidUndoStack46.shift();
+    var newQ = queue46(missingList46(analyze()), auditFilter46);
+    var nextId = "";
+    if (pos >= 0 && oldQ[pos + 1]) nextId = oldQ[pos + 1].info.row.id;
+    else if (newQ.length) nextId = newQ[0].info.row.id;
+    if (nextId) rapidJump46(nextId, true);
+    else { rapidSelId46 = ""; renderPointsList(); }
+    return true;
+  }
+  function rapidUndo46() {
+    while (rapidUndoStack46.length) {
+      var u = rapidUndoStack46.pop();
+      var i = rowIndex(u.id);
+      if (i < 0 || M.rows[i].code !== u.after) continue; // point was deleted or edited since; skip it
+      rapidSetRowCode46(M.rows[i], u.before);
+      var mh = missingHitterOf46(analyzeRowInfo46(u.id));
+      if (mh && ((auditFilter46 === "missing-t1" && mh.team !== 1) || (auditFilter46 === "missing-t2" && mh.team !== 2))) auditFilter46 = "missing-all";
+      rapidJump46(u.id, true);
+      return true;
+    }
+    renderPointsList();
+    return false;
+  }
+  function analyzeRowInfo46(id) {
+    var a = analyze();
+    for (var i = 0; i < a.length; i++) if (a[i].row.id === id) return a[i];
+    return null;
+  }
+  function rapidHandleClick46(ev) {
+    var st = closestEl(ev.target, "[data-rstamp]");
+    if (st) { rapidStamp46(st.getAttribute("data-rstamp"), Number(st.getAttribute("data-which")) === 1 ? 1 : 0); return; }
+    var pl = closestEl(ev.target, "[data-rapidplay]");
+    if (pl) { rapidJump46(pl.getAttribute("data-rapidplay"), true); return; }
+    var rw = closestEl(ev.target, "[data-rapidrow]");
+    if (rw) rapidJump46(rw.getAttribute("data-rapidrow"), true);
+  }
+  (function () {
+    var bar = el("audFilterBar"), rb = el("rapidBar");
+    if (bar) bar.addEventListener("click", function (ev) {
+      var b = closestEl(ev.target, "[data-afilter]");
+      if (!b) return;
+      var f = b.getAttribute("data-afilter");
+      if (["all", "missing-all", "missing-t1", "missing-t2"].indexOf(f) < 0 || f === auditFilter46) return;
+      auditFilter46 = f;
+      rapidSelId46 = "";
+      renderPointsList();
+      if (rapidActive46() && rapidSelId46) rapidJump46(rapidSelId46, true);
+    });
+    if (rb) rb.addEventListener("click", function (ev) {
+      if (closestEl(ev.target, "[data-rapidundo]")) rapidUndo46();
+    });
+  })();
   function engSlotIndex(slot) { return { t1p1: 0, t1p2: 1, t2p1: 2, t2p2: 3 }[slot]; }
   function engRoleName(roles, role) { var i = roles.indexOf(role); return i >= 0 ? playerName(i) : ""; }
   function engServerName(info) {
