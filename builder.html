@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.31
+  TennisTracker Builder v0.32
+  - v0.32: New Skip missed 1st serves (start at 2nd serve) checkbox in the export options (under Seconds before / after point). When it is on, every clip with a tagged 2nd-serve time (Tagger's 2nd serve start, secondServeStart) starts at that 2nd serve instead of at the point start, so the missed 1st serve and the walk-back before it are cut out. The Seconds before point padding is applied around the 2nd-serve time (the same feel as Tagger), but never earlier than the clip's normal start. It changes the clip lengths, the total reel length, the preview, the PowerShell script (Start / Duration) and the on-video overlay timing together, so everything stays in step. Clips without a 2nd-serve time, and clips with their own custom Trim, are unchanged. It is switched off automatically (and shows Disabled while filtering for made 1st serves) while the Serve filter is set to 1st serve. A live hint shows how many included clips have a 2nd-serve time. Remembered in this browser; off by default.
   - v0.31: (1) New per-clip Reel comment: open a clip's Trim panel and type a short note (up to 64 characters, with a live counter), for example Position good? or Too early?. It is burned into the top-left of the video for the whole clip in a dark, mostly opaque box of one fixed size (680 x 128 px, at most 2 lines, centered), dark enough to cover old text underneath. The comment is saved with the playlist, is kept apart from your match notes (Tagger notes are never changed), and a dark Comment pill on the clip row shows which clips have one (click it to edit). (2) New Clip comments (top-left) checkbox under Point info on video lets you leave comments out of an export without deleting them; comments also work when Show point info on video is off. If the point info card is set to Top-Left, comments move to the bottom-left so they never overlap.
   - v0.30: (1) New overlay row order, all centered inside the fixed card: Row 1 = score, with a middle dot between the set games and the game score (e.g. 2-5  ·  0-0); Row 2 = shot details · outcome (e.g. BH Volley  ·  Error); Row 3 = name · rally length (e.g. Ken  ·  3 shots). The optional match name, when shown, stays above them. (2) The To Review / Done divider can now be dragged all the way up to just below To Review (smallest list height 30px instead of 90px), and the empty-list notice is compact, so Done gets almost the full height when nothing is left to review. (3) The bottom-right Made With / TennisTracker watermark is 30% smaller (still 20% opacity).
   - v0.29: (1) The point info overlay now sits on ONE fixed-size translucent card in its corner (the card never resizes between clips): its size is worked out from the widest line and the most lines anywhere in the reel, and each clip's text is centered inside it. (2) The subtle Made With / TennisTracker watermark moved to the bottom-right corner and is more subtle (20% opacity). (3) Removed overscroll-behavior: contain from the lists (it felt stuck when scrolling down to Export); the draggable bottom handles are unchanged. (4) The downloaded .ps1 now gets a short time stamp in its name (e.g. my_reel_181845.ps1) so Chrome never saves it as (1).ps1; the video stays my_reel.mp4. Copy PowerShell Command and the command box use the exact name just downloaded.
@@ -212,6 +213,7 @@
   .msg.err { color: #c5221f; }
   .msg.warn { color: #b06000; }
   .note { font-size: 11.5px; color: #5f6368; }
+  label.chk.dis { opacity: .55; cursor: not-allowed; } /* v0.32 */
   .warnbox { background: #fef7e0; border: 1px solid #f9e3a1; color: #7a4b00; border-radius: 8px; padding: 6px 10px; font-size: 12px; margin-top: 6px; }
 
   /* load card */
@@ -383,6 +385,7 @@
   .pt.incl .trimbtn.set { color: #b06000; border-color: #f9ab00; background: #fff8e1; }
   .pt.incl .trimbtn.on { background: #e8f0fe; border-color: #1a73e8; color: #1a73e8; }
   .pt.incl .srchbadge { font-size: 10.5px; font-weight: 600; color: #174ea6; background: #e8f0fe; border: 1px solid #aecbfa; border-radius: 9px; padding: 0 6px; white-space: nowrap; }
+  .pt.incl .skipbadge { font-size: 10.5px; font-weight: 700; color: #137333; background: #e6f4ea; border: 1px solid #81c995; border-radius: 9px; padding: 0 6px; white-space: nowrap; } /* v0.32 */
   .pt.incl .trimbadge { font-size: 10.5px; font-weight: 700; color: #b06000; background: #fff3cd; border: 1px solid #f9ab00; border-radius: 9px; padding: 0 6px; white-space: nowrap; }
   .pt.incl .rrange { font-size: 11px; color: #b06000; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .trimdrawer { margin: -1px 0 4px 18px; padding: 7px 10px; background: #f8fbff; border: 1px solid #1a73e8; border-top: 0; border-radius: 0 0 7px 7px; font-size: 12px; }
@@ -495,7 +498,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.31</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.32</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html" class="active">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -736,6 +739,8 @@
           <div class="f"><span class="lbl">Seconds after point</span><input type="number" id="tailSec" value="0" min="0" step="0.1"></div>
           <div class="f"><span class="lbl">Frame rate</span><select id="reelFps" title="Output frame rate for the finished reel (constant across all clips)"><option value="auto" selected>Match source</option><option value="60">60 fps (SwingVision)</option><option value="30">30 fps</option></select></div>
         </div>
+        <label class="chk" id="skipLbl" style="margin-top:2px" title="For clips where a 2nd-serve time was tagged in Tagger, start the clip at the 2nd serve and cut out the missed 1st serve before it. Clips without a 2nd-serve time are not changed."><input type="checkbox" id="skipMissed"> <b>Skip missed 1st serves (start at 2nd serve)</b></label>
+        <div class="note" id="skipHint" style="margin:2px 0 6px 20px"></div>
         <div class="note">Reel file: <span class="mono" id="outNameLabel"></span> (saved in the Video folder; your original videos are never overwritten)</div>
         <div class="note">Script file: <span class="mono" id="scriptNameLabel"></span></div>
         <div style="margin:6px 0;" class="totals" id="reelTotals">0 clips &middot; 0.000 sec</div>
@@ -800,6 +805,7 @@
   // v0.24: per-clip trim of reel clips: key -> { s: start offset, e: end offset } in seconds, measured from the point's own start / end.
   // A clip with a non-zero offset uses start+s .. end+e and ignores Seconds before / after; no entry = Full point.
   var trims = {};
+  var skipPref = settings.skipMissedFirstServes === true; // v0.32: Skip missed 1st serves (your choice; the Serve filter can switch it off temporarily)
   (function () {
     var t = settings.trims;
     if (!t || typeof t !== "object") return;
@@ -1066,6 +1072,7 @@
     settings.selectedMids = matches.map(function (m) { return m.mid; });
     settings.included = included.slice();
     settings.trims = trims; // v0.24
+    settings.skipMissedFirstServes = skipPref; // v0.32
     settings.clipComments = clipComments; // v0.31
     settings.clipSearch = clipSearch; // v0.28
     settings.doneKeys = Object.keys(doneKeys).filter(function (k) { return included.indexOf(k) >= 0 || !included.length; }); // v0.25
@@ -1695,6 +1702,22 @@
      Rendering
      ===================================================================== */
   // v0.24: a reel clip with custom trim offsets plays start+s .. end+e (overriding Seconds before / after); otherwise Full point with the padding.
+  // v0.32: Skip missed 1st serves. Tagger saves the 2nd-serve time as secondServeStartRaw / secondServeStart (read into p.t2 when the match loads).
+  function skipDisabled() { return el("fServe").value === "1"; } // disabled while the Serve filter is set to made 1st serves
+  function skipActive() { return skipPref && !skipDisabled(); }
+  function hasSecondServeTime(p) { return Boolean(p) && isNum(p.t2) && isNum(p.start) && isNum(p.end) && p.t2 > p.start && p.t2 < p.end; }
+  function getPointEffectiveStart(p) { return skipActive() && hasSecondServeTime(p) ? p.t2 : p.start; }
+  function updateSkipUi() {
+    var cb = el("skipMissed"), hint = el("skipHint");
+    if (!cb || !hint) return;
+    var dis = skipDisabled();
+    cb.disabled = dis;
+    cb.checked = skipPref && !dis;
+    el("skipLbl").classList.toggle("dis", dis);
+    if (dis) { hint.textContent = "Disabled while filtering for made 1st serves"; return; }
+    var inc = includedPoints(), n = inc.filter(hasSecondServeTime).length;
+    hint.textContent = n === 0 ? "No included clips have a 2nd-serve time yet" : (n + " of " + inc.length + " included " + (inc.length === 1 ? "clip has" : "clips have") + " a 2nd-serve time");
+  }
   function clipBounds(p) {
     var t = included.indexOf(p.key) >= 0 ? trimOf(p.key) : null;
     if (t) {
@@ -1704,8 +1727,10 @@
     }
     var lead = leadVal(), tail = tailVal();
     var s = Math.max(0, round3(p.start - lead));
+    var eff = getPointEffectiveStart(p), skip = eff !== p.start; // v0.32: start at the 2nd serve (padding around it, never earlier than the normal start)
+    if (skip) s = Math.max(s, Math.max(0, round3(eff - lead)));
     var e = round3(p.end + tail);
-    return { start: s, end: e, dur: round3(e - s) };
+    return { start: s, end: e, dur: round3(e - s), skip: skip };
   }
   function leadVal() { var v = parseFloat(el("leadSec").value); return isFinite(v) && v > 0 ? round3(v) : 0; }
   function tailVal() { var v = parseFloat(el("tailSec").value); return isFinite(v) && v > 0 ? round3(v) : 0; }
@@ -1775,6 +1800,7 @@
         h += '<span class="trimbadge" title="Custom trim: overrides the Seconds before / after padding for this clip">Trimmed ' + fmtOff(tt.s) + 's / ' + fmtOff(tt.e) + 's</span>';
         h += '<span class="rrange">' + fmtClock(cb.start, 1) + ' \u2192 ' + fmtClock(cb.end, 1) + '</span>';
       }
+      if (cb.skip) h += '<span class="skipbadge" title="This clip starts at the 2nd serve (the missed 1st serve is skipped)">2nd serve start</span>'; // v0.32
       var cs2 = clipSearch[p.key]; // v0.28: what search this clip came from
       if (cs2 && cs2.query) h += '<span class="srchbadge" title="Added from this search: ' + esc(cs2.query) + (cs2.player ? " (highlighted player: " + esc(cs2.player) + ")" : "") + '">Search: ' + esc(cs2.player || (cs2.query.length > 22 ? cs2.query.slice(0, 21) + "\u2026" : cs2.query)) + '</span>';
       var cm2 = commentOf(p.key); // v0.31: dark pill shows which clips have a reel comment
@@ -1802,7 +1828,7 @@
     h += '<span class="psum">' + esc(summaryText(p, p.owner)) + '</span>';
     if (skip) h += '<span class="pill-skipped">Skipped</span>';
     h += '</div>';
-    h += '<div class="ptime">' + fmtClock(cb.start, 3) + ' &rarr; ' + fmtClock(cb.end, 3) + ' &middot; ' + cb.dur.toFixed(3) + 's' + (p.endToNext ? ' <span class="tonext">(to next pt)</span>' : p.estimatedEnd ? ' <span class="est">(est.)</span>' : '') + '</div>';
+    h += '<div class="ptime">' + fmtClock(cb.start, 3) + ' &rarr; ' + fmtClock(cb.end, 3) + ' &middot; ' + cb.dur.toFixed(3) + 's' + (cb.skip ? ' <span class="est">(starts at 2nd serve)</span>' : '') + (p.endToNext ? ' <span class="tonext">(to next pt)</span>' : p.estimatedEnd ? ' <span class="est">(est.)</span>' : '') + '</div>';
     if (p.notes.trim()) h += '<div class="pnotes">' + esc(p.notes) + '</div>';
     h += '</div><div class="pbtns">';
     if (canPreviewPoint(p)) h += '<button type="button" class="ib" data-act="play" title="Preview this clip">&#9654;</button>';
@@ -3814,6 +3840,7 @@
     el("btnExport").disabled = n === 0;
     el("btnCopyCmd").disabled = n === 0;
     el("ovOpts").classList.toggle("off", !el("ovOn").checked);
+    updateSkipUi(); // v0.32
   }
 
   function assTime(sec) {
@@ -3888,7 +3915,7 @@
     }
     var L = [];
     L.push("[Script Info]");
-    L.push("; TennisTracker Builder v0.31 point overlay");
+    L.push("; TennisTracker Builder v0.32 point overlay");
     L.push("ScriptType: v4.00+");
     L.push("PlayResX: 1920");
     L.push("PlayResY: 1080");
@@ -4045,7 +4072,7 @@
     var WMF = "fontfile='C\\:/Windows/Fonts/arial.ttf'";
     var WM = "drawtext=" + WMF + ":text='Made With':x=" + (wmRight ? "w-tw-30" : "30") + ":y=h-24-h*0.062-th:fontsize=h*0.022" + WMC + ",drawtext=" + WMF + ":text='TennisTracker':x=" + (wmRight ? "w-tw-28" : "28") + ":y=h-th-24:fontsize=h*0.060" + WMC;
     var L = [];
-    L.push("# TennisTracker Builder v0.31 - highlight reel script");
+    L.push("# TennisTracker Builder v0.32 - highlight reel script");
     L.push("# Reel: " + clips.length + " clips, " + reelTotal().toFixed(3) + " seconds, from " + files.length + (files.length === 1 ? " video file" : " video files") + (opt.on ? ", with point info overlay" : "") + (hasCmt ? ", with reel comments" : "") + (wmOn ? ", with subtle TennisTracker watermark" : ""));
     L.push("# The .ps1 can stay in your Downloads folder. Run it with:");
     L.push("#   " + psCommand());
@@ -4367,6 +4394,13 @@
       document.querySelectorAll('input[name="ovCorner"]').forEach(function (r) { r.checked = r.value === (ov.corner || "tr"); });
     }
   })();
+  el("skipMissed").addEventListener("change", function () { // v0.32
+    skipPref = el("skipMissed").checked;
+    renderLists();
+    renderExportInfo();
+    saveSettings();
+  });
+  updateSkipUi();
   renderShotChoices();
   updateLatestInfo();
   // v0.10: load the Library saved in this browser automatically.
