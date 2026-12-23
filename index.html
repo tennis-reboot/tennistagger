@@ -5,7 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.43
+  TennisTracker Tagger  v0.44
+  v0.44: Point Entry: a short plain-English line under the code box appears once a point is finished, for example
+      "Double fault by Kenneth", "1st serve ace by Kenneth", "2nd serve · missed return by Opponent" or
+      "1st serve · 5-shot winner by Kenneth". It covers only the serve, shot count and outcome, plus who hit the
+      last shot (Singles: player name; Doubles: the tagged hitter, or the serving / returning team). Shot types,
+      error directions and return quality are left out. Shot counts match the sheet's Length column and Tagger's
+      own count (serve = 1, return = 2). It updates live as the code changes and hides while a point is unfinished.
   v0.43: Point Entry: F is Forehand again on a finished 12 point. A new "Tag serve gap" button in the 2nd-serve bar
       starts serve-gap timing for a finished 2nd-serve or double-fault point: it replays the point from its Start and
       highlights the bar with "Tagging serve gap: press F at 1st fault, then T or 2 at 2nd serve (Esc to cancel)".
@@ -480,6 +486,8 @@
   .goback-btn .kh { font-weight: 500; color: #5f6368; font-size: 10.5px; }
   .goback-btn.hidden { display: none; }
   .btn-small:hover { background: #f1f3f4; }
+  .code-english { margin-top: 3px; padding: 1px 6px; font-size: 11.5px; line-height: 1.35; color: #3c4043; font-style: italic; } /* v0.44 */
+  .code-english.hidden { display: none; }
   .status-box { margin-top: 3px; padding: 2px 6px; border-radius: 5px; font-size: 10.5px; line-height: 1.3; display: none; }
   .status-box.show { display: block; }
   .status-ok { background: #e6f4ea; color: #137333; border: 1px solid #ceead6; }
@@ -846,7 +854,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.43</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.44</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1038,6 +1046,7 @@
               <button type="button" id="btnBackspace" class="btn-small" title="Backspace">&#9003;</button>
               <button type="button" id="btnClearDraft" class="btn-small" title="Clear Draft">Clear</button>
             </div>
+            <div id="codeEnglishSummary" class="code-english hidden" aria-live="polite"></div>
             <div id="statusBox" class="status-box"></div>
           </div>
 
@@ -2622,6 +2631,7 @@
   }
   function syncButtonHighlights() {
     updateGoBackShot();
+    updateCodeEnglish44(); // v0.44
     var raw = elCodeInput.value;
     var sp = splitCode(raw);
     var parts = parseCoreParts(sp.core);
@@ -7566,6 +7576,77 @@
     }
     if (note) out += (out ? " \u00b7 " : "") + "Note: " + note;
     return out;
+  }
+
+
+  /* v0.44: short plain-English translation of a finished point code, shown under the code box. */
+  function eng44Named(i) { return i >= 0 && i < 4 && String(M.players[i] || "").trim() ? playerName(i) : ""; }
+  function eng44Server(info) {
+    var s = (info.roles || []).indexOf("s");
+    return eng44Named(s) || "Server";
+  }
+  function eng44Side(info, side, flags) {
+    var roles = info.roles || [];
+    var s = roles.indexOf("s");
+    if (!isDoubles()) {
+      if (s < 0) return side === "server" ? "Server" : "Returner";
+      return eng44Named(side === "server" ? s : 1 - s) || (side === "server" ? "Server" : "Returner");
+    }
+    var idx = [];
+    for (var i = 0; i < roles.length && i < 4; i++) {
+      var rr = String(roles[i] || "").toLowerCase();
+      if (side === "server" && (rr === "s" || rr === "sp")) idx.push(i);
+      if (side === "return" && (rr === "rd" || rr === "ra")) idx.push(i);
+    }
+    if (idx.length === 2) {
+      var a = eng44Named(idx[0]), b = eng44Named(idx[1]);
+      if (a && b) return a + " / " + b;
+      if (a || b) return a || b;
+    } else if (idx.length === 1 && eng44Named(idx[0])) return eng44Named(idx[0]);
+    return side === "server" ? "Serving team" : "Returning team";
+  }
+  function codeEnglishBrief44(raw, info) {
+    info = info || {};
+    var phase = getDraftPhase(raw);
+    if (phase !== "df" && phase !== "ace" && phase !== "winner" && phase !== "error") return "";
+    var sp = splitCode(raw);
+    var core = sp.core;
+    if (phase === "df") return "Double fault by " + eng44Server(info);
+    if (phase === "ace") return (/^(?:2|12)a$/i.test(core) ? "2nd" : "1st") + " serve ace by " + eng44Server(info);
+    var end = parseEndingSummary(core);
+    if (!end.hasEnding) return "";
+    var parts = parseCoreParts(core);
+    var serveTxt = serveKindOf(core) === "12" ? "2nd serve" : "1st serve";
+    var hitter = "";
+    var slot = isDoubles() ? extractExplicitSlot(sp.flags) : "";
+    if (slot && engSlotIndex(slot) != null && eng44Named(engSlotIndex(slot))) hitter = eng44Named(engSlotIndex(slot));
+    if (!hitter && end.isReturn && isDoubles()) {
+      var rn = engReturnerName(info, sp.flags);
+      var ri = -1;
+      for (var q = 0; q < 4; q++) if (rn && rn !== "Returner" && playerName(q) === rn) ri = q;
+      hitter = ri >= 0 && eng44Named(ri) ? rn : "";
+    }
+    if (!hitter && !isDoubles() && end.isReturn) hitter = eng44Side(info, "return", sp.flags);
+    if (!hitter) {
+      if (!isDoubles() && end.shotCount === 1) hitter = eng44Server(info);
+      else hitter = eng44Side(info, end.hitSide, sp.flags);
+    }
+    var what;
+    if (end.isReturn && parts.outcome === "x") what = "missed return";
+    else what = end.shotCount + "-shot " + (parts.outcome === "x" ? "error" : "winner");
+    return serveTxt + " \u00b7 " + what + " by " + hitter;
+  }
+  function updateCodeEnglish44() {
+    var box = el("codeEnglishSummary");
+    if (!box) return;
+    var p = activeRow();
+    var txt = "";
+    if (p) {
+      var info = (state.context && state.context.info) ? state.context.info : (infoForRow(p.id) || {});
+      try { txt = codeEnglishBrief44(elCodeInput.value, info); } catch (e44) { txt = ""; }
+    }
+    box.textContent = txt;
+    box.classList.toggle("hidden", !txt);
   }
 
   /* =====================================================================
