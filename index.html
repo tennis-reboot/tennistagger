@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.58
+  TennisTracker Tagger  v0.59
+  v0.59: Polish > Serve gaps (N) is now always shown in the Show bar (Singles and Doubles), even when Tag Serve Gaps is off in
+      Point Entry, so serve gaps can be added later in Polish after a quick first pass. Turning Tag Serve Gaps off no longer leaves Serve gaps;
+      it only controls live serve-gap stamping and the serve-gap box in Point Entry.
+      "Cut space between 1st & 2nd serve" is now also shown in Polish > Serve gaps (right of the Serve gaps row) and in Generate (under
+      Skip missed 1st serves). All three checkboxes (Trim, Polish, Generate) set the same per-match setting and stay in sync.
+      While it is unchecked, Polish > Serve gaps shows a small "(cutting off for this match)" note; editing serve gaps still works.
+      Polish > Continuity: the Start and End nudge rows no longer repeat the label ("START Start:" now reads "Start:").
   v0.58: the Audit tab is now called Polish (Point Entry = first entry, Polish = the second pass). Only the name changed;
       every mode, key and handoff works as before, and the Back button in Point Entry now reads <- Back to Polish.
       Polish > Continuity: the action bar for a point now has Start and End nudge rows like Serve gaps: time, -1s -0.2s +0.2s +1s,
@@ -1105,6 +1112,8 @@
   .sg-tl-lb.fault { top: 0; color: #92400e; }
   .sg-tl-lb.s2 { top: 33px; color: #1e40af; }
   .sg-tl-head { position: absolute; top: 10px; height: 26px; width: 2px; margin-left: -1px; background: #dc2626; box-shadow: 0 0 0 1px #fff; pointer-events: none; z-index: 2; }
+  .sg-cutopt59 { margin-left: auto; }
+  .sg-cutoff59 { font-size: 11.5px; color: #80868b; font-style: italic; }
   .sg-row57 { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
   .sg-lbl57 { flex: 0 0 58px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: #5f6368; }
   .sg-val57 { flex: 0 0 128px; font-size: 12.5px; color: #202124; white-space: nowrap; }
@@ -1128,7 +1137,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.58</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.59</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1444,7 +1453,7 @@
           <div class="aud-row hidden" id="audContRow55"><span class="lbl" title="Pick which time problems to list">Problem:</span>
           <span class="aud-seg" id="audContSeg55"></span></div>
           <div class="aud-row hidden" id="audSgRow57"><span class="lbl" title="Show only the serve gaps that look wrong, or every 2nd-serve point">Serve gaps:</span>
-          <span class="aud-seg" id="audSgSeg57"></span></div>
+          <span class="aud-seg" id="audSgSeg57"></span><label class="trim-opt sub sg-cutopt59" id="cutBetweenWrapSg59" title="When checked, Preview Tight-Cut and FFmpeg Export cut out the dead time between a 1st-serve fault and the 2nd serve (saved per match in the JSON). The same checkbox is on the Trim and Generate tabs. Unchecking keeps the point as one continuous clip without erasing your saved marks."><input type="checkbox" id="chkCutBetweenServesSg59" checked> Cut space between 1st &amp; 2nd serve</label><span class="sg-cutoff59 hidden" id="cutBetweenOffNote59" title="Tight-cut previews and exports keep each 2nd-serve point as one continuous clip. You can still add and nudge serve gaps here.">(cutting off for this match)</span></div>
           <div class="aud-row aud-endwrap hidden" id="audEndWrap"><span class="lbl" title="Narrow the list to errors or winners">Ending:</span>
           <span class="aud-seg" id="audEndSeg"></span></div>
           <div class="aud-row aud-linkrow" id="audLinkRow51"><span class="lbl" title="Link a tight-cut match to its full-length original so Stats counts them once">Tight cuts:</span>
@@ -1578,6 +1587,7 @@
           <div class="ff-missing hidden" id="ffMissing"></div>
           <label class="trim-opt sub" id="skip1stWrap" style="margin:2px 0 2px;" title="When checked, every 2nd-serve or double-fault point that has a 2nd-serve time starts right at that 2nd serve. The missed 1st serve and the gap before the 2nd serve are cut out. Saved per match in the JSON."><input type="checkbox" id="chkSkipMissed1st"> Skip missed 1st serves</label>
           <div class="skip1st-note" id="skip1stNote"></div>
+          <label class="trim-opt sub" id="cutBetweenWrapGen59" style="margin:2px 0 2px;" title="When checked, Preview Tight-Cut and FFmpeg Export cut out the dead time between a 1st-serve fault and the 2nd serve (saved per match in the JSON). The same checkbox is on the Trim tab and in Polish > Serve gaps. Skip missed 1st serves, when on, replaces this for those points."><input type="checkbox" id="chkCutBetweenServesGen59" checked> Cut space between 1st &amp; 2nd serve</label>
           <div class="skip1st-note" id="ffLinkNote51"></div>
           <label class="trim-opt sub" id="wmWrapExport" style="margin:2px 0 6px;" title="When checked, the PowerShell ffmpeg script burns a subtle bottom-left &quot;TennisTracker&quot; watermark into the trimmed video. The video is re-encoded (libx264) instead of the fast final stream-copy, so it takes a little longer. LosslessCut .llc files ignore it."><input type="checkbox" id="chkSubtleWatermark"> Subtle watermark</label><br>
           <button type="button" class="btn primary" id="btnExportFfmpeg">Export FFmpeg Script</button>
@@ -4845,7 +4855,6 @@
     if (!tag2ndOn) { s2GapId43 = null; if (s2NextT42 && s2NextT42.tab === "entry") s2NextT42 = null; } // v0.45
     saveTrimPrefs(); renderTrimPrefs();
     syncButtonHighlights();
-    if (!tag2ndOn && auditFilter46 === "servegaps") { auditFilter46 = "all"; rapidSelId46 = ""; } // v0.57
     renderPointsList(); // v0.57: refresh the Audit Show bar (Serve gaps pill)
     this.blur();
   });
@@ -6592,13 +6601,19 @@
 
   /* v0.18: per-match "Cut space between 1st & 2nd serve" (saved in the match JSON). */
   function cutBetweenServesOn() { return M.cutBetweenServes !== false; }
+  var CUT_BETWEEN_IDS59 = ["chkCutBetweenServes", "chkCutBetweenServesSg59", "chkCutBetweenServesGen59"]; // v0.59: Trim, Polish > Serve gaps, Generate
   function syncCutBetweenCheckbox() {
-    var c = el("chkCutBetweenServes");
-    if (c) c.checked = cutBetweenServesOn();
+    for (var i59 = 0; i59 < CUT_BETWEEN_IDS59.length; i59++) {
+      var c = el(CUT_BETWEEN_IDS59[i59]);
+      if (c) c.checked = cutBetweenServesOn();
+    }
+    var note59 = el("cutBetweenOffNote59");
+    if (note59) note59.classList.toggle("hidden", cutBetweenServesOn());
   }
-  if (el("chkCutBetweenServes")) el("chkCutBetweenServes").addEventListener("change", function () {
+  function cutBetweenChanged59() { // v0.59: any of the three checkboxes
     M.cutBetweenServes = this.checked;
     save();
+    syncCutBetweenCheckbox();
     renderTrimTab();
     renderTightCard();
     if (previewState.running) {
@@ -6606,8 +6621,12 @@
       refreshPreviewPlanAfterNudge(ap18 ? ap18.id : "", "start");
     }
     updateCutCountdown();
+    if (currentTab === "points") renderPointsList(); // v0.59: refresh Polish > Serve gaps
     this.blur();
-  });
+  }
+  for (var cbi59 = 0; cbi59 < CUT_BETWEEN_IDS59.length; cbi59++) {
+    if (el(CUT_BETWEEN_IDS59[cbi59])) el(CUT_BETWEEN_IDS59[cbi59]).addEventListener("change", cutBetweenChanged59);
+  }
 
   function trimServeMarkVal(p, which) {
     if (!p) return null;
@@ -8854,9 +8873,8 @@
     }
     defs.push(["missing-shot", "Missing shot type (" + shotAll.length + ")", "Points that ended in a winner or an error where the last shot has no shot type marked yet (forehand, backhand, volley and so on)", shot]);
     var contN55 = contList58(a).length; // v0.58: includes Game rows with server problems
-    if (auditFilter46 === "servegaps" && !tag2ndOn) { auditFilter46 = "all"; rapidSelId46 = ""; } // v0.57: Serve gaps only while Tag Serve Gaps is on
     defs.push(["continuity", "Continuity (" + contN55 + ")", "Finished points whose start or end times are missing, go backward, repeat, or overlap the point before, plus Game rows with no server or the same server as the Game before", auditFilter46 === "continuity"]);
-    if (tag2ndOn) { var sgN57 = sgList57(a).length; defs.push(["servegaps", "Serve gaps (" + sgN57 + ")", "Every 2nd-serve (12) and double-fault (df) point: check the gap between the 1st fault and the 2nd serve, and nudge its start and end", auditFilter46 === "servegaps"]); } // v0.57
+    { var sgN57 = sgList57(a).length; defs.push(["servegaps", "Serve gaps (" + sgN57 + ")", "Every 2nd-serve (12) and double-fault (df) point: check the gap between the 1st fault and the 2nd serve, and nudge its start and end", auditFilter46 === "servegaps"]); } // v0.57
     var h = "";
     for (var d = 0; d < defs.length; d++) h += '<button type="button" data-afilter="' + defs[d][0] + '" class="' + (defs[d][3] ? "on" : "") + '" title="' + defs[d][2] + '">' + defs[d][1] + '</button>';
     el("audFilterSeg").innerHTML = h;
@@ -9174,7 +9192,7 @@
       if (!b) return;
       var f = b.getAttribute("data-afilter");
       if (["all", "missing-all", "verify", "missing-shot", "continuity", "servegaps"].indexOf(f) < 0) return;
-      if (f === "servegaps") { if (!tag2ndOn) return; sgSub57 = ""; } // v0.57
+      if (f === "servegaps") { sgSub57 = ""; } // v0.59: no Tag Serve Gaps gate // v0.57
       if (!isDoubles() && f !== "all" && f !== "missing-shot" && f !== "servegaps" && f !== "continuity") return; // v0.49: Doubles-only filters; v0.58: Continuity opens in Singles too
       if (f === "missing-all" && (auditFilter46 === "missing-t1" || auditFilter46 === "missing-t2")) return; // v0.52: already in Missing hitter; the Team row picks the team
       if (f === "verify") { // v0.52: open Verify hitter on the first player who has tagged endings (Player 1 if nobody has)
@@ -11722,11 +11740,11 @@
       ' \u00b7 Start <b>' + (contHasStart55(r) ? fmtT55(rowStart55(r)) : "\u2014") + '</b> \u00b7 End <b>' + (en != null ? fmtT55(en) : "\u2014") + '</b>' +
       '<span class="cissue55 bar' + (selQ.order ? "" : " miss") + '">' + escapeHtmlV6(contIssueText55(selQ)) + '</span></div>';
     var hasS = contHasStart55(r) && rowStart55(r) != null;
-    var rowS = '<div class="sg-row57"><span class="sg-lbl57">Start</span><span class="sg-val57' + (hasS ? "" : " none") + '">Start: <b>' + (hasS ? fmtT55(rowStart55(r)) : "\u2014") + '</b></span>' +
+    var rowS = '<div class="sg-row57"><span class="sg-val57' + (hasS ? "" : " none") + '">Start: <b>' + (hasS ? fmtT55(rowStart55(r)) : "\u2014") + '</b></span>' +
       '<span class="sg-nudges57">' + contNudgeBtns58(id, "start", hasS) + '</span>' +
       '<button type="button" class="rbtn sgset57" data-cstart55="' + id + '" title="Set this point\'s Start to the current video time and save (key T)">Set here (T)</button>' +
       '<button type="button" class="rbtn sglook57" data-clook58="start" data-cid58="' + id + '"' + (hasS ? "" : " disabled") + ' title="Play about 2 seconds from this point\'s Start">&#9654; Look at start</button></div>';
-    var rowE = '<div class="sg-row57"><span class="sg-lbl57">End</span><span class="sg-val57' + (en == null ? " none" : "") + '">End: <b>' + (en != null ? fmtT55(en) : "\u2014") + '</b></span>' +
+    var rowE = '<div class="sg-row57"><span class="sg-val57' + (en == null ? " none" : "") + '">End: <b>' + (en != null ? fmtT55(en) : "\u2014") + '</b></span>' +
       '<span class="sg-nudges57">' + contNudgeBtns58(id, "end", en != null) + '</span>' +
       '<button type="button" class="rbtn sgset57" data-cend55="' + id + '" title="Set this point\'s End to the current video time and save (key E)">Set here (E)</button>' +
       '<button type="button" class="rbtn sglook57" data-clook58="end" data-cid58="' + id + '"' + (en == null ? " disabled" : "") + ' title="Play from 1.5 seconds before this point\'s End to 0.3 seconds after it">&#9654; Look at end</button></div>';
@@ -12120,7 +12138,7 @@
   var sgUndo57 = [];         // { id, before:{...}, after:{...} }
   var sgMsg57 = "";
   var sgPrev57 = null;       // preview in progress: { id, stop, jumpAt, jumpTo, jumped }
-  function sgActive57() { return auditFilter46 === "servegaps" && Boolean(tag2ndOn); }
+  function sgActive57() { return auditFilter46 === "servegaps"; } // v0.59: always available
   function sgIsSecond57(r) { if (!r || r.type !== "point") return false; var k = serveKindOf(r.code); return k === "12" || k === "df"; }
   function sgVal57(r, which) { return trimServeMarkVal(r, which); }
   function sgEnd57(r) {
@@ -12401,7 +12419,7 @@
       if (!r || !sgSame57(r, u.after)) continue;
       sgRestore57(r, u.before);
       save();
-      if (tag2ndOn) auditFilter46 = "servegaps";
+      auditFilter46 = "servegaps"; // v0.59
       sgMsg57 = "Undone.";
       rapidSelId46 = u.id;
       renderPointsList();
