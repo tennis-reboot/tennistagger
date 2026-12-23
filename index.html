@@ -5,7 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.52
+  TennisTracker Tagger  v0.54
+  v0.54: Point Entry: pressing T on a point that already has a code (opened again from the list, Prev / Next, or Audit's Edit in Tag) now sets that
+      point's Start to the current video time right away, the same as the Set Start button, without changing the code. Before, T did nothing there
+      unless the code was just "1" or the point was a finished 2nd-serve / double-fault point. If the new Start is at or past the point's End, the End
+      is cleared (same as the Trim tab). A new point still works as before: T sets the Start and puts "1" in the code box. Serve-gap tagging is unchanged.
+      Audit All points: clicking the play button on a row now also highlights that row, so E opens the point you just played.
+  v0.53: Audit to Point Entry jump. New Edit in Tag button (key E) in the Audit action bar for Missing hitter, Verify hitter and Missing shot type, and an
+      Edit button on every row in All points (E = the highlighted row). It opens that exact point in Point Entry, moves the video to its start and shows a
+      small <- Back to Audit button at the top of Point Entry that returns to the same mode, player, ending filter and point. Going from a scrub mode back to
+      All points keeps that point highlighted and scrolled into view with its neighbours around it. Audit play / replay and the row play button now seek to
+      the point's exact start (tenths of a second) instead of the whole second below it, matching Point Entry and the cut plan.
   v0.52: Audit tab cleanup (no new features, nothing removed). The Show bar now only picks the mode: All points, Missing hitter (N), Verify hitter (N) or
       Missing shot type (N). Only the controls for the mode you picked appear under it, so two rows of player buttons never show at once:
       Missing hitter = Team (All / Team 1 / Team 2) + Ending; Verify hitter = Player (P1 to P4) + Ending; Missing shot type = Player + Ending;
@@ -885,6 +895,15 @@
   .prow.rapid { flex-wrap: nowrap; overflow: hidden; }
   .plist.scrub52 { max-height: calc(100vh - 430px); min-height: 180px; overflow-y: auto; }
   .prow.point.eng { align-items: center; }
+  .prow .rsrv { flex: 0 0 auto; font-size: 11px; color: #5f6368; background: #f1f3f4; border-radius: 9px; padding: 1px 7px; white-space: nowrap; }
+  /* v0.53: Edit in Tag / Back to Audit */
+  .rapid-act .rbtn.redit { margin-left: auto; border-color: #5f6368; color: #3c4043; }
+  .rapid-act .rbtn.redit:hover { background: #5f6368; color: #fff; }
+  .prow .mini.edit53 { width: auto; padding: 0 7px; }
+  .audit-back53 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 5px 8px; border: 1px solid #1a73e8; border-radius: 6px; background: #e8f0fe; font-size: 12px; color: #174ea6; }
+  .audit-back53.hidden { display: none; }
+  .audit-back53 button { height: 26px; padding: 0 10px; border: 1px solid #1a73e8; border-radius: 6px; background: #fff; color: #1a73e8; font-weight: 700; font-size: 12.5px; cursor: pointer; }
+  .audit-back53 button:hover { background: #1a73e8; color: #fff; }
   /* v0.13: Match Library bar */
   /* v0.16: notice when another Web Tagger tab changed the open match */
   .lib-sync-banner { flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 6px 12px; background: #fef7e0; border-bottom: 1px solid #f9ab00; color: #5f4700; font-size: 12.5px; }
@@ -995,7 +1014,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.52</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.54</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1154,6 +1173,7 @@
 
       <!-- ================= Point Entry ================= -->
       <div class="pane" id="paneEntry">
+        <div class="audit-back53 hidden" id="auditBack53"><button type="button" id="btnBackAudit53" title="Go back to the Audit list, at the same mode and the same point you left">&larr; Back to Audit</button><span id="auditBackNote53">Opened from Audit. Fix the point, then go back to where you were.</span></div>
         <div class="empty-note" id="entryEmpty">No point selected yet.<br>Play the video and click <b>+ Point</b> at the top of the <b>Points</b> tab when a point starts.<br>Missing <b>Set</b> and <b>Game</b> rows are added for you.</div>
         <div id="entryBody" class="hidden">
           <div class="card pe-head" id="peHeadCard">
@@ -1278,7 +1298,7 @@
             <summary>Keyboard shortcuts</summary>
             Before the point ends: <kbd>2</kbd> 2nd serve, <kbd>3</kbd> double fault (<kbd>123</kbd>), <kbd>F</kbd> Fault (1st-serve fault, press again for double fault), <kbd>A</kbd> Ace, <kbd>Space</kbd> Rally Shot (or lowercase <kbd>r</kbd> when Returner is next, <kbd>s</kbd> when Server is next), <kbd>X</kbd> Error, <kbd>Shift+S</kbd> Srv Winner, <kbd>Shift+R</kbd> Ret Winner. During the rally: <kbd>W</kbd>/<kbd>A</kbd>/<kbd>G</kbd> Weak/Avg/Good return. After an ending: <kbd>F</kbd> FH, <kbd>B</kbd> BH, <kbd>A</kbd> Approach, <kbd>V</kbd> Volley, <kbd>H</kbd> Half Vol, <kbd>O</kbd> Overhead, <kbd>L</kbd> Lob; after an Error, <kbd>W</kbd> Wide, <kbd>N</kbd> Net, <kbd>G</kbd> Long, <kbd>C</kbd> COD.<br>
             Video: <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 5s, <kbd>J</kbd> back 5s, <kbd>P</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> or a quick tap of <kbd>Left Shift</kbd> Play/Pause, <kbd>Shift</kbd> + <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 2s, <kbd>Backspace</kbd> Go back 1 shot after an Error, once per Error (otherwise deletes the last character).<br>
-            Points: <kbd>Enter</kbd> Save &amp; Next / New Point, <kbd>E</kbd> sets the point's End to the current video time (the End is also set automatically when a final shot is entered), <kbd>T</kbd> or <kbd>1</kbd> Set Start on a new point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>, and puts <kbd>1</kbd> in the code box if it is empty); after a 1st-serve fault, when "Tag Serve Gaps" is checked, <kbd>T</kbd> or <kbd>2</kbd> marks when the 2nd serve starts. On a finished point, <kbd>F</kbd> is Forehand as usual. To add serve times to a finished 2nd-serve or double-fault point, click <b>Tag 1st serve</b>: the point replays from its Start, then <kbd>F</kbd> at the 1st-serve fault and <kbd>T</kbd> (or <kbd>2</kbd>) at the 2nd serve start. After the 2nd serve is marked, <kbd>F</kbd> is Forehand again. <kbd>Esc</kbd> or <b>Cancel</b> stops serve-gap tagging. On that point <kbd>1</kbd> or <kbd>T</kbd> sets the Start, <kbd>2</kbd> marks the 2nd serve start, and <kbd>E</kbd> sets the End. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
+            Points: <kbd>Enter</kbd> Save &amp; Next / New Point, <kbd>E</kbd> sets the point's End to the current video time (the End is also set automatically when a final shot is entered), <kbd>T</kbd> Set Start (on a new point, and on a point that already has a code, where it resets the Start without changing the code), <kbd>1</kbd> Set Start on a new point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>, and puts <kbd>1</kbd> in the code box if it is empty); after a 1st-serve fault, when "Tag Serve Gaps" is checked, <kbd>T</kbd> or <kbd>2</kbd> marks when the 2nd serve starts. On a finished point, <kbd>F</kbd> is Forehand as usual. To add serve times to a finished 2nd-serve or double-fault point, click <b>Tag 1st serve</b>: the point replays from its Start, then <kbd>F</kbd> at the 1st-serve fault and <kbd>T</kbd> (or <kbd>2</kbd>) at the 2nd serve start. After the 2nd serve is marked, <kbd>F</kbd> is Forehand again. <kbd>Esc</kbd> or <b>Cancel</b> stops serve-gap tagging. On that point <kbd>1</kbd> or <kbd>T</kbd> sets the Start, <kbd>2</kbd> marks the 2nd serve start, and <kbd>E</kbd> sets the End. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
           </details>
           <button type="button" id="btnBackToBuilder" class="btn-back-builder hidden" title="Save this point and jump back to Builder">&larr; Back to Builder</button>
           </div>
@@ -3274,6 +3294,8 @@
     el("paneTrim").classList.toggle("hidden", name !== "trim");
     el("paneGenerate").classList.toggle("hidden", name !== "generate"); // v0.40
     el("peFooter").classList.toggle("hidden", name !== "entry" || !activeRow());
+    if (name === "points" && typeof auditReturn53 !== "undefined") auditReturn53 = null; // v0.53: back in Audit, the return trip is over
+    if (typeof updateAuditBack53 === "function") updateAuditBack53();
     if (name === "points") renderPointsList();
     if (name === "trim" && typeof renderTrimTab === "function") renderTrimTab();
     if (typeof updateCutCountdown === "function") updateCutCountdown(); // v0.10
@@ -3386,14 +3408,16 @@
           '<span class="pts">' + fmtTime(r.t) + '</span>' +
           '<button type="button" class="mini" data-seekpt="' + r.id + '" title="Jump the video to this point">&#9654;</button>' +
           '<span class="peng' + (r.code ? "" : " blank") + '">' + escapeHtmlV6(eng13) + '</span>' +
+          '<button type="button" class="mini edit53" data-edit53="' + r.id + '" title="Open this point in Point Entry to fix its time or code (key E for the highlighted point)">Edit</button>' +
           '<button type="button" class="mini del" data-del="' + r.id + '" title="Delete this point">&times;</button></div>';
       } else {
         html += '<div class="prow point' + (r.id === M.activeId ? " active" : "") + '" data-id="' + r.id + '" data-point="' + r.id + '">' +
           '<span class="num">' + info.pointNo + '</span>' +
           '<span class="pts">' + fmtTime(r.t) + '</span>' +
-          '<button type="button" class="mini" data-seekpt="' + r.id + '" title="Jump the video to this point">&#9654;</button>' +
+          '<button type="button" class="mini" data-seekpt="' + r.id + '" title="Jump the video to this point">&#9654;</button>' + srvHtml53(info) +
           '<span class="pcode' + (r.code ? "" : " blank") + '">' + escapeHtmlV6(r.code || "(no code)") + '</span>' +
           (r.notes ? '<span class="pnote" title="' + escapeHtmlV6(r.notes) + '">' + escapeHtmlV6(r.notes) + '</span>' : "") +
+          '<button type="button" class="mini edit53" data-edit53="' + r.id + '" title="Open this point in Point Entry to fix its time or code (key E for the highlighted point)">Edit</button>' +
           '<button type="button" class="mini del" data-del="' + r.id + '" title="Delete this point">&times;</button></div>';
       }
     }
@@ -4017,12 +4041,20 @@
     if (d) { deleteRow(d.getAttribute("data-del")); return; }
     var s = closestEl(ev.target, "[data-seekpt]");
     if (s) {
-      var i = rowIndex(s.getAttribute("data-seekpt"));
-      if (i >= 0) playerSeek(M.rows[i].t);
+      var sid54 = s.getAttribute("data-seekpt");
+      var i = rowIndex(sid54);
+      if (i >= 0) {
+        // v0.54: playing a row in All points also makes it the highlighted row, so E opens that point.
+        if (M.rows[i].type === "point" && M.activeId !== sid54) selectPoint(sid54, true);
+        playerSeek(t51RowSec(M.rows[i])); // v0.53: exact start, not the whole second below it
+        renderPointsList();
+      }
       return;
     }
+    var ed53 = closestEl(ev.target, "[data-edit53]");
+    if (ed53) { auditEdit53(ed53.getAttribute("data-edit53")); return; } // v0.53
     var pr = closestEl(ev.target, "[data-point]");
-    if (pr) { selectPoint(pr.getAttribute("data-point"), true); showTab("entry"); }
+    if (pr) { auditEdit53(pr.getAttribute("data-point")); } // v0.53: same jump as the Edit button (video moves, Back to Audit appears)
   });
   el("pointsList").addEventListener("change", function (ev) {
     var t = ev.target;
@@ -4130,7 +4162,7 @@
         else if (rsel46) rapidSaveShot50(rsel46.row.id);
         return;
       }
-      if (rsel46 && (shotKey49 || (!shotModeActive49() && (ev.key === "1" || ev.key === "2")) || rk46 === "r" || ev.code === "Space" || ev.key === " ")) {
+      if (rsel46 && (shotKey49 || (!shotModeActive49() && (ev.key === "1" || ev.key === "2")) || rk46 === "r" || rk46 === "e" || ev.code === "Space" || ev.key === " ")) {
         ev.preventDefault();
         if (ev.repeat) return;
         var ae46 = document.activeElement;
@@ -4139,11 +4171,19 @@
         else if (ev.key === "1") { if (verifyActive48()) verifyKeep48(rsel46.row.id); else rapidStamp46(rsel46.row.id, 0); } // v0.48: Keep in Verify mode
         else if (ev.key === "2") { if (verifyActive48()) verifySwap48(rsel46.row.id); else rapidStamp46(rsel46.row.id, 1); } // v0.48: Swap in Verify mode
         else if (rk46 === "r") rapidJump46(rsel46.row.id, true);
+        else if (rk46 === "e") auditEdit53(rsel46.row.id); // v0.53
         else if (VP.mode === "yt" || VP.mode === "local") playerToggle();
         return;
       }
     }
 
+    // v0.53: E on the Audit tab in All points = open the highlighted point in Point Entry.
+    if (currentTab === "points" && auditFilter46 === "all" && !(linkRes51 && linkRes51.active) && !typing && (ev.key === "e" || ev.key === "E") && activeRow() && !document.querySelector(".ff-modal:not(.hidden)")) {
+      ev.preventDefault();
+      if (ev.repeat) return;
+      auditEdit53(M.activeId);
+      return;
+    }
     // Video seek / play keys that never collide with point entry keys.
     if (!typing && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) {
       ev.preventDefault();
@@ -4256,7 +4296,11 @@
       }
       var coreT42 = (splitCode(elCodeInput.value).core || "").trim();
       // v0.42: while the code is just "1", T updates the Start (no second "1").
-      if (coreT42 && !(currentTab === "entry" && coreT42 === "1")) return;
+      // v0.54: on a point that already has a code, T resets that point's Start to the current video time (code unchanged).
+      if (coreT42 && !(currentTab === "entry" && coreT42 === "1")) {
+        if (currentTab === "entry" && !pendingWinnerSwap && pT42e) tResetStart54(pT42e);
+        return;
+      }
       var tagBtn = el("btnStampNow");
       if (tagBtn && !tagBtn.disabled && activeRow()) {
         tagBtn.click();
@@ -4580,6 +4624,24 @@
   var s2NextT42 = null; // v0.42: { id, tab } after F on a 12 / df point; the next T stamps the 2nd-serve start
   var s2FaultKey42 = false; // v0.42: set while an F key press is being handled in Point Entry
   function s2TArmed42(p, tab) { return Boolean(p && s2NextT42 && s2NextT42.id === p.id && s2NextT42.tab === tab); }
+  // v0.54: T on a point that already has a code (revisited in Point Entry): set its Start to the current video time, code unchanged.
+  function tResetStart54(p) {
+    if (!p) return;
+    if (!(VP.mode === "yt" || VP.mode === "local")) { setStatus("warn", "Open a video first, then set the Start time."); return; }
+    var oldS54 = v25StartOf(p);
+    s2SetStartNow42(p);
+    var newS54 = v25StartOf(p);
+    var endS54 = v25EndOf(p);
+    var cleared54 = false;
+    if (endS54 != null && endS54 <= newS54) { // same rule as the Trim tab: End is never at or before Start
+      delete p.endTime; delete p.endTimeRaw;
+      cleared54 = true;
+      save(); renderPointsList();
+      v25RenderStartEnd();
+    }
+    setStatus("", "");
+    try { libToast("Start set to " + v25FmtTenths(newS54) + (oldS54 != null ? " (was " + v25FmtTenths(oldS54) + ")" : "") + (cleared54 ? ". The End was at or before it, so the End was cleared; set it again with E." : "")); } catch (e54) {}
+  }
   // v0.42: set the Start to the current video time in Point Entry (same as Set Start).
   function s2SetStartNow42(p) {
     if (!p) return;
@@ -8049,7 +8111,7 @@
     if (libCurId !== P.id) libSwitchTo(P.id);
     if (C.linkedParentId === P.id) C.linkVerified = false;
     linkRes51 = { active: true, parentId: P.id, childId: C.id, sel: v.diffs[0].i, undo: [], view: "orig" };
-    auditFilter46 = "all"; auditEnding48 = "all"; rapidSelId46 = ""; clearShotPend50(false);
+    auditFilter46 = "all"; auditEnding48 = "all"; rapidSelId46 = ""; clearShotPend50(false); auditReturn53 = null;
     setLinkBanner51(t51ResolveInfo(v.diffs.length), "info");
     out.kind = "resolve"; out.text = el("linkBanner51").textContent;
     showTab("points");
@@ -8557,6 +8619,8 @@
   }
 
   /* v0.52: every scrub row (Missing hitter, Verify hitter, Missing shot type) is one clean line: # time play S# G# score who code. Buttons live in the action bar. */
+  function srvName53(info) { var rl = (info && info.roles) || [], k = rl.indexOf("s"); return k >= 0 ? playerName(k) : ""; } // v0.53: who served (the Game row's server)
+  function srvHtml53(info) { var n = srvName53(info); return n ? '<span class="rsrv" title="Who served this point: ' + escapeHtmlV6(n) + '">Srv: ' + escapeHtmlV6(short46(n, 12)) + '</span>' : ""; }
   function scrubRowsHtml52(rap) {
     var html = "";
     for (var i = 0; i < rap.queue.length; i++) {
@@ -8568,7 +8632,7 @@
         '<span class="num">' + q.info.pointNo + '</span>' +
         '<span class="pts">' + fmtTime(r.t) + '</span>' +
         '<button type="button" class="mini" data-rapidplay="' + id + '" title="Jump the video to this point and play it">&#9654;</button>' +
-        '<span class="rctx" title="Set, game and score before this point' + (rap.verify ? '. A check mark means you already kept it.' : '') + '">' + escapeHtmlV6(ctx46(q.info)) + '</span>' +
+        '<span class="rctx" title="Set, game and score before this point' + (rap.verify ? '. A check mark means you already kept it.' : '') + '">' + escapeHtmlV6(ctx46(q.info)) + '</span>' + srvHtml53(q.info) +
         (who ? '<span class="rowner" title="' + (rap.shot ? 'Who hit the last shot' : 'Who the ending is tagged as hit by') + '">' + escapeHtmlV6(short46(who, 12)) + '</span>' : '') +
         '<span class="pcode">' + escapeHtmlV6(r.code) + '</span></div>';
     }
@@ -8579,7 +8643,7 @@
   function actionBarHtml52(shot, verify, selQ) {
     var r = selQ.info.row, id = r.id;
     var pend = shot ? pendLetters50(id) : [];
-    var sum = '<div class="ra-sum" title="The point you are working on">#' + selQ.info.pointNo + ' \u00b7 ' + escapeHtmlV6(ctx46(selQ.info)) + ' \u00b7 <span class="ra-code">' + escapeHtmlV6(r.code) + '</span>' +
+    var sum = '<div class="ra-sum" title="The point you are working on">#' + selQ.info.pointNo + ' \u00b7 ' + escapeHtmlV6(ctx46(selQ.info)) + (srvName53(selQ.info) ? ' \u00b7 Srv: ' + escapeHtmlV6(srvName53(selQ.info)) : '') + ' \u00b7 <span class="ra-code">' + escapeHtmlV6(r.code) + '</span>' +
       (pend.length ? '<span class="sprev" title="The code Enter will save">&rarr; ' + escapeHtmlV6(stampShotsCode50(r.code, pend)) + '</span>' : '') + '</div>';
     var b = "";
     if (shot) {
@@ -8598,6 +8662,7 @@
         b += '<button type="button" class="rbtn" data-rstamp="' + id + '" data-which="' + w + '" title="' + escapeHtmlV6(nm) + ' hit the last shot. Saves it and jumps to the next point (key ' + (w + 1) + ')">' + escapeHtmlV6(short46(nm, 16)) + '</button>';
       }
     }
+    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Audit button brings you straight back here (key E)">Edit in Tag</button>';
     return sum + '<div class="ra-btns">' + b + '</div>';
   }
   function rapidSelectedInfo46() {
@@ -8691,13 +8756,13 @@
     if (selQ) {
       if (shot) {
         rb.innerHTML = '<span class="rb-text"><b>Pick shot types:</b> <kbd>F</kbd> FH \u00b7 <kbd>B</kbd> BH \u00b7 <kbd>V</kbd> Volley \u00b7 <kbd>H</kbd> Half V \u00b7 <kbd>O</kbd> OH \u00b7 <kbd>L</kbd> Lob \u00b7 <kbd>A</kbd> Appr' +
-          ' \u00b7 <kbd>Enter</kbd> save &amp; next \u00b7 <kbd>Esc</kbd> clear \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 ' + queue.length + ' in queue</span>' + undoBtn;
+          ' \u00b7 <kbd>Enter</kbd> save &amp; next \u00b7 <kbd>Esc</kbd> clear \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 <kbd>E</kbd> edit in Tag \u00b7 ' + queue.length + ' in queue</span>' + undoBtn;
       } else if (verify) {
         rb.innerHTML = '<span class="rb-text"><b>Scrub:</b> press <kbd>1</kbd> to keep ' + escapeHtmlV6(playerName(selQ.mh.idxs[0])) + ', <kbd>2</kbd> to swap to ' + escapeHtmlV6(playerName(selQ.mh.idxs[1])) +
-          ' (jumps to next) \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 ' + queue.length + ' in queue</span>' + undoBtn;
+          ' (jumps to next) \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 <kbd>E</kbd> edit in Tag \u00b7 ' + queue.length + ' in queue</span>' + undoBtn;
       } else {
         rb.innerHTML = '<span class="rb-text"><b>Rapid tag:</b> press <kbd>1</kbd> for ' + escapeHtmlV6(playerName(selQ.mh.idxs[0])) + ', <kbd>2</kbd> for ' + escapeHtmlV6(playerName(selQ.mh.idxs[1])) +
-          ' (jumps to the next point) \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 ' + queue.length + ' left</span>' + undoBtn;
+          ' (jumps to the next point) \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 <kbd>E</kbd> edit in Tag \u00b7 ' + queue.length + ' left</span>' + undoBtn;
       }
       rb.classList.remove("hidden");
       if (ab52) { ab52.innerHTML = actionBarHtml52(shot, verify, selQ); ab52.classList.remove("hidden"); }
@@ -8721,6 +8786,52 @@
   function rapidVerifyIdx48() { return engSlotIndex(verifySlot48()); }
   function verifyRowsHtml48(rap) { return scrubRowsHtml52({ queue: rap.queue, shot: false, verify: rap.verify || "x" }); }
   function rapidRowsHtml46(rap) { return scrubRowsHtml52(rap); }
+ /* v0.53: Audit <-> Point Entry. auditReturn53 remembers where Audit was so Back to Audit lands on the same mode, filters and point. */
+  var auditReturn53 = null;
+  function auditScrollActive53() {
+    var node = el("pointsList").querySelector('.prow.point.active, [data-rapidrow="' + rapidSelId46 + '"]');
+    if (node && node.scrollIntoView) { try { node.scrollIntoView({ block: "center" }); } catch (x) { node.scrollIntoView(); } }
+    return node;
+  }
+  function updateAuditBack53() {
+    var b = el("auditBack53");
+    if (b) b.classList.toggle("hidden", !(auditReturn53 && currentTab === "entry"));
+  }
+  function auditEdit53(id) {
+    var i = rowIndex(id);
+    if (i < 0 || M.rows[i].type !== "point") return false;
+    var qi = -1;
+    if (rapidActive46()) { var q = activeQueue48(analyze()); for (var k = 0; k < q.length; k++) if (q[k].info.row.id === id) qi = k; }
+    auditReturn53 = { filter: auditFilter46, player: auditPlayer49, ending: auditEnding48, id: id, qi: qi };
+    selectPoint(id, true);
+    showTab("entry");
+    var row = M.rows[i];
+    if (VP.mode === "yt" || VP.mode === "local") seekWhenReady(t51RowSec(row));
+    var node = document.querySelector('#pointsList .prow.point[data-id="' + id + '"]');
+    if (node && node.scrollIntoView) { try { node.scrollIntoView({ block: "center" }); } catch (x) { node.scrollIntoView(); } }
+    updateAuditBack53();
+    return true;
+  }
+  function auditBack53() {
+    var rt = auditReturn53;
+    if (!rt) { showTab("points"); return null; }
+    saveActivePoint();
+    auditFilter46 = rt.filter; auditPlayer49 = rt.player; auditEnding48 = rt.ending;
+    rapidSelId46 = "";
+    if (rt.filter === "all") { if (rowIndex(rt.id) >= 0) M.activeId = rt.id; }
+    else {
+      var q = activeQueue48(analyze()), found = false;
+      for (var k = 0; k < q.length; k++) if (q[k].info.row.id === rt.id) found = true;
+      if (found) rapidSelId46 = rt.id; // still in the queue: same point
+      else if (q.length) rapidSelId46 = q[Math.min(Math.max(rt.qi, 0), q.length - 1)].info.row.id; // fixed, so it left the queue: the point that took its place
+    }
+    auditReturn53 = null;
+    showTab("points");
+    var n = auditScrollActive53();
+    if (rapidActive46() && rapidSelId46) rapidJump46(rapidSelId46, false);
+    return n;
+  }
+  (function () { var bb = el("btnBackAudit53"); if (bb) bb.addEventListener("click", function () { auditBack53(); this.blur(); }); })();
   function rapidJump46(id, play) {
     var i = rowIndex(id);
     if (i < 0) return;
@@ -8731,7 +8842,7 @@
     var node = el("pointsList").querySelector('[data-rapidrow="' + id + '"]');
     if (node && node.scrollIntoView) node.scrollIntoView({ block: "nearest" });
     if (VP.mode === "yt" || VP.mode === "local") {
-      seekWhenReady(M.rows[i].t);
+      seekWhenReady(t51RowSec(M.rows[i])); // v0.53: exact start (tenths), same as Point Entry and the cut plan
       if (play) playerPlay();
     }
   }
@@ -8841,6 +8952,8 @@
     return null;
   }
   function rapidHandleClick46(ev) {
+    var re53 = closestEl(ev.target, "[data-redit]");
+    if (re53) { auditEdit53(re53.getAttribute("data-redit")); return; } // v0.53
     var rs = closestEl(ev.target, "[data-rshot]");
     if (rs) { shotToggle50(rs.getAttribute("data-rshot"), rs.getAttribute("data-letter")); return; } // v0.50
     var sv50 = closestEl(ev.target, "[data-rsave]");
@@ -8914,8 +9027,10 @@
         f = "verify-" + (pick52 || pick52b || "t1p1");
       }
       if (f === auditFilter46) return;
+      var keepId53 = (f === "all" && rapidSelId46 && rowIndex(rapidSelId46) >= 0) ? rapidSelId46 : ""; // v0.53: the point you were on stays selected in All points
       auditFilter46 = f; auditPlayer49 = "all";
       rapidSelId46 = ""; setVerifyMsg48("");
+      if (keepId53) { selectPoint(keepId53, true); renderPointsList(); auditScrollActive53(); return; }
       renderPointsList();
       if (rapidActive46() && rapidSelId46) rapidJump46(rapidSelId46, true);
     });
