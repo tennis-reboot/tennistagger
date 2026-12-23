@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.61
+  TennisTracker Tagger  v0.62
+  v0.62: Polish > Continuity: the Prev end button now has its own row above the Start row (right under the point summary and problem),
+      so the Start row, End row and bottom buttons stay in the same place.
+      It shows in the Order & overlaps group for every point, disabled only when there is no earlier timed point.
+      In All it shows only when the point has an order / overlap problem. It is not shown in Missing start/end or Server rotation.
+      P still jumps to the previous point's End (or Start if it has no End) whenever there is an earlier timed point.
   v0.61: Polish > Continuity: new Prev end button in the action bar, on the Start row right after Look at start. It shows the time it jumps to,
       for example "Prev end 1:37.2 (P)", or "Prev start 1:30.9 (P)" when the previous point has no End. Clicking it, or pressing P, jumps the video to the
       End of the previous timed point (or its Start if it has no End) and plays from there, so you can watch into this point and press T / E.
@@ -1162,7 +1167,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.61</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.62</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -11759,10 +11764,21 @@
     return false;
   }
   function contPrevEndBtnHtml61(r, id) {
-    if (!contShowPrevEnd61(r)) return "";
     var pi = contPrevEndInfo61(r);
     var lab = (pi.kind === "end" ? "Prev end " : "Prev start ") + fmtT55(pi.t);
     return '<button type="button" class="rbtn sglook57 cprev61" data-cprev61="' + id + '" title="Jump to the ' + (pi.kind === "end" ? "End" : "Start (it has no End)") + ' of the previous point and play from there, so you can watch into this point and press T or E (key P)">&#9654; ' + lab + ' (P)</button>';
+  }
+  /* v0.62: own row above Start. Order & overlaps: always (disabled without an earlier timed point). All: only for order / overlap points. */
+  function contPrevEndRowHtml62(selQ) {
+    var r = selQ.info.row, id = r.id;
+    if (!r || r.type !== "point") return "";
+    var sub = contEffSub55(contList58(analyze()));
+    if (sub === "order") { /* always */ }
+    else if (sub === "all") { if (!selQ.order) return ""; }
+    else return "";
+    var pi = contPrevEndInfo61(r);
+    if (!pi) return '<div class="sg-row57 cprevrow62"><button type="button" class="rbtn sglook57 cprev61" disabled title="There is no earlier point with a time">&#9654; Prev end (P)</button></div>';
+    return '<div class="sg-row57 cprevrow62">' + contPrevEndBtnHtml61(r, id) + '</div>';
   }
   function contPrevEnd61(id) {
     var i = rowIndex(id);
@@ -11880,10 +11896,10 @@
       ' \u00b7 Start <b>' + (contHasStart55(r) ? fmtT55(rowStart55(r)) : "\u2014") + '</b> \u00b7 End <b>' + (en != null ? fmtT55(en) : "\u2014") + '</b>' +
       (selQ.issues.length ? '<span class="cissue55 bar' + (selQ.order ? "" : " miss") + '">' + escapeHtmlV6(contIssueText55(selQ)) + '</span>' : '<span class="cissue55 fixed60" title="No problems left on this one. It stays here until you press Next (Enter) or pick another row.">Fixed</span>') + '</div>'; // v0.60
     var hasS = contHasStart55(r) && rowStart55(r) != null;
-    var rowS = '<div class="sg-row57"><span class="sg-val57' + (hasS ? "" : " none") + '">Start: <b>' + (hasS ? fmtT55(rowStart55(r)) : "\u2014") + '</b></span>' +
+    var rowS = contPrevEndRowHtml62(selQ) + '<div class="sg-row57"><span class="sg-val57' + (hasS ? "" : " none") + '">Start: <b>' + (hasS ? fmtT55(rowStart55(r)) : "\u2014") + '</b></span>' +
       '<span class="sg-nudges57">' + contNudgeBtns58(id, "start", hasS) + '</span>' +
       '<button type="button" class="rbtn sgset57" data-cstart55="' + id + '" title="Set this point\'s Start to the current video time and save (key T)">Set here (T)</button>' +
-      '<button type="button" class="rbtn sglook57" data-clook58="start" data-cid58="' + id + '"' + (hasS ? "" : " disabled") + ' title="Play about 2 seconds from this point\'s Start">&#9654; Look at start</button>' + contPrevEndBtnHtml61(r, id) + '</div>'; // v0.61
+      '<button type="button" class="rbtn sglook57" data-clook58="start" data-cid58="' + id + '"' + (hasS ? "" : " disabled") + ' title="Play about 2 seconds from this point\'s Start">&#9654; Look at start</button></div>';
     var rowE = '<div class="sg-row57"><span class="sg-val57' + (en == null ? " none" : "") + '">End: <b>' + (en != null ? fmtT55(en) : "\u2014") + '</b></span>' +
       '<span class="sg-nudges57">' + contNudgeBtns58(id, "end", en != null) + '</span>' +
       '<button type="button" class="rbtn sgset57" data-cend55="' + id + '" title="Set this point\'s End to the current video time and save (key E)">Set here (E)</button>' +
