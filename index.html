@@ -5,7 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.55
+  TennisTracker Tagger  v0.58
+  v0.58: the Audit tab is now called Polish (Point Entry = first entry, Polish = the second pass). Only the name changed;
+      every mode, key and handoff works as before, and the Back button in Point Entry now reads <- Back to Polish.
+      Polish > Continuity: the action bar for a point now has Start and End nudge rows like Serve gaps: time, -1s -0.2s +0.2s +1s,
+      Set here (T / E), and Look at start / Look at end. Each nudge saves (Ctrl+Z undoes it) and plays a short preview around the edge it moved
+      (Start: from the new Start for about 2 s; End: from 1.5 s before the new End to 0.3 s after). A Start moved to or past the End clears the End.
+      Server rotation: Game rows with no server, or the same server (or in Doubles the same team serving) as the Game before in the same Set,
+      show an amber warning on the Polish tab in All points. Continuity gets a Server rotation (K) group; these Game rows also count in
+      Continuity (N) and its All group. Picking a flagged Game row shows Set, Game, server and the problem, one button per player to set the server
+      (Ctrl+Z undoes it), Play 1st point (watch who serves), and Show in All points.
+  v0.57: Audit: new Serve gaps (N) choice in the Show bar, shown while Tag Serve Gaps is on (Singles and Doubles). N is the number of 2nd-serve (12) and
+      double-fault (df) points. Two groups under it: Apparent errors (M) and All (N). It opens on Apparent errors when there are any, otherwise All.
+      Apparent errors = missing 1st fault, missing 2nd serve, 1st fault before Start, 2nd serve not after the 1st fault, a gap under 0.5 s, or a serve
+      time at or after the End. Those rows are highlighted in amber with a badge, also in All. Turning Tag Serve Gaps off hides Serve gaps and goes back to All points.
+      Fixed action bar: point summary with gap length and Edit in Tag (G); a point timeline bar (Start, 1st Fault, shaded GAP with its length, 2nd Serve, End)
+      with a playhead line for where the video is now; click the bar to jump the video there. Gap start row: 1st Fault time, -1s -0.2s +0.2s +1s, Set here (F),
+      Look at start (plays about 2 s around the 1st fault). Gap end row: 2nd Serve time, the same nudges, Set here (T), Look at end. Each nudge saves, can be
+      undone with Ctrl+Z, and plays the video around the edge it moved. Also Preview cut (plays into the 1st fault, jumps across the gap, plays the 2nd serve),
+      Clear gap, Next (Enter). Keys: F, T / 2, R, Space, Enter, G, Ctrl+Z.
+      Video scoreboard: a Serve gap label shows while the video is inside a 2nd-serve / double-fault point's gap.
+      Point Entry: on a 12 / df point with Tag Serve Gaps on, the serve-gap box now shows Start, 1st Fault, 2nd Serve and End with tenths, the gap length,
+      and the same mini timeline bar.
+  v0.56: Audit keys: Edit in Tag is now G in every Audit mode (Missing hitter, Verify hitter, Missing shot type,
+      Continuity, All points), instead of E. In Continuity, E now sets the End to the current video time (it was N), and T
+      still sets the Start. So in Audit, E never opens Point Entry. Key hints and button tips updated to match.
   v0.55: Live scoreboard over the video. While a video is loaded, a small see-through card in the top-left corner of the video shows which tagged point
       is on screen right now: point number, set and game, game score, point score, who served, the plain-English summary and the code. Between points it
       says Between points with the last and next point. Scoreboard checkbox under the video (next to Pause when a point ends) turns it on or off; it stays
@@ -1044,12 +1068,67 @@
   .tok-btn .code:empty { display: none; }
   .tok-btn.active .code { background: rgba(255,255,255,0.16); border-color: rgba(255,255,255,0.55); color: #ffffff; }
   .tok-btn.suggested .code { background: rgba(255,255,255,0.5); border-color: #d97706; color: #92400e; }
+  /* v0.58: server rotation warnings */
+  .srwarn58 { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; border-radius: 5px; padding: 0 6px; font-size: 11px; font-weight: 700; white-space: nowrap; margin-left: 4px; }
+  .srwarn58.bar { margin-left: 8px; font-size: 12px; }
+  .prow.rapid.cgamerow58 { background: #fffbeb; }
+  .prow.rapid.cgamerow58.sel { background: #e8f0fe; box-shadow: 0 0 0 2px rgba(26,115,232,0.25), inset 4px 0 0 #f59e0b; }
+  .prow.rapid.cgamerow58 .gtag58 { font-weight: 700; min-width: 64px; }
+  .sr-pick58 { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+  .rapid-act .rbtn.srpick58 { border-color: #b45309; color: #92400e; font-weight: 700; }
+  .rapid-act .rbtn.srpick58:hover { background: #b45309; color: #fff; }
+  .rapid-act .rbtn.srpick58.on { background: #fef3c7; }
+  .rapid-act .rbtn.srplay58 { border-color: #188038; color: #188038; }
+  .rapid-act .rbtn.srplay58:hover:not(:disabled) { background: #188038; color: #fff; }
+
+  /* v0.57: Audit > Serve gaps */
+  .prow.rapid.sgbad57 { background: #fffbeb; }
+  .prow.rapid.sgbad57.sel { background: #e8f0fe; box-shadow: 0 0 0 2px rgba(26,115,232,0.25), inset 4px 0 0 #f59e0b; }
+  .sgsum57 { display: inline-block; background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7; border-radius: 5px; padding: 0 6px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .sgsum57.bad { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
+  .ra-sum .sgsum57.bar { margin-left: 8px; font-size: 12px; }
+  .rapid-act .sg-sum57 { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+  .rapid-act .sg-sum57 .rbtn.redit { margin-left: auto; }
+  .sg-tl57 { position: relative; height: 46px; margin: 4px 0 8px; cursor: pointer; user-select: none; }
+  .sg-tl57.none { height: auto; cursor: default; font-size: 12px; color: #92400e; }
+  .sg-tl-track { position: absolute; left: 0; right: 0; top: 20px; height: 6px; border-radius: 3px; background: #cbd5e1; }
+  .sg-tl-gap { position: absolute; top: 17px; height: 12px; border-radius: 3px; background: repeating-linear-gradient(45deg, #fcd34d, #fcd34d 5px, #fde68a 5px, #fde68a 10px); border: 1px solid #d97706; box-sizing: border-box; display: flex; align-items: center; justify-content: center; overflow: visible; }
+  .sg-tl-gap.bad { background: repeating-linear-gradient(45deg, #fca5a5, #fca5a5 5px, #fecaca 5px, #fecaca 10px); border-color: #b91c1c; }
+  .sg-tl-gap span { position: absolute; top: -1px; font-size: 10px; font-weight: 800; color: #78350f; white-space: nowrap; transform: translateY(-100%); pointer-events: none; }
+  .sg-tl-mk { position: absolute; top: 14px; width: 3px; height: 18px; margin-left: -1.5px; border-radius: 2px; background: #475569; pointer-events: none; }
+  .sg-tl-mk.fault { background: #b45309; }
+  .sg-tl-mk.s2 { background: #1d4ed8; }
+  .sg-tl-lb { position: absolute; font-size: 10.5px; font-weight: 700; white-space: nowrap; transform: translateX(-50%); pointer-events: none; color: #334155; }
+  .sg-tl-lb.edge { top: 33px; }
+  .sg-tl-lb.edge.l { left: 0 !important; transform: none; }
+  .sg-tl-lb.edge.r { left: auto !important; right: 0; transform: none; }
+  .sg-tl-lb.fault { top: 0; color: #92400e; }
+  .sg-tl-lb.s2 { top: 33px; color: #1e40af; }
+  .sg-tl-head { position: absolute; top: 10px; height: 26px; width: 2px; margin-left: -1px; background: #dc2626; box-shadow: 0 0 0 1px #fff; pointer-events: none; z-index: 2; }
+  .sg-row57 { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+  .sg-lbl57 { flex: 0 0 58px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: #5f6368; }
+  .sg-val57 { flex: 0 0 128px; font-size: 12.5px; color: #202124; white-space: nowrap; }
+  .sg-val57.none { color: #b45309; }
+  .sg-nudges57 { display: inline-flex; gap: 3px; }
+  .sg-nudges57 button { height: 28px; min-width: 44px; padding: 0 6px; font-size: 12px; font-weight: 600; border: 1px solid #dadce0; border-radius: 5px; background: #fff; color: #202124; cursor: pointer; }
+  .sg-nudges57 button:hover:not(:disabled) { background: #e8f0fe; border-color: #1a73e8; color: #174ea6; }
+  .sg-nudges57 button:disabled, .rapid-act .rbtn:disabled { opacity: 0.45; cursor: default; }
+  .rapid-act .rbtn.sgset57 { border-color: #5f6368; color: #3c4043; }
+  .rapid-act .rbtn.sglook57 { border-color: #188038; color: #188038; }
+  .rapid-act .rbtn.sglook57:hover:not(:disabled) { background: #188038; color: #fff; }
+  .sg-row57.quick { margin-top: 7px; padding-top: 6px; border-top: 1px dashed #dadce0; }
+  .rapid-act .rbtn.sgclear57 { color: #b3261e; border-color: #e0b4b0; }
+  .rapid-act .rbtn.sgnext57 { margin-left: auto; background: #1a73e8; color: #fff; }
+  .sb55 .sb-gap57 { background: #d97706; color: #fff; border-radius: 5px; padding: 0 6px; font-size: 11.5px; font-weight: 800; }
+  .s2-bar .s2-ctx57 { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; font-weight: 600; }
+  .s2-bar .s2-ctx57 .gaplen { color: #92400e; font-weight: 800; }
+  .s2-bar .sg-tl57 { height: 44px; margin: 0 0 2px; background: transparent; }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.55</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.58</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1111,7 +1190,7 @@
         <span class="rl" style="min-width:0;">Return sides</span><div class="seg swap" id="segT1Swap"><button type="button" data-v="0">P1 Deuce</button><button type="button" data-v="1">P2 Deuce</button></div></div>
       <div class="rline dbl-only"><span class="rl">Team 2 serve order</span><div class="seg" id="segT2"><button type="button" data-v="0">P1 serves 1st</button><button type="button" data-v="1">P1 serves 2nd</button></div>
         <span class="rl" style="min-width:0;">Return sides</span><div class="seg swap" id="segT2Swap"><button type="button" data-v="0">P1 Deuce</button><button type="button" data-v="1">P2 Deuce</button></div></div>
-      <div class="hint" style="color:#5f6368;">Game roles in this set follow these picks. You can still change any single Game row on the Audit tab.</div>
+      <div class="hint" style="color:#5f6368;">Game roles in this set follow these picks. You can still change any single Game row on the Polish tab.</div>
     </div>
   </div>
   <div class="grp video-stack" id="videoStack">
@@ -1202,7 +1281,7 @@
   <div class="right">
     <div class="tabs" id="tabs">
       <button type="button" data-tab="entry" class="on">Point Entry</button>
-      <button type="button" data-tab="points" id="tabPoints">Audit (0)</button>
+      <button type="button" data-tab="points" id="tabPoints">Polish (0)</button>
       <button type="button" data-tab="trim" id="tabTrim">Trim</button>
       <button type="button" data-tab="generate">Generate</button>
     </div>
@@ -1210,7 +1289,7 @@
 
       <!-- ================= Point Entry ================= -->
       <div class="pane" id="paneEntry">
-        <div class="audit-back53 hidden" id="auditBack53"><button type="button" id="btnBackAudit53" title="Go back to the Audit list, at the same mode and the same point you left">&larr; Back to Audit</button><span id="auditBackNote53">Opened from Audit. Fix the point, then go back to where you were.</span></div>
+        <div class="audit-back53 hidden" id="auditBack53"><button type="button" id="btnBackAudit53" title="Go back to the Polish list, at the same mode and the same point you left">&larr; Back to Polish</button><span id="auditBackNote53">Opened from Polish. Fix the point, then go back to where you were.</span></div>
         <div class="empty-note" id="entryEmpty">No point selected yet.<br>Play the video and click <b>+ Point</b> at the top of the <b>Points</b> tab when a point starts.<br>Missing <b>Set</b> and <b>Game</b> rows are added for you.</div>
         <div id="entryBody" class="hidden">
           <div class="card pe-head" id="peHeadCard">
@@ -1229,7 +1308,7 @@
               <button type="button" class="btn-small" id="btnStampNow" title="Set this point's timestamp to the current video time (T when not typing in a box)">Set Start <kbd class="space-hint" style="position:static; margin-left:4px;">T</kbd></button>
               <button type="button" class="btn-small" id="btnSetEnd" title="Set this point's End to the current video time (E when not typing in a box)">Set End <kbd class="space-hint" style="position:static; margin-left:4px;">E</kbd></button>
             </div>
-            <div class="s2-bar hidden" id="s2Bar"><div class="s2-text" id="s2Text"></div><div class="s2-btns" id="s2Btns"><button type="button" class="s2-gap-btn" id="btnS2Gap" title="Replay this point from its Start, then press F at the 1st-serve fault and T or 2 at the 2nd serve"><span id="s2GapLbl">Tag 1st serve</span><kbd class="s2-kbd hidden" id="s2GapKey">Esc</kbd></button><button type="button" id="btnS2SetFault" title="Set the 1st-serve fault time to the current video time">Set 1st fault<kbd class="s2-kbd hidden" id="s2FaultKey">F</kbd></button><button type="button" id="btnS2Retag" title="Set the 2nd serve start to the current video time (or press 2)">Set 2nd serve<kbd class="s2-kbd" id="s2SecondKey">2</kbd></button></div><div class="s2-extra hidden" id="s2Extra"><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Go to 1st-serve fault</button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 1st-fault and 2nd-serve times for this point (the point code stays as it is)">Clear marks</button></div></div>
+            <div class="s2-bar hidden" id="s2Bar"><div class="s2-text" id="s2Text"></div><div class="s2-ctx57 hidden" id="s2Ctx57"></div><div class="s2-btns" id="s2Btns"><button type="button" class="s2-gap-btn" id="btnS2Gap" title="Replay this point from its Start, then press F at the 1st-serve fault and T or 2 at the 2nd serve"><span id="s2GapLbl">Tag 1st serve</span><kbd class="s2-kbd hidden" id="s2GapKey">Esc</kbd></button><button type="button" id="btnS2SetFault" title="Set the 1st-serve fault time to the current video time">Set 1st fault<kbd class="s2-kbd hidden" id="s2FaultKey">F</kbd></button><button type="button" id="btnS2Retag" title="Set the 2nd serve start to the current video time (or press 2)">Set 2nd serve<kbd class="s2-kbd" id="s2SecondKey">2</kbd></button></div><div class="s2-extra hidden" id="s2Extra"><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Go to 1st-serve fault</button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 1st-fault and 2nd-serve times for this point (the point code stays as it is)">Clear marks</button></div></div>
             <div class="roles" id="peRoles"></div>
           </div>
 
@@ -1364,6 +1443,8 @@
           <span class="aud-seg" id="audPlayerSeg"></span></div>
           <div class="aud-row hidden" id="audContRow55"><span class="lbl" title="Pick which time problems to list">Problem:</span>
           <span class="aud-seg" id="audContSeg55"></span></div>
+          <div class="aud-row hidden" id="audSgRow57"><span class="lbl" title="Show only the serve gaps that look wrong, or every 2nd-serve point">Serve gaps:</span>
+          <span class="aud-seg" id="audSgSeg57"></span></div>
           <div class="aud-row aud-endwrap hidden" id="audEndWrap"><span class="lbl" title="Narrow the list to errors or winners">Ending:</span>
           <span class="aud-seg" id="audEndSeg"></span></div>
           <div class="aud-row aud-linkrow" id="audLinkRow51"><span class="lbl" title="Link a tight-cut match to its full-length original so Stats counts them once">Tight cuts:</span>
@@ -3344,7 +3425,7 @@
   function refreshEntryHeader() {
     var p = activeRow();
     var pts = pointRows();
-    el("tabPoints").textContent = "Audit (" + pts.length + ")";
+    el("tabPoints").textContent = "Polish (" + pts.length + ")";
     el("entryEmpty").classList.toggle("hidden", Boolean(p));
     el("entryBody").classList.toggle("hidden", !p);
     el("peFooter").classList.toggle("hidden", currentTab !== "entry" || !p);
@@ -3406,7 +3487,7 @@
     var list = el("pointsList");
     var a = analyze();
     buildScoreCache55(); // v0.55
-    el("tabPoints").textContent = "Audit (" + pointRows().length + ")";
+    el("tabPoints").textContent = "Polish (" + pointRows().length + ")";
     el("pointsEmpty").classList.toggle("hidden", M.rows.length > 0);
     var html = "";
     var dbl = isDoubles();
@@ -3422,6 +3503,7 @@
     var rap46 = renderAuditChrome46(a);
     list.classList.toggle("scrub52", Boolean(rap46)); // v0.46: Doubles filter strip; returns the queue while a Missing filter is on
     if (rap46 && rap46.cont) { list.innerHTML = contRowsHtml55(rap46.queue); updateScoreboard55(false); return; }
+    if (rap46 && rap46.sg) { list.innerHTML = sgRowsHtml57(rap46.queue); updateScoreboard55(false); return; } // v0.57
     if (rap46) { list.innerHTML = rapidRowsHtml46(rap46); updateScoreboard55(false); return; }
     for (var i = 0; i < a.length; i++) {
       var info = a[i], r = info.row;
@@ -3439,7 +3521,7 @@
         }
         sels += '</span>';
         var gs13 = info.gamesAtStart ? '<span class="gscore" title="Set score in games when this ' + (r.type === "tb" ? "tiebreak" : "game") + ' started (Team 1\u2013Team 2)">\u00b7 ' + escapeHtmlV6(info.gamesAtStart) + '</span>' : ""; // v0.13
-        html += '<div class="prow ' + r.type + '" data-id="' + r.id + '"><span class="tag">' + escapeHtmlV6(info.label) + '</span>' + gs13 + (r.auto ? '<span class="auto-tag" title="Added automatically">auto</span>' : "") + sels +
+        html += '<div class="prow ' + r.type + '" data-id="' + r.id + '"><span class="tag">' + escapeHtmlV6(info.label) + '</span>' + gs13 + (r.auto ? '<span class="auto-tag" title="Added automatically">auto</span>' : "") + sels + (r.type === "game" ? srvWarnHtml58(r.id) : "") +
           '<button type="button" class="mini del" data-del="' + r.id + '" title="Delete this row">&times;</button></div>';
       } else if (pointsView === "english") {
         // v0.13: plain-English view. The saved code is unchanged and shown on hover.
@@ -3449,7 +3531,7 @@
           '<span class="pts">' + fmtTime(r.t) + '</span>' +
           '<button type="button" class="mini" data-seekpt="' + r.id + '" title="Jump the video to this point">&#9654;</button>' + timeWarnHtml55(r.id) +
           '<span class="peng' + (r.code ? "" : " blank") + '">' + escapeHtmlV6(eng13) + '</span>' +
-          '<button type="button" class="mini edit53" data-edit53="' + r.id + '" title="Open this point in Point Entry to fix its time or code (key E for the highlighted point)">Edit</button>' +
+          '<button type="button" class="mini edit53" data-edit53="' + r.id + '" title="Open this point in Point Entry to fix its time or code (key G for the highlighted point)">Edit</button>' +
           '<button type="button" class="mini del" data-del="' + r.id + '" title="Delete this point">&times;</button></div>';
       } else {
         html += '<div class="prow point' + (r.id === M.activeId ? " active" : "") + '" data-id="' + r.id + '" data-point="' + r.id + '">' +
@@ -3458,7 +3540,7 @@
           '<button type="button" class="mini" data-seekpt="' + r.id + '" title="Jump the video to this point">&#9654;</button>' + srvHtml53(info) + timeWarnHtml55(r.id) +
           '<span class="pcode' + (r.code ? "" : " blank") + '">' + escapeHtmlV6(r.code || "(no code)") + '</span>' +
           (r.notes ? '<span class="pnote" title="' + escapeHtmlV6(r.notes) + '">' + escapeHtmlV6(r.notes) + '</span>' : "") +
-          '<button type="button" class="mini edit53" data-edit53="' + r.id + '" title="Open this point in Point Entry to fix its time or code (key E for the highlighted point)">Edit</button>' +
+          '<button type="button" class="mini edit53" data-edit53="' + r.id + '" title="Open this point in Point Entry to fix its time or code (key G for the highlighted point)">Edit</button>' +
           '<button type="button" class="mini del" data-del="' + r.id + '" title="Delete this point">&times;</button></div>';
       }
     }
@@ -4079,6 +4161,7 @@
   el("pointsList").addEventListener("click", function (ev) {
     if (linkRes51 && linkRes51.active) { linkHandleClick51(ev); return; } // v0.51
     if (contActive55()) return; // v0.55: Continuity clicks are handled by its own listener
+    if (sgActive57()) return; // v0.57: Serve gaps clicks are handled by its own listener
     if (rapidActive46()) { rapidHandleClick46(ev); return; } // v0.46
     var d = closestEl(ev.target, "[data-del]");
     if (d) { deleteRow(d.getAttribute("data-del")); return; }
@@ -4205,7 +4288,7 @@
         else if (rsel46) rapidSaveShot50(rsel46.row.id);
         return;
       }
-      if (rsel46 && (shotKey49 || (!shotModeActive49() && (ev.key === "1" || ev.key === "2")) || rk46 === "r" || rk46 === "e" || ev.code === "Space" || ev.key === " ")) {
+      if (rsel46 && (shotKey49 || (!shotModeActive49() && (ev.key === "1" || ev.key === "2")) || rk46 === "r" || rk46 === "g" || ev.code === "Space" || ev.key === " ")) {
         ev.preventDefault();
         if (ev.repeat) return;
         var ae46 = document.activeElement;
@@ -4214,14 +4297,15 @@
         else if (ev.key === "1") { if (verifyActive48()) verifyKeep48(rsel46.row.id); else rapidStamp46(rsel46.row.id, 0); } // v0.48: Keep in Verify mode
         else if (ev.key === "2") { if (verifyActive48()) verifySwap48(rsel46.row.id); else rapidStamp46(rsel46.row.id, 1); } // v0.48: Swap in Verify mode
         else if (rk46 === "r") rapidJump46(rsel46.row.id, true);
-        else if (rk46 === "e") auditEdit53(rsel46.row.id); // v0.53
+        else if (rk46 === "g") auditEdit53(rsel46.row.id); // v0.53, v0.56: G (was E)
         else if (VP.mode === "yt" || VP.mode === "local") playerToggle();
         return;
       }
     }
 
     // v0.53: E on the Audit tab in All points = open the highlighted point in Point Entry.
-    if (currentTab === "points" && auditFilter46 === "all" && !(linkRes51 && linkRes51.active) && !typing && (ev.key === "e" || ev.key === "E") && activeRow() && !document.querySelector(".ff-modal:not(.hidden)")) {
+    // v0.56: G instead of E (E is Set End, and in Continuity it sets the End).
+    if (currentTab === "points" && auditFilter46 === "all" && !(linkRes51 && linkRes51.active) && !typing && (ev.key === "g" || ev.key === "G") && activeRow() && !document.querySelector(".ff-modal:not(.hidden)")) {
       ev.preventDefault();
       if (ev.repeat) return;
       auditEdit53(M.activeId);
@@ -4660,6 +4744,29 @@
     el("s2Extra").classList.toggle("hidden", !(fault != null || tagged)); // v0.45
     el("s2FaultKey").classList.toggle("hidden", !gapOn43); // v0.45: F badge only while tagging
     el("s2SecondKey").textContent = gapOn43 ? "T" : "2"; // v0.45
+    renderS2Ctx57(p, fault, t2); // v0.57
+  }
+  /* v0.57: Point Entry serve-gap box: Start, 1st Fault, 2nd Serve, End, gap length and a mini timeline. */
+  function renderS2Ctx57(p, fault, t2) {
+    var box = el("s2Ctx57");
+    if (!box) return;
+    var st = rowStart55(p), en = rowEnd55(p);
+    function v(x) { return x != null ? fmtT55(x) : "\u2014"; }
+    var gap = (fault != null && t2 != null && t2 > fault) ? (Math.round((t2 - fault) * 10) / 10) + "s" : "\u2014";
+    var h = '<span>Start <b>' + v(st) + '</b></span><span>1st Fault <b>' + v(fault) + '</b></span><span>2nd Serve <b>' + v(t2) + '</b></span><span>End <b>' + v(en) + '</b></span><span class="gaplen">Gap <b>' + gap + '</b></span>';
+    if (st != null) {
+      var info = null, a = [];
+      try { a = analyze(); } catch (e) { a = []; }
+      for (var i = 0; i < a.length; i++) if (a[i].row.id === p.id) info = a[i];
+      if (!info) info = { row: p, pointNo: "" };
+      var iss = [];
+      try { iss = sgIssues57(info); } catch (e2) { iss = []; }
+      var tl = sgTimelineHtml57({ info: info, issues: iss, bad: iss.length > 0 });
+      tl = tl.replace(' id="sgTl57"', '').replace(' data-sgtl57="', ' data-s2tl57="');
+      h += tl;
+    }
+    box.innerHTML = h;
+    box.classList.remove("hidden");
   }
   var s2GapId43 = null; // v0.43: point id while "Tag serve gap" is on in Point Entry
   function s2GapOn43(p) { return Boolean(p && s2GapId43 && s2GapId43 === p.id && currentTab === "entry"); }
@@ -4738,6 +4845,8 @@
     if (!tag2ndOn) { s2GapId43 = null; if (s2NextT42 && s2NextT42.tab === "entry") s2NextT42 = null; } // v0.45
     saveTrimPrefs(); renderTrimPrefs();
     syncButtonHighlights();
+    if (!tag2ndOn && auditFilter46 === "servegaps") { auditFilter46 = "all"; rapidSelId46 = ""; } // v0.57
+    renderPointsList(); // v0.57: refresh the Audit Show bar (Serve gaps pill)
     this.blur();
   });
   el("btnS2Gap").addEventListener("click", function () {
@@ -5967,7 +6076,7 @@
         btns = '<button type="button" class="jn-main" data-jn="nextSet">Start Set ' + (e.setNo + 1) + '</button>' + proBtn + allTrackedBtn;
       }
     }
-    if (st.type !== "g1") note = "The video stays paused until you pick. You can also fix rows by hand on the Audit tab.";
+    if (st.type !== "g1") note = "The video stays paused until you pick. You can also fix rows by hand on the Polish tab.";
     el("jnText").innerHTML = text;
     el("jnBtns").innerHTML = btns;
     el("jnNote").textContent = note;
@@ -7136,7 +7245,7 @@
         syncLinkedTightChildren(e);
         if (t51IsChild(e) && e.linkVerified === true) {
           var par51 = libEntry(e.linkedParentId);
-          if (par51 && !verifyLinkMatch(par51, e).ok) { e.linkVerified = false; libToast("This tight cut no longer matches its original 1:1, so the link is unverified. Use Audit > Link / Compare to fix it."); }
+          if (par51 && !verifyLinkMatch(par51, e).ok) { e.linkVerified = false; libToast("This tight cut no longer matches its original 1:1, so the link is unverified. Use Polish > Link / Compare to fix it."); }
         }
       } catch (x51) {}
     }
@@ -8009,7 +8118,7 @@
       var v = verifyLinkMatch(P, C);
       if (!v.ok) { C.linkVerified = false; bad.push((C.title || "Tight cut") + (v.countMismatch ? " (" + v.countA + " vs " + v.countB + " points)" : " (" + v.diffs.length + " points differ)")); }
     });
-    return bad.length ? " Tight cut link check failed, so Stats will count these separately until fixed (Audit tab, Link / Compare): " + bad.join("; ") + "." : "";
+    return bad.length ? " Tight cut link check failed, so Stats will count these separately until fixed (Polish tab, Link / Compare): " + bad.join("; ") + "." : "";
   }
 
   /* ---- Generate tab: save / update the linked -tight entry ---- */
@@ -8099,7 +8208,7 @@
     var t = "";
     if (libReady && LIB) {
       var cur = libEntry(libCurId), kid = t51Children(libCurId)[0];
-      if (kid) t = "Linked tight cut: " + (kid.title || "") + " (" + t51EntryPts(kid).length + " points" + (kid.linkVerified === true ? ", verified 1:1" : ", NOT verified \u2014 use Link / Compare on the Audit tab to fix") + ").";
+      if (kid) t = "Linked tight cut: " + (kid.title || "") + " (" + t51EntryPts(kid).length + " points" + (kid.linkVerified === true ? ", verified 1:1" : ", NOT verified \u2014 use Link / Compare on the Polish tab to fix") + ").";
       else if (t51IsChild(cur)) { var par = libEntry(cur.linkedParentId); t = "This match is a linked tight cut of " + (par ? par.title : "a match that is no longer in the library") + (cur.linkVerified === true ? "." : " (NOT verified)."); }
       else t = "Export FFmpeg Script, or Save / Update Linked -tight Entry, also saves a linked \"" + t51TightName(cur ? cur.title : "") + "\" match in your library with every tag copied and the timestamps moved to the tight-cut video. This match is not changed.";
     }
@@ -8705,7 +8814,7 @@
         b += '<button type="button" class="rbtn" data-rstamp="' + id + '" data-which="' + w + '" title="' + escapeHtmlV6(nm) + ' hit the last shot. Saves it and jumps to the next point (key ' + (w + 1) + ')">' + escapeHtmlV6(short46(nm, 16)) + '</button>';
       }
     }
-    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Audit button brings you straight back here (key E)">Edit in Tag</button>';
+    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Tag</button>';
     return sum + '<div class="ra-btns">' + b + '</div>';
   }
   function rapidSelectedInfo46() {
@@ -8720,7 +8829,7 @@
     var dbl = isDoubles();
     if (!dbl) {
       // v0.49: Singles keeps only All points and Missing shot type; Doubles-only filters reset to All points
-      if (auditFilter46 !== "all" && auditFilter46 !== "missing-shot" && auditFilter46 !== "continuity") { auditFilter46 = "all"; rapidSelId46 = ""; } // v0.55: Continuity works in Singles too
+      if (auditFilter46 !== "all" && auditFilter46 !== "missing-shot" && auditFilter46 !== "continuity" && auditFilter46 !== "servegaps") { auditFilter46 = "all"; rapidSelId46 = ""; } // v0.55: Continuity works in Singles too; v0.57: Serve gaps too
       if (auditFilter46 === "all") auditEnding48 = "all";
       verifyChecked48 = {}; setVerifyMsg48("");
       rapidUndoStack46 = rapidUndoStack46.filter(function (u) { return u.kind === "shot"; });
@@ -8744,8 +8853,10 @@
       defs.push(["verify", "Verify hitter (" + vTot + ")", "Go through the endings already tagged as hit by a player and fix any that are wrong", verifyOn]);
     }
     defs.push(["missing-shot", "Missing shot type (" + shotAll.length + ")", "Points that ended in a winner or an error where the last shot has no shot type marked yet (forehand, backhand, volley and so on)", shot]);
-    var contN55 = continuityList55(a).length;
-    defs.push(["continuity", "Continuity (" + contN55 + ")", "Finished points whose start or end times are missing, go backward, repeat, or overlap the point before", auditFilter46 === "continuity"]);
+    var contN55 = contList58(a).length; // v0.58: includes Game rows with server problems
+    if (auditFilter46 === "servegaps" && !tag2ndOn) { auditFilter46 = "all"; rapidSelId46 = ""; } // v0.57: Serve gaps only while Tag Serve Gaps is on
+    defs.push(["continuity", "Continuity (" + contN55 + ")", "Finished points whose start or end times are missing, go backward, repeat, or overlap the point before, plus Game rows with no server or the same server as the Game before", auditFilter46 === "continuity"]);
+    if (tag2ndOn) { var sgN57 = sgList57(a).length; defs.push(["servegaps", "Serve gaps (" + sgN57 + ")", "Every 2nd-serve (12) and double-fault (df) point: check the gap between the 1st fault and the 2nd serve, and nudge its start and end", auditFilter46 === "servegaps"]); } // v0.57
     var h = "";
     for (var d = 0; d < defs.length; d++) h += '<button type="button" data-afilter="' + defs[d][0] + '" class="' + (defs[d][3] ? "on" : "") + '" title="' + defs[d][2] + '">' + defs[d][1] + '</button>';
     el("audFilterSeg").innerHTML = h;
@@ -8783,13 +8894,15 @@
     }
     el("audPlayerSeg").innerHTML = ph;
     var ew = el("audEndWrap");
-    if (ew) ew.classList.toggle("hidden", auditFilter46 === "all" || auditFilter46 === "continuity");
+    if (ew) ew.classList.toggle("hidden", auditFilter46 === "all" || auditFilter46 === "continuity" || auditFilter46 === "servegaps");
     if (el("audContRow55")) el("audContRow55").classList.toggle("hidden", auditFilter46 !== "continuity");
+    if (el("audSgRow57")) el("audSgRow57").classList.toggle("hidden", auditFilter46 !== "servegaps");
     var eh = "", edefs = [["all", "All", "Errors and winners"], ["errors", "Errors", "Only points that ended in an error"], ["winners", "Winners", "Only points that ended in a winner"]];
     for (var ed = 0; ed < edefs.length; ed++) eh += '<button type="button" data-ending="' + edefs[ed][0] + '" class="' + (auditEnding48 === edefs[ed][0] ? "on" : "") + '" title="' + edefs[ed][2] + '">' + edefs[ed][1] + '</button>';
     el("audEndSeg").innerHTML = eh;
     var ab52 = el("rapidAct52");
     if (auditFilter46 === "continuity") return renderContinuity55(a, rb, rd);
+    if (auditFilter46 === "servegaps") return renderServeGaps57(a, rb, rd); // v0.57
     if (auditFilter46 === "all") { rb.classList.add("hidden"); rd.classList.add("hidden"); if (ab52) { ab52.innerHTML = ""; ab52.classList.add("hidden"); } return null; }
     var verify = verifyActive48() ? verifySlot48() : "";
     var queue = activeQueue48(a);
@@ -8803,13 +8916,13 @@
     if (selQ) {
       if (shot) {
         rb.innerHTML = '<span class="rb-text"><b>Pick shot types:</b> <kbd>F</kbd> FH \u00b7 <kbd>B</kbd> BH \u00b7 <kbd>V</kbd> Volley \u00b7 <kbd>H</kbd> Half V \u00b7 <kbd>O</kbd> OH \u00b7 <kbd>L</kbd> Lob \u00b7 <kbd>A</kbd> Appr' +
-          ' \u00b7 <kbd>Enter</kbd> save &amp; next \u00b7 <kbd>Esc</kbd> clear \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 <kbd>E</kbd> edit in Tag \u00b7 ' + queue.length + ' in queue</span>' + undoBtn;
+          ' \u00b7 <kbd>Enter</kbd> save &amp; next \u00b7 <kbd>Esc</kbd> clear \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 <kbd>G</kbd> edit in Tag \u00b7 ' + queue.length + ' in queue</span>' + undoBtn;
       } else if (verify) {
         rb.innerHTML = '<span class="rb-text"><b>Scrub:</b> press <kbd>1</kbd> to keep ' + escapeHtmlV6(playerName(selQ.mh.idxs[0])) + ', <kbd>2</kbd> to swap to ' + escapeHtmlV6(playerName(selQ.mh.idxs[1])) +
-          ' (jumps to next) \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 <kbd>E</kbd> edit in Tag \u00b7 ' + queue.length + ' in queue</span>' + undoBtn;
+          ' (jumps to next) \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 <kbd>G</kbd> edit in Tag \u00b7 ' + queue.length + ' in queue</span>' + undoBtn;
       } else {
         rb.innerHTML = '<span class="rb-text"><b>Rapid tag:</b> press <kbd>1</kbd> for ' + escapeHtmlV6(playerName(selQ.mh.idxs[0])) + ', <kbd>2</kbd> for ' + escapeHtmlV6(playerName(selQ.mh.idxs[1])) +
-          ' (jumps to the next point) \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 <kbd>E</kbd> edit in Tag \u00b7 ' + queue.length + ' left</span>' + undoBtn;
+          ' (jumps to the next point) \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 <kbd>G</kbd> edit in Tag \u00b7 ' + queue.length + ' left</span>' + undoBtn;
       }
       rb.classList.remove("hidden");
       if (ab52) { ab52.innerHTML = actionBarHtml52(shot, verify, selQ); ab52.classList.remove("hidden"); }
@@ -8848,7 +8961,7 @@
     var i = rowIndex(id);
     if (i < 0 || M.rows[i].type !== "point") return false;
     var qi = -1;
-    if (rapidActive46() || contActive55()) { var q = contActive55() ? contQueue55(analyze()) : activeQueue48(analyze()); for (var k = 0; k < q.length; k++) if (q[k].info.row.id === id) qi = k; }
+    if (rapidActive46() || contActive55() || sgActive57()) { var q = sgActive57() ? sgQueue57(analyze()) : (contActive55() ? contQueue55(analyze()) : activeQueue48(analyze())); for (var k = 0; k < q.length; k++) if (q[k].info.row.id === id) qi = k; }
     auditReturn53 = { filter: auditFilter46, player: auditPlayer49, ending: auditEnding48, id: id, qi: qi };
     selectPoint(id, true);
     showTab("entry");
@@ -8867,7 +8980,7 @@
     rapidSelId46 = "";
     if (rt.filter === "all") { if (rowIndex(rt.id) >= 0) M.activeId = rt.id; }
     else {
-      var q = contActive55() ? contQueue55(analyze()) : activeQueue48(analyze()), found = false;
+      var q = sgActive57() ? sgQueue57(analyze()) : (contActive55() ? contQueue55(analyze()) : activeQueue48(analyze())), found = false;
       for (var k = 0; k < q.length; k++) if (q[k].info.row.id === rt.id) found = true;
       if (found) rapidSelId46 = rt.id; // still in the queue: same point
       else if (q.length) rapidSelId46 = q[Math.min(Math.max(rt.qi, 0), q.length - 1)].info.row.id; // fixed, so it left the queue: the point that took its place
@@ -8875,7 +8988,7 @@
     auditReturn53 = null;
     showTab("points");
     var n = auditScrollActive53();
-    if ((rapidActive46() || contActive55()) && rapidSelId46) rapidJump46(rapidSelId46, false);
+    if ((rapidActive46() || contActive55() || sgActive57()) && rapidSelId46) rapidJump46(rapidSelId46, false);
     return n;
   }
   (function () { var bb = el("btnBackAudit53"); if (bb) bb.addEventListener("click", function () { auditBack53(); this.blur(); }); })();
@@ -9060,8 +9173,9 @@
       var b = closestEl(ev.target, "[data-afilter]");
       if (!b) return;
       var f = b.getAttribute("data-afilter");
-      if (["all", "missing-all", "verify", "missing-shot", "continuity"].indexOf(f) < 0) return;
-      if (!isDoubles() && f !== "all" && f !== "missing-shot") return; // v0.49: Doubles-only filters
+      if (["all", "missing-all", "verify", "missing-shot", "continuity", "servegaps"].indexOf(f) < 0) return;
+      if (f === "servegaps") { if (!tag2ndOn) return; sgSub57 = ""; } // v0.57
+      if (!isDoubles() && f !== "all" && f !== "missing-shot" && f !== "servegaps" && f !== "continuity") return; // v0.49: Doubles-only filters; v0.58: Continuity opens in Singles too
       if (f === "missing-all" && (auditFilter46 === "missing-t1" || auditFilter46 === "missing-t2")) return; // v0.52: already in Missing hitter; the Team row picks the team
       if (f === "verify") { // v0.52: open Verify hitter on the first player who has tagged endings (Player 1 if nobody has)
         if (auditFilter46.indexOf("verify-") === 0) return;
@@ -9080,6 +9194,8 @@
       if (keepId53) { selectPoint(keepId53, true); renderPointsList(); auditScrollActive53(); return; }
       renderPointsList();
       if (rapidActive46() && rapidSelId46) rapidJump46(rapidSelId46, true);
+      else if (f === "continuity" && rapidSelId46) rapidJump46(rapidSelId46, false); // v0.57
+      else if (f === "servegaps" && rapidSelId46) rapidJump46(rapidSelId46, false); // v0.57: open on the first listed point
     });
     if (rb) rb.addEventListener("click", function (ev) {
       if (closestEl(ev.target, "[data-rapidundo]")) rapidUndo46();
@@ -11384,7 +11500,8 @@
       (sc.games ? '<span class="sb-gs" title="Games in this set">' + escapeHtmlV6(sc.games.replace("-", "\u2013")) + '</span>' : "") +
       (sc.pts ? '<span class="sb-ps" title="Score in this game before this point">' + escapeHtmlV6(sc.pts.replace("-", "\u2013")) + '</span>' : "") +
       (srv ? '<span class="sb-srv">Srv: ' + escapeHtmlV6(short46(srv, 14)) + '</span>' : "") +
-      (timeWarn55[it.id] ? '<span class="sb-warn" title="' + escapeHtmlV6(timeWarn55[it.id]) + '">\u26a0 Time order</span>' : "") + '</div>';
+      (timeWarn55[it.id] ? '<span class="sb-warn" title="' + escapeHtmlV6(timeWarn55[it.id]) + '">\u26a0 Time order</span>' : "") +
+      (sgInGap57(it, playerTime()) ? '<span class="sb-gap57" title="The video is between the 1st-serve fault and the 2nd serve">Serve gap</span>' : "") + '</div>';
     var eng = "";
     try { eng = pointEnglish(info); } catch (e) { eng = ""; }
     var code = String(it.row.code || "").trim();
@@ -11508,6 +11625,7 @@
   var contSub55 = "";        // "" = not chosen yet | all | order | missing
   var contUndo55 = [];       // { kind: "time"|"del", id, idx, before:{...}, after:{...}, row }
   var contMsg55 = "";
+  var contKeep58 = "";   // v0.58: a just-fixed point / Game row that stays listed (with its action bar) until another row is picked
   function contActive55() { return auditFilter46 === "continuity"; }
   function contFinished55(r) { return Boolean(r && r.type === "point" && codeEnding(r.code)); }
   function contHasStart55(r) { return isNum(r.tRaw) || isNum(r.t) || Boolean(r.timestamp && isNum(parseTime(r.timestamp))); }
@@ -11537,16 +11655,47 @@
     }
     return out;
   }
-  function contCounts55(list) { return { all: list.length, order: list.filter(function (q) { return q.order; }).length, missing: list.filter(function (q) { return q.missing; }).length }; }
+  /* v0.58: Continuity list = time problems on finished points + Game rows with server-rotation problems, in match order. */
+  function contList58(a) {
+    var pts = continuityList55(a), games = serverIssueList58(a), out = [], pi = 0, gi = 0;
+    var pos = {};
+    for (var i = 0; i < a.length; i++) pos[a[i].row.id] = i;
+    while (pi < pts.length || gi < games.length) {
+      if (gi >= games.length || (pi < pts.length && pos[pts[pi].info.row.id] < pos[games[gi].info.row.id])) out.push(pts[pi++]);
+      else out.push(games[gi++]);
+    }
+    return out;
+  }
+  function contCounts55(list) { return { all: list.length, order: list.filter(function (q) { return q.order; }).length, missing: list.filter(function (q) { return q.missing; }).length, server: list.filter(function (q) { return q.srv; }).length }; }
   function contEffSub55(list) {
-    if (contSub55 === "all" || contSub55 === "order" || contSub55 === "missing") return contSub55;
-    return contCounts55(list).order > 0 ? "order" : "all";
+    if (contSub55 === "all" || contSub55 === "order" || contSub55 === "missing" || contSub55 === "server") return contSub55;
+    var c = contCounts55(list);
+    if (c.order > 0) return "order";
+    if (c.server > 0) return "server"; // v0.58
+    return "all";
+  }
+  function contInSub58(q, sub) {
+    if (sub === "order") return Boolean(q.order);
+    if (sub === "missing") return Boolean(q.missing);
+    if (sub === "server") return Boolean(q.srv);
+    return true;
   }
   function contQueue55(a) {
-    var list = continuityList55(a), sub = contEffSub55(list);
-    if (sub === "order") return list.filter(function (q) { return q.order; });
-    if (sub === "missing") return list.filter(function (q) { return q.missing; });
-    return list;
+    var list = contList58(a), sub = contEffSub55(list);
+    var q = list.filter(function (x) { return contInSub58(x, sub); });
+    // v0.58: keep a just-fixed row visible so its nudges / server buttons stay on screen
+    if (contKeep58 && !q.some(function (x) { return x.info.row.id === contKeep58; })) {
+      var inList = list.filter(function (x) { return x.info.row.id === contKeep58; })[0];
+      var info = inList ? inList.info : analyzeRowInfo46(contKeep58);
+      if (info && (info.row.type === "point" || info.row.type === "game")) {
+        var pos = {}; for (var i = 0; i < a.length; i++) pos[a[i].row.id] = i;
+        var item = inList || (info.row.type === "game" ? { info: info, issues: [], order: false, missing: false, srv: false, fixed: true } : { info: info, issues: [], order: false, missing: false, fixed: true });
+        var at = q.length;
+        for (var k = 0; k < q.length; k++) if (pos[q[k].info.row.id] > pos[contKeep58]) { at = k; break; }
+        q = q.slice(); q.splice(at, 0, item);
+      }
+    }
+    return q;
   }
   function contIssueText55(q) { return q.issues.map(function (x) { return x.text; }).join(" \u00b7 "); }
 
@@ -11554,6 +11703,7 @@
     var html = "";
     for (var i = 0; i < queue.length; i++) {
       var q = queue[i], r = q.info.row, id = r.id;
+      if (r.type === "game") { html += contGameRowHtml58(q); continue; } // v0.58
       var st = contHasStart55(r) ? fmtT55(rowStart55(r)) : "\u2014";
       html += '<div class="prow point rapid' + (id === rapidSelId46 ? " sel" : "") + '" data-id="' + id + '" data-rapidrow="' + id + '">' +
         '<span class="num">' + q.info.pointNo + '</span>' +
@@ -11561,7 +11711,7 @@
         '<button type="button" class="mini" data-rapidplay="' + id + '" title="Jump the video to this point and play it">&#9654;</button>' +
         '<span class="rctx" title="Set, game and score before this point">' + escapeHtmlV6(ctx46(q.info)) + '</span>' + srvHtml53(q.info) +
         '<span class="pcode">' + escapeHtmlV6(r.code) + '</span>' +
-        '<span class="cissue55' + (q.order ? "" : " miss") + '" title="What is wrong with this point\'s times">' + escapeHtmlV6(contIssueText55(q)) + '</span></div>';
+        '<span class="cissue55' + (q.order ? "" : " miss") + '" title="What is wrong with this point\'s times">' + escapeHtmlV6(q.fixed && !q.issues.length ? "Fixed \u2014 still here so you can keep adjusting" : contIssueText55(q)) + '</span></div>';
     }
     return html;
   }
@@ -11571,42 +11721,51 @@
     var sum = '<div class="ra-sum" title="The point you are working on">#' + selQ.info.pointNo + ' \u00b7 ' + escapeHtmlV6(ctx46(selQ.info)) + (srvName53(selQ.info) ? ' \u00b7 Srv: ' + escapeHtmlV6(srvName53(selQ.info)) : '') + ' \u00b7 <span class="ra-code">' + escapeHtmlV6(r.code) + '</span>' +
       ' \u00b7 Start <b>' + (contHasStart55(r) ? fmtT55(rowStart55(r)) : "\u2014") + '</b> \u00b7 End <b>' + (en != null ? fmtT55(en) : "\u2014") + '</b>' +
       '<span class="cissue55 bar' + (selQ.order ? "" : " miss") + '">' + escapeHtmlV6(contIssueText55(selQ)) + '</span></div>';
-    var b = '<button type="button" class="rbtn" data-cstart55="' + id + '" title="Set this point\'s Start to the current video time and save (key T)">Set Start (T)</button>' +
-      '<button type="button" class="rbtn" data-cend55="' + id + '" title="Set this point\'s End to the current video time and save (key N)">Set End (N)</button>' +
-      '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Audit button brings you straight back here (key E)">Edit in Tag</button>' +
+    var hasS = contHasStart55(r) && rowStart55(r) != null;
+    var rowS = '<div class="sg-row57"><span class="sg-lbl57">Start</span><span class="sg-val57' + (hasS ? "" : " none") + '">Start: <b>' + (hasS ? fmtT55(rowStart55(r)) : "\u2014") + '</b></span>' +
+      '<span class="sg-nudges57">' + contNudgeBtns58(id, "start", hasS) + '</span>' +
+      '<button type="button" class="rbtn sgset57" data-cstart55="' + id + '" title="Set this point\'s Start to the current video time and save (key T)">Set here (T)</button>' +
+      '<button type="button" class="rbtn sglook57" data-clook58="start" data-cid58="' + id + '"' + (hasS ? "" : " disabled") + ' title="Play about 2 seconds from this point\'s Start">&#9654; Look at start</button></div>';
+    var rowE = '<div class="sg-row57"><span class="sg-lbl57">End</span><span class="sg-val57' + (en == null ? " none" : "") + '">End: <b>' + (en != null ? fmtT55(en) : "\u2014") + '</b></span>' +
+      '<span class="sg-nudges57">' + contNudgeBtns58(id, "end", en != null) + '</span>' +
+      '<button type="button" class="rbtn sgset57" data-cend55="' + id + '" title="Set this point\'s End to the current video time and save (key E)">Set here (E)</button>' +
+      '<button type="button" class="rbtn sglook57" data-clook58="end" data-cid58="' + id + '"' + (en == null ? " disabled" : "") + ' title="Play from 1.5 seconds before this point\'s End to 0.3 seconds after it">&#9654; Look at end</button></div>';
+    var b = '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Tag</button>' +
       '<button type="button" class="rbtn cdel55" data-cdel55="' + id + '" title="Delete this point, for example a point that was tagged twice. Asks first; Ctrl+Z puts it back.">Delete point</button>';
-    return sum + '<div class="ra-btns">' + b + '</div>';
+    return sum + rowS + rowE + '<div class="ra-btns" style="margin-top:6px">' + b + '</div>';
   }
 
   /* Called from renderAuditChrome46. Draws the Continuity sub-filter row, key hints and action bar. Returns the queue. */
   function renderContinuity55(a, rb, rd) {
-    var list = continuityList55(a), cnt = contCounts55(list), sub = contEffSub55(list);
+    var list = contList58(a), cnt = contCounts55(list), sub = contEffSub55(list);
     var crow = el("audContRow55");
     if (crow) {
       crow.classList.remove("hidden");
-      var defs = [["all", "All (" + cnt.all + ")", "Every finished point with a start or end time problem"], ["order", "Order &amp; overlaps (" + cnt.order + ")", "Starts that go backward, repeat the previous start, overlap the previous end, or Ends that are not after the Start"], ["missing", "Missing start/end (" + cnt.missing + ")", "Finished points with no Start time or no End time"]];
+      var defs = [["all", "All (" + cnt.all + ")", "Every finished point with a start or end time problem"], ["order", "Order &amp; overlaps (" + cnt.order + ")", "Starts that go backward, repeat the previous start, overlap the previous end, or Ends that are not after the Start"], ["missing", "Missing start/end (" + cnt.missing + ")", "Finished points with no Start time or no End time"], ["server", "Server rotation (" + cnt.server + ")", "Game rows with no server, or the same server (or in Doubles the same team serving) as the Game before in the same Set"]];
+      defs[0][2] = "Every finished point with a start or end time problem, and every Game row with a server problem";
       var h = "";
       for (var d = 0; d < defs.length; d++) h += '<button type="button" data-csub55="' + defs[d][0] + '" class="' + (sub === defs[d][0] ? "on" : "") + '" title="' + defs[d][2] + '">' + defs[d][1] + '</button>';
       el("audContSeg55").innerHTML = h;
     }
-    var queue = sub === "order" ? list.filter(function (q) { return q.order; }) : (sub === "missing" ? list.filter(function (q) { return q.missing; }) : list);
+    var queue = contQueue55(a);
     var selOk = false;
     for (var i = 0; i < queue.length; i++) if (queue[i].info.row.id === rapidSelId46) selOk = true;
     if (!selOk) rapidSelId46 = queue.length ? queue[0].info.row.id : "";
     var selQ = null;
     for (var j = 0; j < queue.length; j++) if (queue[j].info.row.id === rapidSelId46) selQ = queue[j];
     var ab = el("rapidAct52");
-    var undoBtn = contUndo55.length ? '<button type="button" data-cundo55="1" title="Put back the last time change or deleted point (Ctrl+Z)">Undo</button>' : "";
+    var undoBtn = contUndo55.length ? '<button type="button" data-cundo55="1" title="Put back the last time change, server change or deleted point (Ctrl+Z)">Undo</button>' : "";
     rd.classList.add("hidden");
     if (selQ) {
-      rb.innerHTML = '<span class="rb-text"><b>Continuity:</b> <kbd>T</kbd> set Start here \u00b7 <kbd>N</kbd> set End here \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 <kbd>E</kbd> edit in Tag \u00b7 <kbd>Ctrl+Z</kbd> undo \u00b7 ' + queue.length + ' in list</span>' + undoBtn;
+      rb.innerHTML = (selQ.info.row.type === "game") ? ('<span class="rb-text"><b>Continuity \u00b7 Server rotation:</b> click the player who served this Game \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay the 1st point \u00b7 <kbd>Ctrl+Z</kbd> undo \u00b7 ' + queue.length + ' in list</span>' + undoBtn) :
+        '<span class="rb-text"><b>Continuity:</b> <kbd>T</kbd> set Start here \u00b7 <kbd>E</kbd> set End here \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 <kbd>G</kbd> edit in Tag \u00b7 <kbd>Ctrl+Z</kbd> undo \u00b7 ' + queue.length + ' in list</span>' + undoBtn;
       rb.classList.remove("hidden");
-      if (ab) { ab.innerHTML = contActionBarHtml55(selQ); ab.classList.remove("hidden"); }
+      if (ab) { ab.innerHTML = selQ.info.row.type === "game" ? contGameBarHtml58(selQ) : contActionBarHtml55(selQ); ab.classList.remove("hidden"); }
     } else {
       rb.innerHTML = undoBtn ? ('<span class="rb-text">Changed a wrong one?</span>' + undoBtn) : "";
       rb.classList.toggle("hidden", !undoBtn);
       if (ab) { ab.innerHTML = ""; ab.classList.add("hidden"); }
-      rd.textContent = list.length ? "No points in this group. Pick All to see the other time problems." : "All good \u2014 every finished point has start and end times in order.";
+      rd.textContent = list.length ? "Nothing in this group. Pick All to see the other problems." : "All good \u2014 every finished point has start and end times in order, and every Game has its own server.";
       if (contMsg55) rd.textContent = contMsg55 + " " + rd.textContent;
       rd.classList.remove("hidden");
     }
@@ -11617,6 +11776,7 @@
   function contAfterChange55(id, oldQ) {
     save();
     buildScoreCache55();
+    if (id !== contKeep58) contKeep58 = "";
     var newQ = contQueue55(analyze());
     var still = newQ.some(function (q) { return q.info.row.id === id; });
     if (still) { rapidSelId46 = id; renderPointsList(); updateScoreboard55(true); return; }
@@ -11666,6 +11826,18 @@
   function contUndoLast55() {
     while (contUndo55.length) {
       var u = contUndo55.pop();
+      if (u.kind === "roles") { // v0.58
+        var gi58 = rowIndex(u.id);
+        if (gi58 < 0 || !srvSame58(M.rows[gi58], u.after)) continue;
+        srvRestore58(M.rows[gi58], u.before);
+        save();
+        auditFilter46 = "continuity";
+        contKeep58 = u.id;
+        contMsg55 = "Undone.";
+        rapidSelId46 = u.id;
+        renderPointsList();
+        return true;
+      }
       if (u.kind === "del") {
         if (rowIndex(u.id) >= 0) continue;
         M.rows.splice(Math.min(u.idx, M.rows.length), 0, u.row);
@@ -11678,6 +11850,7 @@
       }
       save();
       auditFilter46 = "continuity";
+      contKeep58 = u.id;
       if (!contQueue55(analyze()).some(function (q) { return q.info.row.id === u.id; })) contSub55 = "all";
       contMsg55 = "Undone.";
       rapidSelId46 = u.id;
@@ -11689,19 +11862,25 @@
   }
   function contHandleClick55(ev) {
     var t;
+    if ((t = closestEl(ev.target, "[data-cnudge58]"))) { contNudge58(t.getAttribute("data-cid58"), t.getAttribute("data-cnudge58"), Number(t.getAttribute("data-delta"))); return; }
+    if ((t = closestEl(ev.target, "[data-clook58]"))) { contLook58(t.getAttribute("data-cid58"), t.getAttribute("data-clook58")); return; }
+    if ((t = closestEl(ev.target, "[data-srvpick58]"))) { srvPick58(t.getAttribute("data-gid58"), Number(t.getAttribute("data-srvpick58"))); return; }
+    if ((t = closestEl(ev.target, "[data-srvplay58]"))) { srvPlayFirst58(t.getAttribute("data-srvplay58")); return; }
+    if ((t = closestEl(ev.target, "[data-srvshow58]"))) { srvShowAll58(t.getAttribute("data-srvshow58")); return; }
+    if ((t = closestEl(ev.target, "[data-cgamerow58]"))) { contKeep58 = ""; rapidSelId46 = t.getAttribute("data-cgamerow58"); renderPointsList(); return; }
     if ((t = closestEl(ev.target, "[data-cstart55]"))) { contSetTime55(t.getAttribute("data-cstart55"), "start"); return; }
     if ((t = closestEl(ev.target, "[data-cend55]"))) { contSetTime55(t.getAttribute("data-cend55"), "end"); return; }
     if ((t = closestEl(ev.target, "[data-cdel55]"))) { contDelete55(t.getAttribute("data-cdel55")); return; }
     if ((t = closestEl(ev.target, "[data-redit]"))) { auditEdit53(t.getAttribute("data-redit")); return; }
     if ((t = closestEl(ev.target, "[data-rapidplay]"))) { rapidJump46(t.getAttribute("data-rapidplay"), true); return; }
-    if ((t = closestEl(ev.target, "[data-rapidrow]"))) { rapidJump46(t.getAttribute("data-rapidrow"), true); }
+    if ((t = closestEl(ev.target, "[data-rapidrow]"))) { contKeep58 = ""; rapidJump46(t.getAttribute("data-rapidrow"), true); }
   }
   (function () {
     var bar = el("audFilterBar");
     if (bar) bar.addEventListener("click", function (ev) {
       var s = closestEl(ev.target, "[data-csub55]");
       if (!s) return;
-      contSub55 = s.getAttribute("data-csub55"); contMsg55 = ""; rapidSelId46 = "";
+      contSub55 = s.getAttribute("data-csub55"); contMsg55 = ""; rapidSelId46 = ""; contKeep58 = "";
       renderPointsList();
       if (rapidSelId46) rapidJump46(rapidSelId46, true);
     });
@@ -11719,18 +11898,591 @@
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
       var k = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
       var id = rapidSelId46;
-      if (!(k === "t" || k === "n" || k === "r" || k === "e" || ev.code === "Space" || ev.key === " ")) return;
+      if (!(k === "t" || k === "e" || k === "r" || k === "g" || ev.code === "Space" || ev.key === " ")) return;
       ev.preventDefault();
       if (ev.repeat) return;
       var ae = document.activeElement; if (ae && ae.blur && ae !== document.body) ae.blur();
       if (!id) return;
+      var selRow58 = rowIndex(id) >= 0 ? M.rows[rowIndex(id)] : null;
+      if (selRow58 && selRow58.type === "game") { // v0.58: a flagged Game row
+        if (k === "r") srvPlayFirst58(id);
+        else if (ev.code === "Space" || ev.key === " ") { if (videoLoaded55()) playerToggle(); }
+        return;
+      }
       if (k === "t") contSetTime55(id, "start");
-      else if (k === "n") contSetTime55(id, "end");
+      else if (k === "e") contSetTime55(id, "end"); // v0.56: E (was N)
       else if (k === "r") rapidJump46(id, true);
-      else if (k === "e") auditEdit53(id);
+      else if (k === "g") auditEdit53(id); // v0.56: G (was E)
       else if (VP.mode === "yt" || VP.mode === "local") playerToggle();
     }, true);
   })();
+
+
+  /* =====================================================================
+     v0.58: Continuity Start / End nudges, and server-rotation checks on Game rows.
+     ===================================================================== */
+  function contNudgeBtns58(id, which, has) {
+    var ds = [-1, -0.2, 0.2, 1], h = "";
+    for (var i = 0; i < ds.length; i++) {
+      var d = ds[i], lab = (d > 0 ? "+" : "\u2212") + Math.abs(d) + "s";
+      h += '<button type="button" class="sgn57" data-cnudge58="' + which + '" data-cid58="' + id + '" data-delta="' + d + '"' + (has ? "" : " disabled") + ' title="' + (has ? "Move the " + (which === "start" ? "Start" : "End") + " " + Math.abs(d) + " s " + (d < 0 ? "earlier" : "later") + ", then play the video around it" : (which === "start" ? "No Start yet. Use Set here (T) first." : "No End yet. Use Set here (E) first.")) + '">' + lab + '</button>';
+    }
+    return h;
+  }
+  /* Short preview around the edge: Start plays from the Start for about 2 s; End plays from 1.5 s before the End to 0.3 s after. */
+  function contLook58(id, which) {
+    var i = rowIndex(id);
+    if (i < 0 || M.rows[i].type !== "point") return false;
+    var r = M.rows[i];
+    if (!videoLoaded55()) { contMsg55 = "Load the match video first."; renderPointsList(); return false; }
+    rapidSelId46 = id;
+    if (which === "start") {
+      var st = contHasStart55(r) ? rowStart55(r) : null;
+      if (st == null) return false;
+      var en = rowEnd55(r);
+      var to = st + 2;
+      if (en != null && en > st) to = Math.min(to, en);
+      return sgPlayWindow57(id, st, Math.max(to, st + 0.3));
+    }
+    var e2 = rowEnd55(r);
+    if (e2 == null) return false;
+    return sgPlayWindow57(id, Math.max(0, e2 - 1.5), e2 + 0.3);
+  }
+  function contNudge58(id, which, delta) {
+    var i = rowIndex(id);
+    if (i < 0 || M.rows[i].type !== "point") return false;
+    var r = M.rows[i];
+    var cur = which === "start" ? (contHasStart55(r) ? rowStart55(r) : null) : rowEnd55(r);
+    if (cur == null) { contMsg55 = (which === "start" ? "The Start" : "The End") + " is not set yet. Use Set here first."; renderPointsList(); return false; }
+    var before = contSnap55(r);
+    var target = Math.max(0, Math.round((cur + Number(delta)) * 10) / 10);
+    var cleared = false;
+    if (which === "start") {
+      r.tRaw = target; r.t = Math.floor(target); r.timestamp = fmtTime(r.t);
+      var en = rowEnd55(r);
+      if (en != null && en <= target) { delete r.endTime; delete r.endTimeRaw; cleared = true; }
+      if (r.id === M.activeId && el("tsInput")) el("tsInput").value = r.timestamp;
+    } else {
+      r.endTimeRaw = target; r.endTime = Math.floor(target);
+    }
+    contUndo55.push({ kind: "time", id: id, before: before, after: contSnap55(r) });
+    if (contUndo55.length > 50) contUndo55.shift();
+    contKeep58 = id;
+    contMsg55 = (which === "start" ? "Start" : "End") + " moved to " + fmtT55(target) + (cleared ? ". The End was cleared because it was not after the new Start." : ".");
+    save();
+    buildScoreCache55();
+    rapidSelId46 = id;
+    renderPointsList();
+    updateScoreboard55(true);
+    contLook58(id, which);
+    return true;
+  }
+
+  /* Server rotation: every Game row in each Set. */
+  function srvSnap58(r) { return { roles: (r.roles || []).slice(), manualRoles: r.manualRoles }; }
+  function srvRestore58(r, o) { r.roles = o.roles.slice(); if (o.manualRoles === undefined) delete r.manualRoles; else r.manualRoles = o.manualRoles; }
+  function srvSame58(r, o) { var a = (r.roles || []).slice(), b = o.roles; if (a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if ((a[i] || "") !== (b[i] || "")) return false; return r.manualRoles === o.manualRoles; }
+  function serverGames58(a) {
+    var out = [], setNo = 0, gameNo = 0, prev = null;
+    var dbl = isDoubles();
+    for (var i = 0; i < a.length; i++) {
+      var info = a[i], r = info.row;
+      if (r.type === "set") { setNo++; gameNo = 0; prev = null; continue; }
+      if (r.type !== "game") continue;
+      if (setNo === 0) setNo = 1;
+      gameNo++;
+      var sIdx = (r.roles || []).indexOf("s");
+      var issues = [];
+      if (sIdx < 0) issues.push({ kind: "none", badge: "\u26a0 No server", text: "No server picked" });
+      else if (prev && prev.sIdx >= 0) {
+        if (sIdx === prev.sIdx) issues.push({ kind: "same", badge: "\u26a0 Same server", text: "Same server as Game " + prev.gameNo + " (" + playerName(sIdx) + ")" });
+        else if (dbl && Math.floor(sIdx / 2) === Math.floor(prev.sIdx / 2)) issues.push({ kind: "team", badge: "\u26a0 Same team serving", text: "Same team serving as Game " + prev.gameNo });
+      }
+      out.push({ info: info, setNo: setNo, gameNo: gameNo, sIdx: sIdx, prevGameNo: prev ? prev.gameNo : 0, issues: issues });
+      prev = { gameNo: gameNo, sIdx: sIdx };
+    }
+    return out;
+  }
+  function serverIssueList58(a) {
+    return serverGames58(a).filter(function (g) { return g.issues.length > 0; }).map(function (g) {
+      return { info: g.info, issues: g.issues.map(function (x) { return { kind: "server", text: x.text, badge: x.badge }; }), order: false, missing: false, srv: true, g: g };
+    });
+  }
+  function srvIssueFor58(id) {
+    var a = analyze(), list = serverGames58(a);
+    for (var i = 0; i < list.length; i++) if (list[i].info.row.id === id) return list[i];
+    return null;
+  }
+  function srvWarnHtml58(id) {
+    var g = srvIssueFor58(id);
+    if (!g || !g.issues.length) return "";
+    return '<span class="srwarn58" title="' + escapeHtmlV6(g.issues.map(function (x) { return x.text; }).join(" \u00b7 ")) + '. Fix it in Continuity \u203a Server rotation, or change the dropdowns on this row.">' + g.issues.map(function (x) { return x.badge; }).join(" ") + '</span>';
+  }
+  function srvFirstPoint58(gid) {
+    var i = rowIndex(gid);
+    if (i < 0) return null;
+    for (var j = i + 1; j < M.rows.length; j++) {
+      var r = M.rows[j];
+      if (r.type === "set" || r.type === "game" || r.type === "tb") return null;
+      if (r.type === "point") return r;
+    }
+    return null;
+  }
+  function contGameRowHtml58(q) {
+    var r = q.info.row, id = r.id;
+    var g = srvIssueFor58(id) || { setNo: q.info.setNo || 1, gameNo: q.info.gameNo || 0, sIdx: -1, issues: [] };
+    var fp = srvFirstPoint58(id);
+    var fst = fp && contHasStart55(fp) ? fmtT55(rowStart55(fp)) : "\u2014";
+    var badges = g.issues.length ? g.issues.map(function (x) { return '<span class="srwarn58">' + x.badge + '</span>'; }).join(" ") : '<span class="cissue55 miss">Fixed \u2014 still here so you can keep checking</span>';
+    return '<div class="prow game rapid cgamerow58' + (id === rapidSelId46 ? " sel" : "") + '" data-id="' + id + '" data-cgamerow58="' + id + '">' +
+      '<span class="gtag58">' + escapeHtmlV6(q.info.label || ("Game " + g.gameNo)) + '</span>' +
+      '<span class="pts" title="Start time of this Game\'s first point">' + fst + '</span>' +
+      '<button type="button" class="mini" data-srvplay58="' + id + '" title="Play the first point of this Game to see who serves">&#9654;</button>' +
+      '<span class="rctx">Set ' + g.setNo + '</span>' +
+      '<span class="rsrv" title="Server on this Game row">Srv: ' + escapeHtmlV6(g.sIdx >= 0 ? playerName(g.sIdx) : "\u2014") + '</span>' +
+      badges + '</div>';
+  }
+  function contGameBarHtml58(selQ) {
+    var r = selQ.info.row, id = r.id;
+    var g = srvIssueFor58(id) || { setNo: 1, gameNo: 0, sIdx: -1, issues: [] };
+    var dbl = isDoubles();
+    var prob = g.issues.length ? g.issues.map(function (x) { return '<span class="srwarn58 bar">' + x.badge + '</span> ' + escapeHtmlV6(x.text); }).join(" \u00b7 ") : '<span class="cissue55 miss">Server looks fine now</span>';
+    var sum = '<div class="ra-sum" title="The Game row you are working on">Set ' + g.setNo + ' \u00b7 Game ' + g.gameNo + ' \u00b7 Server: <b>' + escapeHtmlV6(g.sIdx >= 0 ? playerName(g.sIdx) : "none") + '</b> \u00b7 ' + prob + '</div>';
+    var picks = '<span class="sr-pick58">';
+    for (var k = 0; k < playerCount(); k++) {
+      picks += '<button type="button" class="rbtn srpick58' + (k === g.sIdx ? " on" : "") + '" data-srvpick58="' + k + '" data-gid58="' + id + '" title="' + (k === g.sIdx ? escapeHtmlV6(playerName(k)) + " is already the server on this Game row" : "Make " + escapeHtmlV6(playerName(k)) + " the server of this Game" + (dbl ? " (their partner becomes the server's partner, the other team returns)" : "")) + '">' + escapeHtmlV6(playerName(k)) + (dbl ? ' <small>(Team ' + (Math.floor(k / 2) + 1) + ')</small>' : '') + '</button>';
+    }
+    picks += '</span>';
+    var fp = srvFirstPoint58(id);
+    var row = '<div class="sg-row57"><span class="sg-lbl57">Server</span>' + picks +
+      '<button type="button" class="rbtn srplay58" data-srvplay58="' + id + '"' + (fp ? "" : " disabled") + ' title="Jump to the first point of this Game and play it, to see who is serving (key R)">&#9654; Play 1st point</button>' +
+      '<button type="button" class="rbtn" data-srvshow58="' + id + '" title="Go to All points and scroll to this Game row">Show in All points</button></div>';
+    return sum + row;
+  }
+  /* Set player k as the server of Game row gid and arrange the other roles sensibly. */
+  function srvPick58(gid, k) {
+    var i = rowIndex(gid);
+    if (i < 0 || M.rows[i].type !== "game") return false;
+    var r = M.rows[i];
+    if (!(k >= 0 && k < playerCount())) return false;
+    var before = srvSnap58(r);
+    var old = (r.roles || []).slice();
+    while (old.length < 4) old.push("");
+    var roles = ["", "", "", ""];
+    roles[k] = "s";
+    if (isDoubles()) {
+      roles[partnerIdx(k)] = "sp";
+      var recv = k < 2 ? [2, 3] : [0, 1];
+      var rd = recv[0], ra = recv[1];
+      if (old[recv[1]] === "rd" || old[recv[0]] === "ra") { rd = recv[1]; ra = recv[0]; } // keep the returning sides if that team was already returning
+      roles[rd] = "rd"; roles[ra] = "ra";
+    }
+    if (isDoubles()) r.roles = roles;
+    else { var sr58 = (r.roles || []).map(function () { return ""; }); while (sr58.length < 2) sr58.push(""); sr58[k] = "s"; r.roles = sr58; }
+    r.manualRoles = true;
+    if (srvSame58(r, before)) { contMsg55 = playerName(k) + " is already the server of this Game."; renderPointsList(); return false; }
+    contUndo55.push({ kind: "roles", id: gid, before: before, after: srvSnap58(r) });
+    if (contUndo55.length > 50) contUndo55.shift();
+    contKeep58 = gid;
+    save();
+    var g = srvIssueFor58(gid);
+    contMsg55 = playerName(k) + " is now the server of Game " + (g ? g.gameNo : "") + (g && g.issues.length ? ", but it still has a warning: " + g.issues.map(function (x) { return x.text; }).join(", ") + "." : ". Server rotation looks right now.");
+    rapidSelId46 = gid;
+    renderPointsList();
+    return true;
+  }
+  function srvPlayFirst58(gid) {
+    var fp = srvFirstPoint58(gid);
+    if (!fp) { contMsg55 = "This Game has no points yet."; renderPointsList(); return false; }
+    if (!videoLoaded55()) { contMsg55 = "Load the match video first."; renderPointsList(); return false; }
+    sgPrev57 = null; clearPointPause55();
+    var st = rowStart55(fp);
+    playerSeek(st != null ? st : 0);
+    armPointPause55(fp);
+    playerPlay();
+    return true;
+  }
+  function srvShowAll58(gid) {
+    auditFilter46 = "all";
+    contKeep58 = "";
+    renderPointsList();
+    var node = el("pointsList").querySelector ? el("pointsList").querySelector('[data-id="' + gid + '"]') : null;
+    if (node) { if (node.classList) node.classList.add("active"); if (node.scrollIntoView) node.scrollIntoView({ block: "center" }); }
+    return true;
+  }
+
+  /* =====================================================================
+     v0.57: Audit > Serve gaps. Every 2nd-serve (12) / double-fault (df) point, with nudge buttons for the
+     1st Fault (gap start) and the 2nd Serve (gap end), a point timeline bar, and Apparent errors / All.
+     ===================================================================== */
+  var SG_TINY57 = 0.5;       // a gap shorter than this looks wrong
+  var sgSub57 = "";          // "" = not chosen yet | errors | all
+  var sgUndo57 = [];         // { id, before:{...}, after:{...} }
+  var sgMsg57 = "";
+  var sgPrev57 = null;       // preview in progress: { id, stop, jumpAt, jumpTo, jumped }
+  function sgActive57() { return auditFilter46 === "servegaps" && Boolean(tag2ndOn); }
+  function sgIsSecond57(r) { if (!r || r.type !== "point") return false; var k = serveKindOf(r.code); return k === "12" || k === "df"; }
+  function sgVal57(r, which) { return trimServeMarkVal(r, which); }
+  function sgEnd57(r) {
+    var st = rowStart55(r), en = rowEnd55(r);
+    if (en != null && (st == null || en > st)) return en;
+    var tg = null;
+    try { tg = pointStopTarget55(r); } catch (e) { tg = null; }
+    return tg ? tg.target : (st != null ? st + 30 : null);
+  }
+  function sgIssues57(info) {
+    var r = info.row, out = [];
+    var f = sgVal57(r, "fault"), s = sgVal57(r, "s2");
+    var st = rowStart55(r), en = rowEnd55(r);
+    if (en != null && st != null && en <= st) en = null;
+    if (f == null) out.push("Missing 1st fault");
+    if (s == null) out.push("Missing 2nd serve");
+    if (f != null && st != null && f < st - 0.05) out.push("1st fault (" + fmtT55(f) + ") is before Start (" + fmtT55(st) + ")");
+    if (f != null && s != null) {
+      if (s <= f + 0.05) out.push("2nd serve (" + fmtT55(s) + ") is not after the 1st fault (" + fmtT55(f) + ")");
+      else if (s - f < SG_TINY57) out.push("Gap is only " + (Math.round((s - f) * 10) / 10) + "s");
+    }
+    if (s != null && en != null && s >= en - 0.05) out.push("2nd serve (" + fmtT55(s) + ") is at or after the End (" + fmtT55(en) + ")");
+    if (f != null && en != null && f >= en - 0.05) out.push("1st fault (" + fmtT55(f) + ") is at or after the End (" + fmtT55(en) + ")");
+    return out;
+  }
+  function sgList57(a) {
+    var out = [];
+    for (var i = 0; i < a.length; i++) {
+      var info = a[i];
+      if (!sgIsSecond57(info.row)) continue;
+      var iss = sgIssues57(info);
+      out.push({ info: info, issues: iss, bad: iss.length > 0 });
+    }
+    return out;
+  }
+  function sgCounts57(list) { return { all: list.length, errors: list.filter(function (q) { return q.bad; }).length }; }
+  function sgEffSub57(list) {
+    if (sgSub57 === "all" || sgSub57 === "errors") return sgSub57;
+    return sgCounts57(list).errors > 0 ? "errors" : "all";
+  }
+  function sgQueue57(a) {
+    var list = sgList57(a);
+    return sgEffSub57(list) === "errors" ? list.filter(function (q) { return q.bad; }) : list;
+  }
+  function sgSummary57(q) {
+    var r = q.info.row, f = sgVal57(r, "fault"), s = sgVal57(r, "s2");
+    if (q.bad) {
+      var times = (f != null || s != null) ? ("Fault " + (f != null ? fmtT55(f) : "\u2014") + " \u2192 2nd " + (s != null ? fmtT55(s) : "\u2014") + " \u00b7 ") : "";
+      return { bad: true, text: times + q.issues.join(" \u00b7 ") };
+    }
+    return { bad: false, text: "Fault " + fmtT55(f) + " \u2192 2nd " + fmtT55(s) + " (" + (Math.round((s - f) * 10) / 10) + "s gap)" };
+  }
+  function sgRowsHtml57(queue) {
+    var html = "";
+    for (var i = 0; i < queue.length; i++) {
+      var q = queue[i], r = q.info.row, id = r.id, sm = sgSummary57(q);
+      var st = rowStart55(r);
+      html += '<div class="prow point rapid' + (id === rapidSelId46 ? " sel" : "") + (q.bad ? " sgbad57" : "") + '" data-id="' + id + '" data-sgrow57="' + id + '">' +
+        '<span class="num">' + q.info.pointNo + '</span>' +
+        '<span class="pts" title="Start time">' + (st != null ? fmtT55(st) : "\u2014") + '</span>' +
+        '<button type="button" class="mini" data-sgplay57="' + id + '" title="Jump the video to this point and play it">&#9654;</button>' +
+        '<span class="rctx" title="Set, game and score before this point">' + escapeHtmlV6(ctx46(q.info)) + '</span>' + srvHtml53(q.info) +
+        '<span class="pcode">' + escapeHtmlV6(r.code) + '</span>' +
+        '<span class="sgsum57' + (sm.bad ? " bad" : "") + '" title="' + (sm.bad ? "Apparent error in this point's serve gap" : "Serve gap: 1st fault to 2nd serve") + '">' + escapeHtmlV6(sm.text) + '</span></div>';
+    }
+    return html;
+  }
+
+  /* Point timeline bar: Start ━ [1st Fault] ▒ GAP ▒ [2nd Serve] ━ End, drawn in percent of the Start..End span. */
+  function sgTimelineHtml57(q) {
+    var r = q.info.row, id = r.id;
+    var st = rowStart55(r);
+    if (st == null) return '<div class="sg-tl57 none">No Start time on this point, so the timeline cannot be drawn. Use Edit in Tag to set the Start.</div>';
+    var en = sgEnd57(r);
+    if (en == null || en <= st) en = st + 15;
+    var span = en - st;
+    function pct(t) { return Math.max(0, Math.min(100, (t - st) / span * 100)); }
+    var f = sgVal57(r, "fault"), s = sgVal57(r, "s2");
+    var h = '<div class="sg-tl57" id="sgTl57" data-sgtl57="' + id + '" data-st="' + st + '" data-en="' + en + '" title="Where the serve gap sits inside this point. Click anywhere to jump the video there.">';
+    h += '<div class="sg-tl-track"></div>';
+    if (f != null && s != null && s > f) {
+      var g1 = pct(f), g2 = pct(s);
+      h += '<div class="sg-tl-gap' + (q.bad ? " bad" : "") + '" style="left:' + g1.toFixed(2) + '%;width:' + Math.max(0.5, g2 - g1).toFixed(2) + '%"><span>GAP ' + (Math.round((s - f) * 10) / 10) + 's</span></div>';
+    }
+    h += '<span class="sg-tl-mk edge" style="left:0%"></span><span class="sg-tl-lb edge l">Start ' + fmtT55(st) + '</span>';
+    h += '<span class="sg-tl-mk edge" style="left:100%"></span><span class="sg-tl-lb edge r">End ' + fmtT55(en) + (rowEnd55(r) == null ? " (none set)" : "") + '</span>';
+    if (f != null) h += '<span class="sg-tl-mk fault" style="left:' + pct(f).toFixed(2) + '%"></span><span class="sg-tl-lb fault" style="left:' + pct(f).toFixed(2) + '%">1st Fault ' + fmtT55(f) + '</span>';
+    if (s != null) h += '<span class="sg-tl-mk s2" style="left:' + pct(s).toFixed(2) + '%"></span><span class="sg-tl-lb s2" style="left:' + pct(s).toFixed(2) + '%">2nd Serve ' + fmtT55(s) + '</span>';
+    h += '<span class="sg-tl-head hidden" title="Where the video is now"></span>';
+    h += '</div>';
+    return h;
+  }
+  function sgUpdateTimeline57() {
+    var bar = el("sgTl57"), head = bar && bar.querySelector ? bar.querySelector(".sg-tl-head") : null;
+    if (!bar || !head || !bar.getAttribute) return;
+    if (!(currentTab === "points" && sgActive57() && videoLoaded55())) { head.classList.add("hidden"); return; }
+    var st = Number(bar.getAttribute("data-st")), en = Number(bar.getAttribute("data-en")), t = playerTime();
+    if (!isFinite(st) || !isFinite(en) || en <= st || !isNum(t)) { head.classList.add("hidden"); return; }
+    var p = Math.max(0, Math.min(100, (t - st) / (en - st) * 100));
+    head.style.left = p.toFixed(2) + "%";
+    head.classList.toggle("hidden", t < st - 0.5 || t > en + 0.5);
+  }
+  function sgSeekTimeline57(bar, ev) {
+    var st = Number(bar.getAttribute("data-st")), en = Number(bar.getAttribute("data-en"));
+    if (!isFinite(st) || !isFinite(en) || en <= st || !videoLoaded55()) return;
+    var rect = bar.getBoundingClientRect ? bar.getBoundingClientRect() : null;
+    if (!rect || !rect.width) return;
+    var frac = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+    sgPrev57 = null; clearPointPause55();
+    playerPause();
+    playerSeek(Math.round((st + frac * (en - st)) * 10) / 10);
+    sgUpdateTimeline57();
+  }
+
+  function sgNudgeBtns57(id, which, has) {
+    var ds = [-1, -0.2, 0.2, 1], h = "";
+    for (var i = 0; i < ds.length; i++) {
+      var d = ds[i], lab = (d > 0 ? "+" : "\u2212") + Math.abs(d) + "s";
+      h += '<button type="button" class="sgn57" data-sgnudge57="' + which + '" data-sgid57="' + id + '" data-delta="' + d + '"' + (has ? "" : " disabled") + ' title="' + (has ? "Move the " + (which === "fault" ? "1st Fault" : "2nd Serve") + " " + Math.abs(d) + " s " + (d < 0 ? "earlier" : "later") + ", then play the video around it" : "Not set yet. Use Set here first.") + '">' + lab + '</button>';
+    }
+    return h;
+  }
+  function sgActionBarHtml57(selQ) {
+    var r = selQ.info.row, id = r.id;
+    var f = sgVal57(r, "fault"), s = sgVal57(r, "s2");
+    var gapTxt = (f != null && s != null && s > f) ? 'Gap: <b>' + (Math.round((s - f) * 10) / 10) + 's</b>' : (f == null && s == null ? '<b>No gap tagged</b>' : '<b>Gap incomplete</b>');
+    var sm = sgSummary57(selQ);
+    var sum = '<div class="ra-sum sg-sum57" title="The point you are working on">#' + selQ.info.pointNo + ' \u00b7 ' + escapeHtmlV6(ctx46(selQ.info)) + (srvName53(selQ.info) ? ' \u00b7 Srv: ' + escapeHtmlV6(srvName53(selQ.info)) : '') + ' \u00b7 <span class="ra-code">' + escapeHtmlV6(r.code) + '</span>' +
+      ' \u00b7 ' + gapTxt + (sm.bad ? '<span class="sgsum57 bad bar">' + escapeHtmlV6(selQ.issues.join(" \u00b7 ")) + '</span>' : '') +
+      '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Tag</button></div>';
+    var tl = sgTimelineHtml57(selQ);
+    var row1 = '<div class="sg-row57"><span class="sg-lbl57">Gap start</span><span class="sg-val57' + (f == null ? " none" : "") + '">1st Fault: <b>' + (f != null ? fmtT55(f) : "\u2014") + '</b></span>' +
+      '<span class="sg-nudges57">' + sgNudgeBtns57(id, "fault", f != null) + '</span>' +
+      '<button type="button" class="rbtn sgset57" data-sgset57="fault" data-sgid57="' + id + '" title="Set the 1st Fault (start of the gap) to the current video time (key F)">Set here (F)</button>' +
+      '<button type="button" class="rbtn sglook57" data-sglook57="fault" data-sgid57="' + id + '"' + (f == null ? " disabled" : "") + ' title="Play about 2 seconds around the 1st Fault, the start of the gap">&#9654; Look at start</button></div>';
+    var row2 = '<div class="sg-row57"><span class="sg-lbl57">Gap end</span><span class="sg-val57' + (s == null ? " none" : "") + '">2nd Serve: <b>' + (s != null ? fmtT55(s) : "\u2014") + '</b></span>' +
+      '<span class="sg-nudges57">' + sgNudgeBtns57(id, "s2", s != null) + '</span>' +
+      '<button type="button" class="rbtn sgset57" data-sgset57="s2" data-sgid57="' + id + '" title="Set the 2nd Serve (end of the gap) to the current video time (key T or 2)">Set here (T)</button>' +
+      '<button type="button" class="rbtn sglook57" data-sglook57="s2" data-sgid57="' + id + '"' + (s == null ? " disabled" : "") + ' title="Play about 2 seconds around the 2nd Serve, the end of the gap">&#9654; Look at end</button></div>';
+    var both = f != null && s != null && s > f;
+    var quick = '<div class="sg-row57 quick">' +
+      '<button type="button" class="rbtn" data-sgcut57="' + id + '"' + (both ? "" : " disabled") + ' title="Play the end of the 1st serve, jump straight across the gap, and play the start of the 2nd serve">Preview cut</button>' +
+      '<button type="button" class="rbtn sgclear57" data-sgclear57="' + id + '"' + ((f != null || s != null) ? "" : " disabled") + ' title="Remove the 1st Fault and 2nd Serve times from this point. Ctrl+Z puts them back.">Clear gap</button>' +
+      '<button type="button" class="rbtn sgnext57" data-sgnext57="1" title="Go to the next point in this list (Enter)">Next (Enter)</button></div>';
+    return sum + tl + row1 + row2 + quick;
+  }
+
+  function renderServeGaps57(a, rb, rd) {
+    var list = sgList57(a), cnt = sgCounts57(list), sub = sgEffSub57(list);
+    var srow = el("audSgRow57");
+    if (srow) {
+      srow.classList.remove("hidden");
+      var defs = [["errors", "Apparent errors (" + cnt.errors + ")", "2nd-serve and double-fault points with a missing 1st fault, a missing 2nd serve, or serve-gap times that look wrong"],
+                  ["all", "All (" + cnt.all + ")", "Every 2nd-serve and double-fault point, so you can check and nudge any serve gap. Apparent errors stay highlighted."]];
+      var h = "";
+      for (var d = 0; d < defs.length; d++) h += '<button type="button" data-sgsub57="' + defs[d][0] + '" class="' + (sub === defs[d][0] ? "on" : "") + '" title="' + defs[d][2] + '">' + defs[d][1] + '</button>';
+      el("audSgSeg57").innerHTML = h;
+    }
+    var queue = sub === "errors" ? list.filter(function (q) { return q.bad; }) : list;
+    var selOk = false;
+    for (var i = 0; i < queue.length; i++) if (queue[i].info.row.id === rapidSelId46) selOk = true;
+    if (!selOk) rapidSelId46 = queue.length ? queue[0].info.row.id : "";
+    var selQ = null;
+    for (var j = 0; j < queue.length; j++) if (queue[j].info.row.id === rapidSelId46) selQ = queue[j];
+    var ab = el("rapidAct52");
+    var undoBtn = sgUndo57.length ? '<button type="button" data-sgundo57="1" title="Put back the last serve-gap change (Ctrl+Z)">Undo</button>' : "";
+    rd.classList.add("hidden");
+    if (selQ) {
+      rb.innerHTML = '<span class="rb-text"><b>Serve gaps:</b> <kbd>F</kbd> set 1st Fault here \u00b7 <kbd>T</kbd> / <kbd>2</kbd> set 2nd Serve here \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 <kbd>Enter</kbd> next \u00b7 <kbd>G</kbd> edit in Tag \u00b7 <kbd>Ctrl+Z</kbd> undo \u00b7 ' + queue.length + ' in list</span>' + undoBtn;
+      rb.classList.remove("hidden");
+      if (ab) { ab.innerHTML = sgActionBarHtml57(selQ); ab.classList.remove("hidden"); }
+      setTimeout(sgUpdateTimeline57, 0);
+    } else {
+      rb.innerHTML = undoBtn ? ('<span class="rb-text">Changed a wrong one?</span>' + undoBtn) : "";
+      rb.classList.toggle("hidden", !undoBtn);
+      if (ab) { ab.innerHTML = ""; ab.classList.add("hidden"); }
+      rd.textContent = !list.length ? "No 2nd-serve or double-fault points in this match." : (sub === "errors" ? "No apparent errors. Pick All to check and nudge every serve gap." : "");
+      if (sgMsg57) rd.textContent = sgMsg57 + " " + rd.textContent;
+      rd.classList.remove("hidden");
+    }
+    if (selQ && sgMsg57) { rd.textContent = sgMsg57; rd.classList.remove("hidden"); }
+    return { queue: queue, verify: "", shot: false, sg: true };
+  }
+
+  function sgSnap57(r) { var o = {}; S2_FIELDS.forEach(function (k) { if (k in r) o[k] = r[k]; }); return o; }
+  function sgRestore57(r, o) { S2_FIELDS.forEach(function (k) { if (k in o) r[k] = o[k]; else delete r[k]; }); }
+  function sgSame57(r, o) { var s = sgSnap57(r); for (var i = 0; i < S2_FIELDS.length; i++) { var k = S2_FIELDS[i]; if (s[k] !== o[k]) return false; } return true; }
+  function sgPushUndo57(id, before, r) { sgUndo57.push({ id: id, before: before, after: sgSnap57(r) }); if (sgUndo57.length > 50) sgUndo57.shift(); }
+  function sgRow57(id) { var i = rowIndex(id); return (i >= 0 && M.rows[i].type === "point") ? M.rows[i] : null; }
+
+  /* Preview a short window: play from "from" to "to" and pause. For Preview cut, jump from jumpAt to jumpTo. */
+  function sgPlayWindow57(id, from, to, jumpAt, jumpTo) {
+    if (!videoLoaded55()) { sgMsg57 = "Load the match video first."; renderPointsList(); return false; }
+    clearPointPause55();
+    from = Math.max(0, from);
+    sgPrev57 = { id: id, stop: Math.max(from + 0.2, to), jumpAt: jumpAt, jumpTo: jumpTo, jumped: false };
+    playerSeek(from);
+    playerPlay();
+    return true;
+  }
+  function sgCheckPreview57() {
+    var p = sgPrev57;
+    if (!p || !videoLoaded55()) return;
+    var t = playerTime();
+    if (p.jumpAt != null && !p.jumped && t >= p.jumpAt - 0.05 && t < p.jumpTo) { p.jumped = true; playerSeek(p.jumpTo); return; }
+    if (t >= p.stop - 0.05 || t < 0) { if (playerIsPlaying()) playerPause(); sgPrev57 = null; }
+  }
+  function sgLook57(id, which) {
+    var r = sgRow57(id);
+    if (!r) return false;
+    var st = rowStart55(r), v = sgVal57(r, which);
+    if (v == null) return false;
+    rapidSelId46 = id;
+    if (which === "fault") return sgPlayWindow57(id, Math.max(st != null ? st : 0, v - 1.5), v + 0.5);
+    var en = rowEnd55(r);
+    var to = Math.min(en != null && en > v ? en : v + 2, v + 2);
+    return sgPlayWindow57(id, Math.max(0, v - 0.5), to);
+  }
+  function sgPreviewCut57(id) {
+    var r = sgRow57(id);
+    if (!r) return false;
+    var f = sgVal57(r, "fault"), s = sgVal57(r, "s2");
+    if (f == null || s == null || s <= f) return false;
+    var st = rowStart55(r), en = rowEnd55(r);
+    var to = Math.min(en != null && en > s ? en : s + 2, s + 2);
+    return sgPlayWindow57(id, Math.max(st != null ? st : 0, f - 1.5), to, f, s);
+  }
+
+  function sgAfterChange57(id) {
+    save();
+    rapidSelId46 = id;
+    renderPointsList();
+    updateScoreboard55(true);
+  }
+  function sgNudge57(id, which, delta) {
+    var r = sgRow57(id);
+    if (!r) return false;
+    var cur = sgVal57(r, which);
+    if (cur == null) { sgMsg57 = (which === "fault" ? "The 1st Fault" : "The 2nd Serve") + " is not set yet. Use Set here first."; renderPointsList(); return false; }
+    var before = sgSnap57(r);
+    var target = Math.max(0, Math.round((cur + Number(delta)) * 10) / 10);
+    if (which === "fault") { r.faultTimeRaw = target; r.faultTime = Math.floor(target); }
+    else { r.secondServeStartRaw = target; r.secondServeStart = Math.floor(target); }
+    sgPushUndo57(id, before, r);
+    sgMsg57 = (which === "fault" ? "1st Fault" : "2nd Serve") + " moved to " + fmtT55(target) + ".";
+    sgAfterChange57(id);
+    sgLook57(id, which);
+    return true;
+  }
+  function sgSetHere57(id, which) {
+    var r = sgRow57(id);
+    if (!r) return false;
+    if (!videoLoaded55()) { sgMsg57 = "Load the match video first."; renderPointsList(); return false; }
+    var now = Math.max(0, Math.round(playerTime() * 10) / 10);
+    var before = sgSnap57(r);
+    if (which === "fault") { r.faultTimeRaw = now; r.faultTime = Math.floor(now); }
+    else { r.secondServeStartRaw = now; r.secondServeStart = Math.floor(now); }
+    sgPushUndo57(id, before, r);
+    sgMsg57 = (which === "fault" ? "1st Fault" : "2nd Serve") + " set to " + fmtT55(now) + ".";
+    sgAfterChange57(id);
+    return true;
+  }
+  function sgClear57(id) {
+    var r = sgRow57(id);
+    if (!r) return false;
+    if (sgVal57(r, "fault") == null && sgVal57(r, "s2") == null) return false;
+    var before = sgSnap57(r);
+    S2_FIELDS.forEach(function (k) { delete r[k]; });
+    sgPushUndo57(id, before, r);
+    sgMsg57 = "Serve gap cleared.";
+    sgAfterChange57(id);
+    return true;
+  }
+  function sgUndoLast57() {
+    while (sgUndo57.length) {
+      var u = sgUndo57.pop();
+      var r = sgRow57(u.id);
+      if (!r || !sgSame57(r, u.after)) continue;
+      sgRestore57(r, u.before);
+      save();
+      if (tag2ndOn) auditFilter46 = "servegaps";
+      sgMsg57 = "Undone.";
+      rapidSelId46 = u.id;
+      renderPointsList();
+      updateScoreboard55(true);
+      return true;
+    }
+    return false;
+  }
+  function sgNext57() {
+    var q = sgQueue57(analyze());
+    if (!q.length) return false;
+    var pos = -1;
+    for (var i = 0; i < q.length; i++) if (q[i].info.row.id === rapidSelId46) pos = i;
+    var nx = q[pos + 1] || q[0];
+    sgMsg57 = "";
+    rapidJump46(nx.info.row.id, true);
+    return true;
+  }
+  function sgHandleClick57(ev) {
+    var t;
+    if ((t = closestEl(ev.target, "[data-sgnudge57]"))) { if (!t.disabled) sgNudge57(t.getAttribute("data-sgid57"), t.getAttribute("data-sgnudge57"), t.getAttribute("data-delta")); return; }
+    if ((t = closestEl(ev.target, "[data-sgset57]"))) { sgSetHere57(t.getAttribute("data-sgid57"), t.getAttribute("data-sgset57")); return; }
+    if ((t = closestEl(ev.target, "[data-sglook57]"))) { if (!t.disabled) sgLook57(t.getAttribute("data-sgid57"), t.getAttribute("data-sglook57")); return; }
+    if ((t = closestEl(ev.target, "[data-sgcut57]"))) { if (!t.disabled) sgPreviewCut57(t.getAttribute("data-sgcut57")); return; }
+    if ((t = closestEl(ev.target, "[data-sgclear57]"))) { if (!t.disabled) sgClear57(t.getAttribute("data-sgclear57")); return; }
+    if ((t = closestEl(ev.target, "[data-sgnext57]"))) { sgNext57(); return; }
+    if ((t = closestEl(ev.target, "[data-sgtl57]"))) { sgSeekTimeline57(t, ev); return; }
+    if ((t = closestEl(ev.target, "[data-redit]"))) { auditEdit53(t.getAttribute("data-redit")); return; }
+    if ((t = closestEl(ev.target, "[data-sgplay57]"))) { rapidJump46(t.getAttribute("data-sgplay57"), true); return; }
+    if ((t = closestEl(ev.target, "[data-sgrow57]"))) { rapidJump46(t.getAttribute("data-sgrow57"), true); }
+  }
+
+  /* Scoreboard: "Serve gap" pill while the video is inside a 12 / df point's dead gap. */
+  function sgInGap57(it, t) {
+    if (!it || !sgIsSecond57(it.row) || !isNum(t)) return false;
+    var f = sgVal57(it.row, "fault"), s = sgVal57(it.row, "s2");
+    return f != null && s != null && s > f && t >= f && t < s;
+  }
+
+  (function initServeGaps57() {
+    var s2b = el("s2Bar");
+    if (s2b) s2b.addEventListener("click", function (ev) { var t = closestEl(ev.target, "[data-s2tl57]"); if (t) sgSeekTimeline57(t, ev); });
+    var bar = el("audFilterBar");
+    if (bar) bar.addEventListener("click", function (ev) {
+      var s = closestEl(ev.target, "[data-sgsub57]");
+      if (!s) return;
+      sgSub57 = s.getAttribute("data-sgsub57"); sgMsg57 = ""; rapidSelId46 = "";
+      renderPointsList();
+      if (rapidSelId46) rapidJump46(rapidSelId46, true);
+    });
+    var pl = el("pointsList");
+    if (pl) pl.addEventListener("click", function (ev) { if (sgActive57() && !(linkRes51 && linkRes51.active)) sgHandleClick57(ev); });
+    var ab = el("rapidAct52");
+    if (ab) ab.addEventListener("click", function (ev) { if (sgActive57()) sgHandleClick57(ev); });
+    var rb = el("rapidBar");
+    if (rb) rb.addEventListener("click", function (ev) { if (sgActive57() && closestEl(ev.target, "[data-sgundo57]")) sgUndoLast57(); });
+    ["timeupdate", "seeked", "seeking", "play", "pause"].forEach(function (ev) { localVideo.addEventListener(ev, function () { sgUpdateTimeline57(); sgCheckPreview57(); }); });
+    setInterval(function () { try { sgUpdateTimeline57(); sgCheckPreview57(); } catch (e) {} }, 100);
+    document.addEventListener("keydown", function (ev) {
+      if (currentTab !== "points" || !sgActive57() || (linkRes51 && linkRes51.active)) return;
+      var typing = isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement);
+      if (typing) return;
+      if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && typeof ev.key === "string" && ev.key.toLowerCase() === "z") { ev.preventDefault(); sgUndoLast57(); return; }
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      var k = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
+      var id = rapidSelId46;
+      var isEnter = ev.key === "Enter", isSpace = ev.code === "Space" || ev.key === " ";
+      if (!(k === "f" || k === "t" || k === "2" || k === "r" || k === "g" || isEnter || isSpace)) return;
+      ev.preventDefault(); ev.stopPropagation();
+      if (ev.repeat) return;
+      var ae = document.activeElement; if (ae && ae.blur && ae !== document.body) ae.blur();
+      if (isEnter) { sgNext57(); return; }
+      if (!id) return;
+      if (k === "f") sgSetHere57(id, "fault");
+      else if (k === "t" || k === "2") sgSetHere57(id, "s2");
+      else if (k === "r") { sgPrev57 = null; rapidJump46(id, true); }
+      else if (k === "g") auditEdit53(id);
+      else if (videoLoaded55()) playerToggle();
+    }, true);
+  })();
+
 
 })();
 </script>
