@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.28
+  TennisTracker Builder v0.29
+  - v0.29: (1) The point info overlay now sits on ONE fixed-size translucent card in its corner (the card never resizes between clips): its size is worked out from the widest line and the most lines anywhere in the reel, and each clip's text is centered inside it. (2) The subtle Made With / TennisTracker watermark moved to the bottom-right corner and is more subtle (20% opacity). (3) Removed overscroll-behavior: contain from the lists (it felt stuck when scrolling down to Export); the draggable bottom handles are unchanged. (4) The downloaded .ps1 now gets a short time stamp in its name (e.g. my_reel_181845.ps1) so Chrome never saves it as (1).ps1; the video stays my_reel.mp4. Copy PowerShell Command and the command box use the exact name just downloaded.
   - v0.28: (1) Fixed garbled characters (Â· instead of ·) in the burned-in overlay on Windows PowerShell 5.1: the downloaded .ps1 script now starts with a UTF-8 byte-order mark so PowerShell reads names and symbols correctly. (2) The overlay text sits on ONE clean translucent box (ASS BorderStyle 4) instead of one box per line, so the dark seams where lines overlapped are gone. (3) The overlay score now shows the set games score followed by the game score, e.g. 4-3 0-30 (6-6 3-2 in a tiebreak), instead of S1 G4 0-30. The point list still shows S1 G4 0-30. (4) New optional "Name override" box under Show: type a name (e.g. Ken) to show it instead of the final shot hitter name; blank = automatic. Shot length is unchanged (original rally length). Remembered in this browser.
   - v0.28 (more): Every clip added to Included remembers the search it came from (highlighted player + a short summary, shown as a blue Search badge and saved in playlists), and later filter changes never change it. On a Winner or Error the overlay shows that highlighted player name (e.g. Ken instead of Ken / Laura) when that player hit the final shot; a typed Name override always wins. The subtle two-line watermark (Made With / TennisTracker, semi-transparent) is now always on and its checkbox is gone; it moves to the bottom-right if the overlay is in the Bottom-Left corner.
   - v0.27: Nudging (-1s / -0.5s / +0.5s / +1s) or typing a front/back trim offset now jumps the video player straight to that exact new start or end frame and pauses.
@@ -237,7 +238,7 @@
   .list-head h2 { margin: 0; }
   .count { font-size: 11.5px; color: #5f6368; font-weight: 600; }
   .list-head .spacer { flex: 1 1 auto; }
-  .plist { flex: 1 1 auto; border: 1px solid #e0e0e0; border-radius: 8px; background: #fafafa; padding: 4px; overflow-y: auto; overscroll-behavior: contain; max-height: 62vh; min-height: 260px; position: relative; }
+  .plist { flex: 1 1 auto; border: 1px solid #e0e0e0; border-radius: 8px; background: #fafafa; padding: 4px; overflow-y: auto; max-height: 62vh; min-height: 260px; position: relative; }
   .plist.over { outline: 2px dashed #1a73e8; outline-offset: -2px; background: #f3f7ff; }
   .empty { color: #80868b; text-align: center; padding: 24px 8px; font-size: 12.5px; }
   .pt { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #dadce0; border-radius: 7px; padding: 5px 7px; margin: 3px 0; cursor: grab; position: relative; }
@@ -296,7 +297,7 @@
   .mp-tools .btn.on { background: #e8f0fe; border-color: #aecbfa; color: #174ea6; }
   .mp-tools .spacer { flex: 1 1 auto; }
   #mpSearch { width: 200px; height: 24px; }
-  .mlist { border: 1px solid #e0e0e0; border-radius: 8px; background: #fafafa; max-height: 230px; overflow-y: auto; overscroll-behavior: contain; padding: 3px; display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 2px 8px; }
+  .mlist { border: 1px solid #e0e0e0; border-radius: 8px; background: #fafafa; max-height: 230px; overflow-y: auto; padding: 3px; display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 2px 8px; }
   .mrow { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 6px; cursor: pointer; font-size: 12.5px; }
   .mrow:hover { background: #e8f0fe; }
   .mrow.sel { background: #e8f0fe; }
@@ -399,7 +400,7 @@
   /* v0.25: fixed-height section with a resize handle, split Included list, stable Trim panel */
   :root { --listsH: 600px; }
   .lists { align-items: start; }
-  .list-card { height: var(--listsH); min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .list-card { height: var(--listsH); min-height: 0; overflow-y: auto; }
   #availList { flex: 1 1 0; min-height: 0; max-height: none; }
   .incl-split { flex: 1 1 0; min-height: 200px; display: flex; flex-direction: column; }
   .incl-split .plist.sub { flex: 1 1 0; min-height: 0; max-height: none; }
@@ -485,7 +486,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.28</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.29</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html" class="active">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -3712,13 +3713,21 @@
     return inputFileNames().some(function (f) { return f.toLowerCase() === out; });
   }
   function scriptName() { return outputMp4Name().replace(/\.[^.]+$/, "") + ".ps1"; }
-  function psCommand() { return 'powershell -ExecutionPolicy Bypass -File "$HOME\\Downloads\\' + scriptName() + '"'; }
+  // v0.29: the .ps1 is downloaded with a short time stamp (e.g. my_reel_181845.ps1) so Chrome never saves it as "(1).ps1"; the .mp4 name stays clean. The command uses the exact name last downloaded, as long as the Output file name has not changed since.
+  var lastExportedPs1 = "", lastExportedFor = "";
+  function stampedScriptName() {
+    var d = new Date();
+    function z(n) { return (n < 10 ? "0" : "") + n; }
+    return scriptName().replace(/\.ps1$/i, "") + "_" + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) + ".ps1";
+  }
+  function currentScriptName() { return lastExportedPs1 && lastExportedFor === scriptName() ? lastExportedPs1 : scriptName(); }
+  function psCommand() { return 'powershell -ExecutionPolicy Bypass -File "$HOME\\Downloads\\' + currentScriptName() + '"'; }
 
   function renderExportInfo() {
     refreshFpsChoices();
     if (!outNameTouched) el("outFileName").value = defaultOutputName();
     el("outNameLabel").textContent = outputMp4Name();
-    el("scriptNameLabel").textContent = scriptName();
+    el("scriptNameLabel").textContent = currentScriptName();
     el("cmdPreview").textContent = psCommand();
     var n = included.length;
     el("reelTotals").textContent = n + (n === 1 ? " clip" : " clips") + " \u00b7 " + reelTotal().toFixed(3) + " sec (" + fmtClock(reelTotal(), 1) + ")";
@@ -3777,10 +3786,24 @@
   }
 
   function buildAss(clips, opt) {
-    var an = opt.corner === "tl" ? 7 : (opt.corner === "bl" ? 1 : 9);
+    // v0.29: ONE fixed-size translucent card (a vector rectangle on layer 0) in the chosen corner; every clip's text is centered inside it on layer 1. The card size comes from the widest line and the most lines anywhere in the reel, so it never resizes between clips.
+    var corner = opt.corner === "tl" || opt.corner === "bl" ? opt.corner : "tr";
+    var FS = 46, LH = 48, MX = 40, MY = 36;
+    var EM = FS / 1.117; // libass treats the ASS font size as the Arial line height (ascent + descent = 1.117 em), so the real glyph size is a bit smaller
+    var AW = {" ":278,"!":333,'"':474,"#":556,"$":556,"%":889,"&":722,"'":238,"(":333,")":333,"*":389,"+":584,",":278,"-":333,".":278,"/":278,":":333,";":333,"<":584,"=":584,">":584,"?":611,"@":975,"[":333,"\\":278,"]":333,"^":584,"_":556,"{":389,"|":280,"}":389,"~":584,"\u00b7":333,"A":722,"B":722,"C":722,"D":722,"E":667,"F":611,"G":778,"H":722,"I":278,"J":556,"K":722,"L":611,"M":833,"N":722,"O":778,"P":667,"Q":778,"R":722,"S":667,"T":611,"U":722,"V":667,"W":944,"X":667,"Y":667,"Z":611,"a":556,"b":611,"c":556,"d":611,"e":556,"f":333,"g":611,"h":611,"i":278,"j":278,"k":556,"l":278,"m":889,"n":611,"o":611,"p":611,"q":611,"r":389,"s":556,"t":333,"u":611,"v":556,"w":778,"x":556,"y":556,"z":500};
+    var measureCtx = null;
+    try { measureCtx = document.createElement("canvas").getContext("2d"); measureCtx.font = "bold " + EM + "px Arial"; } catch (e) { measureCtx = null; }
+    function lineW(t) {
+      var est = 0;
+      for (var i = 0; i < t.length; i++) { var ch = t.charAt(i); est += /[0-9]/.test(ch) ? 556 : (AW[ch] || 640); }
+      est = est * EM / 1000;
+      var w = 0;
+      try { w = measureCtx ? measureCtx.measureText(t).width : 0; } catch (e2) { w = 0; }
+      return Math.max(w, est * 0.97); // the browser measure when it has Arial, never narrower than the Arial Bold estimate
+    }
     var L = [];
     L.push("[Script Info]");
-    L.push("; TennisTracker Builder v0.28 point overlay");
+    L.push("; TennisTracker Builder v0.29 point overlay");
     L.push("ScriptType: v4.00+");
     L.push("PlayResX: 1920");
     L.push("PlayResY: 1080");
@@ -3789,14 +3812,15 @@
     L.push("");
     L.push("[V4+ Styles]");
     L.push("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding");
-    // v0.28: BorderStyle 4 = ONE translucent box behind the whole multi-line block (BackColour is the box, OutlineColour is fully transparent), so lines never overlap into dark seams.
-    L.push("Style: Point,Arial,46,&H00FFFFFF,&H000000FF,&HFF000000,&H96000000,-1,0,0,0,100,100,0,0,4,10,0," + an + ",40,40,36,1");
+    // v0.29: plain text style (BorderStyle 1, centered, small shadow); the card behind it is a separate vector rectangle.
+    L.push("Style: Point,Arial," + FS + ",&H00FFFFFF,&H000000FF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,1,0,1,5,0,0,0,1");
     L.push("");
     L.push("[Events]");
     L.push("Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text");
+    var evs = [];
     function ev(a, b, lines) {
       if (!lines.length || b <= a) return;
-      L.push("Dialogue: 0," + assTime(a) + "," + assTime(b) + ",Point,,0,0,0,," + lines.map(assEscape).join("\\N"));
+      evs.push({ a: a, b: b, lines: lines.map(assEscape) });
     }
     clips.forEach(function (c) {
       if (opt.timing === "end" && c.dur > 2.5) {
@@ -3807,6 +3831,26 @@
         ev(c.reelStart, c.reelEnd, overlayLines(c.p, opt, false));
       }
     });
+    if (evs.length) {
+      var wMax = 0, nMax = 1;
+      evs.forEach(function (e) { nMax = Math.max(nMax, e.lines.length); e.lines.forEach(function (t) { wMax = Math.max(wMax, lineW(t)); }); });
+      var W = Math.round(Math.min(1000, Math.max(320, wMax * 1.04 + 48)));
+      var H = nMax * LH + 44;
+      var bx = corner === "tr" ? 1920 - MX - W : MX;
+      var by = corner === "bl" ? 1080 - MY - H : MY;
+      var cx = Math.round(bx + W / 2), cy = Math.round(by + H / 2);
+      var spans = []; // one card per run of back-to-back events, so it never blinks between them
+      evs.forEach(function (e) {
+        var last = spans[spans.length - 1];
+        if (last && e.a <= last.b + 0.005) last.b = Math.max(last.b, e.b); else spans.push({ a: e.a, b: e.b });
+      });
+      spans.forEach(function (s) {
+        L.push("Dialogue: 0," + assTime(s.a) + "," + assTime(s.b) + ",Point,,0,0,0,,{\\an7\\pos(" + bx + "," + by + ")\\bord0\\shad0\\1c&H000000&\\1a&H96&\\p1}m 0 0 l " + W + " 0 " + W + " " + H + " 0 " + H + "{\\p0}");
+      });
+      evs.forEach(function (e) {
+        L.push("Dialogue: 1," + assTime(e.a) + "," + assTime(e.b) + ",Point,,0,0,0,,{\\an5\\pos(" + cx + "," + cy + ")}" + e.lines.join("\\N"));
+      });
+    }
     return L.join("\r\n") + "\r\n";
   }
 
@@ -3848,13 +3892,13 @@
     }
     var fpsMode = el("reelFps").value || "60";
     var wmOn = true; // v0.28: the subtle watermark is always on
-    // v0.28: always-on, semi-transparent two-line watermark: small "Made With" stacked right above a big "TennisTracker". If the point info overlay is in the Bottom-Left corner, the watermark moves to the bottom-right so they never overlap.
-    var wmRight = Boolean(opt.on && opt.corner === "bl");
-    var WMC = ":fontcolor=white@0.35:shadowcolor=black@0.35:shadowx=2:shadowy=2";
+    // v0.29: always-on, 20% opacity two-line watermark in the bottom-right: small "Made With" stacked right above a big "TennisTracker".
+    var wmRight = !(opt.on && opt.corner === "br"); // v0.29: bottom-right by default (overlay corners are tr / tl / bl, so no clash); flips to bottom-left only if the overlay were ever in the bottom-right
+    var WMC = ":fontcolor=white@0.20:shadowcolor=black@0.20:shadowx=2:shadowy=2";
     var WMF = "fontfile='C\\:/Windows/Fonts/arial.ttf'";
     var WM = "drawtext=" + WMF + ":text='Made With':x=" + (wmRight ? "w-tw-30" : "30") + ":y=h-24-h*0.088-th:fontsize=h*0.032" + WMC + ",drawtext=" + WMF + ":text='TennisTracker':x=" + (wmRight ? "w-tw-28" : "28") + ":y=h-th-24:fontsize=h*0.085" + WMC;
     var L = [];
-    L.push("# TennisTracker Builder v0.28 - highlight reel script");
+    L.push("# TennisTracker Builder v0.29 - highlight reel script");
     L.push("# Reel: " + clips.length + " clips, " + reelTotal().toFixed(3) + " seconds, from " + files.length + (files.length === 1 ? " video file" : " video files") + (opt.on ? ", with point info overlay" : "") + (wmOn ? ", with subtle TennisTracker watermark" : ""));
     L.push("# The .ps1 can stay in your Downloads folder. Run it with:");
     L.push("#   " + psCommand());
@@ -4035,11 +4079,13 @@
   }
   el("btnExport").addEventListener("click", function () {
     if (!exportChecks()) return;
-    var name = scriptName();
+    var name = stampedScriptName();
+    lastExportedPs1 = name; lastExportedFor = scriptName(); // v0.29: the command box and Copy button now use this exact file
     downloadText("﻿" + buildReelScript(), name, "text/plain;charset=utf-8"); // v0.28: UTF-8 BOM so Windows PowerShell 5.1 reads the .ps1 as UTF-8
     var warn = !el("videoFolder").value.trim() ? " The Video folder path is empty, so the script will look for the videos in the folder where PowerShell is open." : "";
     var est = includedPoints().filter(function (p) { return p.estimatedEnd && !p.endToNext; }).length; // v0.10: ends that run to the next point are not a warning
     setMsg("expMsg", "Downloaded " + name + " to your Downloads folder. Now click Copy PowerShell Command and paste it into PowerShell." + warn + (est ? " Note: " + est + " clip(s) had no End time and no later point, so they end 15s after their start." : ""), warn || est ? "warn" : "");
+    renderExportInfo(); // v0.29: show the exact command for the file just downloaded
   });
   function copyText(text, ok, fail) {
     function fallback() {
