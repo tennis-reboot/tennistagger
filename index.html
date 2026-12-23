@@ -5,7 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.54
+  TennisTracker Tagger  v0.55
+  v0.55: Live scoreboard over the video. While a video is loaded, a small see-through card in the top-left corner of the video shows which tagged point
+      is on screen right now: point number, set and game, game score, point score, who served, the plain-English summary and the code. Between points it
+      says Between points with the last and next point. Scoreboard checkbox under the video (next to Pause when a point ends) turns it on or off; it stays
+      as you left it. In Audit All points, the point on screen gets a small green dot and green left edge while the video runs (your highlighted row stays).
+      Timeline order: a point whose Start is before the previous timed point's Start, or before that point's End, shows a "Time order" warning in Audit
+      (All points and the Missing lists) and on the scoreboard, with a note saying which earlier point it starts before.
+      Playing a point from Audit (scrub lists, and Replay Point / the Point Entry play keys) now pauses at the point's End. If the point has no End, it
+      pauses at the next later Start of any timed point (so a Start that was moved backward never sends it backward), or 30 seconds after the Start if no
+      later Start exists. This follows the Pause when a point ends checkbox.
+      Audit: new Continuity (N) choice in the Show bar (Singles and Doubles). Lists finished points with start / end time problems: no Start, no End,
+      Start before the previous finished point, same Start as the previous finished point, Start before the previous finished point ended, or End not after
+      Start. Problem row under it: All (N), Order & overlaps (N), Missing start/end (N); it opens on Order & overlaps when there are any. Fixed action bar:
+      Set Start (T), Set End (N), Edit in Tag (E), Delete point (asks first), all undoable with Ctrl+Z. Clicking All points keeps the point highlighted.
   v0.54: Point Entry: pressing T on a point that already has a code (opened again from the list, Prev / Next, or Audit's Edit in Tag) now sets that
       point's Start to the current video time right away, the same as the Set Start button, without changing the code. Before, T did nothing there
       unless the code was just "1" or the point was a finished 2nd-serve / double-fault point. If the new Start is at or past the point's End, the End
@@ -494,6 +507,28 @@
   .stage { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; background: #0b0b0c; border-radius: 10px; position: relative; overflow: hidden; }
   .stage.drag { outline: 3px dashed #8ab4f8; outline-offset: -6px; }
   .video-box { position: relative; background: #000; }
+  /* v0.55: live scoreboard over the video */
+  .sb55 { position: absolute; top: 10px; left: 10px; z-index: 5; pointer-events: none; max-width: min(420px, calc(100% - 20px)); box-sizing: border-box; padding: 6px 10px 7px; border-radius: 9px; background: rgba(15, 23, 42, 0.78); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); color: #f1f5f9; font: 600 13px/1.35 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; box-shadow: 0 2px 8px rgba(0,0,0,0.35); }
+  .sb55 .sb-l1 { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .sb55 .sb-no { background: #2563eb; color: #fff; border-radius: 5px; padding: 0 6px; font-weight: 800; }
+  .sb55 .sb-sg { color: #cbd5e1; }
+  .sb55 .sb-gs { color: #e2e8f0; }
+  .sb55 .sb-ps { font-weight: 800; color: #fff; font-size: 14px; }
+  .sb55 .sb-srv { display: inline-flex; align-items: center; gap: 4px; background: rgba(255,255,255,0.14); border-radius: 999px; padding: 0 7px; font-weight: 600; }
+  .sb55 .sb-srv::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #d9f99d; box-shadow: 0 0 0 1px #84cc16; }
+  .sb55 .sb-l2 { display: flex; gap: 7px; align-items: baseline; margin-top: 1px; white-space: nowrap; overflow: hidden; }
+  .sb55 .sb-sum { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .sb55 .sb-code { color: #94a3b8; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; flex: 0 0 auto; }
+  .sb55.between { background: rgba(15, 23, 42, 0.58); color: #cbd5e1; }
+  .sb55.between .sb-no { background: #475569; }
+  .sb55 .sb-warn { background: #b45309; color: #fff; border-radius: 5px; padding: 0 6px; font-size: 11.5px; }
+  .twarn55 { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; border-radius: 5px; padding: 0 5px; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+  .cissue55 { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; border-radius: 5px; padding: 0 6px; font-size: 11px; font-weight: 700; }
+  .cissue55.miss { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+  .ra-sum .cissue55.bar { margin-left: 8px; font-size: 12px; }
+  .rbtn.cdel55 { color: #b91c1c; }
+  .prow.point.now55 { box-shadow: inset 3px 0 0 #16a34a; }
+  .prow.point.now55 .num::after { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #16a34a; margin-left: 2px; vertical-align: middle; }
   .video-box iframe, .video-box video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #000; }
   .dropzone { color: #e8eaed; text-align: center; padding: 20px; max-width: 520px; }
   .dropzone h2 { margin: 0 0 6px; font-size: 18px; font-weight: 700; }
@@ -1014,7 +1049,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.54</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.55</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1122,6 +1157,7 @@
       <div class="video-box hidden" id="videoBox">
         <div id="ytHost"></div>
         <video id="localVideo" class="hidden" controls playsinline preload="metadata"></video>
+        <div class="sb55 hidden" id="sb55" aria-live="off"></div>
         <div class="trim-cut-badge hidden" id="trimCutBadge"><span class="trim-cut-big-lbl" id="trimCutBadgeLbl">CUT IN</span><span class="trim-cut-big-num" id="trimCutBadgeNum">0.5s</span><span class="trim-cut-big-bar"><span id="trimCutBadgeFill"></span></span></div>
       </div>
     </div>
@@ -1144,6 +1180,7 @@
         <button type="button" class="cbtn seekb" data-seek="10" disabled>+10s</button>
         <span class="time-read" id="timeRead">0:00 <small>/ 0:00</small></span>
         <label class="ap-toggle" title="Pause the video automatically when a point ending (x, S, R, Ace, Double Fault) is entered. Enter saves and resumes."><input type="checkbox" id="autoPauseChk" checked> Pause when a point ends</label>
+        <label class="ap-toggle" title="Show a small scoreboard in the top-left corner of the video: which point is on screen, set, game, score, who served, and what happened. Says Between points in the dead time."><input type="checkbox" id="sbChk55" checked> Scoreboard</label>
       </div>
       <div class="crow dz-row" id="dzBar">
         <span class="dz-lbl" title="Mark warmup, set breaks and other dead time. With Skip dead zones checked, playback jumps past them.">Start/stop dead zone</span>
@@ -1325,6 +1362,8 @@
           <span class="aud-seg" id="audVerifySeg"></span></div>
           <div class="aud-row hidden" id="audPlayerRow"><span class="lbl" title="Show only the missing shot types that belong to one player">Player:</span>
           <span class="aud-seg" id="audPlayerSeg"></span></div>
+          <div class="aud-row hidden" id="audContRow55"><span class="lbl" title="Pick which time problems to list">Problem:</span>
+          <span class="aud-seg" id="audContSeg55"></span></div>
           <div class="aud-row aud-endwrap hidden" id="audEndWrap"><span class="lbl" title="Narrow the list to errors or winners">Ending:</span>
           <span class="aud-seg" id="audEndSeg"></span></div>
           <div class="aud-row aud-linkrow" id="audLinkRow51"><span class="lbl" title="Link a tight-cut match to its full-length original so Stats counts them once">Tight cuts:</span>
@@ -3366,6 +3405,7 @@
   function renderPointsList() {
     var list = el("pointsList");
     var a = analyze();
+    buildScoreCache55(); // v0.55
     el("tabPoints").textContent = "Audit (" + pointRows().length + ")";
     el("pointsEmpty").classList.toggle("hidden", M.rows.length > 0);
     var html = "";
@@ -3381,7 +3421,8 @@
     if (lr51) { if (el("rapidAct52")) el("rapidAct52").classList.add("hidden"); list.classList.remove("scrub52"); renderLinkResolve51(list, lr51); return; }
     var rap46 = renderAuditChrome46(a);
     list.classList.toggle("scrub52", Boolean(rap46)); // v0.46: Doubles filter strip; returns the queue while a Missing filter is on
-    if (rap46) { list.innerHTML = rapidRowsHtml46(rap46); return; }
+    if (rap46 && rap46.cont) { list.innerHTML = contRowsHtml55(rap46.queue); updateScoreboard55(false); return; }
+    if (rap46) { list.innerHTML = rapidRowsHtml46(rap46); updateScoreboard55(false); return; }
     for (var i = 0; i < a.length; i++) {
       var info = a[i], r = info.row;
       if (r.type === "set") {
@@ -3406,7 +3447,7 @@
         html += '<div class="prow point eng' + (r.id === M.activeId ? " active" : "") + '" data-id="' + r.id + '" data-point="' + r.id + '" title="Code: ' + escapeHtmlV6(r.code || "(no code)") + '">' +
           '<span class="num">' + info.pointNo + '</span>' +
           '<span class="pts">' + fmtTime(r.t) + '</span>' +
-          '<button type="button" class="mini" data-seekpt="' + r.id + '" title="Jump the video to this point">&#9654;</button>' +
+          '<button type="button" class="mini" data-seekpt="' + r.id + '" title="Jump the video to this point">&#9654;</button>' + timeWarnHtml55(r.id) +
           '<span class="peng' + (r.code ? "" : " blank") + '">' + escapeHtmlV6(eng13) + '</span>' +
           '<button type="button" class="mini edit53" data-edit53="' + r.id + '" title="Open this point in Point Entry to fix its time or code (key E for the highlighted point)">Edit</button>' +
           '<button type="button" class="mini del" data-del="' + r.id + '" title="Delete this point">&times;</button></div>';
@@ -3414,7 +3455,7 @@
         html += '<div class="prow point' + (r.id === M.activeId ? " active" : "") + '" data-id="' + r.id + '" data-point="' + r.id + '">' +
           '<span class="num">' + info.pointNo + '</span>' +
           '<span class="pts">' + fmtTime(r.t) + '</span>' +
-          '<button type="button" class="mini" data-seekpt="' + r.id + '" title="Jump the video to this point">&#9654;</button>' + srvHtml53(info) +
+          '<button type="button" class="mini" data-seekpt="' + r.id + '" title="Jump the video to this point">&#9654;</button>' + srvHtml53(info) + timeWarnHtml55(r.id) +
           '<span class="pcode' + (r.code ? "" : " blank") + '">' + escapeHtmlV6(r.code || "(no code)") + '</span>' +
           (r.notes ? '<span class="pnote" title="' + escapeHtmlV6(r.notes) + '">' + escapeHtmlV6(r.notes) + '</span>' : "") +
           '<button type="button" class="mini edit53" data-edit53="' + r.id + '" title="Open this point in Point Entry to fix its time or code (key E for the highlighted point)">Edit</button>' +
@@ -3422,6 +3463,7 @@
       }
     }
     list.innerHTML = html;
+    markNowPlaying55(true);
   }
 
   function deleteRow(id) {
@@ -3843,7 +3885,7 @@
   }
   el("btnPrevPoint").addEventListener("click", function () { gotoNeighbor(-1); this.blur(); });
   el("btnNextPoint").addEventListener("click", function () { gotoNeighbor(1); this.blur(); });
-  el("btnSeekPoint").addEventListener("click", function () { var p = activeRow(); if (p) { if (typeof p.t === "number" && isFinite(p.t)) playerSeek(p.t); playerPlay(); } this.blur(); });
+  el("btnSeekPoint").addEventListener("click", function () { var p = activeRow(); if (p) { if (typeof p.t === "number" && isFinite(p.t)) playerSeek(p.t); armPointPause55(p); playerPlay(); } this.blur(); });
   el("btnStampNow").addEventListener("click", function () {
     var p = activeRow(); if (!p) return;
     var rawNow = Math.max(0, playerTime());
@@ -4036,6 +4078,7 @@
   /* Points list events */
   el("pointsList").addEventListener("click", function (ev) {
     if (linkRes51 && linkRes51.active) { linkHandleClick51(ev); return; } // v0.51
+    if (contActive55()) return; // v0.55: Continuity clicks are handled by its own listener
     if (rapidActive46()) { rapidHandleClick46(ev); return; } // v0.46
     var d = closestEl(ev.target, "[data-del]");
     if (d) { deleteRow(d.getAttribute("data-del")); return; }
@@ -8353,7 +8396,7 @@
   var auditFilter46 = "all"; // all | missing-all | missing-t1 | missing-t2
   var rapidSelId46 = "";
   var rapidUndoStack46 = [];
-  function rapidActive46() { return auditFilter46 !== "all" && (isDoubles() || auditFilter46 === "missing-shot"); } // v0.49: Singles can use Missing shot type
+  function rapidActive46() { return auditFilter46 !== "all" && auditFilter46 !== "continuity" && (isDoubles() || auditFilter46 === "missing-shot"); } // v0.49: Singles can use Missing shot type
   /* v0.48: Verify tagged scrub. auditFilter46 can also be verify-t1p1 / verify-t1p2 / verify-t2p1 / verify-t2p2. */
   var auditEnding48 = "all"; // all | errors | winners
   var verifyChecked48 = {};   // point ids kept during this session
@@ -8632,7 +8675,7 @@
         '<span class="num">' + q.info.pointNo + '</span>' +
         '<span class="pts">' + fmtTime(r.t) + '</span>' +
         '<button type="button" class="mini" data-rapidplay="' + id + '" title="Jump the video to this point and play it">&#9654;</button>' +
-        '<span class="rctx" title="Set, game and score before this point' + (rap.verify ? '. A check mark means you already kept it.' : '') + '">' + escapeHtmlV6(ctx46(q.info)) + '</span>' + srvHtml53(q.info) +
+        '<span class="rctx" title="Set, game and score before this point' + (rap.verify ? '. A check mark means you already kept it.' : '') + '">' + escapeHtmlV6(ctx46(q.info)) + '</span>' + srvHtml53(q.info) + timeWarnHtml55(id) +
         (who ? '<span class="rowner" title="' + (rap.shot ? 'Who hit the last shot' : 'Who the ending is tagged as hit by') + '">' + escapeHtmlV6(short46(who, 12)) + '</span>' : '') +
         '<span class="pcode">' + escapeHtmlV6(r.code) + '</span></div>';
     }
@@ -8677,7 +8720,7 @@
     var dbl = isDoubles();
     if (!dbl) {
       // v0.49: Singles keeps only All points and Missing shot type; Doubles-only filters reset to All points
-      if (auditFilter46 !== "all" && auditFilter46 !== "missing-shot") { auditFilter46 = "all"; rapidSelId46 = ""; }
+      if (auditFilter46 !== "all" && auditFilter46 !== "missing-shot" && auditFilter46 !== "continuity") { auditFilter46 = "all"; rapidSelId46 = ""; } // v0.55: Continuity works in Singles too
       if (auditFilter46 === "all") auditEnding48 = "all";
       verifyChecked48 = {}; setVerifyMsg48("");
       rapidUndoStack46 = rapidUndoStack46.filter(function (u) { return u.kind === "shot"; });
@@ -8701,6 +8744,8 @@
       defs.push(["verify", "Verify hitter (" + vTot + ")", "Go through the endings already tagged as hit by a player and fix any that are wrong", verifyOn]);
     }
     defs.push(["missing-shot", "Missing shot type (" + shotAll.length + ")", "Points that ended in a winner or an error where the last shot has no shot type marked yet (forehand, backhand, volley and so on)", shot]);
+    var contN55 = continuityList55(a).length;
+    defs.push(["continuity", "Continuity (" + contN55 + ")", "Finished points whose start or end times are missing, go backward, repeat, or overlap the point before", auditFilter46 === "continuity"]);
     var h = "";
     for (var d = 0; d < defs.length; d++) h += '<button type="button" data-afilter="' + defs[d][0] + '" class="' + (defs[d][3] ? "on" : "") + '" title="' + defs[d][2] + '">' + defs[d][1] + '</button>';
     el("audFilterSeg").innerHTML = h;
@@ -8738,11 +8783,13 @@
     }
     el("audPlayerSeg").innerHTML = ph;
     var ew = el("audEndWrap");
-    if (ew) ew.classList.toggle("hidden", auditFilter46 === "all");
+    if (ew) ew.classList.toggle("hidden", auditFilter46 === "all" || auditFilter46 === "continuity");
+    if (el("audContRow55")) el("audContRow55").classList.toggle("hidden", auditFilter46 !== "continuity");
     var eh = "", edefs = [["all", "All", "Errors and winners"], ["errors", "Errors", "Only points that ended in an error"], ["winners", "Winners", "Only points that ended in a winner"]];
     for (var ed = 0; ed < edefs.length; ed++) eh += '<button type="button" data-ending="' + edefs[ed][0] + '" class="' + (auditEnding48 === edefs[ed][0] ? "on" : "") + '" title="' + edefs[ed][2] + '">' + edefs[ed][1] + '</button>';
     el("audEndSeg").innerHTML = eh;
     var ab52 = el("rapidAct52");
+    if (auditFilter46 === "continuity") return renderContinuity55(a, rb, rd);
     if (auditFilter46 === "all") { rb.classList.add("hidden"); rd.classList.add("hidden"); if (ab52) { ab52.innerHTML = ""; ab52.classList.add("hidden"); } return null; }
     var verify = verifyActive48() ? verifySlot48() : "";
     var queue = activeQueue48(a);
@@ -8801,7 +8848,7 @@
     var i = rowIndex(id);
     if (i < 0 || M.rows[i].type !== "point") return false;
     var qi = -1;
-    if (rapidActive46()) { var q = activeQueue48(analyze()); for (var k = 0; k < q.length; k++) if (q[k].info.row.id === id) qi = k; }
+    if (rapidActive46() || contActive55()) { var q = contActive55() ? contQueue55(analyze()) : activeQueue48(analyze()); for (var k = 0; k < q.length; k++) if (q[k].info.row.id === id) qi = k; }
     auditReturn53 = { filter: auditFilter46, player: auditPlayer49, ending: auditEnding48, id: id, qi: qi };
     selectPoint(id, true);
     showTab("entry");
@@ -8820,7 +8867,7 @@
     rapidSelId46 = "";
     if (rt.filter === "all") { if (rowIndex(rt.id) >= 0) M.activeId = rt.id; }
     else {
-      var q = activeQueue48(analyze()), found = false;
+      var q = contActive55() ? contQueue55(analyze()) : activeQueue48(analyze()), found = false;
       for (var k = 0; k < q.length; k++) if (q[k].info.row.id === rt.id) found = true;
       if (found) rapidSelId46 = rt.id; // still in the queue: same point
       else if (q.length) rapidSelId46 = q[Math.min(Math.max(rt.qi, 0), q.length - 1)].info.row.id; // fixed, so it left the queue: the point that took its place
@@ -8828,7 +8875,7 @@
     auditReturn53 = null;
     showTab("points");
     var n = auditScrollActive53();
-    if (rapidActive46() && rapidSelId46) rapidJump46(rapidSelId46, false);
+    if ((rapidActive46() || contActive55()) && rapidSelId46) rapidJump46(rapidSelId46, false);
     return n;
   }
   (function () { var bb = el("btnBackAudit53"); if (bb) bb.addEventListener("click", function () { auditBack53(); this.blur(); }); })();
@@ -8843,7 +8890,7 @@
     if (node && node.scrollIntoView) node.scrollIntoView({ block: "nearest" });
     if (VP.mode === "yt" || VP.mode === "local") {
       seekWhenReady(t51RowSec(M.rows[i])); // v0.53: exact start (tenths), same as Point Entry and the cut plan
-      if (play) playerPlay();
+      if (play) { armPointPause55(M.rows[i]); playerPlay(); } else clearPointPause55();
     }
   }
   function rapidSetRowCode46(row, code) {
@@ -9013,7 +9060,7 @@
       var b = closestEl(ev.target, "[data-afilter]");
       if (!b) return;
       var f = b.getAttribute("data-afilter");
-      if (["all", "missing-all", "verify", "missing-shot"].indexOf(f) < 0) return;
+      if (["all", "missing-all", "verify", "missing-shot", "continuity"].indexOf(f) < 0) return;
       if (!isDoubles() && f !== "all" && f !== "missing-shot") return; // v0.49: Doubles-only filters
       if (f === "missing-all" && (auditFilter46 === "missing-t1" || auditFilter46 === "missing-t2")) return; // v0.52: already in Missing hitter; the Team row picks the team
       if (f === "verify") { // v0.52: open Verify hitter on the first player who has tagged endings (Player 1 if nobody has)
@@ -11227,6 +11274,462 @@
     setInterval(dzRender, 1000); // keeps the bar in step when the match or video changes
     setInterval(function () { try { v34Watch(); } catch (e34) {} }, 250); // v0.34: Point 1 follows the first valid time
     dzRender();
+  })();
+
+  /* =====================================================================
+     v0.55: live scoreboard over the video, timeline-order warning, pause at a played point's end
+     ===================================================================== */
+  var SB_KEY55 = "tt-video-scoreboard";
+  var sbOn55 = true;
+  try { sbOn55 = localStorage.getItem(SB_KEY55) !== "0"; } catch (e55) {}
+  var sbCache55 = null;      // [{ id, row, info, start, end, order, nextChron }]
+  var timeWarn55 = {};       // id -> tooltip text
+  var sbLastKey55 = "";
+  var nowPlayingId55 = "";
+
+  function rowStart55(r) {
+    if (!r || r.type !== "point") return null;
+    if (isNum(r.tRaw)) return r.tRaw;
+    if (isNum(r.t)) return r.t;
+    var p = r.timestamp ? parseTime(r.timestamp) : null;
+    return isNum(p) ? p : null;
+  }
+  function rowEnd55(r) {
+    if (!r) return null;
+    if (isNum(r.endTimeRaw)) return r.endTimeRaw;
+    if (isNum(r.endTime)) return r.endTime;
+    return null;
+  }
+  function fmtT55(t) { var s = Math.round(t * 10) / 10; var base = fmtTime(Math.floor(s)); var d = Math.round((s - Math.floor(s)) * 10); return d ? base + "." + d : base; }
+
+  function buildScoreCache55() {
+    var a;
+    try { a = analyze(); } catch (e) { a = []; }
+    var list = [], prev = null;
+    timeWarn55 = {};
+    for (var i = 0; i < a.length; i++) {
+      var info = a[i], r = info.row;
+      if (!r || r.type !== "point") continue;
+      var st = rowStart55(r);
+      if (st == null) continue;
+      var en = rowEnd55(r), enRaw55 = en;
+      if (en != null && en < st) en = null;
+      var it = { id: r.id, row: r, info: info, start: st, end: en, order: list.length };
+      list.push(it);
+      // timeline order: this Start is before the previous timed point's Start, or before that point's End
+      if (prev) {
+        if (st < prev.start - 0.05) timeWarn55[r.id] = "Starts before previous point #" + prev.info.pointNo + " (" + fmtT55(prev.start) + ")";
+        else if (prev.end != null && st < prev.end - 0.05) timeWarn55[r.id] = "Starts before previous point #" + prev.info.pointNo + " ended (" + fmtT55(prev.end) + ")";
+      }
+      if (!timeWarn55[r.id] && prev && Math.abs(st - prev.start) < 0.05) timeWarn55[r.id] = "Same start as previous point #" + prev.info.pointNo + " (" + fmtT55(prev.start) + ")";
+      if (!timeWarn55[r.id] && enRaw55 != null && enRaw55 <= st + 0.05) timeWarn55[r.id] = "End (" + fmtT55(enRaw55) + ") is not after Start (" + fmtT55(st) + ")";
+      prev = it;
+    }
+    // chronological next start (strictly later) for each point
+    var byStart = list.slice().sort(function (x, y) { return x.start - y.start || x.order - y.order; });
+    for (var k = 0; k < list.length; k++) {
+      var s0 = list[k].start, nx = null;
+      for (var m = 0; m < byStart.length; m++) if (byStart[m].start > s0 + 0.05) { nx = byStart[m].start; break; }
+      list[k].nextChron = nx;
+      if (list[k].end == null) list[k].winEnd = nx != null ? nx : s0 + 30;
+      else list[k].winEnd = list[k].end + 0.15;
+    }
+    sbCache55 = { list: list, byStart: byStart };
+    return sbCache55;
+  }
+  function scoreCache55() { return buildScoreCache55(); } // always fresh: cheap for match-sized lists, never stale after edits or match switches
+
+  function timeWarnHtml55(id) {
+    scoreCache55();
+    var w = timeWarn55[id];
+    return w ? '<span class="twarn55" title="' + escapeHtmlV6(w) + '. Check this point\'s Start time.">\u26a0 Time order</span>' : "";
+  }
+
+  /* Which point is on screen at time t. Returns { kind: "point"|"between"|"none", it, last, next } */
+  function locatePoint55(t) {
+    var c = scoreCache55(), list = c.list;
+    if (!list.length || !isNum(t)) return { kind: "none" };
+    var best = null;
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      if (t < it.start - 0.15 || t > it.winEnd) continue;
+      if (it.end == null && it.nextChron != null && t >= it.nextChron) continue; // no End: runs up to the next later Start
+      if (it.start > t + 0.15) continue;
+      if (!best) { best = it; continue; }
+      var db = Math.abs(t - best.start), di = Math.abs(t - it.start);
+      if (di < db - 1e-9 || (Math.abs(di - db) < 1e-9 && it.start > best.start)) best = it;
+    }
+    if (best) return { kind: "point", it: best };
+    var last = null, next = null;
+    for (var j = 0; j < list.length; j++) {
+      var x = list[j];
+      if (x.start <= t) { if (!last || x.start > last.start) last = x; }
+      else { if (!next || x.start < next.start) next = x; }
+    }
+    return { kind: "between", last: last, next: next };
+  }
+
+  function sbScores55(info) {
+    var parts = String(info.scoreBefore || "").split(", ");
+    return { games: parts[0] || "", pts: parts[1] || "" };
+  }
+  function sbSG55(info) {
+    var sec = String(info.sectionLabel || "");
+    var g = /^Game /.test(sec) ? ("G" + info.gameNo) : sec;
+    return "S" + (info.setNo || 1) + " " + g;
+  }
+  function sbPointLine55(it) {
+    var info = it.info, sc = sbScores55(info), srv = srvName53(info);
+    var h = '<div class="sb-l1"><span class="sb-no">#' + info.pointNo + '</span><span class="sb-sg">' + escapeHtmlV6(sbSG55(info)) + '</span>' +
+      (sc.games ? '<span class="sb-gs" title="Games in this set">' + escapeHtmlV6(sc.games.replace("-", "\u2013")) + '</span>' : "") +
+      (sc.pts ? '<span class="sb-ps" title="Score in this game before this point">' + escapeHtmlV6(sc.pts.replace("-", "\u2013")) + '</span>' : "") +
+      (srv ? '<span class="sb-srv">Srv: ' + escapeHtmlV6(short46(srv, 14)) + '</span>' : "") +
+      (timeWarn55[it.id] ? '<span class="sb-warn" title="' + escapeHtmlV6(timeWarn55[it.id]) + '">\u26a0 Time order</span>' : "") + '</div>';
+    var eng = "";
+    try { eng = pointEnglish(info); } catch (e) { eng = ""; }
+    var code = String(it.row.code || "").trim();
+    if (!eng || eng === "(no code)") eng = code || "(no code)";
+    h += '<div class="sb-l2"><span class="sb-sum">' + escapeHtmlV6(eng) + '</span>' + (code && eng !== code ? '<span class="sb-code">' + escapeHtmlV6(code) + '</span>' : "") + '</div>';
+    return h;
+  }
+  function sbShort55(it) {
+    if (!it) return "";
+    var info = it.info, sc = sbScores55(info), srv = srvName53(info);
+    return "#" + info.pointNo + " \u00b7 " + sbSG55(info) + (sc.pts ? " " + sc.pts : "") + (srv ? " \u00b7 Srv: " + short46(srv, 14) : "");
+  }
+  function sbBetweenLine55(loc) {
+    var bits = [];
+    if (loc.last) bits.push("Last " + sbShort55(loc.last));
+    if (loc.next) bits.push("Next " + sbShort55(loc.next));
+    var w = (loc.next && timeWarn55[loc.next.id]) ? '<span class="sb-warn" title="' + escapeHtmlV6(timeWarn55[loc.next.id]) + '">\u26a0 Time order</span>' : "";
+    return '<div class="sb-l1"><span class="sb-no">Between points</span>' + w + '</div><div class="sb-l2"><span class="sb-sum">' + escapeHtmlV6(bits.join("  |  ")) + '</span></div>';
+  }
+
+  function videoLoaded55() { return VP.mode === "yt" || VP.mode === "local"; }
+
+  function updateScoreboard55(force) {
+    var box = el("sb55");
+    if (!box) return;
+    if (force) buildScoreCache55();
+    var c = scoreCache55();
+    var show = sbOn55 && videoLoaded55() && c.list.length > 0;
+    var key, html = "", between = false, nowId = "";
+    if (show) {
+      var loc = locatePoint55(playerTime());
+      if (loc.kind === "point") { key = "p:" + loc.it.id; html = sbPointLine55(loc.it); nowId = loc.it.id; }
+      else if (loc.kind === "between") { key = "b:" + (loc.last ? loc.last.id : "") + ":" + (loc.next ? loc.next.id : ""); html = sbBetweenLine55(loc); between = true; }
+      else show = false;
+    }
+    if (!show) key = "off";
+    key += "|" + (show ? html.length : 0);
+    if (key !== sbLastKey55) {
+      sbLastKey55 = key;
+      box.classList.toggle("hidden", !show);
+      box.classList.toggle("between", between);
+      if (show) box.innerHTML = html;
+    }
+    if (nowId !== nowPlayingId55 || force) { nowPlayingId55 = nowId; markNowPlaying55(false); }
+  }
+
+  /* green dot / left edge on the All points row that is on screen now (does not change the highlighted row or scroll) */
+  function markNowPlaying55(fromRender) {
+    if (fromRender) { try { buildScoreCache55(); } catch (e) {} }
+    var list = el("pointsList");
+    if (!list || !list.querySelectorAll) return;
+    var nodes;
+    try { nodes = list.querySelectorAll(".prow.point[data-point]"); } catch (e) { return; }
+    var on = currentTab === "points" && auditFilter46 === "all" && videoLoaded55();
+    if (fromRender && on) { var loc = locatePoint55(playerTime()); nowPlayingId55 = loc.kind === "point" ? loc.it.id : ""; }
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      if (!n || !n.classList || !n.getAttribute) continue;
+      n.classList.toggle("now55", Boolean(on && nowPlayingId55 && n.getAttribute("data-point") === nowPlayingId55));
+    }
+    if (fromRender) { sbCache55 = sbCache55; updateScoreboard55(false); }
+  }
+
+  /* ---- pause a played point at its End, or at the next later Start when it has no End ---- */
+  var ppArm55 = null; // { id, start, target }
+  function pointStopTarget55(r) {
+    var st = rowStart55(r);
+    if (st == null) return null;
+    var en = rowEnd55(r);
+    if (en != null && en > st) return { target: en, why: "end" };
+    buildScoreCache55();
+    var list = sbCache55.list;
+    for (var i = 0; i < list.length; i++) if (list[i].id === r.id) {
+      if (list[i].nextChron != null) return { target: list[i].nextChron, why: "next" };
+      return { target: st + 30, why: "cap" };
+    }
+    return { target: st + 30, why: "cap" };
+  }
+  function armPointPause55(r) {
+    ppArm55 = null;
+    if (!r || r.type !== "point" || M.autoPause === false) return;
+    var st = rowStart55(r);
+    var tg = pointStopTarget55(r);
+    if (st == null || !tg) return;
+    ppArm55 = { id: r.id, start: st, target: tg.target, why: tg.why };
+  }
+  function clearPointPause55() { ppArm55 = null; }
+  function checkPointPause55() {
+    if (!ppArm55 || !videoLoaded55()) return;
+    if (M.autoPause === false) { ppArm55 = null; return; }
+    var t = playerTime();
+    if (t < ppArm55.start - 1.0) { ppArm55 = null; return; } // jumped away before the point
+    if (t >= ppArm55.target - 0.05) {
+      if (playerIsPlaying()) playerPause();
+      ppArm55 = null;
+    }
+  }
+
+  (function init55() {
+    var chk = el("sbChk55");
+    if (chk) {
+      chk.checked = sbOn55;
+      chk.addEventListener("change", function () {
+        sbOn55 = Boolean(chk.checked);
+        try { localStorage.setItem(SB_KEY55, sbOn55 ? "1" : "0"); } catch (e) {}
+        updateScoreboard55(true);
+        this.blur();
+      });
+    }
+    ["timeupdate", "seeked", "seeking", "loadedmetadata", "play", "pause"].forEach(function (ev) {
+      localVideo.addEventListener(ev, function () { updateScoreboard55(false); checkPointPause55(); });
+    });
+    setInterval(function () { try { updateScoreboard55(false); checkPointPause55(); } catch (e) {} }, 200); // also covers YouTube
+    // manual seeks or jumps cancel a pending point pause only when landing before the point (handled in checkPointPause55)
+  })();
+
+
+  /* =====================================================================
+     v0.55: Audit > Continuity. Finished points with start / end time problems.
+     ===================================================================== */
+  var contSub55 = "";        // "" = not chosen yet | all | order | missing
+  var contUndo55 = [];       // { kind: "time"|"del", id, idx, before:{...}, after:{...}, row }
+  var contMsg55 = "";
+  function contActive55() { return auditFilter46 === "continuity"; }
+  function contFinished55(r) { return Boolean(r && r.type === "point" && codeEnding(r.code)); }
+  function contHasStart55(r) { return isNum(r.tRaw) || isNum(r.t) || Boolean(r.timestamp && isNum(parseTime(r.timestamp))); }
+  function contSnap55(r) { var o = {}; ["t", "tRaw", "endTime", "endTimeRaw", "timestamp"].forEach(function (k) { if (k in r) o[k] = r[k]; }); return o; }
+  function contRestore55(r, o) { ["t", "tRaw", "endTime", "endTimeRaw", "timestamp"].forEach(function (k) { if (k in o) r[k] = o[k]; else delete r[k]; }); }
+  function contSame55(r, o) { var s = contSnap55(r); var ks = ["t", "tRaw", "endTime", "endTimeRaw", "timestamp"]; for (var i = 0; i < ks.length; i++) if (s[ks[i]] !== o[ks[i]]) return false; return true; }
+
+  /* Returns [{ info, issues:[{kind:"order"|"missing", text}], order:bool, missing:bool }] in match order */
+  function continuityList55(a) {
+    var out = [], prev = null;
+    for (var i = 0; i < a.length; i++) {
+      var info = a[i], r = info.row;
+      if (!contFinished55(r)) continue;
+      var issues = [];
+      var hasS = contHasStart55(r), st = hasS ? rowStart55(r) : null;
+      var en = rowEnd55(r);
+      if (!hasS || st == null) issues.push({ kind: "missing", text: "No start time" });
+      if (en == null) issues.push({ kind: "missing", text: "No end time" });
+      if (st != null && en != null && en <= st + 0.05) issues.push({ kind: "order", text: "End (" + fmtT55(en) + ") is not after Start (" + fmtT55(st) + ")" });
+      if (st != null && prev && prev.st != null) {
+        if (Math.abs(st - prev.st) < 0.05) issues.push({ kind: "order", text: "Same start as #" + prev.no + " (" + fmtT55(prev.st) + ")" });
+        else if (st < prev.st) issues.push({ kind: "order", text: "Starts at " + fmtT55(st) + ", before #" + prev.no + " (" + fmtT55(prev.st) + ")" });
+        else if (prev.en != null && st < prev.en - 0.05) issues.push({ kind: "order", text: "Starts at " + fmtT55(st) + ", before #" + prev.no + " ends (" + fmtT55(prev.en) + ")" });
+      }
+      if (issues.length) out.push({ info: info, issues: issues, order: issues.some(function (x) { return x.kind === "order"; }), missing: issues.some(function (x) { return x.kind === "missing"; }) });
+      prev = { no: info.pointNo, st: st, en: (en != null && (st == null || en > st)) ? en : null };
+    }
+    return out;
+  }
+  function contCounts55(list) { return { all: list.length, order: list.filter(function (q) { return q.order; }).length, missing: list.filter(function (q) { return q.missing; }).length }; }
+  function contEffSub55(list) {
+    if (contSub55 === "all" || contSub55 === "order" || contSub55 === "missing") return contSub55;
+    return contCounts55(list).order > 0 ? "order" : "all";
+  }
+  function contQueue55(a) {
+    var list = continuityList55(a), sub = contEffSub55(list);
+    if (sub === "order") return list.filter(function (q) { return q.order; });
+    if (sub === "missing") return list.filter(function (q) { return q.missing; });
+    return list;
+  }
+  function contIssueText55(q) { return q.issues.map(function (x) { return x.text; }).join(" \u00b7 "); }
+
+  function contRowsHtml55(queue) {
+    var html = "";
+    for (var i = 0; i < queue.length; i++) {
+      var q = queue[i], r = q.info.row, id = r.id;
+      var st = contHasStart55(r) ? fmtT55(rowStart55(r)) : "\u2014";
+      html += '<div class="prow point rapid' + (id === rapidSelId46 ? " sel" : "") + '" data-id="' + id + '" data-rapidrow="' + id + '">' +
+        '<span class="num">' + q.info.pointNo + '</span>' +
+        '<span class="pts" title="Start time">' + st + '</span>' +
+        '<button type="button" class="mini" data-rapidplay="' + id + '" title="Jump the video to this point and play it">&#9654;</button>' +
+        '<span class="rctx" title="Set, game and score before this point">' + escapeHtmlV6(ctx46(q.info)) + '</span>' + srvHtml53(q.info) +
+        '<span class="pcode">' + escapeHtmlV6(r.code) + '</span>' +
+        '<span class="cissue55' + (q.order ? "" : " miss") + '" title="What is wrong with this point\'s times">' + escapeHtmlV6(contIssueText55(q)) + '</span></div>';
+    }
+    return html;
+  }
+  function contActionBarHtml55(selQ) {
+    var r = selQ.info.row, id = r.id;
+    var en = rowEnd55(r);
+    var sum = '<div class="ra-sum" title="The point you are working on">#' + selQ.info.pointNo + ' \u00b7 ' + escapeHtmlV6(ctx46(selQ.info)) + (srvName53(selQ.info) ? ' \u00b7 Srv: ' + escapeHtmlV6(srvName53(selQ.info)) : '') + ' \u00b7 <span class="ra-code">' + escapeHtmlV6(r.code) + '</span>' +
+      ' \u00b7 Start <b>' + (contHasStart55(r) ? fmtT55(rowStart55(r)) : "\u2014") + '</b> \u00b7 End <b>' + (en != null ? fmtT55(en) : "\u2014") + '</b>' +
+      '<span class="cissue55 bar' + (selQ.order ? "" : " miss") + '">' + escapeHtmlV6(contIssueText55(selQ)) + '</span></div>';
+    var b = '<button type="button" class="rbtn" data-cstart55="' + id + '" title="Set this point\'s Start to the current video time and save (key T)">Set Start (T)</button>' +
+      '<button type="button" class="rbtn" data-cend55="' + id + '" title="Set this point\'s End to the current video time and save (key N)">Set End (N)</button>' +
+      '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Audit button brings you straight back here (key E)">Edit in Tag</button>' +
+      '<button type="button" class="rbtn cdel55" data-cdel55="' + id + '" title="Delete this point, for example a point that was tagged twice. Asks first; Ctrl+Z puts it back.">Delete point</button>';
+    return sum + '<div class="ra-btns">' + b + '</div>';
+  }
+
+  /* Called from renderAuditChrome46. Draws the Continuity sub-filter row, key hints and action bar. Returns the queue. */
+  function renderContinuity55(a, rb, rd) {
+    var list = continuityList55(a), cnt = contCounts55(list), sub = contEffSub55(list);
+    var crow = el("audContRow55");
+    if (crow) {
+      crow.classList.remove("hidden");
+      var defs = [["all", "All (" + cnt.all + ")", "Every finished point with a start or end time problem"], ["order", "Order &amp; overlaps (" + cnt.order + ")", "Starts that go backward, repeat the previous start, overlap the previous end, or Ends that are not after the Start"], ["missing", "Missing start/end (" + cnt.missing + ")", "Finished points with no Start time or no End time"]];
+      var h = "";
+      for (var d = 0; d < defs.length; d++) h += '<button type="button" data-csub55="' + defs[d][0] + '" class="' + (sub === defs[d][0] ? "on" : "") + '" title="' + defs[d][2] + '">' + defs[d][1] + '</button>';
+      el("audContSeg55").innerHTML = h;
+    }
+    var queue = sub === "order" ? list.filter(function (q) { return q.order; }) : (sub === "missing" ? list.filter(function (q) { return q.missing; }) : list);
+    var selOk = false;
+    for (var i = 0; i < queue.length; i++) if (queue[i].info.row.id === rapidSelId46) selOk = true;
+    if (!selOk) rapidSelId46 = queue.length ? queue[0].info.row.id : "";
+    var selQ = null;
+    for (var j = 0; j < queue.length; j++) if (queue[j].info.row.id === rapidSelId46) selQ = queue[j];
+    var ab = el("rapidAct52");
+    var undoBtn = contUndo55.length ? '<button type="button" data-cundo55="1" title="Put back the last time change or deleted point (Ctrl+Z)">Undo</button>' : "";
+    rd.classList.add("hidden");
+    if (selQ) {
+      rb.innerHTML = '<span class="rb-text"><b>Continuity:</b> <kbd>T</kbd> set Start here \u00b7 <kbd>N</kbd> set End here \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 <kbd>E</kbd> edit in Tag \u00b7 <kbd>Ctrl+Z</kbd> undo \u00b7 ' + queue.length + ' in list</span>' + undoBtn;
+      rb.classList.remove("hidden");
+      if (ab) { ab.innerHTML = contActionBarHtml55(selQ); ab.classList.remove("hidden"); }
+    } else {
+      rb.innerHTML = undoBtn ? ('<span class="rb-text">Changed a wrong one?</span>' + undoBtn) : "";
+      rb.classList.toggle("hidden", !undoBtn);
+      if (ab) { ab.innerHTML = ""; ab.classList.add("hidden"); }
+      rd.textContent = list.length ? "No points in this group. Pick All to see the other time problems." : "All good \u2014 every finished point has start and end times in order.";
+      if (contMsg55) rd.textContent = contMsg55 + " " + rd.textContent;
+      rd.classList.remove("hidden");
+    }
+    if (selQ && contMsg55) { rd.textContent = contMsg55; rd.classList.remove("hidden"); }
+    return { queue: queue, verify: "", shot: false, cont: true };
+  }
+
+  function contAfterChange55(id, oldQ) {
+    save();
+    buildScoreCache55();
+    var newQ = contQueue55(analyze());
+    var still = newQ.some(function (q) { return q.info.row.id === id; });
+    if (still) { rapidSelId46 = id; renderPointsList(); updateScoreboard55(true); return; }
+    var pos = -1;
+    for (var k = 0; k < oldQ.length; k++) if (oldQ[k].info.row.id === id) pos = k;
+    var nextId = "";
+    if (pos >= 0 && oldQ[pos + 1]) nextId = oldQ[pos + 1].info.row.id;
+    else if (newQ.length) nextId = newQ[Math.min(Math.max(pos, 0), newQ.length - 1)].info.row.id;
+    rapidSelId46 = nextId;
+    if (nextId) rapidJump46(nextId, false); else renderPointsList();
+    updateScoreboard55(true);
+  }
+  function contSetTime55(id, which) {
+    var i = rowIndex(id);
+    if (i < 0 || M.rows[i].type !== "point") return false;
+    if (!(VP.mode === "yt" || VP.mode === "local")) { contMsg55 = "Load the match video first."; renderPointsList(); return false; }
+    var r = M.rows[i], now = Math.max(0, Math.round(playerTime() * 10) / 10);
+    var oldQ = contQueue55(analyze()), before = contSnap55(r);
+    if (which === "start") {
+      r.tRaw = now; r.t = Math.floor(now); r.timestamp = fmtTime(r.t);
+      var en = rowEnd55(r);
+      if (en != null && en <= now) { delete r.endTime; delete r.endTimeRaw; } // same rule as Set Start in Point Entry / Trim
+      if (r.id === M.activeId && el("tsInput")) el("tsInput").value = r.timestamp;
+    } else {
+      r.endTimeRaw = now; r.endTime = Math.floor(now);
+    }
+    contUndo55.push({ kind: "time", id: id, before: before, after: contSnap55(r) });
+    if (contUndo55.length > 50) contUndo55.shift();
+    contMsg55 = (which === "start" ? "Start" : "End") + " set to " + fmtT55(now) + ".";
+    contAfterChange55(id, oldQ);
+    return true;
+  }
+  function contDelete55(id) {
+    var i = rowIndex(id);
+    if (i < 0 || M.rows[i].type !== "point") return false;
+    var r = M.rows[i];
+    if (!confirm("Delete point with code \"" + (r.code || "") + "\"? Ctrl+Z puts it back.")) return false;
+    var oldQ = contQueue55(analyze());
+    M.rows.splice(i, 1);
+    if (M.activeId === id) M.activeId = "";
+    contUndo55.push({ kind: "del", id: id, idx: i, row: r });
+    contMsg55 = "Point deleted.";
+    rapidSelId46 = "";
+    contAfterChange55("", oldQ);
+    return true;
+  }
+  function contUndoLast55() {
+    while (contUndo55.length) {
+      var u = contUndo55.pop();
+      if (u.kind === "del") {
+        if (rowIndex(u.id) >= 0) continue;
+        M.rows.splice(Math.min(u.idx, M.rows.length), 0, u.row);
+      } else {
+        var i = rowIndex(u.id);
+        if (i < 0 || !contSame55(M.rows[i], u.after)) continue;
+        contRestore55(M.rows[i], u.before);
+        var rr = M.rows[i];
+        if (rr.id === M.activeId && el("tsInput")) el("tsInput").value = rr.timestamp || "";
+      }
+      save();
+      auditFilter46 = "continuity";
+      if (!contQueue55(analyze()).some(function (q) { return q.info.row.id === u.id; })) contSub55 = "all";
+      contMsg55 = "Undone.";
+      rapidSelId46 = u.id;
+      rapidJump46(u.id, false);
+      updateScoreboard55(true);
+      return true;
+    }
+    return false;
+  }
+  function contHandleClick55(ev) {
+    var t;
+    if ((t = closestEl(ev.target, "[data-cstart55]"))) { contSetTime55(t.getAttribute("data-cstart55"), "start"); return; }
+    if ((t = closestEl(ev.target, "[data-cend55]"))) { contSetTime55(t.getAttribute("data-cend55"), "end"); return; }
+    if ((t = closestEl(ev.target, "[data-cdel55]"))) { contDelete55(t.getAttribute("data-cdel55")); return; }
+    if ((t = closestEl(ev.target, "[data-redit]"))) { auditEdit53(t.getAttribute("data-redit")); return; }
+    if ((t = closestEl(ev.target, "[data-rapidplay]"))) { rapidJump46(t.getAttribute("data-rapidplay"), true); return; }
+    if ((t = closestEl(ev.target, "[data-rapidrow]"))) { rapidJump46(t.getAttribute("data-rapidrow"), true); }
+  }
+  (function () {
+    var bar = el("audFilterBar");
+    if (bar) bar.addEventListener("click", function (ev) {
+      var s = closestEl(ev.target, "[data-csub55]");
+      if (!s) return;
+      contSub55 = s.getAttribute("data-csub55"); contMsg55 = ""; rapidSelId46 = "";
+      renderPointsList();
+      if (rapidSelId46) rapidJump46(rapidSelId46, true);
+    });
+    var pl = el("pointsList");
+    if (pl) pl.addEventListener("click", function (ev) { if (contActive55() && !(linkRes51 && linkRes51.active)) contHandleClick55(ev); });
+    var ab = el("rapidAct52");
+    if (ab) ab.addEventListener("click", function (ev) { if (contActive55()) contHandleClick55(ev); });
+    var rb = el("rapidBar");
+    if (rb) rb.addEventListener("click", function (ev) { if (contActive55() && closestEl(ev.target, "[data-cundo55]")) contUndoLast55(); });
+    document.addEventListener("keydown", function (ev) {
+      if (currentTab !== "points" || !contActive55() || (linkRes51 && linkRes51.active)) return;
+      var typing = isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement);
+      if (typing) return;
+      if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && typeof ev.key === "string" && ev.key.toLowerCase() === "z") { ev.preventDefault(); contUndoLast55(); return; }
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      var k = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
+      var id = rapidSelId46;
+      if (!(k === "t" || k === "n" || k === "r" || k === "e" || ev.code === "Space" || ev.key === " ")) return;
+      ev.preventDefault();
+      if (ev.repeat) return;
+      var ae = document.activeElement; if (ae && ae.blur && ae !== document.body) ae.blur();
+      if (!id) return;
+      if (k === "t") contSetTime55(id, "start");
+      else if (k === "n") contSetTime55(id, "end");
+      else if (k === "r") rapidJump46(id, true);
+      else if (k === "e") auditEdit53(id);
+      else if (VP.mode === "yt" || VP.mode === "local") playerToggle();
+    }, true);
   })();
 
 })();
