@@ -5,7 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.07
+  TennisTracker Library v0.09
+  - v0.09: Linked tight cuts. A tight cut that belongs to a full-cut match can be linked to it: the tight cut is shown right under its
+    full cut, joined by a blue side bar with a "Tight cut" label and a green "Linked · 1:1 verified" badge (amber "Link mismatch — not
+    deduped" when it does not match), so Stats counts the pair once. New Link... button (modal that picks the full cut), Unlink, and
+    Check / Resolve. Linking is strict: every coded point must match one for one by position (spaces ignored; times and video file
+    names are not compared). Any difference refuses the link and opens a Link Mismatch Error window listing the reason and every
+    differing point (point number, set/game, original code, tight cut code), with Resolve in Tagger -> when the point counts agree.
+    The same check runs whenever a library is loaded or imported; pairs that fail are marked not verified and shown in a banner.
+    While linked and verified, the tight cut's name is always "<full cut name> -tight" and its date and match details follow the
+    full cut; its video file names, YouTube link and timestamps are never changed. Deleting a full cut keeps its tight cuts as normal
+    standalone matches with all their points. Library fields used: linkedParentId, linkType ("tight"), linkVerified, linkSyncAt.
+  - v0.08: Exported .xlsx files now arrive already filled in. Export .xlsx (one match) and Export for Google Sheets (.xlsx) (all or
+    checked matches) read every point code with the same rules as the Google Sheet (onEdit v8) and write the real values instead of
+    empty boxes: the nine boxes (Ace, 1st Serve In, 2nd Serve In, DF, S Won, R Won, Miss S+, Miss R, Miss R+) as TRUE / FALSE,
+    Return Qual (from -rw / -ra / -rg), Score (game and set), W/E, Length, Shot (Doubles names the player), Stokke and Validation,
+    for both Singles and Doubles tabs. Sheet colours match too: each box column keeps its colour on every point row, the role
+    cells on point rows are black, and the control cells on the Names, Set, Game and TB rows are black. Typed shortcuts such as a
+    doubled last letter and +x / +S / +R amendments are cleaned up the same way the Sheet does it. After File > Import in Google
+    Sheets, run Tennis Tools > Open Utilities tab > Finalize Imported Matches (All Tabs) to turn the TRUE / FALSE cells into real checkboxes.
+    Each tab also gets a plain Imported marker in row 2 (Y2 on Doubles, W2 on Singles) right after the <= YouTube code note, so Finalize can find newly imported tabs.
   - v0.07: NEW Export .xlsx button on each match row (Actions column): downloads just that one match as a
     Google Sheets-ready .xlsx file named after the match, using the same built-in Unified 1.1 match-tab writer as
     Export for Google Sheets (.xlsx) above the table (Singles / Doubles layout, names, YouTube code, Set / Game / TB
@@ -131,11 +150,40 @@
   .xlsx-export { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; padding-left: 10px; border-left: 1px solid #dadce0; font-size: 12.5px; color: #3c4043; }
   button:disabled { opacity: .5; cursor: default; }
   body.dragover.imp::after { content: "Drop the Google Sheets .xlsx file here"; }
+
+  /* v0.09: linked tight cuts */
+  table.lib tr.lk-parent td { border-bottom-color: transparent; }
+  table.lib tr.lk-child td { background: #eef5ff; border-bottom: 1px solid #c6dafc; padding-top: 2px; }
+  table.lib tr.lk-child td:first-child { box-shadow: inset 5px 0 0 #1a73e8; }
+  table.lib tr.lk-child.lk-bad td { background: #fff8e6; border-bottom-color: #f6d98a; }
+  table.lib tr.lk-child.lk-bad td:first-child { box-shadow: inset 5px 0 0 #f9ab00; }
+  table.lib tr.lk-child:hover td { background: #e3eefd; }
+  table.lib tr.lk-child.lk-bad:hover td { background: #fff1cc; }
+  table.lib tr.lk-child input[readonly] { background: #f1f6fe; color: #3c4043; border-style: dashed; }
+  .lk-line { margin-bottom: 3px; }
+  .lk-arrow { font-weight: 700; color: #1a73e8; font-size: 12px; }
+  .lk-badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; margin-left: 4px; }
+  .lk-badge.ok { background: #e6f4ea; color: #137333; }
+  .lk-badge.bad { background: #fef0cd; color: #b06000; }
+  .lk-info { font-size: 12.5px; margin-top: 10px; }
+  .lk-info.ok { color: #137333; }
+  .lk-info.bad { color: #b06000; }
+  .modal-box.wide { width: min(780px, 96vw); }
+  #linkParentSel { width: 100%; font: inherit; font-size: 12.5px; padding: 4px 6px; margin-top: 8px; border: 1px solid #dadce0; border-radius: 6px; }
+  #linkMmBody { max-height: 300px; overflow: auto; border: 1px solid #dadce0; border-radius: 6px; margin-top: 10px; }
+  .lk-reason { color: #c5221f; font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+  table.lk-diff { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.lk-diff th { text-align: left; background: #f1f3f4; padding: 4px 8px; position: static; border-bottom: 1px solid #dadce0; }
+  table.lk-diff td { padding: 3px 8px; border-bottom: 1px solid #e8eaed; font-family: Consolas, "Courier New", monospace; }
+  #linkBanner { border-color: #f6d98a; background: #fff8e6; }
+  .lk-ban-h { font-weight: 700; color: #b06000; margin-bottom: 6px; }
+  .lk-ban-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 4px 0; border-top: 1px solid #f6e3b0; }
+  .lk-ban-btns { margin-top: 4px; white-space: nowrap; }
 </style>
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.07</small></div>
+  <div class="brand">TennisTracker <small>Library v0.09</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -175,6 +223,8 @@
     <div class="import-link hidden" id="importLink">Have an existing Google Sheet? <button type="button" class="linklike" id="btnImportAgain">Import .xlsx instead</button></div>
   </div>
 
+  <div class="card hidden" id="linkBanner" role="alert"></div>
+
   <div class="card" id="tableCard">
     <div class="filters">
       <input type="search" id="search" placeholder="Search title, video file or date" style="width:260px">
@@ -208,6 +258,32 @@
       <button type="button" id="btnDateAskCancel">Cancel</button>
       <button type="button" id="btnDateAskKeep"></button>
       <button type="button" class="primary" id="btnDateAskUse"></button>
+    </div>
+  </div>
+</div>
+<div class="modal-bg hidden" id="linkPickModal">
+  <div class="modal-box" role="dialog" aria-modal="true">
+    <h2>Link as a tight cut</h2>
+    <div class="modal-text"><strong id="linkPickWho"></strong> is a tight cut of which full-cut match? Every point code must match one for one, or the link is refused. Video file names and times can be different.
+      <select id="linkParentSel" aria-label="Full-cut match to link to"></select>
+      <div class="lk-info" id="linkPickInfo"></div>
+    </div>
+    <div class="modal-btns">
+      <button type="button" id="btnLinkPickCancel">Cancel</button>
+      <button type="button" class="primary" id="btnLinkPickGo">Link</button>
+    </div>
+  </div>
+</div>
+<div class="modal-bg hidden" id="linkMmModal">
+  <div class="modal-box wide" role="alertdialog" aria-modal="true">
+    <h2 id="linkMmTitle">Link Mismatch Error</h2>
+    <div class="lk-reason" id="linkMmReason"></div>
+    <div class="modal-text" id="linkMmWho"></div>
+    <div id="linkMmBody"></div>
+    <div class="modal-text" id="linkMmNote" style="margin-top:8px"></div>
+    <div class="modal-btns">
+      <button type="button" id="btnLinkMmClose">Close</button>
+      <button type="button" class="primary" id="btnLinkMmResolve">Resolve in Tagger &rarr;</button>
     </div>
   </div>
 </div>
@@ -857,7 +933,7 @@
   var XW_HEADS_D = ["Ace", "1st Serve In", "2nd Serve In", "DF", "S Won", "R Won", "Miss S+", "Miss R", "Miss R+", "Return Qual", "Score (T1:T2)", "Score (T1-T2)", "W/E", "Length", "Shot", "Stokke", "Notes", "Entered Code", "Validation"];
   var XW_COLORS = ["00FFFF", "00FF00", "FFFF00", "FF0000", "6495ED", "FFA500", "6495ED", "FFA500", "FFF2CC"];
   // cell style numbers (see styles.xml below)
-  var XS = { none: 0, time: 1, headBold: 2, text: 3, black: 4, head0: 5, boldRight: 14, center: 15 };
+  var XS = { none: 0, time: 1, headBold: 2, text: 3, black: 4, head0: 5, boldRight: 14, center: 15, cb0: 16, len: 25, wrap: 26 };
 
   function xwEsc(s) {
     return String(s == null ? "" : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -884,33 +960,288 @@
     if (t === "doubles") return "doubles";
     return (m && Array.isArray(m.players) && m.players.length > 2) ? "doubles" : "singles";
   }
+  /* =====================================================================
+     Library v0.08: the same point-code rules the Google Sheet uses (onEdit.gs v8 parser, scores, tiebreak roles, doubles court
+     and Shot names), so every exported tab arrives already filled in: the nine boxes, Return Qual, Score, W/E, Length, Shot,
+     Stokke, Validation and the Sheet colours.
+     ===================================================================== */
+  function xwNorm(v) { return String(v == null ? "" : v).trim().toLowerCase(); }
+  /* Port of tt_extractFlags_: splits the dash flags (-rw, -ra, -rg, -ad, -deuce, -t1p1 ..., -ast, -fe) off a code. */
+  function xwFlags(orig, allowNoAd) {
+    var raw = String(orig == null ? "" : orig).trim(), dashIdx = raw.indexOf("-");
+    if (dashIdx < 0) return { core: raw.replace(/\s+/g, ""), flagTail: "", flags: [], returnQual: "", noAdSide: "", finalHitterSlot: "", warnings: [] };
+    var core = raw.slice(0, dashIdx).replace(/\s+/g, ""), tailRaw = raw.slice(dashIdx).trim();
+    var flags = [], warnings = [], returnQual = "", noAdSide = "", slot = "", re = /-([A-Za-z0-9]+)/g, lastEnd = 0, m;
+    while ((m = re.exec(tailRaw)) !== null) {
+      var between = tailRaw.slice(lastEnd, m.index).trim();
+      if (between) warnings.push("Unexpected text '" + between + "' before flag '-" + m[1] + "'.");
+      lastEnd = m.index + m[0].length;
+      var f = m[1].toLowerCase();
+      flags.push("-" + f);
+      if (f === "rw") returnQual = "Weak";
+      else if (f === "ra") returnQual = "Average";
+      else if (f === "rg") returnQual = "Good";
+      else if (f === "ad") { if (allowNoAd) noAdSide = "ad"; else warnings.push("Flag '-ad' only applies to doubles No-Ad points."); }
+      else if (f === "deuce") { if (allowNoAd) noAdSide = "deuce"; else warnings.push("Flag '-deuce' only applies to doubles No-Ad points."); }
+      else if (f === "t1p1" || f === "t1p2" || f === "t2p1" || f === "t2p2") {
+        if (allowNoAd) { if (slot && slot !== f) warnings.push("Multiple final-shot player flags; using '-" + f + "'."); slot = f; }
+        else warnings.push("Flag '-" + f + "' only applies to doubles points.");
+      } else if (f === "ast" || f === "assist" || f === "fe") { /* accepted cleanly */ }
+      else warnings.push("Unknown flag '-" + m[1] + "'.");
+    }
+    var trailing = tailRaw.slice(lastEnd).trim();
+    if (trailing) warnings.push("Unexpected text '" + trailing + "' in flags.");
+    return { core: core, flagTail: flags.length ? " " + flags.join(" ") : "", flags: flags, returnQual: returnQual, noAdSide: noAdSide, finalHitterSlot: slot, warnings: warnings };
+  }
+  /* Port of sng_ / dbl_parsePointNotation_ (the two are identical apart from the doubles-only flags). */
+  function xwParse(orig, dbl) {
+    var fl = xwFlags(orig, dbl), text = fl.core, i, ch;
+    var res = { ace: false, firstServeIn: false, secondServeIn: false, doubleFault: false, serverWon: false, returnerWon: false,
+      missedServerPlus1: false, missedReturn: false, missedReturnPlus1: false, shotCount: 0, ending: "", shot: "", stokke: "",
+      warnings: fl.warnings.slice(), hasDescriptors: false, returnQual: fl.returnQual, noAdSide: fl.noAdSide, finalHitterSlot: fl.finalHitterSlot, flags: fl.flags };
+    if (/^(?:123d?|12d|df)$/i.test(text)) { res.doubleFault = true; res.returnerWon = true; res.ending = "Error"; res.stokke = "DF"; return res; }
+    if (!/[A-Za-z]/.test(text)) { res.warnings.push("Point notation must contain at least one letter."); return res; }
+    var rest = "";
+    if (text.indexOf("12") === 0) { rest = text.slice(2); res.secondServeIn = true; }
+    else if (text.indexOf("2") === 0) { rest = text.slice(1); res.secondServeIn = true; }
+    else if (text.indexOf("1") === 0) { rest = text.slice(1); res.firstServeIn = true; }
+    else { res.warnings.push("Entry must begin with 1, 2, or 12 (or use 123 for a double fault)."); return res; }
+    if (rest.toLowerCase() === "a") { res.ace = true; res.serverWon = true; res.shotCount = 1; res.ending = "Winner"; return res; }
+    if (rest.toLowerCase().indexOf("a") === 0) { res.warnings.push("Ace notation must be exactly 1a, 2a, or 12a."); res.shotCount = 1; return res; }
+    res.shotCount = 1;
+    var expected = "r", ti = -1, term = "";
+    for (i = 0; i < rest.length; i++) { if (rest[i] === "x" || rest[i] === "S" || rest[i] === "R") { ti = i; term = rest[i]; break; } }
+    var seq = ti >= 0 ? rest.slice(0, ti) : rest;
+    for (i = 0; i < seq.length; i++) {
+      ch = seq[i];
+      if (ch !== "r" && ch !== "s") { res.warnings.push("Unexpected character '" + ch + "' before the point ending."); continue; }
+      if (ch !== expected) res.warnings.push("Unexpected " + (ch === "r" ? "returner" : "server") + " shot; expected " + (expected === "r" ? "returner" : "server") + ".");
+      res.shotCount++;
+      expected = ch === "r" ? "s" : "r";
+    }
+    if (ti < 0) { res.warnings.push(seq.length === 0 ? "Incomplete point: add r, x, S, or R after the serve." : "Incomplete point: no final x, S, or R marker."); return res; }
+    var desc = rest.slice(ti + 1).toLowerCase(), allowed = "fbvholngwca", dset = {};
+    for (i = 0; i < desc.length; i++) {
+      ch = desc[i];
+      if (allowed.indexOf(ch) < 0) res.warnings.push("Unknown decisive-shot descriptor '" + ch + "'.");
+      else if (dset[ch]) res.warnings.push("Duplicate decisive-shot descriptor '" + ch + "'.");
+      else dset[ch] = true;
+    }
+    res.hasDescriptors = Object.keys(dset).length > 0;
+    if (dset.f && dset.b) res.warnings.push("A decisive shot cannot be both forehand and backhand.");
+    if (term === "x") {
+      res.shotCount++;
+      res.ending = "Error";
+      if (expected === "s") { res.returnerWon = true; if (res.shotCount === 3) res.missedServerPlus1 = true; }
+      else { res.serverWon = true; if (res.shotCount === 2) res.missedReturn = true; if (res.shotCount === 4) res.missedReturnPlus1 = true; }
+    } else {
+      res.shotCount++;
+      var winner = term === "S" ? "s" : "r";
+      res.ending = "Winner"; res.serverWon = winner === "s"; res.returnerWon = winner === "r";
+      if (winner !== expected) res.warnings.push("Winner marker does not match the next expected hitter (" + (expected === "s" ? "server" : "returner") + ").");
+    }
+    var words = { f: "Forehand", b: "Backhand", v: "Volley", h: "Half Volley", o: "Overhead", l: "Lob", g: "Long", a: "Approach" };
+    res.shot = ["f", "b", "v", "h", "o", "l", "g", "a"].filter(function (c) { return dset[c]; }).map(function (c) { return words[c]; }).join(" ");
+    if (res.ending === "Winner") res.shot = res.shot ? (res.shot + " Winner") : "Winner";
+    if (res.ending === "Error") {
+      var se = [];
+      if (res.missedServerPlus1) se.push("S+1");
+      if (res.missedReturnPlus1) se.push("R+1");
+      if (res.missedReturn) se.push("Return");
+      if (dset.w) se.push("Wide");
+      if (dset.n) se.push("Net");
+      if (dset.c) se.push("COD");
+      res.stokke = se.join("\n");
+    }
+    return res;
+  }
+  /* Typing 1rr or 12rsrr (doubled last letter) means a winner: port of *_expandDoubledFinalWinner_. */
+  function xwExpandDoubled(text, dbl) {
+    var fl = xwFlags(text, dbl), core = fl.core;
+    if (/[xSR+]/.test(core)) return text;
+    var m = core.match(/^(12|1|2)([rs]+)()([fbvholngwca]*)$/);
+    if (!m) return text;
+    var shots = m[2], n = shots.length, i;
+    if (n < 2 || shots[n - 1] !== shots[n - 2]) return text;
+    for (i = 0; i < n - 1; i++) { if (shots[i] !== (i % 2 === 0 ? "r" : "s")) return text; }
+    return m[1] + shots.slice(0, n - 2) + shots[n - 1].toUpperCase() + m[3] + m[4] + fl.flagTail;
+  }
+  /* Port of *_mergePointNotationAmendment_ for codes that carry +x... / +S... / +R... amendments. */
+  function xwMerge(existing, command, dbl) {
+    var fl = xwFlags(existing, dbl), core = fl.core, mm = command.trim().match(/^\+([xSR])([fbvholngwca]+)$/);
+    if (!mm) return { ok: false, message: "Invalid amendment. Use +x..., +S..., or +R... followed by descriptors (f/b/v/h/o/l/g/a/n/w/c)." };
+    var tm = core.match(/[xSR]/);
+    if (!tm) return { ok: false, message: "Cannot apply " + command + ": the existing code has no point-ending marker." };
+    if (tm[0] !== mm[1]) return { ok: false, message: "Cannot apply " + command + ": the existing code records " + (tm[0] === "x" ? "an error" : tm[0] === "S" ? "a server winner" : "a returner winner") + " (" + tm[0] + ")." };
+    var before = core.slice(0, tm.index + 1), suffix = core.slice(tm.index + 1), adds = mm[2].toLowerCase();
+    for (var i = 0; i < adds.length; i++) { if (suffix.toLowerCase().indexOf(adds[i]) < 0) suffix += adds[i]; }
+    return { ok: true, code: before + suffix + fl.flagTail };
+  }
+  /* What the Entered Code cell holds after the sheet has processed a code, plus its parse. */
+  function xwProcessCode(raw, dbl) {
+    var submitted = xwExpandDoubled(String(raw == null ? "" : raw).trim(), dbl);
+    if (!submitted) return { code: "", parsed: null, error: "" };
+    if (submitted.indexOf("+") >= 0) {
+      var pieces = submitted.split("+"), canonical = pieces.shift(), error = "";
+      if (!canonical || pieces.some(function (p) { return !p; })) error = "Invalid amendment syntax. Append +x..., +S..., or +R... directly to the existing code in " + (dbl ? "W" : "U") + ".";
+      else {
+        for (var i = 0; i < pieces.length; i++) {
+          var mg = xwMerge(canonical, "+" + pieces[i], dbl);
+          if (!mg.ok) { error = mg.message; break; }
+          canonical = mg.code;
+        }
+      }
+      if (error) return { code: pieces.length ? submitted.split("+")[0] : "", parsed: null, error: error };
+      return { code: canonical, parsed: xwParse(canonical, dbl), error: "" };
+    }
+    return { code: submitted, parsed: xwParse(submitted, dbl), error: "" };
+  }
+  function xwValidRoles(roles, dbl) {
+    var n = (roles || []).map(xwNorm);
+    function cnt(v) { return n.filter(function (x) { return x === v; }).length; }
+    if (dbl) return n.length === 4 && cnt("s") === 1 && cnt("sp") === 1 && cnt("rd") === 1 && cnt("ra") === 1;
+    return n.length === 2 && cnt("s") === 1 && cnt("r") === 1;
+  }
+  /* Tiebreak (TB7) server rotation: port of sng_ / dbl_tiebreakRolesFromData_ + dbl_buildTiebreakRoles_. g1 / g2 = roles of the set's first two Game rows. */
+  function xwTbRoles(g1, g2, n, dbl) {
+    if (!g1 || !g2 || n < 1 || !xwValidRoles(g1, dbl) || !xwValidRoles(g2, dbl)) return null;
+    g1 = g1.map(xwNorm); g2 = g2.map(xwNorm);
+    var res;
+    if (!dbl) {
+      var s1 = g1.indexOf("s"), s2 = g2.indexOf("s");
+      var si = n === 1 ? s1 : ((Math.floor((n - 2) / 2) + 1) % 2 === 1 ? s2 : s1);
+      res = ["", ""]; res[si] = "s"; res[si === 0 ? 1 : 0] = "r";
+      return res;
+    }
+    function ix(g) { return { s: g.indexOf("s"), sp: g.indexOf("sp"), rd: g.indexOf("rd"), ra: g.indexOf("ra") }; }
+    var A = ix(g1), B = ix(g2), team1 = [A.s, A.sp];
+    if (team1.indexOf(B.s) >= 0 || team1.indexOf(B.sp) >= 0) return null;
+    var order = [A.s, B.s, A.sp, B.sp];
+    var server = n === 1 ? order[0] : order[(Math.floor((n - 2) / 2) + 1) % 4];
+    var serving = team1.indexOf(server) >= 0 ? A : B;
+    var partner = server === serving.s ? serving.sp : serving.s;
+    res = ["", "", "", ""]; res[server] = "s"; res[partner] = "sp"; res[serving.rd] = "rd"; res[serving.ra] = "ra";
+    return res;
+  }
+  function xwGameScore(p1, p2) {
+    if (p1 >= 3 && p2 >= 3) { if (p1 === p2) return "40:40"; if (p1 === p2 + 1) return "Ad:40"; if (p2 === p1 + 1) return "40:Ad"; }
+    var labels = ["0", "15", "30", "40"];
+    return (labels[p1] || p1) + ":" + (labels[p2] || p2);
+  }
+  /* Fills b.o on every point row of body: code, parse, roles, Score (G), Score (S), Shot, Validation. Same walk as onEdit.gs. */
+  function xwAnnotate(body, dbl, players) {
+    var names = [0, 1, 2, 3].map(function (i) { return String(players[i] == null ? "" : players[i]).trim(); });
+    var setNoAd = false, gamesInSet = [], tbKind = "", tbCount = 0, curRoles = null, inGame = false, inTb = false;
+    var games1 = 0, games2 = 0, p1 = 0, p2 = 0, tb1 = 0, tb2 = 0, tbTarget = 7, count = 0;
+    body.forEach(function (b) {
+      if (b.k === "set") {
+        setNoAd = b.ads === false; gamesInSet = []; tbKind = ""; tbCount = 0; curRoles = null; inGame = false; inTb = false;
+        games1 = 0; games2 = 0; p1 = 0; p2 = 0; tb1 = 0; tb2 = 0; count = 0;
+        return;
+      }
+      if (b.k === "tb") {
+        tbKind = b.a; tbCount = 0; curRoles = null; inGame = false; inTb = true;
+        p1 = 0; p2 = 0; tb1 = 0; tb2 = 0; tbTarget = b.a === "TB10" ? 10 : 7; count = 0;
+        return;
+      }
+      if (b.k === "game") {
+        var gr = (b.roles || []).map(xwNorm);
+        if (gamesInSet.length < 2) gamesInSet.push(gr);
+        curRoles = gr; tbKind = ""; inGame = true; inTb = false; p1 = 0; p2 = 0; count = 0;
+        return;
+      }
+      // point row
+      var pr = xwProcessCode(b.code, dbl), parsed = pr.parsed;
+      var isPoint = b.secs != null || pr.code !== "";
+      var roles = null;
+      if (tbKind) { if (isPoint) tbCount++; roles = tbKind === "TB7" ? xwTbRoles(gamesInSet[0], gamesInSet[1], tbCount, dbl) : null; }
+      else roles = curRoles;
+      var o = { code: pr.code, parsed: parsed, roles: roles, rolesOk: !!roles && xwValidRoles(roles, dbl), game: "", set: "", shot: parsed ? parsed.shot : "", court: "" };
+      // validation text
+      var vtxt = pr.error ? pr.error : (parsed ? parsed.warnings.join("; ") : "");
+      if (parsed && !o.rolesOk) vtxt = [vtxt, "Point roles were not assigned; check the Game/Tiebreak role setup."].filter(Boolean).join("; ");
+      o.validation = vtxt;
+      b.o = o;
+      if (!isPoint) return;
+      // winner (team 0 / 1, or -1)
+      var rl = (roles || []).map(xwNorm), si = rl.indexOf("s"), ri = dbl ? (rl.indexOf("rd") >= 0 ? rl.indexOf("rd") : rl.indexOf("ra")) : rl.indexOf("r");
+      var sw = !!(parsed && parsed.serverWon), rw = !!(parsed && parsed.returnerWon), winner = -1;
+      if (si >= 0 && ri >= 0 && sw !== rw) { var wi = sw ? si : ri; winner = dbl ? (wi <= 1 ? 0 : 1) : wi; }
+      // doubles court (deuce / ad), used for the returner named in Shot
+      if (dbl) {
+        if (inTb) { count++; o.court = count % 2 === 1 ? "deuce" : "ad"; }
+        else if (inGame) {
+          var court = count % 2 === 0 ? "deuce" : "ad";
+          if (setNoAd && o.code) { var ff = xwFlags(o.code, true); if (ff.noAdSide === "ad") court = "ad"; else if (ff.noAdSide === "deuce") court = "deuce"; }
+          o.court = court; count++;
+        }
+        if (parsed) o.shot = xwShotCell(parsed, rl, names, o.court);
+      }
+      // scores
+      if (inTb) {
+        if (winner === 0) tb1++;
+        if (winner === 1) tb2++;
+        if (dbl && (tb1 >= tbTarget || tb2 >= tbTarget) && Math.abs(tb1 - tb2) >= 2) { if (tb1 > tb2) games1++; else games2++; inTb = false; }
+        o.game = winner < 0 ? "" : tb1 + ":" + tb2; o.set = games1 + "-" + games2;
+        return;
+      }
+      if (inGame && winner >= 0) {
+        if (winner === 0) p1++; else p2++;
+        var won = setNoAd ? (p1 >= 4 || p2 >= 4) : ((p1 >= 4 || p2 >= 4) && Math.abs(p1 - p2) >= 2);
+        if (won) { if (p1 > p2) games1++; else games2++; p1 = 0; p2 = 0; o.game = "0:0"; o.set = games1 + "-" + games2; return; }
+      }
+      o.game = inGame && winner >= 0 ? xwGameScore(p1, p2) : "";
+      o.set = games1 + "-" + games2;
+    });
+  }
+  /* Port of dbl_resolveFinalHitterColIdx_ + dbl_formatShotCell_ (Team 1 = B:C, Team 2 = D:E). */
+  function xwShotCell(parsed, roles, names, court) {
+    var base = String(parsed.shot || "").trim(), idx = -1;
+    if (parsed.ending) {
+      if (parsed.finalHitterSlot) idx = { t1p1: 0, t1p2: 1, t2p1: 2, t2p2: 3 }[parsed.finalHitterSlot];
+      else if (parsed.doubleFault || parsed.ace || parsed.shotCount === 1) idx = roles.indexOf("s");
+      else if (parsed.shotCount === 2) idx = roles.indexOf(court === "ad" ? "ra" : "rd");
+      else if (parsed.hasDescriptors) idx = 0;
+    }
+    var name = (typeof idx === "number" && idx >= 0 && names[idx]) ? names[idx] : "";
+    if (!name) return base;
+    if (base) return name + ": " + base;
+    if (parsed.doubleFault) return name + ": Double Fault";
+    if (parsed.ace) return name + ": Ace";
+    if (parsed.ending === "Error") return name + ": Error";
+    return "";
+  }
   /* One match -> worksheet XML */
   function xwSheetXml(title, m) {
-    var kind = xwKind(m), spec = kind === "singles" ? XW_SING : XW_DBL, heads = kind === "singles" ? XW_HEADS_S : XW_HEADS_D;
+    var kind = xwKind(m), spec = kind === "singles" ? XW_SING : XW_DBL, heads = kind === "singles" ? XW_HEADS_S : XW_HEADS_D, dbl = spec.dbl;
     var L = xlsx19ColLetters;
     var rows = {}; // rowNumber -> array of cell xml (in column order)
     function put(r, xml) { if (!xml) return; (rows[r] = rows[r] || []).push(xml); }
+    function black(r, c1, c2) { for (var c = c1; c <= c2; c++) put(r, '<c r="' + L(c) + r + '" s="' + XS.black + '"/>'); }
+    var ctl = spec.ctl, blackEnd = ctl + 9; // Singles D:M, Doubles F:O are blacked out on Names / Set / Game / TB rows
+    var colQ = ctl + 9, colG = ctl + 10, colS = ctl + 11, colWE = ctl + 12, colLen = ctl + 13, colShot = ctl + 14, colStokke = ctl + 15;
     // Row 1: headers
     put(1, xwStr("A1", "Set/Game/Timestamp", XS.headBold));
-    if (spec.dbl) {
+    if (dbl) {
       ["Team 1 (T1)", "Team 1 (T1)", "Team 2 (T2)", "Team 2 (T2)"].forEach(function (t, i) { put(1, xwStr(L(2 + i) + "1", t, XS.headBold)); });
     } else {
       put(1, xwStr("B1", "Role", XS.headBold));
       put(1, xwStr("C1", "", XS.headBold));
     }
     heads.forEach(function (h, i) {
-      var col = spec.ctl + i;
-      put(1, xwStr(L(col) + "1", h, i < 9 ? XS.head0 + i : XS.headBold));
+      put(1, xwStr(L(ctl + i) + "1", h, i < 9 ? XS.head0 + i : XS.headBold));
     });
     // Row 2: names + YouTube
     put(2, xwStr("A2", "Names", XS.headBold));
     var players = Array.isArray(m.players) ? m.players : [];
     for (var j = 0; j < spec.nRoles; j++) put(2, xwStr(L(2 + j) + "2", String(players[j] == null ? "" : players[j]).trim(), XS.center));
+    black(2, ctl, blackEnd);
     put(2, xwStr(L(spec.ytLabel) + "2", "YT Links", XS.boldRight));
     put(2, xwBool(L(spec.ytBox) + "2", false, XS.center));
     var yt = String(m.youtubeId == null ? "" : m.youtubeId).trim();
     put(2, xwStr(L(spec.code) + "2", yt, XS.text));
     put(2, xwStr(L(spec.ytHint) + "2", "<= YouTube code", XS.none));
+    put(2, xwStr(L(spec.ytHint + 1) + "2", "Imported", XS.none)); // v0.08: marker for Finalize Imported Matches (Y2 on Doubles, W2 on Singles)
     // Body
     var src = Array.isArray(m.rows) ? m.rows : [], body = [], setNo = 0, gameNo = 0, nPts = 0;
     src.forEach(function (r) {
@@ -925,24 +1256,38 @@
     });
     if (!body.length || body[0].k !== "set") body.unshift({ k: "set", a: "Set 1", ads: m.ads !== false });
     if (!body.some(function (b) { return b.k === "game" || b.k === "tb"; })) body.splice(1, 0, { k: "game", a: "Game 1", roles: [] });
-    var curRoles = [];
+    xwAnnotate(body, dbl, players);
     body.forEach(function (b, i) {
       var r = 3 + i;
       if (b.k === "set") {
         put(r, xwStr("A" + r, b.a, XS.text));
-        put(r, xwStr("B" + r, "Ads?", XS.none));
+        put(r, xwStr("B" + r, "Ads?", XS.center));
         put(r, xwBool("C" + r, b.ads, XS.center));
-      } else if (b.k === "game" || b.k === "tb") {
+        black(r, 4, blackEnd);
+      } else if (b.k === "game") {
         put(r, xwStr("A" + r, b.a, XS.text));
-        curRoles = b.k === "game" ? b.roles.map(function (x) { return String(x == null ? "" : x).trim().toLowerCase(); }) : [];
-        for (var q = 0; q < spec.nRoles; q++) put(r, xwStr(L(2 + q) + r, String(b.roles[q] == null ? "" : b.roles[q]).trim().toLowerCase(), XS.center));
+        for (var q = 0; q < spec.nRoles; q++) put(r, xwStr(L(2 + q) + r, xwNorm(b.roles[q]), XS.center));
+        black(r, ctl, blackEnd);
+      } else if (b.k === "tb") {
+        put(r, xwStr("A" + r, b.a, XS.text));
+        black(r, 2, blackEnd);
       } else {
         nPts++;
+        var o = b.o, p = o.parsed, rl = o.roles || [];
         if (b.secs != null) put(r, xwNum("A" + r, b.secs / 86400, XS.time));
-        for (var q2 = 0; q2 < spec.nRoles; q2++) put(r, xwStr(L(2 + q2) + r, curRoles[q2] || "", XS.black));
-        for (var c = 0; c < 9; c++) put(r, xwBool(L(spec.ctl + c) + r, false, XS.center));
+        for (var q2 = 0; q2 < spec.nRoles; q2++) put(r, xwStr(L(2 + q2) + r, rl[q2] || "", XS.black));
+        var ctrls = p ? [p.ace, p.firstServeIn, p.secondServeIn, p.doubleFault, p.serverWon, p.returnerWon, p.missedServerPlus1, p.missedReturn, p.missedReturnPlus1] : [];
+        for (var c = 0; c < 9; c++) put(r, xwBool(L(ctl + c) + r, !!ctrls[c], XS.cb0 + c));
+        put(r, xwStr(L(colQ) + r, p ? p.returnQual : "", XS.center));
+        put(r, xwStr(L(colG) + r, o.game, XS.text));
+        put(r, xwStr(L(colS) + r, o.set, XS.text));
+        put(r, xwStr(L(colWE) + r, p ? p.ending : "", XS.text));
+        if (p) put(r, xwNum(L(colLen) + r, p.shotCount, XS.len));
+        put(r, xwStr(L(colShot) + r, o.shot, XS.wrap));
+        put(r, xwStr(L(colStokke) + r, p ? p.stokke : "", XS.wrap));
         put(r, xwStr(L(spec.notes) + r, b.notes, XS.text));
-        put(r, xwStr(L(spec.code) + r, b.code, XS.text));
+        put(r, xwStr(L(spec.code) + r, o.code, XS.text));
+        put(r, xwStr(L(spec.valid) + r, o.validation, XS.text));
       }
     });
     // cells inside a row must be in column order
@@ -953,11 +1298,11 @@
       return '<row r="' + rn + '">' + cells.join("") + "</row>";
     }).join("");
     var cols = spec.widths.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + Math.round(w / 7 * 100) / 100 + '" customWidth="1"/>'; }).join("");
-    var frozenCols = spec.dbl ? 5 : 3;
+    var frozenCols = dbl ? 5 : 3;
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
       '<sheetViews><sheetView workbookViewId="0"><pane xSplit="' + frozenCols + '" ySplit="2" topLeftCell="' + L(frozenCols + 1) + '3" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>' +
       '<sheetFormatPr defaultRowHeight="15"/><cols>' + cols + "</cols><sheetData>" + sd + "</sheetData>" +
-      (spec.dbl ? "" : '<mergeCells count="1"><mergeCell ref="B1:C1"/></mergeCells>') + "</worksheet>";
+      (dbl ? "" : '<mergeCells count="1"><mergeCell ref="B1:C1"/></mergeCells>') + "</worksheet>";
   }
   function xwStylesXml() {
     var fills = '<fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF000000"/><bgColor indexed="64"/></patternFill></fill>';
@@ -967,16 +1312,20 @@
       '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' + // 2
       '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' + // 3 text
       '<xf numFmtId="0" fontId="0" fillId="2" borderId="0" xfId="0" applyFill="1"/>'; // 4 black
-    for (var i = 0; i < 9; i++) xfs += '<xf numFmtId="0" fontId="1" fillId="' + (3 + i) + '" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'; // 5..13
+    var i;
+    for (i = 0; i < 9; i++) xfs += '<xf numFmtId="0" fontId="1" fillId="' + (3 + i) + '" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'; // 5..13 header cells
     xfs += '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'; // 14
     xfs += '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'; // 15
+    for (i = 0; i < 9; i++) xfs += '<xf numFmtId="0" fontId="0" fillId="' + (3 + i) + '" borderId="0" xfId="0" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'; // 16..24 point-row box cells
+    xfs += '<xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'; // 25 Length (0)
+    xfs += '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment wrapText="1"/></xf>'; // 26 Shot / Stokke (text, wrapped)
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
       '<numFmts count="1"><numFmt numFmtId="164" formatCode="[m]:ss.00"/></numFmts>' +
       '<fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font></fonts>' +
       '<fills count="' + (3 + XW_COLORS.length) + '">' + fills + "</fills>" +
       '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
       '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-      '<cellXfs count="16">' + xfs + "</cellXfs>" +
+      '<cellXfs count="27">' + xfs + "</cellXfs>" +
       '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
   }
   /* Excel tab names: no \ / ? * [ ] :, at most 31 characters, no leading / trailing apostrophe, unique ignoring case. */
@@ -1234,6 +1583,143 @@
       return a.i - b.i;
     }).map(function (x) { return x.e; });
   }
+
+  /* ---------- v0.09: linked tight cuts (core logic; also run by library_v009_work/test_v009.js) ---------- */
+  /*LINKCORE-BEGIN*/
+  var LINK_FIELDS = ["linkedParentId", "linkType", "linkVerified", "linkSyncAt"];
+  var LINK_META_KEYS = ["matchType", "players", "ads", "location", "venue", "surface", "court"];
+  function normCode(c) { return String(c == null ? "" : c).trim().replace(/\s+/g, " "); }
+  // Coded points only (same count the table shows), in order, each with its Set / Game label.
+  function pointList(e) {
+    var rows = (payloadOf(e) || {}).rows, out = [], setL = "", gameL = "";
+    if (!Array.isArray(rows)) return out;
+    rows.forEach(function (r) {
+      if (!r || typeof r !== "object") return;
+      if (r.type === "set") { setL = str(r.label); gameL = ""; }
+      else if (r.type === "game") { gameL = str(r.label); }
+      else if (r.type === "point") {
+        var c = normCode(r.code);
+        if (c) out.push({ code: c, label: [setL, gameL].filter(Boolean).join(" \u00b7 ") });
+      }
+    });
+    return out;
+  }
+  // Strict 1:1 check by position. Ignores timestamps, video file names and notes.
+  function verifyLinkMatch(parent, child) {
+    var pp = pointList(parent), cp = pointList(child), n = Math.max(pp.length, cp.length), diffs = [];
+    for (var i = 0; i < n; i++) {
+      var a = pp[i], b = cp[i];
+      if (!a || !b || a.code !== b.code) diffs.push({ index: i, pointNo: i + 1, label: (a || b).label, parentCode: a ? a.code : "", childCode: b ? b.code : "" });
+    }
+    var countMismatch = pp.length !== cp.length;
+    return { ok: !countMismatch && !diffs.length && pp.length > 0, countMismatch: countMismatch, parentCount: pp.length, childCount: cp.length, diffs: diffs };
+  }
+  function mismatchReason(res) {
+    if (res.countMismatch) return "Point count mismatch: Original has " + res.parentCount + " points, Tight Cut has " + res.childCount + " points";
+    if (res.diffs.length) return res.diffs.length + " of " + res.parentCount + " points do not match";
+    if (!res.parentCount) return "Neither match has any coded points yet, so there is nothing to compare";
+    return "";
+  }
+  function inheritedName(parent) {
+    var t = (titleOf(parent) || "Untitled match").replace(/\s+-tight$/i, "").trim();
+    return t + " -tight";
+  }
+  function parentOf(c) {
+    if (!c || !c.linkedParentId || !LIB) return null;
+    var p = entryById(c.linkedParentId);
+    return p && p !== c ? p : null;
+  }
+  // A child is shown under its parent only when that parent exists and is not itself a child.
+  function isAttachedChild(c) { var p = parentOf(c); return Boolean(p && !p.linkedParentId); }
+  function childrenOf(p) {
+    if (!LIB || !p || !p.id) return [];
+    return LIB.matches.filter(function (c) { return c && typeof c === "object" && c !== p && c.linkedParentId === p.id && isAttachedChild(c); });
+  }
+  // Copies the name and match-level details from parent to a verified child. Never touches the child's video file names,
+  // YouTube link, timestamps or points. Returns true when anything changed.
+  function syncChild(parent, child) {
+    var did = false, want = inheritedName(parent).slice(0, 120);
+    if (titleOf(child) !== want || child.titleAuto !== false) { setTitle(child, want); child.titleAuto = false; did = true; }
+    if ((child.matchDate || "") !== (parent.matchDate || "")) { child.matchDate = parent.matchDate || ""; did = true; }
+    if (Boolean(child.dateManual) !== Boolean(parent.dateManual)) { if (parent.dateManual) child.dateManual = true; else delete child.dateManual; did = true; }
+    var pp = payloadOf(parent), cp = payloadOf(child), ps = parent.state, cs = child.state;
+    LINK_META_KEYS.forEach(function (k) {
+      if (pp && cp && Object.prototype.hasOwnProperty.call(pp, k) && JSON.stringify(cp[k]) !== JSON.stringify(pp[k])) { cp[k] = clone(pp[k]); did = true; }
+      if (ps && cs && typeof ps === "object" && typeof cs === "object" && Object.prototype.hasOwnProperty.call(ps, k) && JSON.stringify(cs[k]) !== JSON.stringify(ps[k])) { cs[k] = clone(ps[k]); did = true; }
+    });
+    if (did) { child.linkSyncAt = nowIso(); child.updatedAt = nowIso(); }
+    return did;
+  }
+  function syncAllLinked() {
+    var n = 0;
+    if (!LIB) return 0;
+    LIB.matches.forEach(function (c) {
+      if (!c || typeof c !== "object" || c.linkVerified !== true || !isAttachedChild(c)) return;
+      if (syncChild(parentOf(c), c)) n++;
+    });
+    return n;
+  }
+  function stripLink(c) { LINK_FIELDS.forEach(function (k) { delete c[k]; }); }
+  // Link child to parent only when every coded point matches 1:1. Returns the check result; links only when result.ok.
+  function linkChild(parent, child) {
+    var res = verifyLinkMatch(parent, child);
+    if (!res.ok) return res;
+    child.linkedParentId = parent.id;
+    child.linkType = "tight";
+    child.linkVerified = true;
+    child.linkSyncAt = nowIso();
+    syncChild(parent, child);
+    child.linkSyncAt = nowIso();
+    return res;
+  }
+  function unlinkChild(child) { stripLink(child); child.updatedAt = nowIso(); }
+  // Deleting a full cut never deletes or breaks its tight cuts: they become ordinary standalone matches.
+  function promoteChildren(parent) {
+    var kids = LIB.matches.filter(function (c) { return c && typeof c === "object" && c !== parent && c.linkedParentId === parent.id; });
+    kids.forEach(function (c) { stripLink(c); c.updatedAt = nowIso(); });
+    return kids;
+  }
+  function deleteEntry(e) {
+    var kids = promoteChildren(e);
+    LIB.matches = LIB.matches.filter(function (x) { return x !== e; });
+    if (LIB.latestMatchId === e.id) LIB.latestMatchId = LIB.matches.length ? LIB.matches[0].id : "";
+    return kids;
+  }
+  // Runs when a library is loaded or imported: every linked pair is re-checked 1:1. A pair that fails is marked
+  // linkVerified = false so Stats never merges mismatched data. A link to a match that is not in the library is cleared.
+  function checkLinksOnImport() {
+    var rep = { checked: 0, verified: 0, failed: [], orphaned: [], dirty: false };
+    if (!LIB) return rep;
+    LIB.matches.forEach(function (c) {
+      if (!c || typeof c !== "object" || !c.linkedParentId) return;
+      var p = entryById(c.linkedParentId);
+      if (!p || p === c) { stripLink(c); rep.orphaned.push(c); rep.dirty = true; return; }
+      if (p.linkedParentId) return; // a tight cut of a tight cut is not supported; left as it is, not merged
+      rep.checked++;
+      var res = verifyLinkMatch(p, c);
+      if (c.linkType !== "tight") { c.linkType = "tight"; rep.dirty = true; }
+      if (res.ok) {
+        rep.verified++;
+        if (c.linkVerified !== true) { c.linkVerified = true; c.linkSyncAt = nowIso(); rep.dirty = true; }
+      } else {
+        if (c.linkVerified !== false) { c.linkVerified = false; rep.dirty = true; }
+        rep.failed.push({ parent: p, child: c, result: res });
+      }
+    });
+    if (syncAllLinked()) rep.dirty = true;
+    return rep;
+  }
+  // Puts every attached tight cut directly under its full cut. A group is shown when the full cut or any of its tight cuts passes the filter.
+  function orderRows(sorted, passes) {
+    var out = [];
+    sorted.forEach(function (e) {
+      if (isAttachedChild(e)) return;
+      var kids = sorted.filter(function (k) { return k !== e && k.linkedParentId === e.id && isAttachedChild(k); });
+      if (passes(e) || kids.some(passes)) { out.push(e); kids.forEach(function (k) { out.push(k); }); }
+    });
+    return out;
+  }
+  /*LINKCORE-END*/
   function ownerValue() { return LIB && typeof LIB.owner === "string" ? LIB.owner.trim() : ""; }
   function ownerFileName() {
     var slug = ownerValue().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -1252,15 +1738,17 @@
     try { localStorage.setItem(LIB_KEY, text); lastWritten = text; } catch (e) { msg("Could not save in this browser's storage. " + (e && e.message ? e.message : ""), true); }
   }
   function changed(fileAlso) {
+    syncAllLinked(); // v0.09: verified tight cuts follow their full cut
     writeStore();
     if (fileHandle) fileDirty = true;
     renderStatus();
   }
   function readStore() { try { return localStorage.getItem(LIB_KEY); } catch (e) { return null; } }
-  function adoptDoc(o, sourceText) {
+  function adoptDoc(o, sourceText, linkCheck) {
     if (!isLibrary(o)) throw new Error("not a library");
     LIB = o;
     ensureIds();
+    if (linkCheck) runImportLinkCheck(); // v0.09: strict 1:1 check of every linked tight cut
     el("ownerInput").value = ownerValue();
     renderTable();
     renderStatus();
@@ -1272,7 +1760,7 @@
       var o = JSON.parse(t);
       if (!isLibrary(o)) throw new Error("bad");
       lastWritten = t;
-      adoptDoc(o);
+      adoptDoc(o, null, true);
       if (!quiet) msg("Loaded the library from browser storage (" + LIB.matches.length + (LIB.matches.length === 1 ? " match)." : " matches)."));
       return true;
     } catch (e) { if (!quiet) msg("The library saved in this browser could not be read.", true); return false; }
@@ -1326,7 +1814,7 @@
     var o;
     try { o = JSON.parse(text); } catch (e) { msg(name + " is not a JSON file that can be read.", true); return; }
     if (isLibrary(o)) {
-      adoptDoc(o);
+      adoptDoc(o, null, true);
       writeStore();
       fileDirty = false;
       renderStatus();
@@ -1419,7 +1907,7 @@
   /* ---------- table ---------- */
   function visible() {
     var q = el("search").value.trim().toLowerCase();
-    return sortedMatches().filter(function (e) {
+    return orderRows(sortedMatches(), function (e) {
       if (fmtFilter === "doubles" && !isDoubles(e)) return false;
       if (fmtFilter === "singles" && isDoubles(e)) return false;
       if (!q) return true;
@@ -1433,14 +1921,15 @@
     body.innerHTML = list.length ? list.map(function (e) {
       var id = esc(e.id), vid = videoOf(e), d = dateOf(e), dbl = isDoubles(e), n = codedCount(e);
       var dBad = d && !/^\d{4}-\d{2}-\d{2}$/.test(d);
-      return '<tr data-id="' + id + '">' +
+      var lk = linkInfo(e);
+      return '<tr data-id="' + id + '"' + lk.rowAttr + '>' +
         '<td class="c-sel"><input type="checkbox" data-sel="1"' + (sel[e.id] ? ' checked' : '') + ' title="Check to include this match in a partial export"></td>' +
-        '<td class="c-title"><input type="text" data-f="title" value="' + esc(titleOf(e)) + '" placeholder="Match title"></td>' +
-        '<td class="c-date"><input type="text" data-f="date" class="' + (!d ? "blank" : (dBad ? "bad" : "")) + '" value="' + esc(fmtDate(d)) + '" placeholder="YYYY-MM-DD" title="Type YYYY-MM-DD or MM-DD-YYYY. Leave empty for no date."></td>' +
+        '<td class="c-title">' + lk.titlePre + '<input type="text" data-f="title"' + lk.ro + ' value="' + esc(titleOf(e)) + '" placeholder="Match title">' + lk.titlePost + '</td>' +
+        '<td class="c-date"><input type="text" data-f="date"' + lk.ro + ' class="' + (!d ? "blank" : (dBad ? "bad" : "")) + '" value="' + esc(fmtDate(d)) + '" placeholder="YYYY-MM-DD" title="Type YYYY-MM-DD or MM-DD-YYYY. Leave empty for no date."></td>' +
         '<td class="c-fmt"><span class="tag' + (dbl ? "" : " s") + '">' + (dbl ? "Dbl" : "Sgl") + '</span><span class="pts">' + n + ' pt' + (n === 1 ? "" : "s") + '</span>' + (durOf(e) ? '<div class="vdur" title="Length of selected local video">' + esc(fmtDur(durOf(e))) + '</div>' : '') + '</td>' +
         '<td class="c-video"><div class="video-row"><input type="text" data-f="video" class="' + (vid ? "" : "blank") + '" value="' + esc(vid) + '" placeholder="No video file name"><button type="button" class="small" data-act="pick" title="Choose the video file; only its name is used">Pick file...</button></div>' + altPillsHtml(e, vid) + '</td>' +
         '<td class="c-yt"><input type="text" data-f="yt" value="' + esc(ytOf(e)) + '" placeholder="YouTube link or code"><div class="yt-hint hidden"></div></td>' +
-        '<td class="c-act"><button type="button" class="small" data-act="tagger" title="Open this match in Tagger">Open in Tagger</button> <button type="button" class="small" data-act="xlsx" title="Download a Google Sheets-ready .xlsx file for this match (File → Import in Google Sheets)">Export .xlsx</button> <button type="button" class="small" data-act="dup" title="Make a copy of this match">Duplicate</button> <button type="button" class="small danger" data-act="del" title="Remove this match from the library">Delete</button></td>' +
+        '<td class="c-act">' + lk.actions + '<button type="button" class="small" data-act="tagger" title="Open this match in Tagger">Open in Tagger</button> <button type="button" class="small" data-act="xlsx" title="Download a Google Sheets-ready .xlsx file for this match (File → Import in Google Sheets)">Export .xlsx</button> <button type="button" class="small" data-act="dup" title="Make a copy of this match">Duplicate</button> <button type="button" class="small danger" data-act="del" title="Remove this match from the library">Delete</button></td>' +
         '</tr>';
     }).join("") : '<tr><td colspan="7" class="empty">' + (LIB.matches.length ? "No matches to show." : "This library has no matches yet.") + '</td></tr>';
     var total = LIB.matches.length;
@@ -1628,6 +2117,7 @@
       c.id = uid();
       c.title = (titleOf(e) || "Untitled match") + " (copy)";
       c.titleAuto = false;
+      stripLink(c); // v0.09: a copy is never linked
       c.createdAt = nowIso(); c.updatedAt = c.createdAt;
       var idx = LIB.matches.indexOf(e);
       LIB.matches.splice(idx + 1, 0, c);
@@ -1635,12 +2125,12 @@
       msg('Duplicated "' + (titleOf(e) || "Untitled match") + '".');
     }
     else if (act === "del") {
-      if (!confirm('Delete "' + (titleOf(e) || "this match") + '" from the library? Its points will be removed from the library.' + (fileHandle ? " The linked file changes only when you click Save Library." : ""))) return;
-      LIB.matches = LIB.matches.filter(function (x) { return x !== e; });
-      if (LIB.latestMatchId === id) LIB.latestMatchId = LIB.matches.length ? LIB.matches[0].id : "";
+      if (!confirm('Delete "' + (titleOf(e) || "this match") + '" from the library? Its points will be removed from the library.' + (childrenOf(e).length ? ' Its tight cut' + (childrenOf(e).length === 1 ? '' : 's') + ' will NOT be deleted: ' + (childrenOf(e).length === 1 ? 'it keeps' : 'they keep') + ' all points and become' + (childrenOf(e).length === 1 ? 's' : '') + ' a standalone match.' : '') + (fileHandle ? " The linked file changes only when you click Save Library." : ""))) return;
+      var promoted = deleteEntry(e); // v0.09: tight cuts of this match become standalone matches
       changed(); renderTable();
-      msg("Match deleted.");
+      msg("Match deleted." + (promoted.length ? " " + promoted.length + (promoted.length === 1 ? " tight cut is" : " tight cuts are") + " now a standalone match with all its points." : ""));
     }
+    else if (linkRowAction(act, e)) { /* v0.09 */ }
     else if (act === "xlsx") exportMatchXlsx(e); // v0.07
     else if (act === "tagger") openInTagger(e);
   });
@@ -1797,6 +2287,151 @@
     }, 400);
   }
 
+
+  /* ---------- v0.09: linked tight cuts (screen parts) ---------- */
+  var lkPickChildId = "", lkMm = null, lkBannerIds = [];
+  function linkInfo(e) {
+    var info = { rowAttr: "", ro: "", actions: "", titlePre: "", titlePost: "", kind: "" };
+    var kids = childrenOf(e);
+    if (isAttachedChild(e)) {
+      var ok = e.linkVerified === true, p = parentOf(e);
+      info.kind = "child";
+      info.rowAttr = ' class="lk-child' + (ok ? "" : " lk-bad") + '"';
+      if (ok) info.ro = " readonly";
+      info.titlePre = '<div class="lk-line"><span class="lk-arrow">\u21b3 Tight cut</span> <span class="lk-badge ' + (ok ? "ok" : "bad") + '">' + (ok ? "Linked \u00b7 1:1 verified" : "Link mismatch \u2014 not deduped") + '</span></div>';
+      info.titlePost = '<div class="sub">' + (ok ? "Name follows the full cut: " + esc(titleOf(p)) + ". The video file can be different." : "Not combined with the full cut in Stats until every point matches. Use Check / Resolve.") + '</div>';
+      info.actions = '<button type="button" class="small" data-act="unlink" title="Stop linking this tight cut to its full cut. It keeps all its points and then counts as its own match.">Unlink</button> ' +
+        (ok ? "" : '<button type="button" class="small primary" data-act="lkcheck" title="Check the points again, or see which points differ">Check / Resolve</button> ');
+    } else if (kids.length) {
+      info.kind = "parent";
+      info.rowAttr = ' class="lk-parent"';
+      info.titlePost = '<div class="sub">Full cut \u00b7 ' + kids.length + (kids.length === 1 ? " tight cut" : " tight cuts") + ' linked below</div>';
+    } else if (!e.linkedParentId) {
+      info.actions = '<button type="button" class="small" data-act="link" title="Link this match to its full cut as a tight cut">Link\u2026</button> ';
+    } else {
+      info.actions = '<button type="button" class="small" data-act="unlink" title="Clear this link">Unlink</button> ';
+    }
+    return info;
+  }
+  function showModal(id, on) { el(id).classList.toggle("hidden", !on); }
+  function lkLabel(e) { var n = codedCount(e); return (titleOf(e) || "Untitled match") + (dateOf(e) ? " \u00b7 " + dateOf(e) : "") + " \u00b7 " + n + " pt" + (n === 1 ? "" : "s"); }
+  function openLinkPick(child) {
+    var base = titleOf(child).replace(/\s+-tight$/i, "").trim().toLowerCase();
+    var cands = LIB.matches.filter(function (x) { return x && typeof x === "object" && x !== child && !x.linkedParentId; });
+    if (!cands.length) { msg("There is no other match to link to. A tight cut needs its full cut in the library too.", true); return; }
+    function rank(x) { var t = titleOf(x).toLowerCase(); return (t === base ? 0 : (base && t.indexOf(base) >= 0 ? 1 : (dateOf(x) && dateOf(x) === dateOf(child) ? 2 : 3))); }
+    cands = cands.map(function (x, i) { return { x: x, i: i, r: rank(x) }; }).sort(function (a, b) { return a.r - b.r || a.i - b.i; }).map(function (o) { return o.x; });
+    lkPickChildId = child.id;
+    el("linkPickWho").textContent = titleOf(child) || "This match";
+    el("linkParentSel").innerHTML = cands.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(lkLabel(x)) + '</option>'; }).join("");
+    updateLinkPickInfo();
+    showModal("linkPickModal", true);
+  }
+  function updateLinkPickInfo() {
+    var c = entryById(lkPickChildId), p = entryById(el("linkParentSel").value);
+    if (!c || !p) { el("linkPickInfo").textContent = ""; return; }
+    var r = verifyLinkMatch(p, c);
+    el("linkPickInfo").textContent = r.ok ? "Quick look: both have " + r.parentCount + " coded points and every code matches." : "Quick look: " + (mismatchReason(r) || "the points do not match") + ". Linking will be refused.";
+    el("linkPickInfo").className = "lk-info " + (r.ok ? "ok" : "bad");
+  }
+  function openMismatch(parent, child, res, why) {
+    lkMm = { parentId: parent.id, childId: child.id, countMismatch: res.countMismatch };
+    el("linkMmTitle").textContent = "Link Mismatch Error";
+    el("linkMmReason").textContent = mismatchReason(res) + ".";
+    el("linkMmWho").innerHTML = 'Original: <strong>' + esc(titleOf(parent)) + '</strong> (' + res.parentCount + ' points)<br>Tight Cut: <strong>' + esc(titleOf(child)) + '</strong> (' + res.childCount + ' points)';
+    var cap = 300, rows = res.diffs.slice(0, cap);
+    el("linkMmBody").innerHTML = '<table class="lk-diff"><thead><tr><th>Point #</th><th>Score / Set-Game</th><th>Original code</th><th>Tight Cut code</th></tr></thead><tbody>' +
+      rows.map(function (d) { return '<tr><td>' + d.pointNo + '</td><td>' + esc(d.label || "") + '</td><td>' + (d.parentCode ? esc(d.parentCode) : "<em>(none)</em>") + '</td><td>' + (d.childCode ? esc(d.childCode) : "<em>(none)</em>") + '</td></tr>'; }).join("") +
+      '</tbody></table>' + (res.diffs.length > cap ? '<div class="sub">Showing the first ' + cap + ' of ' + res.diffs.length + ' differing points.</div>' : "");
+    el("linkMmNote").textContent = (why || "") + (res.countMismatch ? " The point counts differ, so the points cannot be lined up one-to-one. Add or remove the missing points in Tagger, then use Check / Resolve again." : " Open both in Tagger to choose, point by point, which version wins.");
+    el("btnLinkMmResolve").classList.toggle("hidden", res.countMismatch);
+    showModal("linkMmModal", true);
+  }
+  // Hands the pair to Tagger: remembers it in browser storage, tells an open Tagger tab, and switches to that tab.
+  function resolveInTagger(parentId, childId) {
+    writeStore();
+    try { localStorage.setItem("tt-link-resolve", JSON.stringify({ parentId: parentId, childId: childId, ts: Date.now() })); } catch (x) {}
+    try { if (tgChan) tgChan.postMessage({ type: "open-link-resolve", parentId: parentId, childId: childId }); } catch (x) {}
+    if (window.TTTabs && window.TTTabs.switchTo) window.TTTabs.switchTo("tagger");
+    else { try { window.open("./index.html", "tt-tagger"); } catch (x) {} }
+  }
+  function renderLinkBanner(rep) {
+    var box = el("linkBanner");
+    if (!rep || (!rep.failed.length && !rep.orphaned.length)) { box.classList.add("hidden"); box.innerHTML = ""; lkBannerIds = []; return; }
+    lkBannerIds = rep.failed.map(function (f) { return f.child.id; });
+    var h = "";
+    if (rep.failed.length) {
+      h += '<div class="lk-ban-h">Link check: ' + rep.failed.length + (rep.failed.length === 1 ? " tight cut does" : " tight cuts do") + ' not match its full cut point for point. They are NOT combined in Stats until this is fixed.</div>';
+      rep.failed.forEach(function (f, i) {
+        h += '<div class="lk-ban-row"><div><strong>' + esc(titleOf(f.child)) + '</strong> \u2194 ' + esc(titleOf(f.parent)) + ': ' + esc(mismatchReason(f.result)) + '.</div>' +
+          '<div class="lk-ban-btns"><button type="button" class="small" data-lkb="detail" data-i="' + i + '">Show differing points</button>' +
+          (f.result.countMismatch ? "" : ' <button type="button" class="small primary" data-lkb="resolve" data-i="' + i + '">Resolve in Tagger \u2192</button>') + '</div></div>';
+      });
+    }
+    if (rep.orphaned.length) h += '<div class="lk-ban-h">' + rep.orphaned.length + (rep.orphaned.length === 1 ? " tight cut pointed" : " tight cuts pointed") + ' to a full cut that is not in this library, so ' + (rep.orphaned.length === 1 ? "it is" : "they are") + ' now standalone match' + (rep.orphaned.length === 1 ? "" : "es") + '.</div>';
+    h += '<div class="lk-ban-btns"><button type="button" class="small" data-lkb="dismiss">Dismiss</button></div>';
+    box.innerHTML = h;
+    box.classList.remove("hidden");
+    box._fails = rep.failed;
+  }
+  function runImportLinkCheck() {
+    var rep = checkLinksOnImport();
+    renderLinkBanner(rep);
+    if (rep.dirty) writeStore();
+    return rep;
+  }
+  el("linkBanner").addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest("button[data-lkb]");
+    if (!b) return;
+    var k = b.getAttribute("data-lkb"), f = el("linkBanner")._fails && el("linkBanner")._fails[+b.getAttribute("data-i")];
+    if (k === "dismiss") { el("linkBanner").classList.add("hidden"); return; }
+    if (!f) return;
+    if (k === "detail") openMismatch(f.parent, f.child, f.result, "This tight cut stays unlinked from Stats until it matches.");
+    else if (k === "resolve") resolveInTagger(f.parent.id, f.child.id);
+  });
+  el("linkParentSel").addEventListener("change", updateLinkPickInfo);
+  el("btnLinkPickCancel").addEventListener("click", function () { showModal("linkPickModal", false); });
+  el("btnLinkPickGo").addEventListener("click", function () {
+    var c = entryById(lkPickChildId), p = entryById(el("linkParentSel").value);
+    showModal("linkPickModal", false);
+    if (!c || !p) return;
+    var res = linkChild(p, c);
+    if (res.ok) {
+      changed(); renderTable();
+      msg('Linked. "' + titleOf(c) + '" is now the tight cut of "' + titleOf(p) + '" (all ' + res.parentCount + ' points match 1:1), so Stats counts them once.');
+    } else {
+      msg("Not linked: " + mismatchReason(res) + ".", true);
+      openMismatch(p, c, res, "Nothing was linked.");
+    }
+  });
+  el("btnLinkMmClose").addEventListener("click", function () { showModal("linkMmModal", false); });
+  el("btnLinkMmResolve").addEventListener("click", function () {
+    var m = lkMm; showModal("linkMmModal", false);
+    if (m) resolveInTagger(m.parentId, m.childId);
+  });
+  function linkRowAction(act, e) {
+    if (act === "link") { openLinkPick(e); return true; }
+    if (act === "unlink") {
+      if (!confirm('Unlink "' + (titleOf(e) || "this match") + '" from its full cut? It keeps all its points and becomes its own match, so Stats will count it separately.')) return true;
+      unlinkChild(e); changed(); renderTable(); msg("Unlinked. The match keeps all its points.");
+      return true;
+    }
+    if (act === "lkcheck") {
+      var p = parentOf(e);
+      if (!p) { stripLink(e); changed(); renderTable(); msg("The full cut is not in this library, so this match is now standalone."); return true; }
+      var res = verifyLinkMatch(p, e);
+      if (res.ok) {
+        e.linkType = "tight"; e.linkVerified = true; e.linkSyncAt = nowIso(); syncChild(p, e); e.linkSyncAt = nowIso();
+        changed(); renderTable(); msg("Checked: all " + res.parentCount + " points match 1:1, so the link is verified.");
+      } else {
+        if (e.linkVerified !== false) { e.linkVerified = false; changed(); renderTable(); }
+        openMismatch(p, e, res, "Still not combined in Stats.");
+      }
+      return true;
+    }
+    return false;
+  }
+
   /* ---------- toolbar wiring + drag and drop ---------- */
   el("btnLoadStorage").addEventListener("click", function () { loadFromStorage(false); });
   el("btnOpenLink").addEventListener("click", openAndLink);
@@ -1867,7 +2502,7 @@
     var name = (slug ? slug + "-" : "") + "tennistracker-google-sheets" + (onlyChecked ? "-checked" : "") + ".xlsx";
     downloadBlob(new Blob([res.bytes], { type: window.TTXlsx.MIME }), name);
     msg("Downloaded " + name + " with " + list.length + (list.length === 1 ? " match" : " matches") + " and " + res.points + (res.points === 1 ? " point" : " points") +
-      ". In Google Sheets use File > Import > Upload and choose Insert new sheet(s). Then run Tennis Tools > Utilities: Convert Booleans to Checkboxes on each tab.");
+      ". In Google Sheets use File > Import > Upload and choose Insert new sheet(s). Then run Tennis Tools > Open Utilities tab > Finalize Imported Matches (All Tabs).");
   }
   // v0.07: one match -> its own .xlsx file, same writer as the Export for Google Sheets (.xlsx) buttons.
   function exportMatchXlsx(e) {
@@ -1880,7 +2515,7 @@
     name += ".xlsx";
     downloadBlob(new Blob([res.bytes], { type: window.TTXlsx.MIME }), name);
     msg("Downloaded " + name + " (" + res.points + (res.points === 1 ? " point" : " points") +
-      "). In Google Sheets use File > Import > Upload and choose Insert new sheet(s). Then run Tennis Tools > Utilities: Convert Booleans to Checkboxes on that tab.");
+      "). In Google Sheets use File > Import > Upload and choose Insert new sheet(s). Then run Tennis Tools > Open Utilities tab > Finalize Imported Matches (All Tabs).");
   }
   function importXlsxFile(f) {
     if (!f) return;

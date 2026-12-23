@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.32
+  TennisTracker Builder v0.36
+  - v0.36: Linked tight cuts. A tight cut linked to its original match in the Library (linkedParentId, linkType "tight", linkVerified) is listed right under its original with a small arrow and a badge: Linked tight cut (green) when the link is checked 1:1, or Link mismatch (amber) when it is not. Its own video file name is shown on its row, so you can build reels from the smaller tight-cut video. Select All checks every match shown except a checked (verified) linked tight cut whose original is in the Library, so points are not listed twice; if the original is gone, or the link is not checked, the tight cut is included as usual. You can still check or uncheck either one by hand. When an original and its checked tight cut are both checked, a small note says so. The first time Builder loads a Library with no saved match choice, and a linked tight cut is the latest match, it opens the original instead. A Stats Deep Dive hand-off that names an original that is no longer in the Library uses its linked tight cut. Every v0.35 feature is unchanged.
+  - v0.35: Relabeled the Shot type and Miss Detail mode switches to Has any (OR) / Has all (AND), matching Stats v0.17.
+  - v0.34: Shot type and Miss Detail each get a small Match any / Match all choice next to their label, matching Stats Deep Dive v0.16. Match any (the starting choice) keeps a point if it has any of the picks; Match all keeps a point only if it has every pick. Shot type with Match all: Forehand and Backhand count whenever the ending shot is a forehand or backhand, including volleys and half volleys, so Forehand + Volley with Match all finds only forehand volleys (fv), Backhand + Half Volley only backhand half volleys (bh), and Forehand + Approach only forehand approaches (fa). Miss Detail with Match any: Long + Wide finds points marked long, wide, or both. Miss Detail with Match all: Long + Wide finds only points marked both long and wide (gw), as in v0.33. Because Miss Detail now starts on Match any, Long + Wide in Miss Detail finds long, wide, or both unless you choose Match all. Not marked still stands alone in both choices. Clear Filters puts both choices back to Match any. Both choices are remembered with the saved filters (older saved filters use Match any) and come across from Stats Deep Dive (shotTypeMode and missDirMode; missing means Match any). The clip search note says "or" or "+" to match the choice. Every v0.32 and v0.33 feature is unchanged.
+  - v0.33: Filters that can be true together on one point are now pick-one-or-more buttons, matching Stats Deep Dive. (1) Miss Detail is now buttons (Net, Long, Wide, Change of direction, Not marked): pick Long + Wide to find points marked both long and wide (a point must have every miss you pick). Not marked stands alone and switches the others off (and the other way round). (2) Outcome now reads Any / Winner / Error / Missed return, and the new Error detail buttons (Unforced, Forced, Double fault; pick any) narrow the errors, so Forced error is no longer a single Outcome choice. (3) New Flags buttons (Assist; a point must have every flag you pick). Shot type is unchanged (pick one or more; any of them match). Clear Filters and the saved filters handle all of these (older saved single choices load fine), and the search note on each clip reads clearly, for example Long + Wide. The Stats Deep Dive hand-off now understands lists of shot types, miss directions and error detail (and still the older single values), including the endings Unforced, Forced, Double fault, Winner, Ace and All errors. Every v0.32 feature is unchanged.
   - v0.32: New Skip missed 1st serves (start at 2nd serve) checkbox in the export options (under Seconds before / after point). When it is on, every clip with a tagged 2nd-serve time (Tagger's 2nd serve start, secondServeStart) starts at that 2nd serve instead of at the point start, so the missed 1st serve and the walk-back before it are cut out. The Seconds before point padding is applied around the 2nd-serve time (the same feel as Tagger), but never earlier than the clip's normal start. It changes the clip lengths, the total reel length, the preview, the PowerShell script (Start / Duration) and the on-video overlay timing together, so everything stays in step. Clips without a 2nd-serve time, and clips with their own custom Trim, are unchanged. It is switched off automatically (and shows Disabled while filtering for made 1st serves) while the Serve filter is set to 1st serve. A live hint shows how many included clips have a 2nd-serve time. Remembered in this browser; off by default.
   - v0.31: (1) New per-clip Reel comment: open a clip's Trim panel and type a short note (up to 64 characters, with a live counter), for example Position good? or Too early?. It is burned into the top-left of the video for the whole clip in a dark, mostly opaque box of one fixed size (680 x 128 px, at most 2 lines, centered), dark enough to cover old text underneath. The comment is saved with the playlist, is kept apart from your match notes (Tagger notes are never changed), and a dark Comment pill on the clip row shows which clips have one (click it to edit). (2) New Clip comments (top-left) checkbox under Point info on video lets you leave comments out of an export without deleting them; comments also work when Show point info on video is off. If the point info card is set to Top-Left, comments move to the bottom-left so they never overlap.
   - v0.30: (1) New overlay row order, all centered inside the fixed card: Row 1 = score, with a middle dot between the set games and the game score (e.g. 2-5  ·  0-0); Row 2 = shot details · outcome (e.g. BH Volley  ·  Error); Row 3 = name · rally length (e.g. Ken  ·  3 shots). The optional match name, when shown, stays above them. (2) The To Review / Done divider can now be dragged all the way up to just below To Review (smallest list height 30px instead of 90px), and the empty-list notice is compact, so Done gets almost the full height when nothing is left to review. (3) The bottom-right Made With / TennisTracker watermark is 30% smaller (still 20% opacity).
@@ -314,6 +318,12 @@
   .tag.s { background: #fce8e6; }
   .mfoot { font-size: 11.5px; color: #5f6368; margin-top: 4px; }
   /* v0.08: shot type checkboxes */
+  .lbl-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } /* v0.34 */
+  .mode-toggle { display: inline-flex; text-transform: none; letter-spacing: 0; } /* v0.34: Match any / Match all */
+  .mode-toggle button { font: inherit; font-size: 10px; font-weight: 600; padding: 0 6px; line-height: 16px; border: 1px solid #bdc1c6; background: #fff; color: #3c4043; cursor: pointer; margin-left: -1px; }
+  .mode-toggle button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+  .mode-toggle button:last-child { border-radius: 0 8px 8px 0; }
+  .mode-toggle button.on { background: #174ea6; border-color: #174ea6; color: #fff; position: relative; z-index: 1; }
   .shot-pills { display: flex; flex-wrap: wrap; gap: 3px 10px; min-height: 28px; align-items: center; padding: 2px 8px; border: 1px solid #bdc1c6; border-radius: 6px; background: #fff; }
   .shot-pills label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; }
   .shot-pills label.on { font-weight: 700; color: #174ea6; }
@@ -477,6 +487,15 @@
   .mp-date select, .mp-date input[type="date"] { height: 24px; font-size: 12px; }
   .mp-date .lbl { font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; color: #5f6368; }
   .mrow .mpc { color: #5f6368; font-size: 11.5px; white-space: nowrap; }
+  /* v0.36: linked tight cuts */
+  .mgroup { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .mrow.lk-child { padding-left: 20px; }
+  .mrow .lk-arr { color: #5f6368; font-weight: 700; flex: 0 0 auto; }
+  .lk-badge { font-size: 10.5px; font-weight: 700; border-radius: 8px; padding: 0 6px; white-space: nowrap; flex: 0 0 auto; }
+  .lk-badge.ok { background: #e0f2f1; color: #00695c; border: 1px solid #80cbc4; }
+  .lk-badge.bad { background: #fef7e0; color: #7a4b00; border: 1px solid #f9ab00; }
+  .mrow .lk-file { color: #5f6368; font-size: 11px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+  .mp-linkhint { margin-top: 4px; font-size: 12px; color: #7a4b00; background: #fef7e0; border: 1px solid #f9ab00; border-radius: 6px; padding: 3px 8px; }
   .fdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
   .fdot.ok { background: #1e8e3e; }
   .fdot.miss { background: #f9ab00; }
@@ -498,7 +517,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.32</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.36</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html" class="active">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -560,6 +579,7 @@
         </div>
         <div class="mlist" id="mpList"></div>
         <div class="mfoot" id="mpFoot"></div>
+        <div class="mp-linkhint hidden" id="mpLinkHint"></div>
       </div>
       <select id="pickerSelect" class="hidden" aria-hidden="true"></select>
       <input type="text" id="pickerSearch" class="hidden" aria-hidden="true">
@@ -630,10 +650,11 @@
       <div class="f"><span class="lbl">Serve</span><select id="fServe">
         <option value="">Any</option><option value="1">1st serve</option><option value="2">2nd serve</option><option value="ace">Ace</option><option value="df">Double fault</option></select></div>
       <div class="f"><span class="lbl">Outcome</span><select id="fOutcome">
-        <option value="">Any</option><option value="winner">Winner</option><option value="error">Error</option><option value="missret">Missed return</option><option value="fe">Forced error</option><option value="ast">Assist</option></select></div>
-      <div class="f"><span class="lbl">Shot type (pick one or more)</span><div class="shot-pills" id="fShots"></div></div>
-      <div class="f"><span class="lbl">Miss Detail</span><select id="fMiss">
-        <option value="">Any</option><option value="n">Net</option><option value="w">Wide</option><option value="g">Long</option><option value="c">Change of direction</option></select></div>
+        <option value="">Any</option><option value="winner">Winner</option><option value="error">Error</option><option value="missret">Missed return</option></select></div>
+      <div class="f"><span class="lbl">Error detail (pick one or more)</span><div class="shot-pills" id="fErr"></div></div>
+      <div class="f"><span class="lbl lbl-row">Shot type (pick one or more) <span class="mode-toggle" id="shotModeToggle" role="group" aria-label="Shot type: match any or match all" title="Match any: a point counts if it has any shot type you pick. Match all: a point counts only if its ending shot has every shot type you pick (for example Forehand + Volley = forehand volley)."><button type="button" data-shotmode="any" class="on" aria-pressed="true">Has any (OR)</button><button type="button" data-shotmode="all" aria-pressed="false">Has all (AND)</button></span></span><div class="shot-pills" id="fShots"></div></div>
+      <div class="f"><span class="lbl lbl-row">Miss Detail (pick one or more) <span class="mode-toggle" id="missModeToggle" role="group" aria-label="Miss Detail: match any or match all" title="Match any: a point counts if it has any miss you pick (Long + Wide = long, wide, or both). Match all: a point counts only if it has every miss you pick (Long + Wide = both long and wide)."><button type="button" data-missmode="any" class="on" aria-pressed="true">Has any (OR)</button><button type="button" data-missmode="all" aria-pressed="false">Has all (AND)</button></span></span><div class="shot-pills" id="fMiss"></div></div>
+      <div class="f"><span class="lbl">Flags (pick one or more)</span><div class="shot-pills" id="fFlags"></div></div>
       <div class="f"><span class="lbl">Return Quality</span><select id="fRQ">
         <option value="">Any</option><option value="-rw">Weak</option><option value="-ra">Average</option><option value="-rg">Good</option></select></div>
       <div class="f"><span class="lbl">Rally Length</span><select id="fLen">
@@ -790,7 +811,7 @@
   var matches = [];      // v0.08: matches currently selected (points of all of them are listed)
   var registry = {};     // v0.08: every match loaded this session, by mid (so reel clips from un-checked matches stay usable)
   var included = [];     // point keys in reel order (v0.08: "<mid>::ptN")
-  var filters = { player: "", role: "", serve: "", outcome: "", shots: [], miss: "", rq: "", len: "" };
+  var filters = { player: "", role: "", serve: "", outcome: "", shots: [], miss: [], err: [], flags: [], rq: "", len: "", shotTypeMode: "any", missDirMode: "any" }; // v0.33: miss, err and flags are lists; v0.34: Match any / Match all
   var statsFilter = null; // v0.20: { ts, label, keys: { "mid|pointNo": true }, sent, missing } while a Stats Deep Dive list is active
   var outNameTouched = false;
   var settings = {};
@@ -1079,7 +1100,7 @@
     settings.listsH = listsH; settings.splitRatio = Math.round(splitRatio * 1000) / 1000; // v0.25
     settings.skipped = skipped.slice(); // v0.11
     settings.filters = statsFilter ? {} : { player: filters.player, role: filters.role, serve: filters.serve, outcome: filters.outcome,
-      shots: filters.shots.slice(), miss: filters.miss, rq: filters.rq, len: filters.len }; // v0.11
+      shots: filters.shots.slice(), miss: filters.miss.slice(), err: filters.err.slice(), flags: filters.flags.slice(), rq: filters.rq, len: filters.len, shotTypeMode: filters.shotTypeMode, missDirMode: filters.missDirMode }; // v0.11, v0.33, v0.34
     if (matches.length === 1) settings.matchKey = matches[0].key;
     try { localStorage.setItem(RB_KEY, JSON.stringify(settings)); } catch (e) {}
   }
@@ -1526,14 +1547,52 @@
   var SHOT_CHOICES = [["f", "Forehand"], ["b", "Backhand"], ["v", "Volley"], ["h", "Half Volley"], ["a", "Approach"],
     ["o", "Overhead"], ["d", "Drop shot"], ["l", "Lob"], ["serve", "Serve"], ["return", "Return"]];
   function shotChoiceLabel(v) { for (var i = 0; i < SHOT_CHOICES.length; i++) if (SHOT_CHOICES[i][0] === v) return SHOT_CHOICES[i][1]; return v; }
-  function renderShotChoices() {
-    el("fShots").innerHTML = SHOT_CHOICES.map(function (c) {
-      var on = filters.shots.indexOf(c[0]) >= 0;
-      return '<label class="' + (on ? "on" : "") + '"><input type="checkbox" data-shot="' + c[0] + '"' + (on ? " checked" : "") + '> ' + c[1] + '</label>';
+  // v0.33: Miss Detail, Error detail and Flags are pick-one-or-more buttons like Shot type.
+  var MISS_CHOICES = [["n", "Net"], ["g", "Long"], ["w", "Wide"], ["c", "Change of direction"], ["none", "Not marked"]];
+  var ERR_CHOICES = [["ue", "Unforced"], ["fe", "Forced"], ["df", "Double fault"]];
+  var FLAG_CHOICES = [["ast", "Assist"]];
+  function pillsHtml(choices, attr, sel) {
+    return choices.map(function (c) {
+      var on = sel.indexOf(c[0]) >= 0;
+      return '<label class="' + (on ? "on" : "") + '"><input type="checkbox" data-' + attr + '="' + c[0] + '"' + (on ? " checked" : "") + '> ' + c[1] + '</label>';
     }).join("");
   }
+  function readPills(id, attr) {
+    var out = [];
+    document.querySelectorAll("#" + id + " input[data-" + attr + "]").forEach(function (c) { if (c.checked) out.push(c.getAttribute("data-" + attr)); });
+    return out;
+  }
+  function choiceLabel(choices, v) { for (var i = 0; i < choices.length; i++) if (choices[i][0] === v) return choices[i][1]; return v; }
+  function renderShotChoices() {
+    el("fShots").innerHTML = pillsHtml(SHOT_CHOICES, "shot", filters.shots);
+    el("fMiss").innerHTML = pillsHtml(MISS_CHOICES, "miss", filters.miss);
+    el("fErr").innerHTML = pillsHtml(ERR_CHOICES, "err", filters.err);
+    el("fFlags").innerHTML = pillsHtml(FLAG_CHOICES, "flag", filters.flags);
+  }
+  // Not marked can't go with Net / Long / Wide / Change of direction: the button you just pressed wins.
+  function fixMissExclusive(changed) {
+    var boxes = document.querySelectorAll("#fMiss input[data-miss]");
+    var noneBox = null; boxes.forEach(function (c) { if (c.getAttribute("data-miss") === "none") noneBox = c; });
+    if (!noneBox || !changed || !changed.checked) return;
+    if (changed === noneBox) boxes.forEach(function (c) { if (c !== noneBox) c.checked = false; });
+    else noneBox.checked = false;
+  }
+  function normMiss(a) { return a.indexOf("none") >= 0 ? ["none"] : a; } // Not marked stands alone
   // Does the point's final shot match one shot choice? Same letters as Tagger / Stats:
   // f = FH, b = BH, v = Volley, h = Half Volley, a = Approach, o = Overhead, l = Lob, d = Drop shot.
+  // v0.34: Match any / Match all ("any" | "all"); anything else means "any".
+  function normMode(v) { return String(v == null ? "" : v).toLowerCase() === "all" ? "all" : "any"; }
+  function renderModeToggles() {
+    document.querySelectorAll("#shotModeToggle button[data-shotmode]").forEach(function (b) { var on = b.getAttribute("data-shotmode") === filters.shotTypeMode; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+    document.querySelectorAll("#missModeToggle button[data-missmode]").forEach(function (b) { var on = b.getAttribute("data-missmode") === filters.missDirMode; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+  }
+  // v0.34: Shot type with Match all: every picked shot type must be on the ending shot, and Forehand / Backhand count
+  // whenever the ending shot is a forehand / backhand, volleys and half volleys included (so f + v = fv only).
+  function shotChoiceHitAll(f, c) {
+    if (c !== "f" && c !== "b") return shotChoiceHit(f, c);
+    if (!f.coded || !f.outcome || f.ace || f.df) return false;
+    return f.shot.indexOf(c) >= 0;
+  }
   function shotChoiceHit(f, c) {
     if (!f.coded || !f.outcome) return false;
     if (c === "serve") return f.ace || f.df || f.shotCount === 1;
@@ -1545,7 +1604,7 @@
     return sh.indexOf(c) >= 0;
   }
   function filtersActive() {
-    return Boolean(statsFilter || filters.player !== "" || filters.serve || filters.outcome || filters.shots.length || filters.miss || filters.rq || filters.len);
+    return Boolean(statsFilter || filters.player !== "" || filters.serve || filters.outcome || filters.shots.length || filters.miss.length || filters.err.length || filters.flags.length || filters.rq || filters.len);
   }
   function pointMatches(p, m) {
     m = m || p.owner || match;
@@ -1576,14 +1635,28 @@
       if (filters.outcome === "winner" && !(f.outcome === "winner" || f.ace)) return false;
       if (filters.outcome === "error" && !(f.outcome === "error" || f.df)) return false;
       if (filters.outcome === "missret" && !f.missedReturn) return false;
-      if (filters.outcome === "fe" && !f.fe) return false;
-      if (filters.outcome === "ast" && !f.ast) return false;
+    }
+    if (filters.err.length) { // v0.33: Unforced / Forced / Double fault (any of the ones picked)
+      if (!(f.outcome === "error" || f.df)) return false;
+      var ek = f.df ? "df" : (f.fe ? "fe" : "ue");
+      if (filters.err.indexOf(ek) < 0) return false;
+    }
+    if (filters.flags.length) { // v0.33: the point must have every flag picked
+      if (filters.flags.indexOf("ast") >= 0 && !f.ast) return false;
     }
     if (filters.shots.length) {
-      var any = filters.shots.some(function (c) { return shotChoiceHit(f, c); });
-      if (!any) return false;
+      if (filters.shotTypeMode === "all") { // v0.34: every picked shot type must be on the ending shot
+        if (!filters.shots.every(function (c) { return shotChoiceHitAll(f, c); })) return false;
+      } else {
+        var any = filters.shots.some(function (c) { return shotChoiceHit(f, c); });
+        if (!any) return false;
+      }
     }
-    if (filters.miss && f.miss.indexOf(filters.miss) < 0) return false;
+    if (filters.miss.length) { // v0.33: the point must have every miss picked (Long + Wide = marked both); Not marked = an error with no miss marked
+      if (filters.miss.indexOf("none") >= 0) { if (!(f.outcome === "error" && !f.df && !f.miss.length)) return false; }
+      else if (filters.missDirMode === "all") { if (!filters.miss.every(function (c) { return f.miss.indexOf(c) >= 0; })) return false; } // v0.34: Match all = every miss picked
+      else if (!filters.miss.some(function (c) { return f.miss.indexOf(c) >= 0; })) return false; // v0.34: Match any (default) = any miss picked
+    }
     if (filters.rq && f.rq !== filters.rq) return false;
     if (filters.len) {
       if (!f.shotCount) return false;
@@ -1601,21 +1674,25 @@
     filters.outcome = el("fOutcome").value;
     filters.shots = [];
     document.querySelectorAll("#fShots input[data-shot]").forEach(function (c) { if (c.checked) filters.shots.push(c.getAttribute("data-shot")); });
-    filters.miss = el("fMiss").value;
+    filters.miss = normMiss(readPills("fMiss", "miss"));
+    filters.err = readPills("fErr", "err");
+    filters.flags = readPills("fFlags", "flag");
     filters.rq = el("fRQ").value;
     filters.len = el("fLen").value;
     el("fRole").disabled = filters.player === "";
     if (filters.player === "") { filters.role = ""; el("fRole").value = ""; }
-    document.querySelectorAll("#fShots label").forEach(function (l) { var c = l.querySelector("input"); l.classList.toggle("on", Boolean(c && c.checked)); });
+    document.querySelectorAll("#fShots label, #fMiss label, #fErr label, #fFlags label").forEach(function (l) { var c = l.querySelector("input"); l.classList.toggle("on", Boolean(c && c.checked)); });
   }
   // v0.28: short human-readable summary of the search / filters active right now (stamped on clips as they are added).
   function searchSummary() {
     var parts = [];
     if (filters.player !== "") parts.push(filters.player + (filters.role ? " (" + { hitter: "final shots", server: "serving", returner: "returning" }[filters.role] + ")" : ""));
     if (filters.serve) parts.push({ "1": "1st serves", "2": "2nd serves", ace: "aces", df: "double faults" }[filters.serve]);
-    filters.shots.forEach(function (c) { parts.push(shotChoiceLabel(c)); });
-    if (filters.outcome) parts.push({ winner: "winners", error: "errors", missret: "missed returns", fe: "forced errors", ast: "assists" }[filters.outcome]);
-    if (filters.miss) parts.push(MISS_NAMES[filters.miss]);
+    if (filters.shots.length) parts.push(filters.shots.map(shotChoiceLabel).join(filters.shotTypeMode === "all" ? " + " : " or ")); // v0.33, v0.34
+    if (filters.outcome && !(filters.outcome === "error" && filters.err.length)) parts.push({ winner: "winners", error: "errors", missret: "missed returns" }[filters.outcome]);
+    if (filters.err.length) parts.push(filters.err.map(function (c) { return { ue: "unforced errors", fe: "forced errors", df: "double faults" }[c]; }).join(" or "));
+    if (filters.miss.length) parts.push(filters.miss.map(function (c) { return c === "none" ? "miss not marked" : choiceLabel(MISS_CHOICES, c); }).join(filters.missDirMode === "all" || filters.miss.length < 2 ? " + " : " or ")); // v0.33: Long + Wide; v0.34: "or" with Match any
+    if (filters.flags.length) parts.push(filters.flags.map(function (c) { return { ast: "assists" }[c] || c; }).join(" + "));
     if (filters.rq) parts.push({ "-rw": "weak returns", "-ra": "avg returns", "-rg": "good returns" }[filters.rq]);
     if (filters.len) parts.push(filters.len + " rallies");
     if (statsFilter) parts.push("Stats: " + String(statsFilter.label || "").slice(0, 40));
@@ -1628,8 +1705,10 @@
     if (filters.player !== "" && filters.role) parts.push(filters.role === "hitter" ? "final-shots" : filters.role);
     if (filters.serve) parts.push({ "1": "1st-serves", "2": "2nd-serves", ace: "aces", df: "double-faults" }[filters.serve]);
     filters.shots.forEach(function (c) { parts.push(shotChoiceLabel(c)); });
-    if (filters.outcome) parts.push({ winner: "winners", error: "errors", missret: "missed-returns", fe: "forced-errors", ast: "assists" }[filters.outcome]);
-    if (filters.miss) parts.push(MISS_NAMES[filters.miss]);
+    if (filters.outcome && !(filters.outcome === "error" && filters.err.length)) parts.push({ winner: "winners", error: "errors", missret: "missed-returns" }[filters.outcome]);
+    filters.err.forEach(function (c) { parts.push({ ue: "unforced-errors", fe: "forced-errors", df: "double-faults" }[c]); }); // v0.33
+    filters.miss.forEach(function (c) { parts.push(c === "none" ? "miss-not-marked" : choiceLabel(MISS_CHOICES, c)); });
+    filters.flags.forEach(function (c) { parts.push({ ast: "assists" }[c] || c); });
     if (filters.rq) parts.push({ "-rw": "weak-returns", "-ra": "avg-returns", "-rg": "good-returns" }[filters.rq]);
     if (filters.len) parts.push(filters.len + "-rallies");
     if (statsFilter) parts.push("stats-" + String(statsFilter.label || "").slice(0, 40));
@@ -1924,11 +2003,12 @@
   function setMsg(id, text, kind) { var m = el(id); m.textContent = text || ""; m.className = "msg" + (kind ? " " + kind : ""); }
   function wtFolder() { try { return localStorage.getItem(WT_FOLDER_KEY) || ""; } catch (e) { return ""; } }
 
-  var FILTER_IDS = ["fPlayer", "fRole", "fServe", "fOutcome", "fMiss", "fRQ", "fLen"];
+  var FILTER_IDS = ["fPlayer", "fRole", "fServe", "fOutcome", "fRQ", "fLen"];
   function resetFilters() {
     statsFilter = null; // v0.20
     FILTER_IDS.forEach(function (id) { el(id).value = ""; });
-    filters.shots = [];
+    filters.shots = []; filters.miss = []; filters.err = []; filters.flags = []; // v0.33
+    filters.shotTypeMode = "any"; filters.missDirMode = "any"; renderModeToggles(); // v0.34
     renderShotChoices();
     el("fRole").disabled = true;
     readFilters();
@@ -2014,6 +2094,7 @@
       m.matchDate = extractExplicitDateFromText(jsonVideoName(m.payload || null, null) || m.videoFile || "") || extractExplicitDateFromText(m.nickname || ""); // v0.09
     }
     m.jsonFile = jsonVideoName(m.payload || null, entry);
+    if (entry && linkChildParentId(entry) && entry.videoFiles.length) m.jsonFile = entry.videoFiles[0]; // v0.36: a linked tight cut uses its own Library video file name, not the name copied inside its match data
     if (m.libId) { // v0.11: if the Library JSON file name changed since Builder last saw it, drop the older remembered name
       var jk = fileKeyOf(m);
       var seen = Object.prototype.hasOwnProperty.call(lastJsonNames, jk);
@@ -2203,7 +2284,12 @@
         videoFolder: str(e.videoFolder),
         videoFiles: entryFileNames(e),
         payload: entryPayload(e),
-        idx: i
+        idx: i,
+        // v0.36: linked tight-cut fields (shared Library schema; may also sit inside the match data)
+        linkedParentId: str(e.linkedParentId) || str((entryPayload(e) || {}).linkedParentId),
+        linkType: str(e.linkType) || str((entryPayload(e) || {}).linkType),
+        linkVerified: e.linkVerified !== undefined ? e.linkVerified === true : (entryPayload(e) || {}).linkVerified === true,
+        linkSyncAt: str(e.linkSyncAt) || str((entryPayload(e) || {}).linkSyncAt)
       };
       if (!ent.videoFolder && typeof ent.payload.videoFolder === "string") ent.videoFolder = ent.payload.videoFolder.trim();
       ent.title = entryTitle(src);
@@ -2259,24 +2345,77 @@
       return pickerLabel(e).toLowerCase().indexOf(q) >= 0 || e.videoFiles.join(" ").toLowerCase().indexOf(q) >= 0 || playersTitle(e.payload).toLowerCase().indexOf(q) >= 0;
     });
   }
+  // v0.36: linked tight cuts. A child C has linkedParentId = its original P (linkType "tight" or missing).
+  function linkChildParentId(e) {
+    if (!e || !e.linkedParentId || e.linkedParentId === e.id) return "";
+    if (e.linkType && e.linkType !== "tight") return "";
+    return e.linkedParentId;
+  }
+  function linkParentPresent(e) { var pid = linkChildParentId(e); return Boolean(pid && libEntry(pid)); }
+  function linkSkipByDefault(e) { return Boolean(linkChildParentId(e) && e.linkVerified === true && linkParentPresent(e)); }
+  // If id is a linked tight cut whose original is in the Library, return the original; otherwise return id.
+  function linkPreferParent(id) {
+    var e = libEntry(id);
+    if (e && linkParentPresent(e) && registry[e.linkedParentId]) return e.linkedParentId;
+    return id;
+  }
+  // Visible matches in display order: each linked child right after its original when the original is shown too.
+  function groupedVisibleLibMatches() {
+    var vis = visibleLibMatches(), visIds = {}, kids = {}, attached = {}, groups = [];
+    vis.forEach(function (e) { visIds[e.id] = true; });
+    vis.forEach(function (e) {
+      var pid = linkChildParentId(e);
+      if (pid && visIds[pid]) { (kids[pid] = kids[pid] || []).push(e); attached[e.id] = true; }
+    });
+    vis.forEach(function (e) {
+      if (attached[e.id]) return;
+      groups.push({ top: e, kids: kids[e.id] || [] });
+    });
+    return groups;
+  }
+  function linkBadgeHtml(e) {
+    if (!linkChildParentId(e)) return "";
+    return e.linkVerified === true
+      ? ' <span class="lk-badge ok" title="Linked to the original match above; its points match the original 1:1">Linked tight cut</span>'
+      : ' <span class="lk-badge bad" title="Linked to the original match above, but its points have not been checked as matching the original 1:1">Link mismatch</span>';
+  }
+  function updateLinkHint() {
+    var h = el("mpLinkHint");
+    if (!h) return;
+    var names = [];
+    if (library) library.matches.forEach(function (c) {
+      if (!linkSkipByDefault(c) || !isSelectedMid(c.id) || !isSelectedMid(c.linkedParentId)) return;
+      var p = libEntry(c.linkedParentId);
+      if (p && names.indexOf(p.title) < 0) names.push(p.title);
+    });
+    h.classList.toggle("hidden", !names.length);
+    h.textContent = names.length ? "Both original and linked tight cut selected for " + names.join(", ") + " — uncheck one to avoid duplicate clips" : "";
+  }
+
   function renderPicker() {
     var box = el("matchPicker");
     renderSources();
-    if (!library || !library.matches.length) { box.classList.add("hidden"); return; }
+    if (!library || !library.matches.length) { box.classList.add("hidden"); if (el("mpLinkHint")) el("mpLinkHint").classList.add("hidden"); return; }
     box.classList.remove("hidden");
     var shown = visibleLibMatches();
-    el("mpList").innerHTML = shown.length ? shown.map(function (e) {
+    var rowHtml = function (e, isKid) {
       var on = isSelectedMid(e.id);
       var dbl = entryType(e) === "doubles";
       var m = registry[e.id];
       var fn = m ? matchFileName(m) : (e.videoFiles[0] || "");
-      return '<label class="mrow' + (on ? " sel" : "") + '"><input type="checkbox" data-mid="' + esc(e.id) + '"' + (on ? " checked" : "") + '>' +
+      var lk = Boolean(linkChildParentId(e));
+      return '<label class="mrow' + (on ? " sel" : "") + (isKid ? " lk-child" : "") + '"' + (lk ? ' data-link-child="' + esc(e.id) + '"' : "") + '>' + (isKid ? '<span class="lk-arr">&#8627;</span>' : "") + '<input type="checkbox" data-mid="' + esc(e.id) + '"' + (on ? " checked" : "") + '>' +
         '<span class="md">' + esc(shortDate(e.matchDate) || "No date") + '</span>' +
         '<span class="mt" title="' + esc(playersTitle(e.payload)) + '">' + esc(e.title) + (library && e.id === library.latestMatchId ? ' <span class="note">(Latest)</span>' : "") + '</span>' +
         '<span class="tag' + (dbl ? "" : " s") + '">' + (dbl ? "Dbl" : "Sgl") + '</span>' +
         '<span class="mpc">' + e.points + ' pt' + (e.points === 1 ? "" : "s") + '</span>' +
-        folderDotHtml(fn) + '</label>';
+        (lk ? '<span class="lk-file" title="Video file for this match">' + esc(fn || "(no video file name)") + '</span>' : "") +
+        linkBadgeHtml(e) + folderDotHtml(fn) + '</label>';
+    };
+    el("mpList").innerHTML = shown.length ? groupedVisibleLibMatches().map(function (g) {
+      return '<div class="mgroup">' + rowHtml(g.top, false) + g.kids.map(function (c) { return rowHtml(c, true); }).join("") + '</div>';
     }).join("") : '<div class="empty">No matches to show.</div>';
+    updateLinkHint();
     Array.prototype.forEach.call(document.querySelectorAll("[data-mpfilter]"), function (b) { b.classList.toggle("on", b.getAttribute("data-mpfilter") === mpFilter); });
     var n = library.matches.length;
     updateMpSummary(); // v0.11
@@ -2328,7 +2467,7 @@
     var restored = libMatchesInOrder(prevMids);
     // Keep "no matches checked" when that was saved; otherwise fall back to the latest match.
     if (!restored.length && !(hadSavedSelection && prevMids.length === 0)) {
-      var fb = registry[lib.latestMatchId] || (lib.matches.length ? registry[lib.matches[0].id] : null);
+      var fb = registry[linkPreferParent(lib.latestMatchId)] || registry[lib.latestMatchId] || (lib.matches.length ? registry[linkPreferParent(lib.matches[0].id)] || registry[lib.matches[0].id] : null); // v0.36
       restored = fb ? [fb] : [];
     }
     included = prevIncluded.slice();
@@ -2355,9 +2494,17 @@
       var sel = el("fPlayer");
       for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value.toLowerCase() === f.player.toLowerCase()) sel.value = sel.options[i].value;
     }
-    setSel("fRole", f.role); setSel("fServe", f.serve); setSel("fOutcome", f.outcome);
-    setSel("fMiss", f.miss); setSel("fRQ", f.rq); setSel("fLen", f.len);
+    var oldOutcome = typeof f.outcome === "string" ? f.outcome : "";
+    setSel("fRole", f.role); setSel("fServe", f.serve); setSel("fRQ", f.rq); setSel("fLen", f.len);
+    // v0.33: filters saved by older versions had one Miss Detail text and Forced error / Assist inside Outcome.
+    var listOf = function (v, choices) { var a = Array.isArray(v) ? v : (typeof v === "string" && v ? [v] : []); return a.filter(function (c) { return choices.some(function (x) { return x[0] === c; }); }); };
+    filters.err = listOf(f.err, ERR_CHOICES); filters.flags = listOf(f.flags, FLAG_CHOICES);
+    if (oldOutcome === "fe") { oldOutcome = "error"; if (filters.err.indexOf("fe") < 0) filters.err.push("fe"); }
+    if (oldOutcome === "ast") { oldOutcome = ""; if (filters.flags.indexOf("ast") < 0) filters.flags.push("ast"); }
+    setSel("fOutcome", oldOutcome);
+    filters.miss = normMiss(listOf(f.miss, MISS_CHOICES));
     filters.shots = Array.isArray(f.shots) ? f.shots.filter(function (c) { return SHOT_CHOICES.some(function (x) { return x[0] === c; }); }) : [];
+    filters.shotTypeMode = normMode(f.shotTypeMode); filters.missDirMode = normMode(f.missDirMode); renderModeToggles(); // v0.34: older saved filters have no choice, so Match any
     renderShotChoices();
     readFilters();
     prevPlayerChoice = el("fPlayer").value;
@@ -2410,7 +2557,7 @@
   el("mpDateTo").addEventListener("change", renderPicker);
   el("mpSelectAll").addEventListener("click", function () {
     var ids = matches.map(function (m) { return m.mid; });
-    visibleLibMatches().forEach(function (e) { if (ids.indexOf(e.id) < 0) ids.push(e.id); });
+    visibleLibMatches().forEach(function (e) { if (linkSkipByDefault(e)) return; if (ids.indexOf(e.id) < 0) ids.push(e.id); }); // v0.36: skip checked linked tight cuts whose original is in the Library
     applyCheckedIds(ids);
   });
   el("mpClear").addEventListener("click", function () {
@@ -2763,7 +2910,7 @@
      Filter controls
      ===================================================================== */
   var prevPlayerChoice = ""; // v0.11
-  ["fPlayer", "fRole", "fServe", "fOutcome", "fMiss", "fRQ", "fLen"].forEach(function (id) {
+  ["fPlayer", "fRole", "fServe", "fOutcome", "fRQ", "fLen"].forEach(function (id) {
     el(id).addEventListener("change", function () {
       statsFilter = null; // v0.20: changing a filter yourself ends the Stats filter
       if (id === "fPlayer") { // v0.11: picking a player defaults Player Role to Final-shot hitter
@@ -2776,12 +2923,29 @@
       saveSettings(); // v0.11: remember filters
     });
   });
-  el("fShots").addEventListener("change", function () {
-    statsFilter = null; // v0.20
-    readFilters();
-    renderLists();
-    renderExportInfo();
-    saveSettings(); // v0.11
+  ["fShots", "fMiss", "fErr", "fFlags"].forEach(function (pid) { // v0.33: all the pick-one-or-more button groups
+    el(pid).addEventListener("change", function (ev) {
+      statsFilter = null; // v0.20
+      if (pid === "fMiss") fixMissExclusive(ev && ev.target); // v0.33
+      readFilters();
+      renderLists();
+      renderExportInfo();
+      saveSettings(); // v0.11
+    });
+  });
+  [["shotModeToggle", "data-shotmode", "shotTypeMode"], ["missModeToggle", "data-missmode", "missDirMode"]].forEach(function (t) { // v0.34: Match any / Match all
+    el(t[0]).addEventListener("click", function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest("button[" + t[1] + "]") : null;
+      if (!b) return;
+      var v = normMode(b.getAttribute(t[1]));
+      if (filters[t[2]] === v) return;
+      filters[t[2]] = v;
+      statsFilter = null; // v0.20: changing a filter leaves the exact Stats list
+      renderModeToggles();
+      renderLists();
+      renderExportInfo();
+      saveSettings();
+    });
   });
   el("matchingOnly").addEventListener("change", function () { renderLists(); saveSettings(); }); // v0.10
   el("btnClearFilters").addEventListener("click", function () {
@@ -3915,7 +4079,7 @@
     }
     var L = [];
     L.push("[Script Info]");
-    L.push("; TennisTracker Builder v0.32 point overlay");
+    L.push("; TennisTracker Builder v0.33 point overlay");
     L.push("ScriptType: v4.00+");
     L.push("PlayResX: 1920");
     L.push("PlayResY: 1080");
@@ -4072,7 +4236,7 @@
     var WMF = "fontfile='C\\:/Windows/Fonts/arial.ttf'";
     var WM = "drawtext=" + WMF + ":text='Made With':x=" + (wmRight ? "w-tw-30" : "30") + ":y=h-24-h*0.062-th:fontsize=h*0.022" + WMC + ",drawtext=" + WMF + ":text='TennisTracker':x=" + (wmRight ? "w-tw-28" : "28") + ":y=h-th-24:fontsize=h*0.060" + WMC;
     var L = [];
-    L.push("# TennisTracker Builder v0.32 - highlight reel script");
+    L.push("# TennisTracker Builder v0.33 - highlight reel script");
     L.push("# Reel: " + clips.length + " clips, " + reelTotal().toFixed(3) + " seconds, from " + files.length + (files.length === 1 ? " video file" : " video files") + (opt.on ? ", with point info overlay" : "") + (hasCmt ? ", with reel comments" : "") + (wmOn ? ", with subtle TennisTracker watermark" : ""));
     L.push("# The .ps1 can stay in your Downloads folder. Run it with:");
     L.push("#   " + psCommand());
@@ -4440,6 +4604,12 @@
   }
   function jumpResolveMatch(id, title) {
     if (id && registry[id]) return registry[id];
+    if (id && library) { // v0.36: the original was deleted from the Library -> use its linked tight cut
+      for (var ci = 0; ci < library.matches.length; ci++) {
+        var ce = library.matches[ci];
+        if (linkChildParentId(ce) === id && registry[ce.id]) return registry[ce.id];
+      }
+    }
     var t = String(title || "").trim().toLowerCase();
     if (!t) return null;
     for (var k in registry) {
@@ -4468,7 +4638,7 @@
   function jumpLibCovers(lib, targets) {
     return targets.every(function (t) {
       var tl = String(t.title || "").trim().toLowerCase();
-      return lib.matches.some(function (e) { return (t.id && e.id === t.id) || (tl && String(e.title || "").trim().toLowerCase() === tl); });
+      return lib.matches.some(function (e) { return (t.id && (e.id === t.id || linkChildParentId(e) === t.id)) || (tl && String(e.title || "").trim().toLowerCase() === tl); });
     });
   }
   // Fill in the Builder filters that map cleanly from the Stats Deep Dive filters (display only: the exact list is used).
@@ -4488,27 +4658,44 @@
       var role = dd.attribution === "player" ? "hitter" : (dd.role === "s" || dd.role === "servingTeam" ? "server" : (dd.role === "rd" || dd.role === "ra" || dd.role === "returningTeam" ? "returner" : ""));
       if (role) setSel("fRole", role);
     }
-    var serve = { first: "1", second: "2", ace: "ace", df: "df" }[dd.serve] || "";
-    if (!serve && dd.ending === "df") serve = "df";
-    if (serve) setSel("fServe", serve);
-    var outcome = { winner: "winner", errors: "error", ue: "error", fe: "fe" }[dd.ending] || "";
+    // v0.33: Stats sends lists (shotTypes, missDirs, errorDetail) and, from older versions, single values (shotType, missDirection). Both work.
+    var ddGet = function (k) { return dd[k] !== undefined ? dd[k] : (fl[k] !== undefined ? fl[k] : payload[k]); };
+    var ddList = function (listKey, oneKey) {
+      var v = ddGet(listKey); if (v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length)) v = ddGet(oneKey);
+      var arr = Array.isArray(v) ? v : (v === undefined || v === null || v === "" ? [] : [v]);
+      return arr.map(function (x) { return String(x).toLowerCase().replace(/[^a-z0-9+]/g, ""); }).filter(function (x) { return x && x !== "all" && x !== "any"; });
+    };
+    var uniq = function (arr) { return arr.filter(function (x, i) { return x && arr.indexOf(x) === i; }); };
+    var ending = String(ddGet("ending") || "").toLowerCase().replace(/[^a-z]/g, "");
+    var errMap = { ue: "ue", unforced: "ue", unforcederror: "ue", unforcederrors: "ue", fe: "fe", forced: "fe", forcederror: "fe", forcederrors: "fe", df: "df", doublefault: "df", doublefaults: "df" };
+    var errs = uniq(ddList("errorDetail", "errorDetailOne").map(function (x) { return errMap[x] || ""; }));
+    if (!errs.length && errMap[ending]) errs = [errMap[ending]];
+    var outcome = { winner: "winner", winners: "winner", error: "error", errors: "error", allerrors: "error" }[ending] || (errs.length ? "error" : "");
     if (!outcome && (dk === "errors" || dk.indexOf("shotE:") === 0 || dk.indexOf("miss_") === 0)) outcome = "error";
     if (outcome) setSel("fOutcome", outcome);
+    filters.err = errs;
+    var serve = { first: "1", second: "2", ace: "ace", df: "df" }[dd.serve] || (ending === "ace" ? "ace" : "");
+    if (!serve && errs.length === 1 && errs[0] === "df") serve = "df";
+    if (serve) setSel("fServe", serve);
     var len = { "1-2": "1-2", "3-4": "3-4", "5-8": "5-8", "9+": "9+" }[dd.rallyLength] || "";
     if (!len && /^rally[0-3]$/.test(dk)) len = ["1-2", "3-4", "5-8", "9+"][+dk.slice(5)];
     if (len) setSel("fLen", len);
-    var miss = { net: "n", wide: "w", long: "g", cod: "c" }[dd.missDirection] || "";
-    if (!miss && /^miss_(net|wide|long)$/.test(dk)) miss = { net: "n", wide: "w", long: "g" }[dk.slice(5)];
-    if (miss) setSel("fMiss", miss);
+    var missMap = { net: "n", n: "n", wide: "w", w: "w", long: "g", g: "g", cod: "c", c: "c", changeofdirection: "c", none: "none", notmarked: "none", unmarked: "none", nomark: "none", u: "none" }; // v0.34: Stats sends "u" for Not marked
+    var misses = uniq(ddList("missDirs", "missDirection").map(function (x) { return missMap[x] || ""; }));
+    if (!misses.length && /^miss_(net|wide|long)$/.test(dk)) misses = [{ net: "n", wide: "w", long: "g" }[dk.slice(5)]];
+    filters.miss = normMiss(misses);
     var rq = { weak: "-rw", avg: "-ra", good: "-rg" }[dd.returnQuality] || "";
     if (!rq && /^rq_(weak|avg|good)$/.test(dk)) rq = { weak: "-rw", avg: "-ra", good: "-rg" }[dk.slice(3)];
     if (rq) setSel("fRQ", rq);
-    var shot = { fh: "f", bh: "b", volley: "v", half: "h", overhead: "o", lob: "l", approach: "a" }[dd.shotType] || "";
-    if (!shot && /^shot[WE]?:/.test(dk)) {
+    var shotMap = { fh: "f", forehand: "f", f: "f", bh: "b", backhand: "b", b: "b", volley: "v", v: "v", fhvolley: "v", bhvolley: "v", half: "h", halfvolley: "h", h: "h", overhead: "o", o: "o", lob: "l", l: "l", approach: "a", a: "a", drop: "d", dropshot: "d", d: "d", serve: "serve", return: "return" };
+    var shots = uniq(ddList("shotTypes", "shotType").map(function (x) { return shotMap[x] || ""; }));
+    if (!shots.length && /^shot[WE]?:/.test(dk)) {
       var lab = dk.slice(dk.indexOf(":") + 1);
-      shot = { "Forehand": "f", "Backhand": "b", "FH Volley": "v", "BH Volley": "v", "Volley (FH/BH not marked)": "v", "Overhead": "o", "Drop Shot": "d", "Lob": "l", "Half-Volley": "h", "Serve": "serve" }[lab] || "";
+      var s1 = { "Forehand": "f", "Backhand": "b", "FH Volley": "v", "BH Volley": "v", "Volley (FH/BH not marked)": "v", "Overhead": "o", "Drop Shot": "d", "Lob": "l", "Half-Volley": "h", "Serve": "serve" }[lab] || "";
+      if (s1) shots = [s1];
     }
-    filters.shots = shot ? [shot] : [];
+    filters.shots = shots;
+    filters.shotTypeMode = normMode(ddGet("shotTypeMode")); filters.missDirMode = normMode(ddGet("missDirMode")); renderModeToggles(); // v0.34: Stats v0.16 Match any / Match all (missing = Match any)
     renderShotChoices();
     readFilters();
     prevPlayerChoice = el("fPlayer").value;

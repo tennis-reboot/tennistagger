@@ -5,7 +5,45 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.12
+  TennisTracker Stats v0.18
+  - v0.18: Linked tight-cut dedupe. A tight-cut library entry C linked to its original P (C.linkedParentId = P.id, C.linkType "tight",
+    C.linkVerified true) is left out of every Stats total, KPI, Top Error Ranking, Shot Types, Rally Length, Match by Match, Compare and
+    Deep Dive whenever P is also selected, so the match is counted once. If P is not selected or was deleted, C is counted normally, so there
+    is never a data gap. A link that is not verified (linkVerified not true) is never left out and shows an amber "Link mismatch" badge.
+    In the match list, linked tight cuts sit right under their original with a small indent arrow and a compact badge: "Linked · deduped",
+    "Linked tight cut" or "Link mismatch". Loading a library, Select All, the Singles/Doubles buttons and the date range leave a verified
+    tight cut unchecked when its original gets selected; a short note under the list says how many linked tight cuts were left out.
+    Library entries without link fields behave exactly as in v0.17.
+  - v0.17: Relabeled the Shot Type and Miss Direction mode switches to Has any (OR) / Has all (AND) for instant glance readability.
+  - v0.16: Deep Dive Match any / Match all. (1) Right beside the Shot Type label and the Miss Direction label there is a small two-button switch:
+    Match any (default) or Match all. Match any keeps the v0.15 rule: a point fits when ANY picked choice fits. Match all keeps only points where
+    EVERY picked choice is on the ending shot. With Shot Type on Match all, Forehand and Backhand mean the raw forehand / backhand letter, so
+    Forehand + Volley finds forehand volleys, Backhand + Half Volley finds backhand half volleys, Forehand + Approach finds forehand approaches.
+    With Miss Direction on Match all, Long + Wide finds only points marked both long and wide. Not marked switches the other miss directions off
+    (and the other way round), like Builder. Reset Filters sets both switches back to Match any. Review Points / Build Reel also sends
+    shotTypeMode and missDirMode ("any" or "all"), and saved views keep both switches (older saved views open with Match any).
+    Overview drilldowns reset both switches to Match any so each drilldown still shows exactly the points of the row you clicked.
+  - v0.15: Deep Dive filter upgrade. (1) A big Player badge (name + number of chosen matches) sits just left of Show points that ended in,
+    so you always see whose points you are filtering. (2) The old Point Ending dropdown is now Ending detail and can no longer fight the
+    All | Winners | Errors switch: that switch is the one top-level choice; Ending detail only offers what fits it (All winners, Winner (not an ace),
+    Ace / All errors, Unforced error, Forced error, Double fault). Picking a detail switches the top switch for you, picking Serve = Ace or
+    Double Fault switches both, and every Overview click (KPIs, Shot Types, Top Error Ranking) sets the switch and the detail together.
+    (3) Shot Type and Miss Direction are now multi-select buttons (pick one or more, they combine with OR exactly like Builder: a point matches
+    when ANY picked choice fits; Forehand / Backhand mean a plain forehand / backhand, not a volley or half volley; Long also matches Long + Wide).
+    Miss Direction adds Not marked (an error with no direction marked). Reset Filters clears every button. Review Points / Build Reel now also sends
+    shotTypes (e.g. ["f","v"]), missDirs (e.g. ["g","w"]), endingTop and endingDetail, beside the older single-value fields (shotType, missDirection,
+    ending) so older Builders still import cleanly. Saved views from v0.14 and earlier still open.
+  - v0.14: NEW Top Error Ranking card (Overview). Your errors ranked biggest to smallest in the same buckets as the Sheet's Error Buckets
+    (Double faults, Returns, Overheads, Net Play (volleys/half volleys), Lobs, Approach shots, Rally forehands, Rally backhands), each with its
+    count, its share of your total errors and the Net / Long / Wide split. The two buckets the Sheet leaves unranked (3rd/4th ball and Other,
+    no shot type marked) sit under the ranking so the Total always equals Total Errors. Doubles shots 3+ with no named hitter stay out of
+    every count. Every bucket row opens Deep Dive on exactly those errors, and Review Points / Build Reel sends the same points to Builder.
+    New Overview order: Serve | Return, then Top Error Ranking | Shot Types, then Rally Length, then Match by Match.
+    NEW auto refresh: when Tagger (or Builder / Library) saves and you switch back to Stats, Stats quietly re-reads the same source it was
+    loaded from (the library saved in this browser, or the linked library file if it changed) and redraws. Your chosen matches, player,
+    Compare, date range, format filter and Deep Dive filters stay exactly as they were. If the file cannot be read, nothing changes.
+  - v0.13: Deep Dive: the Winners and Errors cards also show each count as a percentage of the filtered points
+    (e.g. 66 (18.0% of filtered)). With no filtered points, the cards show just the count.
   - v0.12: Plain-English clarity pass. Library buttons read Load My Library, Open Library File..., Save Library, Download Backup; the
     side list button reads Hide match list / Show match list; code letters are gone from labels. The Overview Stats | Deep Dive switch
     is bigger and bolder. In the four Overview tables, every stat name in the left column is now a link that opens Deep Dive on exactly
@@ -115,6 +153,14 @@
   .mrow .mc { color: #5f6368; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .tag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; border: 1px solid #aecbfa; background: #e8f0fe; color: #174ea6; }
   .tag.s { border-color: #f9d38a; background: #fef7e0; color: #7a4b00; }
+  /* v0.18: linked tight-cut rows */
+  .mrow.lchild { padding-left: 18px; }
+  .mrow .larrow { color: #80868b; font-weight: 400; margin-right: 3px; }
+  .lpill { display: inline-block; font-size: 10px; font-weight: 600; line-height: 14px; padding: 0 6px; border-radius: 999px; border: 1px solid #c8cdd3; background: #f1f3f4; color: #3c4043; white-space: nowrap; margin-left: 4px; vertical-align: middle; }
+  .lpill.dedup { border-color: #b7d7c0; background: #e6f4ea; color: #1e6b36; }
+  .lpill.warn { border-color: #f0b44a; background: #fef0d6; color: #8a4b00; }
+  .side .mrow .lpill { grid-column: 2; grid-row: 3; justify-self: start; margin: 1px 0 0 0; font-size: 9.5px; }
+  .foot.linknote { color: #1e6b36; }
   .pctl { display: flex; flex-direction: column; gap: 10px; }
   .pctl .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .switch { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; padding: 4px 10px; border: 1px solid #dadce0; border-radius: 999px; background: #fff; }
@@ -124,7 +170,11 @@
   .kpi .k { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; color: #5f6368; }
   .kpi .v { font-size: 20px; font-weight: 800; color: #174ea6; margin-top: 2px; font-variant-numeric: tabular-nums; }
   .kpi .s { font-size: 11px; color: #5f6368; }
+  .kpi .v .kpi-pct { font-size: 12px; font-weight: 600; color: #5f6368; margin-left: 4px; white-space: nowrap; } /* v0.13 */
   .tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 10px; }
+  .tables .span2 { grid-column: 1 / -1; } /* v0.14: Rally Length sits full width in row 3 */
+  td .rk-sub { display: block; font-size: 10.5px; font-weight: 500; color: #80868b; }
+  td .rk-pct { color: #5f6368; font-weight: 500; margin-left: 3px; }
   .tscroll { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
   th, td { padding: 4px 8px; border-bottom: 1px solid #eceff1; text-align: right; white-space: nowrap; }
@@ -293,6 +343,25 @@
   .seg button.on[data-res="winner"] { background: #137333; }
   .seg button.on[data-res="errors"] { background: #c5221f; }
   .dd-result { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .dd-player { display: inline-flex; align-items: center; gap: 10px; padding: 4px 18px 4px 14px; background: #174ea6; color: #fff; border: 2px solid #174ea6; border-radius: 999px; margin-right: 10px; }
+  .dd-player .k { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #c6dafc; }
+  .dd-player .nm { font-size: 20px; font-weight: 800; line-height: 1.25; }
+  .dd-player .ct { font-size: 12px; font-weight: 600; color: #d2e3fc; }
+  .dd-filters .f.multi { grid-column: span 3; }
+  .dd-filters .f.multi.two { grid-column: span 2; }
+  @media (max-width: 560px) { .dd-filters .f.multi, .dd-filters .f.multi.two { grid-column: 1 / -1; } }
+  .tog-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .tog-row button.tog { height: 27px; padding: 0 11px; border: 1px solid #bdc1c6; border-radius: 999px; background: #fff; color: #3c4043; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .tog-row button.tog:hover { background: #f1f3f4; }
+  .tog-row button.tog.on { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+  /* v0.16: compact Match any / Match all switch beside the Shot Type and Miss Direction labels */
+  .lbl-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .mode-seg { display: inline-flex; border: 1px solid #bdc1c6; border-radius: 999px; overflow: hidden; background: #fff; }
+  .mode-seg button { border: 0; background: transparent; color: #3c4043; font: inherit; font-size: 11px; font-weight: 700; padding: 1px 8px; cursor: pointer; }
+  .mode-seg button + button { border-left: 1px solid #bdc1c6; }
+  .mode-seg button:hover { background: #f1f3f4; }
+  .mode-seg button.on { background: #174ea6; color: #fff; }
+  .mode-seg.quiet button.on { background: #e8f0fe; color: #174ea6; }
   .dd-result-lbl { font-size: 14px; font-weight: 700; color: #3c4043; }
   button.stat-link { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: #174ea6; font-weight: 600; cursor: pointer; text-align: left; text-decoration: underline dotted #8ab4f8; text-underline-offset: 3px; }
   button.stat-link:hover, button.stat-link:focus { text-decoration: underline; }
@@ -305,7 +374,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.12</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.18</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./builder.html">Builder</a>
@@ -363,6 +432,7 @@
     <div class="daterow hidden" id="dateCustom"><label>From <input type="date" id="dateFrom"></label><label>To <input type="date" id="dateTo"></label></div>
     <div class="mlist" id="matchList"></div>
     <div class="foot" id="matchFoot"></div>
+    <div class="foot linknote hidden" id="linkNote"></div>
   </aside>
   <button class="btn side-rail" type="button" id="btnSideShow" title="Show the player and match list">Show match list</button>
 
@@ -374,7 +444,7 @@
   <div id="results"></div>
 
   <div id="deepDive" class="hidden" style="display:flex;flex-direction:column;gap:10px">
-    <div class="dd-result" id="ddResult"><span class="dd-result-lbl">Show points that ended in:</span>
+    <div class="dd-result" id="ddResult"><div class="dd-player" id="ddPlayerBadge" title="Whose points you are filtering. Change the player in the Matches and Player list on the left."><span class="k">Player</span><span class="nm" id="ddPlayerName">—</span><span class="ct" id="ddPlayerCount"></span></div><span class="dd-result-lbl">Show points that ended in:</span>
       <div class="seg" id="ddResultSeg" role="tablist" aria-label="Winners or errors">
         <button type="button" class="on" data-res="all" role="tab">All</button>
         <button type="button" data-res="winner" role="tab">Winners</button>
@@ -415,6 +485,10 @@
 
   var library = null;          // { matches: [entry], source: "" }
   var selected = {};           // id -> true
+  var sourceMode = "none";     // v0.14: "wt" = library saved in this browser, "file" = linked library file, "none" = cannot re-read
+  var wtLastRaw = "";          // v0.14: last text read from browser storage (to see if anything changed)
+  var fileLastSig = "";        // v0.14: last modified time + size of the linked file
+  var refreshBusy = false, refreshTimer = 0;
   var filter = "all";
 
   /* v0.12: date range for the Matches list (All Dates / Last Month / Last 3 Months / Last 6 Months / Custom Range) */
@@ -563,7 +637,12 @@
       idx: i,
       dateShow: "",
       payload: payload,
-      youtubeId: ytIdOf(payload.youtubeId)
+      youtubeId: ytIdOf(payload.youtubeId),
+      // v0.18: linked tight-cut fields (shared schema with Tagger v0.51, Library v0.09, Builder v0.36)
+      linkedParentId: str(meta.linkedParentId),
+      linkType: str(meta.linkType),
+      linkVerified: meta.linkVerified === true,
+      linkSyncAt: str(meta.linkSyncAt)
     };
   }
 
@@ -594,7 +673,7 @@
     if (!lib) { setMsg("That file is not a TennisTracker Library JSON or single-match JSON.", "err"); return false; }
     library = lib;
     selected = {};
-    lib.matches.forEach(function (e) { selected[e.id] = true; });
+    bulkSelect(function () { return true; }); // v0.18: verified tight cuts start unchecked when their original is loaded
     filter = "all";
     resetDateRange();
     player = "";
@@ -615,7 +694,8 @@
     loadLibraryObject(o, source, isFile);
   }
 
-  function loadFromWebTagger() {
+  // v0.14: the first usable Tagger save in this browser: { o, raw, label } or null
+  function readWtObject() {
     var keys = [[WT_LIBRARY_KEY, "Library saved in this browser"], [WT_LATEST_KEY, "latest Tagger match saved in this browser"], [WT_STATE_KEY, "Tagger match saved in this browser"]];
     for (var i = 0; i < keys.length; i++) {
       var raw = null;
@@ -623,8 +703,13 @@
       if (!raw) continue;
       var o = null;
       try { o = JSON.parse(raw); } catch (e2) { continue; }
-      if (isLibrary(o) || isSingle(o)) { loadLibraryObject(o, keys[i][1]); return; }
+      if (isLibrary(o) || isSingle(o)) return { o: o, raw: raw, label: keys[i][1] };
     }
+    return null;
+  }
+  function loadFromWebTagger() {
+    var got = readWtObject();
+    if (got) { sourceMode = "wt"; wtLastRaw = got.raw; loadLibraryObject(got.o, got.label); return; }
     setMsg("No library saved by Tagger was found in this browser. Open Tagger on the same website first, or drop a Library JSON file here.", "err");
   }
 
@@ -633,14 +718,14 @@
     var picked = null;
     window.showOpenFilePicker({ multiple: false, types: [{ description: "TennisTracker JSON", accept: { "application/json": [".json"] } }] })
       .then(function (handles) { picked = handles[0]; return picked.getFile(); })
-      .then(function (file) { return file.text().then(function (t) { libHandle = picked; libFileName = file.name; readJsonText(t, file.name, true); }); })
+      .then(function (file) { return file.text().then(function (t) { libHandle = picked; libFileName = file.name; sourceMode = "file"; fileLastSig = file.lastModified + "|" + file.size; readJsonText(t, file.name, true); }); })
       .catch(function (err) { if (err && err.name === "AbortError") return; setMsg("Could not open that file.", "err"); });
   }
 
   function readFile(file) {
     if (!file) return;
     var reader = new FileReader();
-    reader.onload = function () { libHandle = null; libFileName = ""; readJsonText(String(reader.result || ""), file.name, true); };
+    reader.onload = function () { libHandle = null; libFileName = ""; sourceMode = "none"; readJsonText(String(reader.result || ""), file.name, true); };
     reader.onerror = function () { setMsg("Could not read that file.", "err"); };
     reader.readAsText(file);
   }
@@ -855,8 +940,24 @@
       rq: { weak: { n: 0, w: 0 }, avg: { n: 0, w: 0 }, good: { n: 0, w: 0 }, putaway: { n: 0, w: 0 } }, rqTagged: 0,
       rally: [ { p: 0, w: 0 }, { p: 0, w: 0 }, { p: 0, w: 0 }, { p: 0, w: 0 } ],
       shots: {}, winners: 0, errors: 0, ue: 0, fe: 0, miss: { net: 0, long: 0, wide: 0, unmarked: 0 },
-      untaggedTeam: 0
+      untaggedTeam: 0, errB: {}
     };
+  }
+  // v0.14: error buckets, same names and priority as the Sheet's Error Buckets (MultiMatch coachHw_bucketForCodedError_).
+  var ERR_BUCKETS = ["Double faults", "Returns", "Overheads", "Net Play (volleys/half volleys)", "Lobs", "Approach shots", "Rally forehands", "Rally backhands", "3rd/4th ball (no shot type)", "Other (no shot type)"];
+  var ERR_RANKED = 8; // the last two are never ranked (same as the Sheet)
+  function errBucketOf(p, n) {
+    if (p.df) return ERR_BUCKETS[0];
+    if (n === 2) return ERR_BUCKETS[1];
+    var d = p.desc;
+    if (d.o) return ERR_BUCKETS[2];
+    if (d.v || d.h) return ERR_BUCKETS[3];
+    if (d.l) return ERR_BUCKETS[4];
+    if (d.a) return ERR_BUCKETS[5];
+    if (d.f && !d.b) return ERR_BUCKETS[6];
+    if (d.b && !d.f) return ERR_BUCKETS[7];
+    if (n === 3 || n === 4) return ERR_BUCKETS[8];
+    return ERR_BUCKETS[9];
   }
   function shotRow(st, t) { if (!st.shots[t]) st.shots[t] = { w: 0, e: 0 }; return st.shots[t]; }
 
@@ -925,17 +1026,82 @@
         if (!p.df) { if (hasFlag(pt.code, "fe")) st.fe++; else st.ue++; } // v0.10
         if (p.df) shotRow(st, "Serve").e++;
         else shotRow(st, shotType(p, h.n)).e++;
+        var eb = errBucketOf(p, h.n);
+        if (!st.errB[eb]) st.errB[eb] = { n: 0, net: 0, long: 0, wide: 0, unmarked: 0 };
+        st.errB[eb].n++;
         if (!p.df) {
-          if (p.desc.n) st.miss.net++;
-          else if (p.desc.g) st.miss.long++;
-          else if (p.desc.w) st.miss.wide++;
-          else st.miss.unmarked++;
+          if (p.desc.n) { st.miss.net++; st.errB[eb].net++; }
+          else if (p.desc.g) { st.miss.long++; st.errB[eb].long++; }
+          else if (p.desc.w) { st.miss.wide++; st.errB[eb].wide++; }
+          else { st.miss.unmarked++; st.errB[eb].unmarked++; }
         }
       }
     });
   }
 
   /* ======================= Rendering ======================= */
+
+  /* ======================= v0.18: linked tight cuts ======================= */
+  function linkById() {
+    var by = {};
+    if (library) library.matches.forEach(function (e) { by[e.id] = e; });
+    return by;
+  }
+  // C is a verified linked tight cut of a parent that still exists in the library.
+  function verifiedChildOfExistingParent(e, by) {
+    if (!e || !e.linkedParentId || e.linkVerified !== true) return null;
+    if (e.linkType && e.linkType !== "tight") return null;
+    var p = by[e.linkedParentId];
+    return (p && p !== e) ? p : null;
+  }
+  // C is left out of the totals only when it is verified AND its parent P is also selected.
+  function isDedupedChild(e, by) {
+    var p = verifiedChildOfExistingParent(e, by);
+    return Boolean(p && selected[p.id]);
+  }
+  function dedupedChildren() {
+    if (!library) return [];
+    var by = linkById();
+    return library.matches.filter(function (e) { return selected[e.id] && isDedupedChild(e, by); });
+  }
+  // For bulk "select everything that fits" actions: verified children whose parent also fits stay unchecked.
+  function bulkSelect(fits) {
+    var by = linkById();
+    library.matches.forEach(function (e) {
+      var on = Boolean(fits(e));
+      if (on) {
+        var p = verifiedChildOfExistingParent(e, by);
+        if (p && fits(p)) on = false;
+      }
+      selected[e.id] = on;
+    });
+  }
+  function linkOrder(vis) {
+    var visIds = {};
+    vis.forEach(function (e) { visIds[e.id] = true; });
+    var kids = {}, out = [];
+    vis.forEach(function (e) {
+      var pid = e.linkedParentId;
+      if (pid && pid !== e.id && visIds[pid]) (kids[pid] = kids[pid] || []).push(e);
+    });
+    vis.forEach(function (e) {
+      var pid = e.linkedParentId;
+      if (pid && pid !== e.id && visIds[pid]) return; // placed under its parent
+      out.push({ e: e, child: false });
+      (kids[e.id] || []).forEach(function (c) { out.push({ e: c, child: true }); });
+    });
+    return out;
+  }
+  function linkPill(e, by) {
+    if (!e.linkedParentId) return "";
+    if (e.linkVerified !== true || (e.linkType && e.linkType !== "tight")) {
+      return '<span class="lpill warn" title="Linked to another match, but its points were not verified as a 1:1 match, so it is counted as its own match.">Link mismatch</span>';
+    }
+    if (isDedupedChild(e, by)) {
+      return '<span class="lpill dedup" title="Tight cut of the match above. The original is selected, so this copy is left out of the totals to count the match once.">Linked \u00b7 deduped</span>';
+    }
+    return '<span class="lpill" title="Tight cut linked to its original. Counted normally because the original is not selected or no longer in the library.">Linked tight cut</span>';
+  }
 
   function visibleMatches() {
     if (!library) return [];
@@ -948,7 +1114,8 @@
   }
   function selectedEntries() {
     if (!library) return [];
-    return library.matches.filter(function (e) { return selected[e.id]; });
+    var by = linkById(); // v0.18: verified tight cuts are left out while their original is selected
+    return library.matches.filter(function (e) { return selected[e.id] && !isDedupedChild(e, by); });
   }
   function fmtDate(d) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || "");
@@ -957,11 +1124,13 @@
 
   function renderMatchList() {
     var vis = visibleMatches();
-    el("matchList").innerHTML = vis.length ? vis.map(function (e) {
+    var lby = linkById();
+    el("matchList").innerHTML = vis.length ? linkOrder(vis).map(function (row) {
+      var e = row.e;
       var fmt = e.m.dbl ? "Dbl" : "Sgl";
-      return '<label class="mrow"><input type="checkbox" data-id="' + esc(e.id) + '"' + (selected[e.id] ? " checked" : "") + '>' +
+      return '<label class="mrow' + (row.child ? " lchild" : "") + '"><input type="checkbox" data-id="' + esc(e.id) + '"' + (selected[e.id] ? " checked" : "") + '>' +
         '<span class="md">' + esc(fmtDate(e.dateShow)) + '</span>' +
-        '<span class="mt" title="' + esc(e.m.players.join(", ")) + '">' + esc(e.title) + '</span>' +
+        '<span class="mt" title="' + esc(e.m.players.join(", ")) + '">' + (row.child ? '<span class="larrow">↳</span>' : "") + esc(e.title) + linkPill(e, lby) + '</span>' +
         '<span class="tag' + (e.m.dbl ? "" : " s") + '">' + fmt + (e.m.dbl && !e.m.ads ? " No-Ad" : "") + '</span>' +
         '<span class="mc">' + e.m.coded + ' pt' + (e.m.coded === 1 ? "" : "s") + '</span></label>';
     }).join("") : '<div class="empty">No matches to show.</div>';
@@ -970,6 +1139,9 @@
     var coded = 0; sel.forEach(function (e) { coded += e.m.coded; });
     el("matchFoot").textContent = sel.length + "/" + library.matches.length + " matches · " + coded + " coded pts";
     el("matchFoot").title = "Empty rows and unfinished codes are not counted.";
+    var nd = dedupedChildren().length, ln = el("linkNote");
+    ln.textContent = nd ? (nd + (nd === 1 ? " linked tight cut" : " linked tight cuts") + " excluded to prevent double-counting") : "";
+    ln.classList.toggle("hidden", !nd);
   }
 
   function playerNames(entries) {
@@ -1141,11 +1313,40 @@
       if (un.some(function (x) { return x > 0; })) shotFoot += " Ending shots on the player's team with no hitter named (not counted for anyone): " + columns.map(function (c) { return esc(c.name) + " " + c.st.untaggedTeam; }).join(", ") + ".";
     }
 
+    // v0.14: Top Error Ranking (same buckets as the Sheet), ranked for the focused player
+    var rkMain = main.st.errB || {};
+    var rkOrder = ERR_BUCKETS.slice(0, ERR_RANKED).map(function (b, i) { return { b: b, n: (rkMain[b] && rkMain[b].n) || 0, i: i }; })
+      .sort(function (a, c) { return c.n - a.n || a.i - c.i; });
+    function rkHtml(b) {
+      return function (s) {
+        var o = (s.errB && s.errB[b]) || { n: 0, net: 0, long: 0, wide: 0, unmarked: 0 };
+        var h = '<b>' + o.n + '</b>' + (s.errors ? '<span class="rk-pct">(' + Math.round(100 * o.n / s.errors) + '%)</span>' : "");
+        if (columns.length === 1 && o.n && b !== ERR_BUCKETS[0]) {
+          var parts = [];
+          if (o.net) parts.push("Net " + o.net);
+          if (o.long) parts.push("Long " + o.long);
+          if (o.wide) parts.push("Wide " + o.wide);
+          if (o.unmarked) parts.push("Not marked " + o.unmarked);
+          if (parts.length) h += '<span class="rk-sub">' + parts.join(" \u00b7 ") + '</span>';
+        }
+        return h;
+      };
+    }
+    var rankRows = [];
+    rkOrder.forEach(function (x, k) { rankRows.push({ drill: "errB:" + x.b, label: "#" + (k + 1) + " " + x.b, html: rkHtml(x.b) }); });
+    rankRows.push({ label: "Not ranked: no shot type marked", sec: true });
+    ERR_BUCKETS.slice(ERR_RANKED).forEach(function (b) { rankRows.push({ drill: "errB:" + b, label: b, sub: true, html: rkHtml(b) }); });
+    rankRows.push({ drill: "errors", label: "Total attributed errors", total: true, html: function (s) { return '<b>' + s.errors + '</b>'; } });
+    var rankFoot = "Ranked most to least for " + esc(main.name) + ", in the same buckets as the Sheet's Error Buckets. The % is each bucket's share of the player's total errors. Net / Long / Wide comes from the miss marked on the code." +
+      (anyDbl ? " In doubles, a shot 3 or later counts only when the code names the hitter, so unnamed shots are in no bucket." : "");
+
+    // v0.14 layout: row 1 Serve | Return, row 2 Top Error Ranking | Shot Types, row 3 Rally Length (full width), row 4 Match by Match (below)
     html += '<div class="tables">' +
       table("Serve", columns, serveRows, "In doubles, serve stats count only when the player is the server, not the server's partner. Double faults (df or 123) count as 2nd serve attempts and 2nd serve points lost.") +
       table("Return", columns, retRows, "In doubles, return stats count only for the actual returner: deuce-court returner on even points, ad-court returner on odd points, or the -ad / -deuce choice on No-Ad deciding points. Returns in play leaves out aces and double faults.") +
-      table("Rally Length", columns, rallyRows, "Points \u00b7 share of points \u00b7 won (win %). Counts every coded point for the player's " + (anyDbl ? "team" : "side") + ". Double faults count as 0 shots.") +
+      table("Top Error Ranking", columns, rankRows, rankFoot) +
       table("Shot Types: Winners vs Errors", columns, shotRows, shotFoot) +
+      table("Rally Length", columns, rallyRows, "Points \u00b7 share of points \u00b7 won (win %). Counts every coded point for the player's " + (anyDbl ? "team" : "side") + ". Double faults count as 0 shots.").replace('<section class="card">', '<section class="card span2">') +
       '</div>';
 
     // Per-match breakdown
@@ -1190,8 +1391,11 @@
   var ddShowAll = false;
   var DD_ROW_CAP = 200;
   var DD_DEFAULTS = { matchType: "all", role: "all", serve: "all", returnQuality: "all", rallyLength: "all", outcome: "all",
-    ending: "all", attribution: "all", shotType: "all", missDirection: "all", search: "" };
-  var dd = Object.assign({}, DD_DEFAULTS);
+    ending: "all", detail: "all", attribution: "all", shotTypes: [], missDirs: [], shotTypeMode: "any", missDirMode: "any", search: "" };
+  // v0.15: Deep Dive state always starts from fresh arrays (never share the arrays inside DD_DEFAULTS)
+  function ddFresh() { var o = Object.assign({}, DD_DEFAULTS); o.shotTypes = []; o.missDirs = []; return o; }
+  function ddCopy(d) { var o = Object.assign({}, d); o.shotTypes = (d.shotTypes || []).slice(); o.missDirs = (d.missDirs || []).slice(); return o; }
+  var dd = ddFresh();
   var DD_FIELDS = [
     ["matchType", "ddMatchType", "Match Type", [["all", "All"], ["doubles", "Doubles"], ["singles", "Singles"]]],
     ["role", "ddRole", "Player Role", [["all", "All"], ["s", "Server"], ["sp", "Server's partner"], ["rd", "Returner (deuce side)"], ["ra", "Returner (ad side)"], ["servingTeam", "Serving Team"], ["returningTeam", "Returning Team"]]],
@@ -1199,11 +1403,99 @@
     ["returnQuality", "ddRQ", "Return Quality", [["all", "All"], ["weak", "Weak"], ["avg", "Average"], ["good", "Good"]]],
     ["rallyLength", "ddRally", "Rally Length", [["all", "All"], ["1-2", "1\u20132"], ["3-4", "3\u20134"], ["5-8", "5\u20138"], ["9+", "9+"]]],
     ["outcome", "ddOutcome", "Point Outcome", [["all", "All"], ["won", "Won"], ["lost", "Lost"]]],
-    ["ending", "ddEnding", "Point Ending", [["all", "All"], ["winner", "Winner"], ["errors", "All errors"], ["ue", "Unforced Error"], ["fe", "Forced Error"], ["df", "Double Fault"]]],
-    ["attribution", "ddAttr", "Who hit the last shot", [["all", "All"], ["player", "Player's Shot"], ["partner", "Partner's Shot"], ["opponent", "Opponent's Shot"]]],
-    ["shotType", "ddShot", "Shot Type", [["all", "All"], ["fh", "Forehand"], ["bh", "Backhand"], ["volley", "Volley"], ["half", "Half Volley"], ["overhead", "Overhead"], ["lob", "Lob"], ["approach", "Approach"]]],
-    ["missDirection", "ddMiss", "Miss Direction", [["all", "All"], ["net", "Net"], ["wide", "Wide"], ["long", "Long"], ["cod", "Change of direction"]]]
+    ["detail", "ddDetail", "Ending detail", []],
+    ["attribution", "ddAttr", "Who hit the last shot", [["all", "All"], ["player", "Player's Shot"], ["partner", "Partner's Shot"], ["opponent", "Opponent's Shot"]]]
   ];
+  // v0.15: fields whose values are NOT mutually exclusive on a point are multi-select buttons (same letters and OR rule as Builder)
+  var DD_MULTI = [
+    ["shotTypes", "ddShots", "Shot Type", "", [["f", "Forehand"], ["b", "Backhand"], ["v", "Volley"], ["h", "Half Volley"], ["o", "Overhead"], ["l", "Lob"], ["a", "Approach"], ["d", "Drop shot"]]],
+    ["missDirs", "ddMisses", "Miss Direction", " two", [["n", "Net"], ["g", "Long"], ["w", "Wide"], ["c", "Change of direction"], ["u", "Not marked"]]]
+  ];
+  // v0.16: which switch belongs to which multi-select field
+  var DD_MODE_OF = { shotTypes: "shotTypeMode", missDirs: "missDirMode" };
+  function ddMode(key) { return dd[DD_MODE_OF[key]] === "all" ? "all" : "any"; }
+  var DD_LEGACY_SHOT = { fh: "f", bh: "b", volley: "v", half: "h", overhead: "o", lob: "l", approach: "a" };
+  var DD_LEGACY_MISS = { net: "n", wide: "w", long: "g", cod: "c" };
+  var DD_DETAIL_LABELS = { winner: "Winner (not an ace)", ace: "Ace", ue: "Unforced error", fe: "Forced error", df: "Double fault" };
+  function ddMultiLabel(key, v) {
+    var f = DD_MULTI.filter(function (x) { return x[0] === key; })[0];
+    var o = f ? f[4].filter(function (x) { return x[0] === v; })[0] : null;
+    return o ? o[1] : v;
+  }
+  // Ending detail options that fit the top All | Winners | Errors switch (the switch is the single source of truth)
+  function ddDetailOptions() {
+    var W = [["winner", DD_DETAIL_LABELS.winner], ["ace", DD_DETAIL_LABELS.ace]];
+    var E = [["ue", DD_DETAIL_LABELS.ue], ["fe", DD_DETAIL_LABELS.fe], ["df", DD_DETAIL_LABELS.df]];
+    if (dd.ending === "winner") return [["all", "All winners"]].concat(W);
+    if (dd.ending === "errors") return [["all", "All errors"]].concat(E);
+    return [["all", "Any ending"]].concat(W, E);
+  }
+  // Keeps the top switch, Ending detail and the Serve dropdown from ever contradicting each other. src = which control just changed.
+  function ddReconcile(src) {
+    if (src === "serve") {
+      if (dd.serve === "ace") { dd.ending = "winner"; dd.detail = "ace"; }
+      else if (dd.serve === "df") { dd.ending = "errors"; dd.detail = "df"; }
+      else {
+        if (dd.detail === "df") dd.detail = "all";
+        if (dd.detail === "ace" && dd.serve === "all") dd.detail = "all";
+      }
+    } else if (src === "detail") {
+      if (dd.detail === "winner" || dd.detail === "ace") dd.ending = "winner";
+      else if (dd.detail !== "all") dd.ending = "errors";
+      if (dd.detail === "ace") { if (dd.serve !== "first" && dd.serve !== "second") dd.serve = "ace"; }
+      else if (dd.detail === "df") dd.serve = "df";
+      else if (dd.serve === "ace" || dd.serve === "df") dd.serve = "all";
+    } else if (src === "ending") {
+      var isW = dd.detail === "winner" || dd.detail === "ace", isE = dd.detail === "ue" || dd.detail === "fe" || dd.detail === "df";
+      if ((dd.ending === "winner" && isE) || (dd.ending === "errors" && isW)) dd.detail = "all";
+      if (dd.ending === "winner" && dd.serve === "df") dd.serve = "all";
+      if (dd.ending === "errors" && dd.serve === "ace") dd.serve = "all";
+    }
+  }
+  // Applies a set of filters (Overview click, saved view). Understands the older single-value fields too.
+  function ddAssign(src) {
+    var hadDetail = false;
+    Object.keys(src || {}).forEach(function (k) {
+      var v = src[k];
+      if (k === "ending" && typeof v === "string") {
+        if (v === "ue" || v === "fe" || v === "df") { dd.ending = "errors"; dd.detail = v; hadDetail = true; }
+        else if (v === "all" || v === "winner" || v === "errors") dd.ending = v;
+      } else if (k === "detail" && typeof v === "string") { dd.detail = v; hadDetail = true; }
+      else if (k === "shotType" && typeof v === "string") { if (DD_LEGACY_SHOT[v]) dd.shotTypes = [DD_LEGACY_SHOT[v]]; }
+      else if (k === "missDirection" && typeof v === "string") { if (DD_LEGACY_MISS[v]) dd.missDirs = [DD_LEGACY_MISS[v]]; }
+      else if ((k === "shotTypes" || k === "missDirs") && Array.isArray(v)) {
+        var f = DD_MULTI.filter(function (x) { return x[0] === k; })[0];
+        dd[k] = f[4].map(function (o) { return o[0]; }).filter(function (c) { return v.indexOf(c) >= 0; });
+        if (k === "missDirs" && dd[k].length > 1 && dd[k].indexOf("u") >= 0) dd[k] = ["u"]; // v0.16: Not marked stands alone
+      } else if (k === "shotTypeMode" || k === "missDirMode") { dd[k] = v === "all" ? "all" : "any";
+      } else if (typeof v === "string" && k !== "ending" && k !== "shotType" && k !== "missDirection" && Object.prototype.hasOwnProperty.call(DD_DEFAULTS, k) && !Array.isArray(DD_DEFAULTS[k])) dd[k] = v;
+    });
+    if (hadDetail) ddReconcile("detail");
+    else if (dd.serve === "ace" || dd.serve === "df") ddReconcile("serve");
+    ddReconcile("ending");
+  }
+  // Same rules as Builder's shot-type filter (any picked choice may fit). Forehand / Backhand mean not a volley or half volley.
+  function ddShotHit(rec, c) {
+    var p = rec.pt.p;
+    if (p.ace || p.df || !p.ending) return false;
+    var d = p.desc || {};
+    if (c === "f") return Boolean(d.f && !d.v && !d.h);
+    if (c === "b") return Boolean(d.b && !d.v && !d.h);
+    return Boolean(d[c]);
+  }
+  // v0.16: Match all looks for the raw letter on the ending shot, so Forehand + Volley finds forehand volleys (fv).
+  function ddShotRaw(rec, c) {
+    var p = rec.pt.p;
+    if (p.ace || p.df || !p.ending) return false;
+    return Boolean((p.desc || {})[c]);
+  }
+  function ddMissHit(rec, c) {
+    var p = rec.pt.p;
+    if (p.ace || p.df || !p.ending) return false;
+    var d = p.desc || {};
+    if (c === "u") return (rec.ending === "ue" || rec.ending === "fe") && !d.n && !d.g && !d.w && !d.c;
+    return Boolean(d[c]);
+  }
 
   function setSaveMsg(text, kind) {
     var m = el("saveMsg"); m.textContent = text || ""; m.className = "msg" + (kind ? " " + kind : "");
@@ -1217,22 +1509,85 @@
       return '<div class="f" id="wrap_' + f[1] + '"><label class="lbl" for="' + f[1] + '">' + esc(f[2]) + '</label><select id="' + f[1] + '">' +
         f[3].map(function (o) { return '<option value="' + o[0] + '">' + esc(o[1]) + '</option>'; }).join("") + '</select></div>';
     }).join("") +
+      DD_MULTI.map(function (f) {
+        var mk = DD_MODE_OF[f[0]]; // v0.16
+        return '<div class="f multi' + f[3] + '" id="wrap_' + f[1] + '"><div class="lbl-row"><span class="lbl">' + esc(f[2]) + '</span>' +
+          '<span class="mode-seg" id="' + mk + 'Seg" role="group" aria-label="' + esc(f[2]) + ': combine picked choices">' +
+          '<button type="button" data-modekey="' + mk + '" data-mode="any" aria-pressed="true" title="Show a point if ANY of the picked ' + esc(f[2].toLowerCase()) + ' choices fits">Has any (OR)</button>' +
+          '<button type="button" data-modekey="' + mk + '" data-mode="all" aria-pressed="false" title="Show a point only if EVERY picked ' + esc(f[2].toLowerCase()) + ' choice is on it">Has all (AND)</button></span></div>' +
+          '<div class="tog-row" id="' + f[1] + '" role="group" aria-label="' + esc(f[2]) + ' (pick one or more)">' +
+          f[4].map(function (o) { return '<button type="button" class="tog" aria-pressed="false" data-multi="' + f[0] + '" data-val="' + o[0] + '">' + esc(o[1]) + '</button>'; }).join("") + '</div></div>';
+      }).join("") +
       '<div class="f wide" id="wrap_ddSearch"><label class="lbl" for="ddSearch">Search (notes, code, or description)</label><input type="search" id="ddSearch" placeholder="e.g. volley, Ken floaty"></div>';
     DD_FIELDS.forEach(function (f) {
-      el(f[1]).addEventListener("change", function () { dd[f[0]] = this.value; ddShowAll = false; renderDeepDive(); });
+      el(f[1]).addEventListener("change", function () {
+        dd[f[0]] = this.value;
+        if (f[0] === "serve") ddReconcile("serve");
+        else if (f[0] === "detail") ddReconcile("detail");
+        ddShowAll = false; renderDeepDive();
+      });
+    });
+    box.addEventListener("click", function (ev) {
+      var mb = ev.target && ev.target.closest ? ev.target.closest("button[data-modekey]") : null; // v0.16
+      if (mb) {
+        var mkey = mb.getAttribute("data-modekey");
+        dd[mkey] = mb.getAttribute("data-mode") === "all" ? "all" : "any";
+        ddShowAll = false; renderDeepDive();
+        return;
+      }
+      var b = ev.target && ev.target.closest ? ev.target.closest("button.tog") : null;
+      if (!b) return;
+      var key = b.getAttribute("data-multi"), v = b.getAttribute("data-val");
+      ddToggleMulti(key, v);
     });
     el("ddSearch").addEventListener("input", function () { dd.search = this.value; ddShowAll = false; renderDeepDive(); });
+  }
+  function ddToggleMulti(key, v) {
+    var arr = dd[key] || [], i = arr.indexOf(v);
+    if (i >= 0) arr.splice(i, 1); else arr.push(v);
+    if (key === "missDirs" && i < 0) { // v0.16: Not marked switches the other miss directions off, and the other way round
+      if (v === "u") arr = ["u"];
+      else arr = arr.filter(function (c) { return c !== "u"; });
+    }
+    dd[key] = arr;
+    ddShowAll = false; renderDeepDive();
+  }
+  function ddTopSet(top) {
+    dd.ending = top;
+    ddReconcile("ending");
+    ddShowAll = false; renderDeepDive();
   }
   function syncDdControls() {
     DD_FIELDS.forEach(function (f) {
       var s = el(f[1]);
-      var ok = f[3].some(function (o) { return o[0] === dd[f[0]]; });
-      if (!ok) dd[f[0]] = "all";
+      var opts = f[0] === "detail" ? ddDetailOptions() : f[3];
+      if (!opts.some(function (o) { return o[0] === dd[f[0]]; })) dd[f[0]] = "all";
+      if (f[0] === "detail") {
+        s.innerHTML = opts.map(function (o) { return '<option value="' + o[0] + '">' + esc(o[1]) + '</option>'; }).join("");
+        var lab = dd.ending === "winner" ? "Winner detail" : dd.ending === "errors" ? "Error detail" : "Ending detail";
+        var lb = el("wrap_ddDetail").querySelector ? el("wrap_ddDetail").querySelector("label") : null;
+        if (lb) lb.textContent = lab;
+      }
       s.value = dd[f[0]];
       el("wrap_" + f[1]).classList.toggle("active", dd[f[0]] !== "all");
     });
-    var resNow = dd.ending === "all" ? "all" : (dd.ending === "winner" ? "winner" : "errors");
-    Array.prototype.forEach.call(document.querySelectorAll("#ddResultSeg [data-res]"), function (b) { b.classList.toggle("on", b.getAttribute("data-res") === resNow); });
+    DD_MULTI.forEach(function (f) {
+      var on = dd[f[0]] || [];
+      Array.prototype.forEach.call(el(f[1]).querySelectorAll("button.tog"), function (b) {
+        var isOn = on.indexOf(b.getAttribute("data-val")) >= 0;
+        b.classList.toggle("on", isOn);
+        b.setAttribute("aria-pressed", isOn ? "true" : "false");
+      });
+      el("wrap_" + f[1]).classList.toggle("active", on.length > 0);
+      var mk2 = DD_MODE_OF[f[0]], seg = el(mk2 + "Seg"); // v0.16
+      seg.classList.toggle("quiet", on.length < 2);
+      Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) {
+        var isOn = b.getAttribute("data-mode") === ddMode(f[0]);
+        b.classList.toggle("on", isOn);
+        b.setAttribute("aria-pressed", isOn ? "true" : "false");
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#ddResultSeg [data-res]"), function (b) { b.classList.toggle("on", b.getAttribute("data-res") === dd.ending); });
     if (el("ddSearch").value !== dd.search) el("ddSearch").value = dd.search;
     el("wrap_ddSearch").classList.toggle("active", Boolean(str(dd.search)));
   }
@@ -1368,10 +1723,19 @@
     if (dd.outcome === "won" && rec.won !== true) return false;
     if (dd.outcome === "lost" && rec.won !== false) return false;
     if (dd.ending === "errors") { if (rec.ending !== "ue" && rec.ending !== "fe" && rec.ending !== "df") return false; }
-    else if (dd.ending !== "all" && rec.ending !== dd.ending) return false;
+    else if (dd.ending === "winner") { if (rec.ending !== "winner") return false; }
+    if (dd.detail === "ace") { if (!rec.pt.p.ace) return false; }
+    else if (dd.detail === "winner") { if (rec.ending !== "winner" || rec.pt.p.ace) return false; }
+    else if (dd.detail === "ue" || dd.detail === "fe" || dd.detail === "df") { if (rec.ending !== dd.detail) return false; }
     if (dd.attribution !== "all" && rec.attr !== dd.attribution) return false;
-    if (dd.shotType !== "all" && rec.shot !== dd.shotType) return false;
-    if (dd.missDirection !== "all" && rec.miss !== dd.missDirection) return false;
+    if (dd.shotTypes.length) {
+      if (dd.shotTypeMode === "all") { if (!dd.shotTypes.every(function (c) { return ddShotRaw(rec, c); })) return false; }
+      else if (!dd.shotTypes.some(function (c) { return ddShotHit(rec, c); })) return false;
+    }
+    if (dd.missDirs.length) {
+      if (dd.missDirMode === "all") { if (!dd.missDirs.every(function (c) { return ddMissHit(rec, c); })) return false; }
+      else if (!dd.missDirs.some(function (c) { return ddMissHit(rec, c); })) return false;
+    }
     var q = str(dd.search).toLowerCase();
     if (q && rec.hay.indexOf(q) < 0) return false;
     if (drill && drill.test && !drill.test(rec)) return false;
@@ -1405,6 +1769,8 @@
     var sel = selectedEntries();
     el("ddScope").innerHTML = "Player: <b>" + esc(player || "\u2014") + "</b> \u00b7 " + sel.length + " chosen match" + (sel.length === 1 ? "" : "es") +
       ' <span class="note">(change these in the Matches and Player list on the left)</span>';
+    el("ddPlayerName").textContent = player || "\u2014";
+    el("ddPlayerCount").textContent = sel.length + " match" + (sel.length === 1 ? "" : "es");
     var data = ddRecords();
     var rows = data.rows.filter(ddMatches);
     lastDdRows = rows; updateBuilderBtn(); // v0.10
@@ -1417,12 +1783,14 @@
       else if (r.ending === "df") dfs++;
       rallySum += r.len; rallyN++;
     });
-    function kpi(k, v, s) { return '<div class="kpi"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + '</div><div class="s">' + esc(s || "") + '</div></div>'; }
+    // v0.13: html (optional) is already-safe markup shown next to the big value
+    function kpi(k, v, s, html) { return '<div class="kpi"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + (html || "") + '</div><div class="s">' + esc(s || "") + '</div></div>'; }
+    function shareOfFiltered(n) { return rows.length ? '<span class="kpi-pct">(' + pct(n, rows.length) + ' of filtered)</span>' : ""; }
     el("ddKpis").innerHTML =
       kpi("Filtered Points", String(rows.length), pct(rows.length, data.total) + " of " + data.total + " coded points for " + (player || "player")) +
       kpi("Win %", pct(won, decided), won + "/" + decided + " won by " + (player || "player") + "'s side") +
-      kpi("Winners", String(winners), "aces not included") +
-      kpi("Errors", String(ue + fe + dfs), ue + " unforced \u00b7 " + fe + " forced" + (dfs ? " \u00b7 " + dfs + " double fault" + (dfs === 1 ? "" : "s") : "")) +
+      kpi("Winners", String(winners), "aces not included", shareOfFiltered(winners)) +
+      kpi("Errors", String(ue + fe + dfs), ue + " unforced \u00b7 " + fe + " forced" + (dfs ? " \u00b7 " + dfs + " double fault" + (dfs === 1 ? "" : "s") : ""), shareOfFiltered(ue + fe + dfs)) +
       kpi("Avg Rally Length", rallyN ? (rallySum / rallyN).toFixed(1) : "\u2014", "shots per point, double faults = 0");
 
     var shown = ddShowAll ? rows : rows.slice(0, DD_ROW_CAP);
@@ -1459,6 +1827,7 @@
       wt16Chan.onmessage = function (ev) {
         var d = ev && ev.data;
         if (!d || typeof d !== "object") return;
+        if (d.type === "library-updated") { scheduleRefresh(); return; } // v0.14
         if (d.type === "webtagger-here") { wt16SeenAt = Date.now(); return; }
         if (d.type === "open-match-ack" && wt16Waiting[d.requestId]) {
           wt16SeenAt = Date.now();
@@ -1469,6 +1838,62 @@
       };
     } catch (e) { wt16Chan = null; }
   }
+  /* v0.14: quiet auto refresh. When Tagger / Builder / Library saves and this tab is shown again, re-read the same source
+     the library came from and redraw, keeping every choice the user made (matches, player, Compare, dates, format, Deep Dive). */
+  function applyRefreshedLibrary(o, source) {
+    var lib = buildLibrary(o, source);
+    if (!lib) return false;
+    var had = {};
+    if (library) library.matches.forEach(function (e) { had[e.id] = true; });
+    var before = selected;
+    selected = {};
+    lib.matches.forEach(function (e) {
+      if (had[e.id]) selected[e.id] = Boolean(before[e.id]);
+      else selected[e.id] = (filter === "all" || (filter === "doubles") === e.m.dbl) && inDateRange(e.dateShow);
+    });
+    library = lib;
+    (function () { // v0.18: a newly appeared verified tight cut stays unchecked while its original is selected
+      var by = linkById();
+      lib.matches.forEach(function (e) { if (!had[e.id] && selected[e.id] && isDedupedChild(e, by)) selected[e.id] = false; });
+    })();
+    rawDoc = o; rawIsLib = isLibrary(o);
+    var pts = 0; lib.matches.forEach(function (e) { pts += e.m.coded; });
+    el("libInfo").textContent = lib.matches.length + (lib.matches.length === 1 ? " match" : " matches") + " \u00b7 " + pts + " coded points \u00b7 " + source;
+    renderAll();
+    return true;
+  }
+  function refreshFromSource() {
+    if (!library || refreshBusy) return;
+    try {
+      if (sourceMode === "wt") {
+        var got = readWtObject();
+        if (!got || got.raw === wtLastRaw) return;
+        wtLastRaw = got.raw;
+        applyRefreshedLibrary(got.o, got.label);
+      } else if (sourceMode === "file" && libHandle && typeof libHandle.getFile === "function") {
+        refreshBusy = true;
+        var perm = libHandle.queryPermission ? libHandle.queryPermission({ mode: "read" }) : Promise.resolve("granted");
+        Promise.resolve(perm).then(function (p) {
+          if (p !== "granted") return null;
+          return libHandle.getFile();
+        }).then(function (file) {
+          if (!file) return;
+          var sig = file.lastModified + "|" + file.size;
+          if (sig === fileLastSig) return;
+          return file.text().then(function (t) {
+            var o = JSON.parse(t);
+            fileLastSig = sig;
+            applyRefreshedLibrary(o, libFileName || "file");
+          });
+        }).catch(function () {}).then(function () { refreshBusy = false; });
+      }
+    } catch (e) { refreshBusy = false; }
+  }
+  function scheduleRefresh() { clearTimeout(refreshTimer); refreshTimer = setTimeout(refreshFromSource, 200); }
+  window.addEventListener("focus", scheduleRefresh);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) scheduleRefresh(); });
+  window.addEventListener("storage", function (ev) { if (!ev || !ev.key || ev.key === WT_LIBRARY_KEY || ev.key === WT_LATEST_KEY || ev.key === WT_STATE_KEY) scheduleRefresh(); });
+
   function wt16Ping() { if (wt16Chan) { try { wt16Chan.postMessage({ type: "ping" }); } catch (e) {} } }
   wt16Ping();
   window.addEventListener("focus", wt16Ping);
@@ -1576,7 +2001,7 @@
   function currentViews() {
     return {
       stats: { player: player, matchType: filter, selectedMatchIds: library ? library.matches.filter(function (e) { return selected[e.id]; }).map(function (e) { return e.id; }) : [], compareAll: compare },
-      deepDive: Object.assign({}, dd)
+      deepDive: ddCopy(dd)
     };
   }
 
@@ -1598,7 +2023,9 @@
     }
     var d = v.deepDive;
     if (d && typeof d === "object") {
-      Object.keys(DD_DEFAULTS).forEach(function (k) { if (typeof d[k] === "string") dd[k] = d[k]; });
+      ddAssign(d);
+      if (d.shotTypeMode !== "all") dd.shotTypeMode = "any"; // v0.16: older saved views open with Match any
+      if (d.missDirMode !== "all") dd.missDirMode = "any";
       applied.push("Deep Dive");
     }
     return applied;
@@ -1632,7 +2059,7 @@
     document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
-  function syncLocalStorage(text) { try { localStorage.setItem(WT_LIBRARY_KEY, text); return true; } catch (e) { return false; } }
+  function syncLocalStorage(text) { try { localStorage.setItem(WT_LIBRARY_KEY, text); if (sourceMode === "wt") wtLastRaw = text; return true; } catch (e) { return false; } }
   function ensureWritePermission(h) {
     if (!h || !h.queryPermission) return Promise.resolve(true);
     return h.queryPermission({ mode: "readwrite" }).then(function (p) {
@@ -1654,7 +2081,7 @@
         if (!ok) throw new Error("Permission to save to that file was not given.");
         return libHandle.createWritable();
       }).then(function (w) { return w.write(text).then(function () { return w.close(); }); })
-        .then(function () { setSaveMsg("Saved the view to " + libFileName + "." + tail, ""); })
+        .then(function () { try { libHandle.getFile().then(function (f) { fileLastSig = f.lastModified + "|" + f.size; }).catch(function () {}); } catch (_) {} setSaveMsg("Saved the view to " + libFileName + "." + tail, ""); })
         .catch(function (err) { setSaveMsg("Could not save to " + libFileName + ". " + (err && err.message ? err.message : ""), "err"); });
     } else {
       var name = exportName();
@@ -1669,7 +2096,7 @@
     rawIsLib = isLibrary(o);
     if (!isFile) libHandle = null;
     owner = str(o && o.owner);
-    dd = Object.assign({}, DD_DEFAULTS);
+    dd = ddFresh();
     drill = null;
     ddShowAll = false;
     var applied = applySavedViews(o);
@@ -1742,10 +2169,15 @@
     miss_net: { label: "Errors into the net", filters: { attribution: "player", missDirection: "net" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "net"; } },
     miss_long: { label: "Errors long", filters: { attribution: "player", missDirection: "long" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "long"; } },
     miss_wide: { label: "Errors wide", filters: { attribution: "player", missDirection: "wide" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "wide"; } },
-    miss_unmarked: { label: "Errors with miss direction not marked", filters: { attribution: "player" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "unmarked"; } }
+    miss_unmarked: { label: "Errors with miss direction not marked", filters: { attribution: "player", missDirs: ["u"] }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "unmarked"; } }
   };
   function drillFor(key) {
     if (DRILLS[key]) return DRILLS[key];
+    if (key.indexOf("errB:") === 0) {
+      var bn = key.slice(5);
+      return { label: "Errors: " + bn, filters: { attribution: "player", ending: "errors" },
+        test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && errBucketOf(r.pt.p, r.h.n) === bn; }, note: "player's errors in this Sheet error bucket" };
+    }
     if (key.indexOf("shotW:") === 0 || key.indexOf("shotE:") === 0) {
       var isW = key.charAt(4) === "W", lab2 = key.slice(6);
       return { label: (isW ? "Winners: " : "Errors: ") + lab2, filters: isW ? { attribution: "player", ending: "winner" } : { attribution: "player", ending: "errors" },
@@ -1767,8 +2199,8 @@
       renderResults();
       savePrefs();
     }
-    dd = Object.assign({}, DD_DEFAULTS);
-    Object.keys(d.filters || {}).forEach(function (k) { dd[k] = d.filters[k]; });
+    dd = ddFresh();
+    ddAssign(d.filters || {});
     drill = { key: key, label: d.label, who: player, note: d.note || "", test: d.test || null };
     ddShowAll = false;
     setView("deep");
@@ -1785,14 +2217,22 @@
     var parts = [];
     if (player) parts.push(player);
     if (drill) parts.push(drill.label);
+    var addPart = function (t) {
+      if (drill && drill.label.toLowerCase().indexOf(t.toLowerCase()) >= 0) return;
+      parts.push(t);
+    };
     DD_FIELDS.forEach(function (f) {
+      if (f[0] === "detail") return;
       var v = dd[f[0]];
       if (v === "all") return;
       var o = f[3].filter(function (x) { return x[0] === v; })[0];
-      var t = o ? o[1] : v;
-      if (drill && drill.label.toLowerCase().indexOf(t.toLowerCase()) >= 0) return;
-      parts.push(t);
+      addPart(o ? o[1] : v);
     });
+    if (dd.detail !== "all") addPart(DD_DETAIL_LABELS[dd.detail] || dd.detail);
+    else if (dd.ending === "winner") addPart("Winners");
+    else if (dd.ending === "errors") addPart("Errors");
+    if (dd.shotTypes.length) addPart(dd.shotTypes.map(function (c) { return ddMultiLabel("shotTypes", c); }).join(dd.shotTypeMode === "all" ? " + " : " or "));
+    if (dd.missDirs.length) addPart(dd.missDirs.map(function (c) { return ddMultiLabel("missDirs", c); }).join(dd.missDirMode === "all" ? " + " : " or "));
     if (str(dd.search)) parts.push('"' + str(dd.search) + '"');
     return parts.join(" \u00b7 ") || "All points";
   }
@@ -1800,6 +2240,19 @@
     var b = el("btnToBuilder"), n = lastDdRows.length;
     b.disabled = n === 0;
     b.innerHTML = "Review Points / Build Reel (" + n + ") &rarr;";
+  }
+  // v0.15: Deep Dive filters for Builder: new array fields plus the older single-value fields so older Builders still import cleanly
+  // v0.16: ddCopy also carries shotTypeMode and missDirMode ("any" / "all")
+  function ddPayload() {
+    var o = ddCopy(dd);
+    var legacyShot = { f: "fh", b: "bh", v: "volley", h: "half", o: "overhead", l: "lob", a: "approach" };
+    var legacyMiss = { n: "net", w: "wide", g: "long", c: "cod" };
+    o.shotType = o.shotTypes.length === 1 && legacyShot[o.shotTypes[0]] ? legacyShot[o.shotTypes[0]] : "all";
+    o.missDirection = o.missDirs.length === 1 && legacyMiss[o.missDirs[0]] ? legacyMiss[o.missDirs[0]] : "all";
+    o.endingTop = dd.ending;
+    o.endingDetail = dd.detail;
+    o.ending = (dd.detail === "ue" || dd.detail === "fe" || dd.detail === "df") ? dd.detail : ((dd.detail === "winner" || dd.detail === "ace") ? "winner" : dd.ending);
+    return o;
   }
   function sendToBuilder() {
     var rows = lastDdRows;
@@ -1815,7 +2268,7 @@
       player: player,
       matchIds: sel.map(function (e) { return e.fromSingle ? "" : e.id; }),
       matchTitles: sel.map(function (e) { return e.title; }),
-      filters: { dd: Object.assign({}, dd), drill: drill ? { key: drill.key, label: drill.label, note: drill.note } : null },
+      filters: { dd: ddPayload(), drill: drill ? { key: drill.key, label: drill.label, note: drill.note } : null },
       pointKeys: keys
     };
     try { localStorage.setItem(BUILDER_JUMP_KEY, JSON.stringify(payload)); } catch (e) {}
@@ -1837,9 +2290,9 @@
     b.addEventListener("click", function () { setView(b.getAttribute("data-view")); });
   });
   Array.prototype.forEach.call(document.querySelectorAll("#ddResultSeg [data-res]"), function (b) {
-    b.addEventListener("click", function () { dd.ending = b.getAttribute("data-res"); ddShowAll = false; renderDeepDive(); });
+    b.addEventListener("click", function () { ddTopSet(b.getAttribute("data-res")); });
   });
-  el("btnDdReset").addEventListener("click", function () { dd = Object.assign({}, DD_DEFAULTS); drill = null; ddShowAll = false; renderDeepDive(); });
+  el("btnDdReset").addEventListener("click", function () { dd = ddFresh(); drill = null; ddShowAll = false; renderDeepDive(); });
   el("drillBar").addEventListener("click", function (ev) {
     var t = ev.target.closest ? ev.target.closest("button") : null;
     if (!t) return;
@@ -1868,16 +2321,24 @@
     b.addEventListener("click", function () {
       filter = b.getAttribute("data-filter");
       if (library && (filter !== "all" || dateMode !== "all")) {
-        library.matches.forEach(function (e) { selected[e.id] = (filter === "all" || (filter === "doubles") === e.m.dbl) && inDateRange(e.dateShow); });
+        bulkSelect(function (e) { return (filter === "all" || (filter === "doubles") === e.m.dbl) && inDateRange(e.dateShow); });
       }
       renderAll();
     });
   });
-  el("btnSelectAll").addEventListener("click", function () { if (!library) return; visibleMatches().forEach(function (e) { selected[e.id] = true; }); renderAll(); });
+  el("btnSelectAll").addEventListener("click", function () { if (!library) return; // v0.18: visible verified tight cuts stay unchecked when their original is visible too; matches hidden by the filters keep their state
+    var visIds18 = {}; visibleMatches().forEach(function (e) { visIds18[e.id] = true; });
+    var by18 = linkById();
+    library.matches.forEach(function (e) {
+      if (!visIds18[e.id]) return;
+      var p18 = verifiedChildOfExistingParent(e, by18);
+      selected[e.id] = !(p18 && visIds18[p18.id]);
+    });
+    renderAll(); });
   el("btnClear").addEventListener("click", function () { if (!library) return; visibleMatches().forEach(function (e) { selected[e.id] = false; }); renderAll(); });
   function onDateChange() {
     if (!library) return;
-    library.matches.forEach(function (e) { selected[e.id] = (filter === "all" || (filter === "doubles") === e.m.dbl) && inDateRange(e.dateShow); });
+    bulkSelect(function (e) { return (filter === "all" || (filter === "doubles") === e.m.dbl) && inDateRange(e.dateShow); });
     renderAll();
   }
   el("dateRange").addEventListener("change", function () { dateMode = this.value; syncDateRangeUI(); onDateChange(); });
@@ -1912,7 +2373,7 @@
   (function () {
     try {
       var raw = localStorage.getItem(WT_LIBRARY_KEY);
-      if (raw) { var o = JSON.parse(raw); if (isLibrary(o)) loadLibraryObject(o, "Library saved in this browser"); }
+      if (raw) { var o = JSON.parse(raw); if (isLibrary(o)) { sourceMode = "wt"; wtLastRaw = raw; loadLibraryObject(o, "Library saved in this browser"); } }
     } catch (e) {}
   })();
   /* =====================================================================

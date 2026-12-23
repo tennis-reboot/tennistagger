@@ -5,7 +5,48 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.46
+  TennisTracker Tagger  v0.51
+  v0.51: Linked tight cuts. Generate tab: "Export FFmpeg Script" and the new "Save / Update Linked -tight Entry" button save a separate library match
+      named "<Match Name> -tight" with every tag copied 1:1 and every point's timestamps moved to its exact place in the tight-cut video (same cut
+      maths as Apply New Timestamps, including 2nd-serve cuts and Skip missed 1st serves). The tight cut is fully self-contained (its own points,
+      players, details, timestamps and video file name), so you can delete the full-length video and its library match later. Library entry fields:
+      linkedParentId, linkType "tight", linkVerified, linkSyncAt. While linked and verified, editing the original (name, date, players, point codes,
+      notes, game rows) updates the tight cut's tags and details automatically but never its timestamps, video file name or YouTube link; adding or
+      deleting points on the original marks the link unverified (a match that lines up 1:1 again becomes verified again). Deleting the original match
+      turns its tight cuts into ordinary stand-alone matches with all their data. Audit tab: new "Link / Compare..." row. Pick an original and a tight
+      cut (also opened from Library: BroadcastChannel tt-sync open-link-resolve, localStorage tt-link-resolve, or ?resolveParent=&resolveChild=).
+      Tagger compares the point codes 1:1. Different point counts = error with the first point that differs. Same counts and same codes = linked
+      at once. Same counts but some codes differ = Resolve Link Mismatches: only the differing points are listed (Original vs Tight Cut, the
+      difference highlighted); 1 = Keep Original, 2 = Keep Tight Cut (the other side's code and notes are overwritten, timestamps untouched),
+      R replay, Space play / pause, Ctrl+Z / Undo. The moment the last mismatch is resolved the two are linked and verified. Opening a library file
+      re-checks linked tight cuts and marks any that no longer match unverified. Point Entry, Trim and everything else are unchanged.
+  v0.50: Missing shot type scrub: the shot-type keys and buttons no longer save and jump right away. F (FH), B (BH), V (Volley), H (Half V),
+      O (OH), L (Lob) and A (Appr) now turn that shot type on or off for the selected point, so combos such as Forehand Volley (fv), Backhand
+      Half Volley (bh), Forehand Approach (fa) or Backhand Lob (bl) can be picked together. FH and BH replace each other; the other shot types
+      can be combined freely, the same as the Shot Type buttons on Point Entry. Nothing is saved until Enter or the row's "Save & Next" button:
+      that writes the chosen letters right after the ending letter (x, S or R), in the order f/b, v, h, o, l, a, keeps the rest of the code exactly
+      as it was, then jumps to the next point and plays it. Enter with nothing chosen does nothing. Chosen buttons are filled blue and the row
+      shows a preview of the code Enter will save. Esc clears the choices; switching point, Player / Ending / Show filter or match, leaving the
+      Audit tab, and Undo also clear them. Clicking a shot-type button on another row makes that row the active one. Space play / pause,
+      R replay, Undo / Ctrl+Z (puts the old code back and jumps to that point) work as before.
+  v0.49: Audit tab (Singles and Doubles): new "Missing shot type (N)" button finds every point that ended in a winner or an error where the last shot
+      has no shot type marked (same rule Stats uses for "no shot type marked", plus return endings). Aces, double faults and points with no ending
+      never show. With it on, a Player row (All, each player, and Untagged in Doubles) and the Ending row (All / Errors / Winners) narrow the queue,
+      and all counts update live. Same queue rows as v0.46 / v0.48 (play button, S1 G4 0-30, code) plus one button per shot type. Keys F (FH),
+      B (BH), V (Volley), H (Half V), O (OH), L (Lob), A (Appr) add that shot type to the point (the code keeps everything else exactly as it
+      was), jump to the next point and play it. Space play / pause, R replay, Undo / Ctrl+Z puts the old code back and jumps to that point.
+      A green message shows when the queue is empty. The Audit bar now shows in Singles too (All points, Missing shot type); Missing hitter,
+      Team 1 / Team 2 and Verify tagged stay Doubles only. Drop shot is not offered because Tagger and the Sheet do not accept a d tag.
+  v0.48: Audit tab (Doubles only): new "Verify tagged" scrub mode to check who hit each ending in your whole library. Under the Show strip
+      there is a second row: Verify tagged with the four players and live counts (how many shot-3-or-later endings are tagged with that
+      player), and Ending: All / Errors / Winners (shows while a Missing or Verify filter is on; it also narrows the Missing counts and list).
+      Click a player to get a plain queue of every ending tagged with them (same rows as Missing hitter: play button, S1 G4 0-30, code) with
+      two buttons per row: [1] Keep (leaves the code alone, marks it checked and jumps to the next point, plays it) and [2] Swap -> partner
+      (switches the hitter tag to the partner, e.g. -t1p1 to -t1p2, takes it out of this player's list and jumps to the next point).
+      Keys 1 / 2 / R / Space and Undo (Ctrl+Z, restores the old tag and jumps back) work like the Missing-hitter keys. Past the last point
+      a green "Reached end of <player>'s list" shows. Switching to Singles resets everything to All points.
+  v0.47: Saving a point with Final point checked now also marks a waiting "Set X complete" question as "All points tracked",
+      so the Set complete banner goes away right away (the choice is saved with the match as before).
   v0.46: Audit tab: finish the missing "who hit it" tags fast on older Doubles matches. A new strip under the Add-by-hand row
       (Doubles only) has four buttons with live counts: All points, Missing hitter (N), Team 1: A / B (N), Team 2: C / D (N).
       "Missing" means a Doubles point that ended on shot 3 or later with no hitter tag yet; the team counts use the same
@@ -793,6 +834,16 @@
   .rapid-bar kbd, .prow .rbtn kbd { display: inline-block; min-width: 14px; padding: 0 4px; border: 1px solid #8ab4f8; border-radius: 4px; background: #fff; color: #174ea6; font-family: inherit; font-size: 11px; font-weight: 700; text-align: center; line-height: 16px; }
   .rapid-bar button { border: 1px solid #8ab4f8; background: #fff; color: #174ea6; border-radius: 6px; padding: 3px 9px; font-size: 12px; font-weight: 600; cursor: pointer; }
   .rapid-bar button:hover { background: #d2e3fc; }
+  .aud-filter.link-mode .aud-row:not(.aud-linkrow) { display: none; }
+  .aud-linkrow select { max-width: 260px; font-size: 12px; }
+  .link-banner { margin: 0 0 6px; padding: 8px 10px; border-radius: 6px; font-size: 13px; font-weight: 600; line-height: 1.4; }
+  .link-banner.ok { border: 1px solid #ceead6; background: #e6f4ea; color: #137333; }
+  .link-banner.err { border: 1px solid #f5c6c2; background: #fce8e6; color: #b3261e; }
+  .link-banner.info { border: 1px solid #aecbfa; background: #e8f0fe; color: #174ea6; }
+  .prow.link51 { flex-wrap: wrap; }
+  .prow.link51 .lcodes { display: flex; flex-direction: column; gap: 2px; flex: 1 1 260px; min-width: 0; }
+  .prow.link51 .lc { font-size: 12px; color: #5f6368; }
+  mark.ldiff { background: #fdd663; color: #202124; border-radius: 3px; padding: 0 1px; }
   .rapid-done { margin: 0 0 6px; padding: 8px 10px; border: 1px solid #ceead6; border-radius: 6px; background: #e6f4ea; color: #137333; font-size: 13px; font-weight: 700; }
   .prow.rapid.sel { border-color: #1a73e8; background: #e8f0fe; box-shadow: 0 0 0 2px rgba(26,115,232,0.25); }
   .prow .rctx { flex: 0 0 auto; font-size: 11px; font-weight: 700; color: #137333; white-space: nowrap; }
@@ -800,6 +851,30 @@
   .prow .rbtn:hover { background: #1a73e8; color: #fff; }
   .prow .rbtn:hover kbd { color: #1a73e8; }
   .prow.rapid .rbtns { display: flex; gap: 4px; margin-left: auto; flex: 0 0 auto; }
+  /* v0.48: Verify tagged scrub */
+  .aud-filter .aud-row { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .aud-filter .aud-endwrap { display: inline-flex; align-items: center; gap: 6px; margin-left: 12px; }
+  .prow .rbtn.vb { max-width: 200px; }
+  .prow .rbtn.vswap { border-color: #e37400; color: #b06000; }
+  .prow .rbtn.vswap:hover { background: #e37400; color: #fff; }
+  .prow .rbtn.vswap:hover kbd { color: #e37400; }
+  .prow.rapid.vchecked { opacity: 0.6; }
+  .prow.rapid.vchecked .rctx::before { content: "\2713 "; }
+  /* v0.49: Missing shot type audit */
+  .aud-filter .aud-row.aud-endwrap { margin-left: 0; }
+  .prow.rapid.shotrow { flex-wrap: wrap; }
+  .prow.rapid .rbtns.shotbtns { flex-wrap: wrap; justify-content: flex-end; }
+  .prow .rbtn.sb { max-width: 90px; height: 22px; padding: 0 5px; font-size: 11px; }
+  /* v0.50: chosen shot types and Save & Next */
+  .prow .rbtn.sb.on { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+  .prow .rbtn.sb.on kbd { color: #1a73e8; }
+  .prow .rbtn.ssave { max-width: 170px; height: 22px; padding: 0 7px; font-size: 11px; border-color: #188038; background: #188038; color: #fff; }
+  .prow .rbtn.ssave kbd { color: #188038; }
+  .prow .rbtn.ssave:hover:not(:disabled) { background: #137333; color: #fff; }
+  .prow .rbtn.ssave:disabled { border-color: #dadce0; background: #f1f3f4; color: #9aa0a6; cursor: default; }
+  .prow .rbtn.ssave:disabled kbd { border-color: #dadce0; color: #9aa0a6; }
+  .prow .sprev { flex: 0 0 auto; font-size: 12px; font-weight: 700; color: #188038; white-space: nowrap; }
+  .prow .rowner { flex: 0 0 auto; font-size: 11px; color: #5f6368; white-space: nowrap; }
   .prow.point.eng { align-items: center; }
   /* v0.13: Match Library bar */
   /* v0.16: notice when another Web Tagger tab changed the open match */
@@ -911,7 +986,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.46</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.51</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1212,12 +1287,22 @@
           <button type="button" id="btnTb10" title="Add a 10-point tiebreak at the end">+ TB10</button>
           <span class="view-seg" id="ptsViewSeg" title="Show point codes, or each point in plain English"><button type="button" data-view="codes" class="on">Codes</button><button type="button" data-view="english">English</button></span>
         </div>
-        <div class="aud-filter hidden" id="audFilterBar" role="group" aria-label="Show only points that still need a hitter">
-          <span class="lbl" title="Doubles points that ended on shot 3 or later and have no hitter tag yet">Show:</span>
-          <span class="aud-seg" id="audFilterSeg"></span>
+        <div class="aud-filter hidden" id="audFilterBar" role="group" aria-label="Show only points that still need a shot type or a hitter, or check who hit the ones already tagged">
+          <div class="aud-row"><span class="lbl" title="Pick which points to show">Show:</span>
+          <span class="aud-seg" id="audFilterSeg"></span></div>
+          <div class="aud-row" id="audVerifyRow"><span class="lbl" title="Pick a player to go through every ending already tagged as hit by them, and fix any that are wrong">Verify tagged:</span>
+          <span class="aud-seg" id="audVerifySeg"></span></div>
+          <div class="aud-row hidden" id="audPlayerRow"><span class="lbl" title="Show only the missing shot types that belong to one player">Player:</span>
+          <span class="aud-seg" id="audPlayerSeg"></span></div>
+          <div class="aud-row aud-endwrap hidden" id="audEndWrap"><span class="lbl" title="Narrow the list to errors or winners">Ending:</span>
+          <span class="aud-seg" id="audEndSeg"></span></div>
+          <div class="aud-row aud-linkrow" id="audLinkRow51"><span class="lbl" title="Link a tight-cut match to its full-length original so Stats counts them once">Tight cuts:</span>
+          <button type="button" class="btn-small" id="btnLinkCompare51" title="Pick an original match and its tight-cut match, check that every point matches 1:1, then link them (or fix the few points that differ)">Link / Compare&hellip;</button>
+          <span class="hidden" id="linkPicker51"><label class="lbl">Original <select id="linkParentSel51"></select></label> <label class="lbl">Tight Cut <select id="linkChildSel51"></select></label> <button type="button" class="btn-small" id="btnLinkCheck51" title="Check the two matches point by point">Check &amp; Link</button></span></div>
         </div>
         <div class="rapid-bar hidden" id="rapidBar"></div>
         <div class="rapid-done hidden" id="rapidDone"></div>
+        <div class="link-banner hidden" id="linkBanner51"></div>
         <div class="empty-note" id="pointsEmpty">Nothing marked yet. Use <b>+ Point</b> above when a point starts.</div>
         <div class="plist" id="pointsList"></div>
       </div>
@@ -1341,8 +1426,10 @@
           <div class="ff-missing hidden" id="ffMissing"></div>
           <label class="trim-opt sub" id="skip1stWrap" style="margin:2px 0 2px;" title="When checked, every 2nd-serve or double-fault point that has a 2nd-serve time starts right at that 2nd serve. The missed 1st serve and the gap before the 2nd serve are cut out. Saved per match in the JSON."><input type="checkbox" id="chkSkipMissed1st"> Skip missed 1st serves</label>
           <div class="skip1st-note" id="skip1stNote"></div>
+          <div class="skip1st-note" id="ffLinkNote51"></div>
           <label class="trim-opt sub" id="wmWrapExport" style="margin:2px 0 6px;" title="When checked, the PowerShell ffmpeg script burns a subtle bottom-left &quot;TennisTracker&quot; watermark into the trimmed video. The video is re-encoded (libx264) instead of the fast final stream-copy, so it takes a little longer. LosslessCut .llc files ignore it."><input type="checkbox" id="chkSubtleWatermark"> Subtle watermark</label><br>
           <button type="button" class="btn primary" id="btnExportFfmpeg">Export FFmpeg Script</button>
+          <button type="button" class="btn" id="btnSaveLinkedTight" title="Save (or update) a separate library match called &quot;&lt;Match Name&gt; -tight&quot; with every tag copied and the timestamps moved to the tight-cut video. Export FFmpeg Script does this too. This match is not changed.">Save / Update Linked -tight Entry</button>
           <button type="button" class="btn" id="btnCopyPsCmd" title="Copy a PowerShell command that runs the downloaded .ps1 script from your Downloads folder">Copy PowerShell Command</button>
           <div class="exp-msg" id="ffCardMsg"></div>
           <div class="ff-toggle-box hidden" id="ffToggleBox"><span id="ffToggleText"></span><button type="button" class="btn" id="btnFfToggle">Switch back to original</button></div>
@@ -3165,6 +3252,7 @@
     if (typeof s2GapId43 !== "undefined" && name !== currentTab) s2GapId43 = null; // v0.43
     if (name !== "entry" && name !== "points" && name !== "trim" && name !== "generate") name = "entry"; // v0.40: Generate tab added; unknown / old Export / Load tab falls back to Point Entry
     if (currentTab === "trim" && name !== "trim" && typeof stopTightPreview === "function") stopTightPreview();
+    if (name !== "points" && typeof shotPend50 !== "undefined") clearShotPend50(false); // v0.50
     currentTab = name;
     if (typeof syncTrimModeToTab === "function") { syncTrimModeToTab(); if (typeof syncButtonHighlights === "function") syncButtonHighlights(); } // v0.15
     try { localStorage.setItem("tt_web_last_tab", name); } catch (e) {} // v0.11
@@ -3248,6 +3336,15 @@
     el("pointsEmpty").classList.toggle("hidden", M.rows.length > 0);
     var html = "";
     var dbl = isDoubles();
+    // v0.51: Resolve Link Mismatches replaces the list while it is open; it closes if another match is opened or the counts stop lining up.
+    var lr51 = (linkRes51 && linkRes51.active) ? linkResState51() : null;
+    if (linkRes51 && linkRes51.active && (!lr51 || libCurId !== linkRes51.parentId || lr51.v.countMismatch)) {
+      if (lr51 && lr51.v.countMismatch && libCurId === linkRes51.parentId) setLinkBanner51(t51CountText(lr51.v), "err");
+      linkRes51.active = false; linkRes51.undo = []; lr51 = null;
+    }
+    if (el("audFilterBar")) el("audFilterBar").classList.toggle("link-mode", Boolean(linkRes51 && linkRes51.active));
+    if (linkBannerFor51 && linkBannerFor51 !== libCurId && !(linkRes51 && linkRes51.active)) setLinkBanner51("");
+    if (lr51) { renderLinkResolve51(list, lr51); return; }
     var rap46 = renderAuditChrome46(a); // v0.46: Doubles filter strip; returns the queue while a Missing filter is on
     if (rap46) { list.innerHTML = rapidRowsHtml46(rap46); return; }
     for (var i = 0; i < a.length; i++) {
@@ -3816,6 +3913,17 @@
     var finalNow = fpIsFinal(p); // v0.29: Final point checked (or detected): just save, no new blank point
     saveActivePoint();
     if (finalNow) {
+      // v0.47: saving the final point (button, Enter or middle-click) also answers a waiting "Set X complete" question
+      // as "All points tracked", so the banner goes away right on Save. A "Set X tied" (tiebreak) question is left alone.
+      var pend47 = pendingAdvance();
+      if (pend47 && pend47.kind === "setEnd") {
+        var lastPt47 = pointRows().slice(-1)[0];
+        if (lastPt47 && p.id === lastPt47.id) {
+          if (!Array.isArray(M.allPointsTrackedSets)) M.allPointsTrackedSets = [];
+          if (M.allPointsTrackedSets.indexOf(pend47.setNo) < 0) M.allPointsTrackedSets.push(pend47.setNo);
+          save();
+        }
+      }
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       renderPointsList();
       refreshEntryHeader();
@@ -3890,6 +3998,7 @@
 
   /* Points list events */
   el("pointsList").addEventListener("click", function (ev) {
+    if (linkRes51 && linkRes51.active) { linkHandleClick51(ev); return; } // v0.51
     if (rapidActive46()) { rapidHandleClick46(ev); return; } // v0.46
     var d = closestEl(ev.target, "[data-del]");
     if (d) { deleteRow(d.getAttribute("data-del")); return; }
@@ -3950,7 +4059,13 @@
      Keyboard shortcuts (SideBar v10 stage-aware keys + video keys)
      ===================================================================== */
   document.addEventListener("keydown", function (ev) {
-    // v0.46: Ctrl+Z on the Audit tab with a Missing filter on = put the last hitter tag back.
+    // v0.51: Ctrl+Z on the Audit tab while Resolve Link Mismatches is open = put the last choice back.
+    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && typeof ev.key === "string" && ev.key.toLowerCase() === "z" && currentTab === "points" && linkRes51 && linkRes51.active && linkRes51.undo.length && !(isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement)) && !document.querySelector(".ff-modal:not(.hidden)")) {
+      ev.preventDefault();
+      linkUndo51();
+      return;
+    }
+    // v0.46: Ctrl+Z on the Audit tab with a Missing or Verify filter on = put the last hitter tag / swap back.
     if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && typeof ev.key === "string" && ev.key.toLowerCase() === "z" && currentTab === "points" && rapidActive46() && rapidUndoStack46.length && !(isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement))) {
       ev.preventDefault();
       rapidUndo46();
@@ -3972,17 +4087,44 @@
     if (typeof s2FaultKey42 !== "undefined") s2FaultKey42 = false; // v0.42
     var typing = isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement);
     var hasPoint = Boolean(activeRow()) && currentTab === "entry";
+    // v0.51: Resolve Link Mismatches keys (Audit tab, not typing, nothing open on top): 1 keep Original, 2 keep Tight Cut, R replay, Space play / pause.
+    if (currentTab === "points" && linkRes51 && linkRes51.active && !typing && !document.querySelector(".ff-modal:not(.hidden)")) {
+      var lkr51 = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
+      if (ev.key === "1" || ev.key === "2" || lkr51 === "r" || ev.code === "Space" || ev.key === " ") {
+        ev.preventDefault();
+        if (ev.repeat) return;
+        var ael51 = document.activeElement;
+        if (ael51 && ael51.blur && ael51 !== document.body) ael51.blur();
+        if (ev.key === "1" || ev.key === "2") { if (linkRes51.sel >= 0) linkChoose51(linkRes51.sel, ev.key === "2" ? 2 : 1); }
+        else if (lkr51 === "r") { if (linkRes51.sel >= 0) linkJump51(linkRes51.sel, true); }
+        else if (VP.mode === "yt" || VP.mode === "local") playerToggle();
+        return;
+      }
+    }
     // v0.46: rapid hitter tagging. Only on the Audit tab, with a Missing filter on, a selected point, nothing open on top, and not typing.
     if (currentTab === "points" && rapidActive46() && !typing && !document.querySelector(".ff-modal:not(.hidden)")) {
       var rsel46 = rapidSelectedInfo46();
       var rk46 = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
-      if (rsel46 && (ev.key === "1" || ev.key === "2" || rk46 === "r" || ev.code === "Space" || ev.key === " ")) {
+      var shotKey49 = shotModeActive49() && rk46 !== "" && "fbvhola".indexOf(rk46) >= 0;
+      // v0.50: Enter saves the chosen shot types; Esc clears them. Enter is caught here even with no point selected or with a button focused,
+      // so it never falls through to Point Entry's Save & Next.
+      if (shotModeActive49() && (ev.key === "Enter" || ev.key === "Escape")) {
+        ev.preventDefault();
+        if (ev.repeat) return;
+        var ae50 = document.activeElement;
+        if (ae50 && ae50.blur && ae50 !== document.body) ae50.blur();
+        if (ev.key === "Escape") clearShotPend50(true);
+        else if (rsel46) rapidSaveShot50(rsel46.row.id);
+        return;
+      }
+      if (rsel46 && (shotKey49 || (!shotModeActive49() && (ev.key === "1" || ev.key === "2")) || rk46 === "r" || ev.code === "Space" || ev.key === " ")) {
         ev.preventDefault();
         if (ev.repeat) return;
         var ae46 = document.activeElement;
         if (ae46 && ae46.blur && ae46 !== document.body) ae46.blur();
-        if (ev.key === "1") rapidStamp46(rsel46.row.id, 0);
-        else if (ev.key === "2") rapidStamp46(rsel46.row.id, 1);
+        if (shotKey49) shotToggle50(rsel46.row.id, rk46); // v0.50: turn the shot type on or off; Enter saves
+        else if (ev.key === "1") { if (verifyActive48()) verifyKeep48(rsel46.row.id); else rapidStamp46(rsel46.row.id, 0); } // v0.48: Keep in Verify mode
+        else if (ev.key === "2") { if (verifyActive48()) verifySwap48(rsel46.row.id); else rapidStamp46(rsel46.row.id, 1); } // v0.48: Swap in Verify mode
         else if (rk46 === "r") rapidJump46(rsel46.row.id, true);
         else if (VP.mode === "yt" || VP.mode === "local") playerToggle();
         return;
@@ -4890,6 +5032,7 @@
       el("btnFfToggle").textContent = M.trimmedActive ? "Switch back to original" : "Re-apply trimmed";
     }
     syncSkip1stUi46();
+    t51RenderLinkNote(); // v0.51
     var ti = tightInputs();
     var pts = pointRows();
     if (!pts.length) { el("ffSummary").textContent = "No points yet."; syncSkip1stNote46(null); el("btnExportFfmpeg").disabled = true; el("ffMissing").classList.add("hidden"); return; }
@@ -5110,7 +5253,11 @@
     refreshTimesUi();
   }
 
-  el("btnExportFfmpeg").addEventListener("click", function () { openFfmpegModal(); this.blur(); });
+  el("btnExportFfmpeg").addEventListener("click", function () {
+    openFfmpegModal();
+    try { if (!(M.trimmedActive && M.originalTimeline)) saveLinkedTightEntry51(true); } catch (e51) {} // v0.51: the linked -tight library entry is saved with the script
+    this.blur();
+  });
   /* v0.12: copy the PowerShell command that runs the downloaded .ps1 from the Downloads folder. */
   function plannedPs1NameV12() {
     var inputName = cleanFileName(el("ffInputName") ? el("ffInputName").value : "") || defaultInputName();
@@ -6810,6 +6957,7 @@
     vf.forEach(function (v) { libAddVideoName(out, v); });
     if (e.state && typeof e.state === "object") out.state = e.state;
     if (e.dateManual === true) out.dateManual = true; // v0.21: date typed in Match Info / Library
+    if (typeof e.linkedParentId === "string" && e.linkedParentId) { out.linkedParentId = e.linkedParentId; out.linkType = "tight"; out.linkVerified = e.linkVerified === true; if (typeof e.linkSyncAt === "string" && e.linkSyncAt) out.linkSyncAt = e.linkSyncAt; } // v0.51
     if (!out.title.trim()) out.title = String(m.matchNickname || "").trim() || (out.videoFiles[0] ? out.videoFiles[0].replace(/\.[^.]+$/, "") : "") || (out.matchDate + " Match");
     return out;
   }
@@ -6840,6 +6988,7 @@
   function libSaveStore() {
     if (!LIB) return;
     lib16BeforeStoreWrite(); // v0.16: multi-tab safety
+    try { t51SyncMeta(); } catch (e51) {} // v0.51: renamed / re-dated original updates its verified tight cuts
     LIB.schema = LIB_SCHEMA; LIB.app = "TennisTracker";
     LIB.latestMatchId = libCurId;
     LIB.updatedAt = libNow();
@@ -6862,7 +7011,17 @@
     e.videoFolder = e.match.videoFolder || e.videoFolder || "";
     if (!e.videoFiles.length) libCurrentVideoNames().forEach(function (n) { if (libPromptFor && libNormName(n) === libNormName(libPromptFor)) return; libAddVideoName(e, n); }); // v0.29: not while the shared-video question is open
     if (e.titleAuto) e.title = libAutoTitle(e);
-    if (JSON.stringify([e.match, e.state, e.videoFolder, e.title]) !== before) e.updatedAt = libNow();
+    if (JSON.stringify([e.match, e.state, e.videoFolder, e.title]) !== before) {
+      e.updatedAt = libNow();
+      // v0.51: the original changed -> update its verified tight cuts; a verified tight cut that was edited away from its original becomes unverified.
+      try {
+        syncLinkedTightChildren(e);
+        if (t51IsChild(e) && e.linkVerified === true) {
+          var par51 = libEntry(e.linkedParentId);
+          if (par51 && !verifyLinkMatch(par51, e).ok) { e.linkVerified = false; libToast("This tight cut no longer matches its original 1:1, so the link is unverified. Use Audit > Link / Compare to fix it."); }
+        }
+      } catch (x51) {}
+    }
     libSaveStore();
     libRenderBar();
   }
@@ -6945,6 +7104,7 @@
 
   /* ---- switching matches ---- */
   function libApplyMatchObject(o) {
+    if (typeof shotPend50 !== "undefined") clearShotPend50(false); // v0.50
     var rows = (Array.isArray(o.rows) ? o.rows : []).map(function (r) {
       var t = String(r && r.type || "");
       if (t === "set") return { id: uid(), type: "set", ads: r.ads !== false, rolesConfirmed: true, cfg: defaultCfg(), _srcAds: typeof r.ads === "boolean" ? r.ads : null };
@@ -7037,8 +7197,7 @@
     var e = libEntry(id);
     if (!e || !LIB) return false;
     if (id === libCurId) { libRenderBar(); return true; }
-    saveActivePoint();
-    save(); // stores the open match in its library entry
+    if (!opts.skipSave) { saveActivePoint(); save(); } // stores the open match in its library entry (v0.51: skipped when the open match was just deleted)
     libCurId = id;
     libLoadEntry(e);
     hideResumeBanner();
@@ -7221,6 +7380,7 @@
       if (e.titleAuto) o.titleAuto = true;
       if (e.state) o.state = e.state;
       if (e.dateManual === true) o.dateManual = true; // v0.21
+      if (e.linkedParentId) { o.linkedParentId = e.linkedParentId; o.linkType = e.linkType === "tight" ? "tight" : "tight"; o.linkVerified = e.linkVerified === true; if (e.linkSyncAt) o.linkSyncAt = e.linkSyncAt; } // v0.51
       out.matches.push(o);
     });
     return out;
@@ -7276,6 +7436,7 @@
           updated++;
         } else { LIB.matches.push(n); added++; }
       });
+      var linkNote51 = ""; try { linkNote51 = t51ReverifyAll(); } catch (e51) {} // v0.51
       var target = typeof o.latestMatchId === "string" && libEntry(o.latestMatchId) ? o.latestMatchId : "";
       libSaveStore();
       if (target) {
@@ -7283,7 +7444,7 @@
         else libSwitchTo(target);
       }
       libRenderBar();
-      return "Loaded " + fname + ": " + added + " new, " + updated + " updated. Library now has " + LIB.matches.length + (LIB.matches.length === 1 ? " match." : " matches.");
+      return "Loaded " + fname + ": " + added + " new, " + updated + " updated. Library now has " + LIB.matches.length + (LIB.matches.length === 1 ? " match." : " matches.") + linkNote51;
     }
     if (Array.isArray(o.rows)) {
       // Older single-match Match JSON: add it to the library as its own match (the open match stays saved).
@@ -7469,13 +7630,14 @@
     if (!e || !LIB) return;
     if (LIB.matches.length <= 1) { libStatus("This is the only match in the library, so it can't be removed here. Use New / Reset Match to clear it.", true); return; }
     if (!confirm('Remove "' + (e.title || "this match") + '" from the Match Library? Its points will be deleted from this browser.')) return;
+    var promoted51 = t51PromoteChildren(e.id); // v0.51: tight cuts of this match become stand-alone matches
     LIB.matches = LIB.matches.filter(function (x) { return x.id !== e.id; });
     var next = libSorted()[0];
     libCurId = "";
     libCloseInfo();
-    libSwitchTo(next.id);
+    libSwitchTo(next.id, { skipSave: true });
     libSaveStore();
-    libToast("Removed from the Match Library.");
+    libToast("Removed from the Match Library." + (promoted51 ? " Its " + (promoted51 === 1 ? "tight cut is" : promoted51 + " tight cuts are") + " now a stand-alone match." : ""));
   }
 
   /* ---- wiring ---- */
@@ -7585,12 +7747,581 @@
   })();
 
   /* =====================================================================
+     v0.51: Linked tight cuts (library entry fields linkedParentId / linkType "tight" / linkVerified / linkSyncAt)
+     A tight cut made from a match gets its own library entry that is fully self-contained (own points, players, scores, its own
+     tight-cut timestamps and video file name). The two are linked so Stats counts them once. Editing the original updates the
+     tight cut's tags and details, never its timestamps or video. External tight cuts can be linked after a 1:1 code check.
+     ===================================================================== */
+  var linkRes51 = { active: false, parentId: "", childId: "", sel: -1, undo: [], view: "orig" };
+  var linkBannerFor51 = "", linkBannerKind51 = "";
+  function t51StripTight(s) { return String(s == null ? "" : s).replace(/\s+-tight$/i, ""); }
+  function t51TightName(s) { return (t51StripTight(s).trim() || "Match") + " -tight"; }
+  function t51TimeKeys() { return ["timestamp", "t", "tRaw", "endTime", "endTimeRaw", "faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"]; }
+  function t51Clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function t51Pts(rows) { return (Array.isArray(rows) ? rows : []).filter(function (r) { return r && r.type === "point"; }); }
+  function t51Norm(c) { return String(c == null ? "" : c).trim().replace(/\s+/g, " "); }
+  function t51EntryPts(e) { return t51Pts(e && e.match ? e.match.rows : null); }
+  function t51IsChild(e) { return Boolean(e && e.linkedParentId && e.linkType === "tight"); }
+  function t51Children(pid) {
+    var out = [];
+    if (!LIB || !pid) return out;
+    LIB.matches.forEach(function (x) { if (x.linkedParentId === pid && x.linkType === "tight") out.push(x); });
+    return out;
+  }
+  function t51RowSec(r) {
+    if (!r) return 0;
+    if (isNum(r.tRaw)) return r.tRaw;
+    if (isNum(r.t)) return r.t;
+    var p = parseTime(r.timestamp);
+    return p == null ? 0 : p;
+  }
+  /* Same row layout as srcRows (set / game / tiebreak / point rows), but every point keeps the timestamps it already has in childPts. */
+  function t51RowsKeepTimes(srcRows, childPts) {
+    var k = 0, tk = t51TimeKeys();
+    return (srcRows || []).map(function (r) {
+      var n = t51Clone(r);
+      if (r && r.type === "point") {
+        var old = childPts[k++] || {};
+        tk.forEach(function (key) { delete n[key]; });
+        tk.forEach(function (key) { if (old[key] !== undefined) n[key] = old[key]; });
+      }
+      return n;
+    });
+  }
+  /* 1:1 check of two library entries: the point codes (trimmed, spaces squashed) must be the same count and the same order. */
+  function verifyLinkMatch(parent, child) {
+    var a = t51EntryPts(parent), b = t51EntryPts(child);
+    var res = { countA: a.length, countB: b.length, countMismatch: a.length !== b.length, diffs: [], firstDiff: -1, ok: false };
+    var n = Math.min(a.length, b.length);
+    for (var i = 0; i < n; i++) {
+      var ca = t51Norm(a[i].code), cb = t51Norm(b[i].code);
+      if (ca !== cb) { res.diffs.push({ i: i, a: ca, b: cb }); if (res.firstDiff < 0) res.firstDiff = i; }
+    }
+    res.ok = !res.countMismatch && res.diffs.length === 0;
+    return res;
+  }
+  function t51CountText(v) {
+    var t = "Original has " + v.countA + " points, Tight Cut has " + v.countB + " points \u2014 counts must match 1:1 to link.";
+    if (v.firstDiff >= 0) t += " First point where the codes differ: #" + (v.firstDiff + 1) + " (Original: " + v.diffs[0].a + " vs Tight Cut: " + v.diffs[0].b + ").";
+    else { var n = Math.min(v.countA, v.countB); t += " The first " + n + " points match; the extra points start at #" + (n + 1) + "."; }
+    return t;
+  }
+  /* Parent -> child: name, date, match details and 1:1 point tags. Never the child's timestamps, video file names or YouTube link.
+     Returns false (and marks the child unverified) when the point counts differ. */
+  function t51SyncOne(P, C) {
+    var pm = P.match || {}, cm = C.match;
+    if (!cm || typeof cm !== "object") return false;
+    C.title = t51TightName(P.title); C.titleAuto = false;
+    if (P.matchDate) C.matchDate = P.matchDate;
+    if (P.dateManual === true) C.dateManual = true; else delete C.dateManual;
+    var meta = ["matchType", "players", "ads", "allPointsTrackedSets"];
+    meta.forEach(function (k) { if (pm[k] !== undefined) cm[k] = t51Clone(pm[k]); });
+    var nick = String(pm.matchNickname || "").trim();
+    cm.matchNickname = nick ? t51TightName(nick) : "";
+    var pp = t51Pts(pm.rows), cp = t51Pts(cm.rows);
+    if (pp.length !== cp.length) { C.linkVerified = false; return false; }
+    cm.rows = t51RowsKeepTimes(pm.rows, cp);
+    if (C.state && typeof C.state === "object") {
+      var ps = P.state && Array.isArray(P.state.rows) ? P.state : null;
+      var csp = t51Pts(C.state.rows);
+      if (ps && t51Pts(ps.rows).length === csp.length) {
+        C.state.rows = t51RowsKeepTimes(ps.rows, csp);
+        meta.forEach(function (k) { if (ps[k] !== undefined) C.state[k] = t51Clone(ps[k]); });
+        C.state.matchNickname = cm.matchNickname;
+        var act = false;
+        for (var i = 0; i < C.state.rows.length; i++) if (C.state.rows[i].id === C.state.activeId) act = true;
+        if (!act) { var f = t51Pts(C.state.rows)[0]; C.state.activeId = f ? f.id : ""; }
+      } else delete C.state;
+    }
+    C.linkSyncAt = libNow();
+    return true;
+  }
+  /* Parent edited: update every verified child. A child whose point count no longer matches becomes unverified; an unverified
+     child that matches 1:1 again becomes verified again. Returns how many children were updated. */
+  function syncLinkedTightChildren(parentMatch) {
+    var n = 0;
+    if (!LIB || !parentMatch) return 0;
+    t51Children(parentMatch.id).forEach(function (C) {
+      if (C.linkVerified !== true) {
+        if (!verifyLinkMatch(parentMatch, C).ok) return;
+        C.linkVerified = true;
+      }
+      if (t51SyncOne(parentMatch, C)) { C.updatedAt = libNow(); n++; } else C.updatedAt = libNow();
+    });
+    return n;
+  }
+  /* Library save: a renamed or re-dated original updates its verified tight cuts too. */
+  function t51SyncMeta() {
+    if (!LIB) return;
+    for (var i = 0; i < LIB.matches.length; i++) {
+      var C = LIB.matches[i];
+      if (!t51IsChild(C) || C.linkVerified !== true) continue;
+      var P = libEntry(C.linkedParentId);
+      if (!P) continue;
+      if (C.title !== t51TightName(P.title) || (P.matchDate && C.matchDate !== P.matchDate)) { t51SyncOne(P, C); C.updatedAt = libNow(); }
+    }
+  }
+  /* The original was deleted: its tight cuts become ordinary stand-alone matches with all their data. */
+  function t51PromoteChildren(deletedId) {
+    var n = 0;
+    if (!LIB) return 0;
+    LIB.matches.forEach(function (C) {
+      if (C.linkedParentId === deletedId) {
+        delete C.linkedParentId; delete C.linkType; delete C.linkVerified; delete C.linkSyncAt;
+        n++;
+      }
+    });
+    return n;
+  }
+  function t51ApplyLink(P, C) {
+    C.linkedParentId = P.id; C.linkType = "tight"; C.linkVerified = true;
+    t51SyncOne(P, C);
+    C.linkVerified = true;
+    C.linkSyncAt = libNow();
+    C.updatedAt = libNow();
+  }
+  /* After a library file is opened: a linked tight cut that no longer matches its original 1:1 is marked unverified. */
+  function t51ReverifyAll() {
+    var bad = [];
+    if (!LIB) return "";
+    LIB.matches.forEach(function (C) {
+      if (!t51IsChild(C) || C.linkVerified !== true) return;
+      var P = libEntry(C.linkedParentId);
+      if (!P) return;
+      var v = verifyLinkMatch(P, C);
+      if (!v.ok) { C.linkVerified = false; bad.push((C.title || "Tight cut") + (v.countMismatch ? " (" + v.countA + " vs " + v.countB + " points)" : " (" + v.diffs.length + " points differ)")); }
+    });
+    return bad.length ? " Tight cut link check failed, so Stats will count these separately until fixed (Audit tab, Link / Compare): " + bad.join("; ") + "." : "";
+  }
+
+  /* ---- Generate tab: save / update the linked -tight entry ---- */
+  function t51StampTimes(row, tm, isState) {
+    t51TimeKeys().forEach(function (k) { delete row[k]; });
+    if (isState) row.t = tm.t; else row.timestamp = fmtTime(tm.t);
+    ["tRaw", "endTime", "endTimeRaw", "faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (k) { if (isNum(tm[k])) row[k] = tm[k]; });
+  }
+  /* The same remap Apply New Timestamps uses (computeTightCutPlan's pointMap), as plain numbers. */
+  function t51PlanTimes(p, m) {
+    var tm = { t: m.newT, tRaw: m.newStartRaw };
+    if (isNum(p.endTime) || isNum(p.endTimeRaw)) { tm.endTime = m.newEndTime; tm.endTimeRaw = m.newEndRaw; }
+    if (m.newFaultTimeRaw != null && (isNum(p.faultTime) || isNum(p.faultTimeRaw))) { tm.faultTime = m.newFaultTime; tm.faultTimeRaw = m.newFaultTimeRaw; }
+    if (m.newSecondServeStartRaw != null && (isNum(p.secondServeStart) || isNum(p.secondServeStartRaw))) { tm.secondServeStart = m.newSecondServeStart; tm.secondServeStartRaw = m.newSecondServeStartRaw; }
+    return tm;
+  }
+  function saveLinkedTightEntry51(quiet) {
+    var msgEl = el("ffCardMsg");
+    function say(t, err) { if (quiet && err) return; if (msgEl) { msgEl.textContent = t; msgEl.className = "exp-msg" + (err ? " err" : ""); } if (!err && typeof libToast === "function") libToast(t); }
+    if (!libReady || !LIB) { say("The Match Library isn't ready yet.", true); return null; }
+    saveActivePoint();
+    if (M.trimmedActive && M.originalTimeline) { say("Trimmed timestamps are active. Switch back to original before saving a linked -tight entry.", true); return null; }
+    var P = libEntry(libCurId);
+    if (!P) { say("This match isn't in the library yet.", true); return null; }
+    if (t51IsChild(P)) { say("This match is itself a linked tight cut, so it can't have a tight cut of its own. Open the original match first.", true); return null; }
+    save();
+    P = libEntry(libCurId);
+    var ti = tightInputs();
+    var plan = computeTightCutPlan(ti.lead, ti.tail);
+    if (!plan.clips.length) { say("No points to cut yet.", true); return null; }
+    var inputName = cleanFileName(el("ffInputName").value) || defaultInputName();
+    var outputName = cleanFileName(el("ffOutputName").value) || tightOutputName(inputName);
+    if (outputName.toLowerCase() === inputName.toLowerCase()) outputName = tightOutputName(inputName);
+    if (!/\.[A-Za-z0-9]+$/.test(outputName)) outputName += ".mp4";
+    var pm = JSON.parse(exportJson());
+    var pts = pointRows();
+    var timesById = {};
+    pts.forEach(function (p) { var m = plan.pointMap[p.id]; if (m) timesById[p.id] = t51PlanTimes(p, m); });
+    var C = t51Children(P.id)[0] || null;
+    var creating = !C;
+    var now = libNow();
+    if (creating) {
+      C = { id: libUid(), title: "", titleAuto: false, matchDate: P.matchDate || libToday(), createdAt: now, updatedAt: now, videoFiles: [], videoFolder: P.videoFolder || "", match: null };
+      LIB.matches.push(C);
+    }
+    var keepVideo = !creating && C.match ? { videoFile: C.match.videoFile, localName: C.match.localName, youtubeId: C.match.youtubeId, videoFolder: C.match.videoFolder } : null;
+    var k = 0;
+    var cm = pm;
+    cm.rows = (pm.rows || []).map(function (r) {
+      if (r && r.type === "point") { var tm = timesById[pts[k] && pts[k].id]; k++; if (tm) t51StampTimes(r, tm, false); }
+      return r;
+    });
+    var useVideo = (keepVideo && (keepVideo.videoFile || keepVideo.localName)) ? keepVideo : { videoFile: outputName, localName: outputName, youtubeId: "", videoFolder: pm.videoFolder || "" };
+    cm.videoFile = useVideo.videoFile || useVideo.localName || outputName;
+    cm.localName = useVideo.localName || useVideo.videoFile || outputName;
+    cm.youtubeId = useVideo.youtubeId || "";
+    if (typeof useVideo.videoFolder === "string") cm.videoFolder = useVideo.videoFolder;
+    cm.deadZones = [];
+    var nick = String(pm.matchNickname || "").trim();
+    cm.matchNickname = nick ? t51TightName(nick) : "";
+    var st = t51Clone(M);
+    var j = 0;
+    st.rows = (st.rows || []).map(function (r) {
+      if (r && r.type === "point") { var tm2 = timesById[pts[j] && pts[j].id]; j++; if (tm2) t51StampTimes(r, tm2, true); }
+      return r;
+    });
+    ["originalTimeline", "trimmedTimeline", "trimmedVideoInfo", "lastPlanSummary", "originalDurationSec"].forEach(function (key) { delete st[key]; });
+    st.trimmedActive = false; st.youtubeId = cm.youtubeId; st.localName = cm.localName; st.deadZones = []; st.matchNickname = cm.matchNickname;
+    C.match = cm; C.state = st;
+    C.title = t51TightName(P.title); C.titleAuto = false;
+    if (P.matchDate) C.matchDate = P.matchDate;
+    if (P.dateManual === true) C.dateManual = true; else delete C.dateManual;
+    C.videoFolder = typeof cm.videoFolder === "string" ? cm.videoFolder : (C.videoFolder || "");
+    if (!C.videoFiles.length) libAddVideoName(C, cm.videoFile || outputName);
+    C.linkedParentId = P.id; C.linkType = "tight"; C.linkVerified = true; C.linkSyncAt = now;
+    C.updatedAt = now;
+    libSaveStore();
+    libRenderBar();
+    if (typeof renderTightCard === "function") renderTightCard();
+    var nPts = t51EntryPts(C).length;
+    say("Saved linked tight-cut entry: " + C.title + " (" + nPts + (nPts === 1 ? " point, " : " points, ") + fmtDur(plan.totalKeptSec) + ")");
+    return C;
+  }
+  function t51RenderLinkNote() {
+    var ln = el("ffLinkNote51");
+    if (!ln) return;
+    var t = "";
+    if (libReady && LIB) {
+      var cur = libEntry(libCurId), kid = t51Children(libCurId)[0];
+      if (kid) t = "Linked tight cut: " + (kid.title || "") + " (" + t51EntryPts(kid).length + " points" + (kid.linkVerified === true ? ", verified 1:1" : ", NOT verified \u2014 use Link / Compare on the Audit tab to fix") + ").";
+      else if (t51IsChild(cur)) { var par = libEntry(cur.linkedParentId); t = "This match is a linked tight cut of " + (par ? par.title : "a match that is no longer in the library") + (cur.linkVerified === true ? "." : " (NOT verified)."); }
+      else t = "Export FFmpeg Script, or Save / Update Linked -tight Entry, also saves a linked \"" + t51TightName(cur ? cur.title : "") + "\" match in your library with every tag copied and the timestamps moved to the tight-cut video. This match is not changed.";
+    }
+    ln.textContent = t;
+  }
+
+  /* ---- Audit tab: Link / Compare and Resolve Link Mismatches ---- */
+  function setLinkBanner51(text, kind) {
+    var b = el("linkBanner51");
+    if (!b) return;
+    linkBannerFor51 = text ? libCurId : "";
+    linkBannerKind51 = text ? (kind || "info") : "";
+    b.textContent = text || "";
+    b.className = "link-banner " + (kind || "info");
+    if (text) b.classList.remove("hidden"); else b.classList.add("hidden");
+  }
+  function linkResPair51() {
+    var P = libEntry(linkRes51.parentId), C = libEntry(linkRes51.childId);
+    return P && C ? { P: P, C: C } : null;
+  }
+  function linkResState51() {
+    var pr = linkResPair51();
+    if (!pr) return null;
+    return { P: pr.P, C: pr.C, v: verifyLinkMatch(pr.P, pr.C) };
+  }
+  function linkResExit51(silent) {
+    linkRes51.active = false; linkRes51.undo = []; linkRes51.sel = -1;
+    if (!silent && currentTab === "points") renderPointsList();
+  }
+  function openLinkCompare51(parentId, childId) {
+    var out = { ok: false, kind: "", text: "", diffs: 0 };
+    function fail(t) { setLinkBanner51(t, "err"); out.kind = "error"; out.text = t; if (currentTab !== "points") showTab("points"); else renderPointsList(); return out; }
+    if (!LIB || !libReady) return fail("The Match Library isn't ready yet.");
+    try { saveActivePoint(); } catch (e0) {}
+    try { save(); } catch (e1) {}
+    var P = libEntry(parentId), C = libEntry(childId);
+    linkResExit51(true);
+    if (!P || !C) return fail("Could not find one of those two matches in the Match Library.");
+    if (P.id === C.id) return fail("Pick two different matches: the original and its tight cut.");
+    if (t51IsChild(P)) return fail("\"" + (P.title || "That match") + "\" is itself a linked tight cut, so it can't be the original.");
+    var v = verifyLinkMatch(P, C);
+    out.diffs = v.diffs.length;
+    if (v.countMismatch) return fail(t51CountText(v));
+    if (!v.diffs.length) {
+      t51ApplyLink(P, C);
+      libSaveStore(); libRenderBar();
+      setLinkBanner51("Linked & verified \u2014 all " + v.countA + " points match 1:1!", "ok");
+      out.ok = true; out.kind = "linked"; out.text = el("linkBanner51").textContent;
+      if (currentTab !== "points") showTab("points"); else renderPointsList();
+      return out;
+    }
+    if (libCurId !== P.id) libSwitchTo(P.id);
+    if (C.linkedParentId === P.id) C.linkVerified = false;
+    linkRes51 = { active: true, parentId: P.id, childId: C.id, sel: v.diffs[0].i, undo: [], view: "orig" };
+    auditFilter46 = "all"; auditEnding48 = "all"; rapidSelId46 = ""; clearShotPend50(false);
+    setLinkBanner51(t51ResolveInfo(v.diffs.length), "info");
+    out.kind = "resolve"; out.text = el("linkBanner51").textContent;
+    showTab("points");
+    linkJump51(linkRes51.sel, false);
+    return out;
+  }
+  function t51ResolveInfo(n) { return n + (n === 1 ? " point doesn't" : " points don't") + " match 1:1. Pick which one to keep for each \u2014 as soon as the last one is resolved they are linked."; }
+  function t51DiffHtml(a, b) {
+    var i = 0;
+    while (i < a.length && i < b.length && a.charAt(i) === b.charAt(i)) i++;
+    var ja = a.length, jb = b.length;
+    while (ja > i && jb > i && a.charAt(ja - 1) === b.charAt(jb - 1)) { ja--; jb--; }
+    function mk(s, from, to) {
+      var mid = s.slice(from, to);
+      return escapeHtmlV6(s.slice(0, from)) + (mid ? '<mark class="ldiff">' + escapeHtmlV6(mid) + '</mark>' : "") + escapeHtmlV6(s.slice(to));
+    }
+    return [mk(a, i, ja), mk(b, i, jb)];
+  }
+  function renderLinkResolve51(list, st) {
+    var bar = el("audFilterBar"), rb = el("rapidBar"), rd = el("rapidDone");
+    if (bar) bar.classList.remove("hidden");
+    if (rd) rd.classList.add("hidden");
+    var diffs = st.v.diffs;
+    var has = false;
+    for (var s = 0; s < diffs.length; s++) if (diffs[s].i === linkRes51.sel) has = true;
+    if (!has) {
+      var nx = null;
+      for (var s2 = 0; s2 < diffs.length; s2++) if (diffs[s2].i > linkRes51.sel) { nx = diffs[s2]; break; }
+      if (!nx) nx = diffs[0] || null;
+      linkRes51.sel = nx ? nx.i : -1;
+    }
+    var undoBtn = linkRes51.undo.length ? '<button type="button" data-lundo="1" title="Put back the last choice you made (Ctrl+Z)">Undo</button>' : "";
+    var vw = '<span class="aud-seg" title="Which timestamps the play and replay buttons use. Open that video file with Open Video if it is not showing."><button type="button" data-lview="orig" class="' + (linkRes51.view === "orig" ? "on" : "") + '" title="Play each point at its Original timestamp">Play: Original</button><button type="button" data-lview="tight" class="' + (linkRes51.view === "tight" ? "on" : "") + '" title="Play each point at its Tight Cut timestamp">Play: Tight Cut</button></span>';
+    if (rb) {
+      rb.innerHTML = '<span class="rb-text"><b>Resolve Link Mismatches:</b> ' + escapeHtmlV6(st.P.title || "Original") + ' vs ' + escapeHtmlV6(st.C.title || "Tight Cut") +
+        ' \u00b7 <kbd>1</kbd> keep Original \u00b7 <kbd>2</kbd> keep Tight Cut \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 ' + diffs.length + ' left</span>' +
+        vw + undoBtn + '<button type="button" data-lexit="1" title="Leave Resolve mode">Exit</button>';
+      rb.classList.remove("hidden");
+    }
+    var infos = analyze().filter(function (x) { return x.row && x.row.type === "point"; });
+    var cpts = t51EntryPts(st.C), ppts = pointRows();
+    var html = "";
+    if (!diffs.length) html = '<div class="empty-note">Nothing left to resolve \u2014 every point matches 1:1.</div>';
+    for (var d = 0; d < diffs.length; d++) {
+      var i = diffs[d].i, ctx = infos[i] ? ctx46(infos[i]) : "";
+      var h = t51DiffHtml(diffs[d].a, diffs[d].b);
+      var rowT = linkRes51.view === "tight" ? t51RowSec(cpts[i]) : t51RowSec(ppts[i]);
+      html += '<div class="prow point rapid link51' + (i === linkRes51.sel ? " sel" : "") + '" data-lrow="' + i + '">' +
+        '<span class="num">#' + (i + 1) + '</span>' +
+        '<span class="pts">' + fmtTime(rowT) + '</span>' +
+        '<button type="button" class="mini" data-lplay="' + i + '" title="Jump the video to this point and play it">&#9654;</button>' +
+        '<span class="rctx" title="Set, game and score before this point">' + escapeHtmlV6(ctx) + '</span>' +
+        '<span class="lcodes"><span class="lc">Original: <span class="pcode">' + h[0] + '</span></span><span class="lc">Tight Cut: <span class="pcode">' + h[1] + '</span></span></span>' +
+        '<span class="rbtns">' +
+        '<button type="button" class="rbtn" data-lkeep="' + i + '" data-side="1" title="Use the Original code for this point. The Tight Cut point is changed to match and keeps its own timestamps."><kbd>1</kbd> Keep Original</button>' +
+        '<button type="button" class="rbtn" data-lkeep="' + i + '" data-side="2" title="Use the Tight Cut code for this point. The Original point is changed to match and keeps its own timestamps."><kbd>2</kbd> Keep Tight Cut</button>' +
+        '</span></div>';
+    }
+    list.innerHTML = html;
+  }
+  function linkJump51(i, play) {
+    var st = linkResState51();
+    if (!st || i < 0) return;
+    linkRes51.sel = i;
+    renderPointsList();
+    var node = el("pointsList").querySelector('[data-lrow="' + i + '"]');
+    if (node && node.scrollIntoView) { try { node.scrollIntoView({ block: "nearest" }); } catch (x) {} }
+    var row = linkRes51.view === "tight" ? t51EntryPts(st.C)[i] : pointRows()[i];
+    if (row && (VP.mode === "yt" || VP.mode === "local")) {
+      seekWhenReady(t51RowSec(row));
+      if (play) playerPlay();
+    }
+  }
+  function linkResAfter51(fromI) {
+    var st = linkResState51();
+    if (!st) return;
+    var diffs = st.v.diffs, next = null;
+    for (var k = 0; k < diffs.length; k++) if (diffs[k].i > fromI) { next = diffs[k]; break; }
+    if (!next) next = diffs[0] || null;
+    linkRes51.sel = next ? next.i : -1;
+    if (!diffs.length && !st.v.countMismatch) {
+      t51ApplyLink(st.P, st.C);
+      libSaveStore(); libRenderBar();
+      setLinkBanner51("All mismatches resolved \u2014 linked & verified!", "ok");
+      renderPointsList();
+      return;
+    }
+    setLinkBanner51(t51ResolveInfo(diffs.length), "info");
+    renderPointsList();
+    if (next) linkJump51(next.i, true);
+  }
+  function t51SetNotes(row, notes) {
+    if (notes === undefined) delete row.notes; else row.notes = notes;
+  }
+  /* side 1 = keep Original (copy its code and notes onto the Tight Cut point), side 2 = keep Tight Cut (copy onto the Original point). */
+  function linkChoose51(i, side) {
+    var st = linkResState51();
+    if (!st || !linkRes51.active || libCurId !== st.P.id) return false;
+    side = side === 2 ? 2 : 1;
+    var pr = pointRows()[i], cp = t51EntryPts(st.C)[i];
+    if (!pr || !cp) return false;
+    var csp = (st.C.state && Array.isArray(st.C.state.rows)) ? t51Pts(st.C.state.rows)[i] : null;
+    var u = { i: i, side: side };
+    if (side === 1) {
+      u.prev = { code: cp.code, notes: cp.notes };
+      var nn = pr.notes || "";
+      cp.code = pr.code || "";
+      if ((cp.notes || "") !== nn) cp.notes = nn;
+      if (csp) { csp.code = cp.code; if ((csp.notes || "") !== nn) csp.notes = nn; }
+      st.C.updatedAt = libNow();
+      libSaveStore();
+    } else {
+      u.prev = { code: pr.code, notes: pr.notes };
+      var nn2 = cp.notes || "";
+      if ((pr.notes || "") !== nn2) { pr.notes = nn2; if (pr.id === M.activeId && el("notesInput")) el("notesInput").value = nn2; }
+      rapidSetRowCode46(pr, cp.code || "");
+    }
+    linkRes51.undo.push(u);
+    if (linkRes51.undo.length > 50) linkRes51.undo.shift();
+    linkResAfter51(i);
+    return true;
+  }
+  function linkUndo51() {
+    var st = linkResState51();
+    if (!st || !linkRes51.undo.length) return false;
+    var u = linkRes51.undo.pop();
+    var pr = pointRows()[u.i], cp = t51EntryPts(st.C)[u.i];
+    if (!pr || !cp) return false;
+    if (st.C.linkedParentId === st.P.id) st.C.linkVerified = false; // so putting the Original code back does not copy over the Tight Cut's own code
+    var csp = (st.C.state && Array.isArray(st.C.state.rows)) ? t51Pts(st.C.state.rows)[u.i] : null;
+    if (u.side === 1) {
+      cp.code = u.prev.code; t51SetNotes(cp, u.prev.notes);
+      if (csp) { csp.code = u.prev.code; t51SetNotes(csp, u.prev.notes); }
+      st.C.updatedAt = libNow();
+    } else {
+      t51SetNotes(pr, u.prev.notes);
+      if (pr.id === M.activeId && el("notesInput")) el("notesInput").value = pr.notes || "";
+      rapidSetRowCode46(pr, u.prev.code || "");
+    }
+    var v = verifyLinkMatch(st.P, st.C);
+    if (!v.ok && st.C.linkedParentId === st.P.id) st.C.linkVerified = false;
+    libSaveStore();
+    setLinkBanner51(t51ResolveInfo(v.diffs.length), "info");
+    linkJump51(u.i, true);
+    return true;
+  }
+  function linkHandleClick51(ev) {
+    var k = closestEl(ev.target, "[data-lkeep]");
+    if (k) { linkChoose51(Number(k.getAttribute("data-lkeep")), Number(k.getAttribute("data-side")) === 2 ? 2 : 1); return; }
+    var pl = closestEl(ev.target, "[data-lplay]");
+    if (pl) { linkJump51(Number(pl.getAttribute("data-lplay")), true); return; }
+    var rw = closestEl(ev.target, "[data-lrow]");
+    if (rw) linkJump51(Number(rw.getAttribute("data-lrow")), true);
+  }
+  function linkFillPickers51() {
+    var ps = el("linkParentSel51"), cs = el("linkChildSel51");
+    if (!ps || !cs || !LIB) return;
+    var cur = libEntry(libCurId);
+    var pDef = libCurId, cDef = "";
+    if (t51IsChild(cur) && libEntry(cur.linkedParentId)) { pDef = cur.linkedParentId; cDef = cur.id; }
+    else {
+      var kids = t51Children(libCurId);
+      if (kids.length) cDef = kids[0].id;
+      else {
+        var want = t51TightName(cur ? cur.title : "").toLowerCase();
+        LIB.matches.forEach(function (x) { if (!cDef && x.id !== libCurId && String(x.title || "").trim().toLowerCase() === want) cDef = x.id; });
+      }
+    }
+    var opts = function (sel) {
+      var h = "";
+      libSorted().forEach(function (e) {
+        var n = e.id === libCurId ? pointRows().length : libPointCount(e.match);
+        var lbl = (e.title || "Untitled match") + (e.matchDate ? " \u00b7 " + libShortDate(e.matchDate) : "") + " (" + n + (n === 1 ? " pt)" : " pts)") + (t51IsChild(e) ? " \u00b7 linked tight cut" : "");
+        h += '<option value="' + escapeHtmlV6(e.id) + '"' + (e.id === sel ? " selected" : "") + '>' + escapeHtmlV6(lbl) + '</option>';
+      });
+      return h;
+    };
+    ps.innerHTML = opts(pDef);
+    cs.innerHTML = opts(cDef);
+  }
+  (function () {
+    var cb = el("btnLinkCompare51"), pk = el("linkPicker51"), chk = el("btnLinkCheck51"), rb = el("rapidBar");
+    if (cb) cb.addEventListener("click", function () {
+      if (pk) { var show = pk.classList.contains("hidden"); pk.classList.toggle("hidden", !show); if (show) { try { saveActivePoint(); save(); } catch (e0) {} linkFillPickers51(); } }
+      this.blur();
+    });
+    if (chk) chk.addEventListener("click", function () {
+      var p = el("linkParentSel51") ? el("linkParentSel51").value : "", c = el("linkChildSel51") ? el("linkChildSel51").value : "";
+      openLinkCompare51(p, c);
+      this.blur();
+    });
+    if (rb) rb.addEventListener("click", function (ev) {
+      if (!linkRes51.active) return;
+      if (closestEl(ev.target, "[data-lundo]")) { linkUndo51(); return; }
+      if (closestEl(ev.target, "[data-lexit]")) { linkResExit51(false); return; }
+      var vb = closestEl(ev.target, "[data-lview]");
+      if (vb) { linkRes51.view = vb.getAttribute("data-lview") === "tight" ? "tight" : "orig"; renderPointsList(); }
+    });
+    var sb = el("btnSaveLinkedTight");
+    if (sb) sb.addEventListener("click", function () { saveLinkedTightEntry51(false); this.blur(); });
+  })();
+
+  /* ---- Library / URL handoff: BroadcastChannel { type: "open-link-resolve", parentId, childId }, localStorage "tt-link-resolve", ?resolveParent=&resolveChild= ---- */
+  var T51_KEY = "tt-link-resolve";
+  var t51LastTs = 0, t51StoredTries = 0;
+  function t51ClearStored() { try { localStorage.removeItem(T51_KEY); } catch (e) {} }
+  function t51RunHandoff(d) {
+    if (!d || typeof d !== "object" || !d.parentId || !d.childId) return false;
+    if (!(LIB && libReady)) return false;
+    var ts = Number(d.ts) || 0;
+    if (ts && ts === t51LastTs) return false; // already handled (arrived both ways)
+    if (ts) t51LastTs = ts;
+    openLinkCompare51(String(d.parentId), String(d.childId));
+    try { window.focus(); } catch (e) {}
+    return true;
+  }
+  function t51CheckStored() {
+    var raw = null;
+    try { raw = localStorage.getItem(T51_KEY); } catch (e) {}
+    if (!raw) return;
+    var d = null;
+    try { d = JSON.parse(raw); } catch (e2) { t51ClearStored(); return; }
+    if (!d || typeof d !== "object") { t51ClearStored(); return; }
+    if (!(LIB && libReady)) { if (t51StoredTries++ < 30) setTimeout(t51CheckStored, 300); return; }
+    t51ClearStored(); // cleared the moment it is read
+    if (Number(d.ts) && Date.now() - Number(d.ts) > 10 * 60 * 1000) return; // stale
+    t51RunHandoff(d);
+  }
+  function t51OnChannel(d) {
+    if (!d || d.type !== "open-link-resolve") return false;
+    var ts = Number(d.ts) || 0;
+    try { var raw = localStorage.getItem(T51_KEY); if (raw) { var o = JSON.parse(raw); if (!ts || Number(o.ts) === ts || (o.parentId === d.parentId && o.childId === d.childId)) t51ClearStored(); } } catch (e) {}
+    return t51RunHandoff(d);
+  }
+
+  /* =====================================================================
      v0.46: Audit missing-hitter filter and rapid tagging (Doubles only)
      ===================================================================== */
   var auditFilter46 = "all"; // all | missing-all | missing-t1 | missing-t2
   var rapidSelId46 = "";
   var rapidUndoStack46 = [];
-  function rapidActive46() { return isDoubles() && auditFilter46 !== "all"; }
+  function rapidActive46() { return auditFilter46 !== "all" && (isDoubles() || auditFilter46 === "missing-shot"); } // v0.49: Singles can use Missing shot type
+  /* v0.48: Verify tagged scrub. auditFilter46 can also be verify-t1p1 / verify-t1p2 / verify-t2p1 / verify-t2p2. */
+  var auditEnding48 = "all"; // all | errors | winners
+  var verifyChecked48 = {};   // point ids kept during this session
+  var verifyMsg48 = "";
+  var verifyMsgTimer48 = 0;
+  var PARTNER_SLOT48 = { t1p1: "t1p2", t1p2: "t1p1", t2p1: "t2p2", t2p2: "t2p1" };
+  function verifySlot48() { return auditFilter46.indexOf("verify-") === 0 ? auditFilter46.slice(7) : ""; }
+  function verifyActive48() { return isDoubles() && SLOT_FLAGS.indexOf("-" + verifySlot48()) >= 0; }
+  function effEnding48() { return auditFilter46 === "all" ? "all" : auditEnding48; }
+  function endingKind48(row) {
+    var o = parseCoreParts(splitCode(row.code).core).outcome;
+    return o === "x" ? "errors" : ((o === "S" || o === "R") ? "winners" : "");
+  }
+  function endingFilter48(list, ending) {
+    if (ending !== "errors" && ending !== "winners") return list;
+    return list.filter(function (q) { return endingKind48(q.info.row) === ending; });
+  }
+  /* Every Doubles point that ended on shot 3 or later and is tagged with this slot (t1p1 ...). Same row shape as missingList46. */
+  function verifyList48(a, slot) {
+    var out = [];
+    if (!isDoubles() || !PARTNER_SLOT48[slot]) return out;
+    var idx = engSlotIndex(slot), pidx = engSlotIndex(PARTNER_SLOT48[slot]);
+    for (var i = 0; i < a.length; i++) {
+      var r = a[i].row;
+      if (!r || r.type !== "point") continue;
+      var sp = splitCode(r.code);
+      if (extractExplicitSlot(sp.flags) !== slot) continue;
+      var end = parseEndingSummary(sp.core);
+      if (!end.hasEnding || end.isServe || end.shotCount < 3) continue;
+      out.push({ info: a[i], mh: { team: idx < 2 ? 1 : 2, slots: [slot, PARTNER_SLOT48[slot]], idxs: [idx, pidx], shotCount: end.shotCount } });
+    }
+    return out;
+  }
+  /* The list the Audit tab is showing right now (Missing or Verify, narrowed by Ending). */
+  function activeQueue48(a) {
+    var base = verifyActive48() ? verifyList48(a, verifySlot48()) : (shotModeActive49() ? playerFilter49(missingShotList49(a), auditPlayer49) : queue46(missingList46(a), auditFilter46));
+    return endingFilter48(base, auditEnding48);
+  }
+  function setVerifyMsg48(m) {
+    verifyMsg48 = m;
+    if (verifyMsgTimer48) { clearTimeout(verifyMsgTimer48); verifyMsgTimer48 = 0; }
+    if (m) verifyMsgTimer48 = setTimeout(function () { verifyMsgTimer48 = 0; if (verifyMsg48 === m) { verifyMsg48 = ""; if (currentTab === "points") renderPointsList(); } }, 3500);
+  }
   /* Same rule as the Final Shot card: shot 3 or later, ended (x, S or R), no explicit hitter tag. The hitting side comes from
      parseEndingSummary() and the game's roles (server + partner, or the two returners). Returns the hitting team and its two slots. */
   function missingHitterOf46(info) {
@@ -7639,56 +8370,330 @@
     var sc = String(info.scoreBefore || "").split(", ")[1] || "";
     return "S" + (info.setNo || 1) + " " + g + (sc ? " " + sc : "");
   }
+  /* =====================================================================
+     v0.49: Missing shot type audit (Singles and Doubles)
+     ===================================================================== */
+  var auditPlayer49 = "all"; // all | untagged | 0..3 (player number, starting at 0)
+  var SHOT_KEYS49 = [["f", "FH", "forehand"], ["b", "BH", "backhand"], ["v", "Volley", "volley"], ["h", "Half V", "half volley"], ["o", "OH", "overhead"], ["l", "Lob", "lob"], ["a", "Appr", "approach shot"]];
+  function shotModeActive49() { return auditFilter46 === "missing-shot"; }
+  /* Same test as Stats ("no shot type marked"): no overhead, volley, half volley, lob or approach, and not exactly one of forehand / backhand. */
+  function shotTypeMissing49(desc) {
+    var d = String(desc || "").toLowerCase();
+    var f = d.indexOf("f") >= 0, b = d.indexOf("b") >= 0;
+    return !(/[ovhla]/.test(d) || (f && !b) || (b && !f));
+  }
+  /* Who hit the last shot: a player number, or -1 when Doubles has no way to know (shot 3 or later without a hitter tag). */
+  function shotOwnerOf49(info, sp, end) {
+    var roles = info.roles || [];
+    if (!isDoubles()) {
+      var s = roles.indexOf("s");
+      if (s < 0 || s > 1) return -1;
+      return end.hitSide === "server" ? s : 1 - s;
+    }
+    var slot = extractExplicitSlot(sp.flags);
+    if (slot && engSlotIndex(slot) != null) return engSlotIndex(slot);
+    if (end.shotCount === 2 && end.hitSide === "return") {
+      var want = info.court === "ad" ? "ra" : "rd";
+      var ri = roles.indexOf(want);
+      if (ri < 0) ri = roles.indexOf(want === "ra" ? "rd" : "ra");
+      return ri;
+    }
+    return -1;
+  }
+  function missingShotOf49(info) {
+    var r = info && info.row;
+    if (!r || r.type !== "point") return null;
+    var sp = splitCode(r.code);
+    var end = parseEndingSummary(sp.core);
+    if (!end.hasEnding || end.isServe) return null;
+    var parts = parseCoreParts(sp.core);
+    if (parts.outcome !== "x" && parts.outcome !== "S" && parts.outcome !== "R") return null;
+    if (!shotTypeMissing49(parts.desc)) return null;
+    return { owner: shotOwnerOf49(info, sp, end), n: end.shotCount, outcome: parts.outcome };
+  }
+  function missingShotList49(a) {
+    var out = [];
+    for (var i = 0; i < a.length; i++) {
+      var ms = missingShotOf49(a[i]);
+      if (ms) out.push({ info: a[i], ms: ms });
+    }
+    return out;
+  }
+  function playerFilter49(list, p) {
+    if (!p || p === "all") return list;
+    if (p === "untagged") return list.filter(function (q) { return q.ms.owner < 0; });
+    var i = Number(p);
+    return list.filter(function (q) { return q.ms.owner === i; });
+  }
+  /* Adds one shot type letter right after the ending letter (x, S or R) and leaves every other character of the code as it was. Returns "" when not possible. */
+  function stampShotCode49(code, letter) {
+    var raw = String(code || "");
+    var dash = raw.indexOf("-");
+    var head = dash >= 0 ? raw.slice(0, dash) : raw;
+    var tail = dash >= 0 ? raw.slice(dash) : "";
+    var oi = -1;
+    for (var i = 0; i < head.length; i++) if (head.charAt(i) === "x" || head.charAt(i) === "S" || head.charAt(i) === "R") { oi = i; break; }
+    if (oi < 0) return "";
+    var desc = head.slice(oi + 1);
+    if (letter === "f" || letter === "b") desc = desc.replace(/[fb]/gi, ""); // one clear forehand or backhand
+    return head.slice(0, oi + 1) + letter + desc + tail;
+  }
+  /* v0.50: shot types chosen for the active point but not saved yet. */
+  var shotPend50 = { id: "", letters: [] };
+  var SHOT_ORDER50 = "fbvhola";
+  function clearShotPend50(rerender) {
+    var had = shotPend50.letters.length > 0;
+    shotPend50 = { id: "", letters: [] };
+    if (rerender && had && currentTab === "points") renderPointsList();
+  }
+  function pendLetters50(id) { return (id && shotPend50.id === id) ? shotPend50.letters : []; }
+  function canonShot50(letters) {
+    var out = "";
+    for (var i = 0; i < SHOT_ORDER50.length; i++) if (letters.indexOf(SHOT_ORDER50.charAt(i)) >= 0) out += SHOT_ORDER50.charAt(i);
+    return out;
+  }
+  /* Writes the chosen shot-type letters (canonical order) right after the ending letter. Same rules as stampShotCode49 for one letter. */
+  function stampShotsCode50(code, letters) {
+    var L = canonShot50(letters || []);
+    if (!L) return "";
+    var raw = String(code || "");
+    var dash = raw.indexOf("-");
+    var head = dash >= 0 ? raw.slice(0, dash) : raw;
+    var tail = dash >= 0 ? raw.slice(dash) : "";
+    var oi = -1;
+    for (var i = 0; i < head.length; i++) if (head.charAt(i) === "x" || head.charAt(i) === "S" || head.charAt(i) === "R") { oi = i; break; }
+    if (oi < 0) return "";
+    var desc = head.slice(oi + 1);
+    if (/[fb]/.test(L)) desc = desc.replace(/[fb]/gi, ""); // one clear forehand or backhand
+    return head.slice(0, oi + 1) + L + desc + tail;
+  }
+  /* v0.50: turn one shot type on or off for a row. Another row becomes the active row first (old choices dropped). Nothing is saved. */
+  function shotToggle50(id, letter) {
+    if (!shotModeActive49()) return false;
+    if (!letter || SHOT_ORDER50.indexOf(letter) < 0) return false;
+    var info = analyzeRowInfo46(id);
+    if (!info || !missingShotOf49(info)) return false;
+    if (rapidSelId46 !== id) rapidJump46(id, true); // switches the active row (and drops any choices on the old row)
+    if (shotPend50.id !== id) shotPend50 = { id: id, letters: [] };
+    var L = shotPend50.letters.slice(), at = L.indexOf(letter);
+    if (at >= 0) L.splice(at, 1);
+    else {
+      if (letter === "f") L = L.filter(function (x) { return x !== "b"; });
+      if (letter === "b") L = L.filter(function (x) { return x !== "f"; });
+      L.push(letter);
+    }
+    shotPend50.letters = L;
+    renderPointsList();
+    return true;
+  }
+  /* v0.50: Enter / Save & Next. Saves the chosen shot types, then jumps to the next point and plays it. Nothing chosen = nothing happens. */
+  function rapidSaveShot50(id) {
+    if (!shotModeActive49()) return false;
+    var L = pendLetters50(id);
+    if (!L.length) return false;
+    var a = analyze();
+    var info = null;
+    for (var i = 0; i < a.length; i++) if (a[i].row.id === id) { info = a[i]; break; }
+    if (!info || !missingShotOf49(info)) { clearShotPend50(true); return false; }
+    var row = info.row, before = row.code;
+    var after = stampShotsCode50(before, L);
+    if (!after || after === before) return false;
+    var oldQ = activeQueue48(a), pos = -1;
+    for (var q = 0; q < oldQ.length; q++) if (oldQ[q].info.row.id === id) { pos = q; break; }
+    rapidSetRowCode46(row, after);
+    rapidUndoStack46.push({ id: id, before: before, after: after, kind: "shot" });
+    if (rapidUndoStack46.length > 50) rapidUndoStack46.shift();
+    clearShotPend50(false);
+    var newQ = activeQueue48(analyze());
+    var nextId = "";
+    if (pos >= 0 && oldQ[pos + 1]) nextId = oldQ[pos + 1].info.row.id;
+    else if (newQ.length) nextId = newQ[0].info.row.id;
+    if (nextId) rapidJump46(nextId, true);
+    else { rapidSelId46 = ""; renderPointsList(); }
+    return true;
+  }
+  function rapidStampShot49(id, letter) {
+    if (!shotModeActive49()) return false;
+    var okLetter = false;
+    for (var k0 = 0; k0 < SHOT_KEYS49.length; k0++) if (SHOT_KEYS49[k0][0] === letter) okLetter = true;
+    if (!okLetter) return false;
+    var a = analyze();
+    var info = null;
+    for (var i = 0; i < a.length; i++) if (a[i].row.id === id) { info = a[i]; break; }
+    if (!info || !missingShotOf49(info)) return false;
+    var row = info.row, before = row.code;
+    var after = stampShotCode49(before, letter);
+    if (!after || after === before) return false;
+    var oldQ = activeQueue48(a), pos = -1;
+    for (var q = 0; q < oldQ.length; q++) if (oldQ[q].info.row.id === id) { pos = q; break; }
+    rapidSetRowCode46(row, after);
+    rapidUndoStack46.push({ id: id, before: before, after: after, kind: "shot" });
+    if (rapidUndoStack46.length > 50) rapidUndoStack46.shift();
+    var newQ = activeQueue48(analyze());
+    var nextId = "";
+    if (pos >= 0 && oldQ[pos + 1]) nextId = oldQ[pos + 1].info.row.id;
+    else if (newQ.length) nextId = newQ[0].info.row.id;
+    if (nextId) rapidJump46(nextId, true);
+    else { rapidSelId46 = ""; renderPointsList(); }
+    return true;
+  }
+  function shotDoneText49() {
+    var who = auditPlayer49 === "all" ? "everyone" : (auditPlayer49 === "untagged" ? "points with no hitter tag" : playerName(Number(auditPlayer49)));
+    var e = auditEnding48 === "errors" ? " (errors)" : (auditEnding48 === "winners" ? " (winners)" : "");
+    return "All missing shot types tagged for " + who + e;
+  }
+  function shotRowsHtml49(rap) {
+    var html = "";
+    for (var i = 0; i < rap.queue.length; i++) {
+      var q = rap.queue[i], r = q.info.row, id = r.id;
+      var on = q.ms.owner >= 0 ? playerName(q.ms.owner) : "Untagged";
+      var bh = "";
+      var pend = (id === rapidSelId46) ? pendLetters50(id) : [];
+      for (var b = 0; b < SHOT_KEYS49.length; b++) {
+        var sk = SHOT_KEYS49[b];
+        bh += '<button type="button" class="rbtn sb' + (pend.indexOf(sk[0]) >= 0 ? ' on' : '') + '" data-rshot="' + id + '" data-letter="' + sk[0] + '" title="The last shot was a ' + sk[2] + '. Turns it on or off for this point; Enter (or Save &amp; Next) saves."' + (pend.indexOf(sk[0]) >= 0 ? ' aria-pressed="true"' : '') + '><kbd>' + sk[0].toUpperCase() + '</kbd> ' + sk[1] + '</button>';
+      }
+      html += '<div class="prow point rapid shotrow' + (id === rapidSelId46 ? " sel" : "") + '" data-id="' + id + '" data-rapidrow="' + id + '">' +
+        '<span class="num">' + q.info.pointNo + '</span>' +
+        '<span class="pts">' + fmtTime(r.t) + '</span>' +
+        '<button type="button" class="mini" data-rapidplay="' + id + '" title="Jump the video to this point and play it">&#9654;</button>' +
+        '<span class="rctx" title="Set, game and score before this point">' + escapeHtmlV6(ctx46(q.info)) + '</span>' +
+        '<span class="rowner" title="Who hit the last shot">' + escapeHtmlV6(short46(on, 12)) + '</span>' +
+        '<span class="pcode">' + escapeHtmlV6(r.code) + '</span>' +
+        (pend.length ? '<span class="sprev" title="The code Enter will save">&rarr; ' + escapeHtmlV6(stampShotsCode50(r.code, pend)) + '</span>' : '') +
+        '<span class="rbtns shotbtns">' + bh +
+        (id === rapidSelId46 ? '<button type="button" class="rbtn ssave" data-rsave="' + id + '"' + (pend.length ? '' : ' disabled') + ' title="' + (pend.length ? 'Save the chosen shot types and jump to the next point (Enter)' : 'Choose at least one shot type first, then press Enter or this button') + '">Save &amp; Next <kbd>Enter</kbd></button>' : '') +
+        '</span></div>';
+    }
+    return html;
+  }
   function rapidSelectedInfo46() {
     if (!rapidActive46() || !rapidSelId46) return null;
-    var q = queue46(missingList46(analyze()), auditFilter46);
+    var q = activeQueue48(analyze());
     for (var i = 0; i < q.length; i++) if (q[i].info.row.id === rapidSelId46) return q[i].info;
     return null;
   }
   function renderAuditChrome46(a) {
     var bar = el("audFilterBar"), rb = el("rapidBar"), rd = el("rapidDone");
     if (!bar || !rb || !rd) return null;
-    if (!isDoubles()) {
-      auditFilter46 = "all"; rapidSelId46 = ""; rapidUndoStack46 = [];
-      bar.classList.add("hidden"); rb.classList.add("hidden"); rd.classList.add("hidden");
-      return null;
+    var dbl = isDoubles();
+    if (!dbl) {
+      // v0.49: Singles keeps only All points and Missing shot type; Doubles-only filters reset to All points
+      if (auditFilter46 !== "all" && auditFilter46 !== "missing-shot") { auditFilter46 = "all"; rapidSelId46 = ""; }
+      if (auditFilter46 === "all") auditEnding48 = "all";
+      verifyChecked48 = {}; setVerifyMsg48("");
+      rapidUndoStack46 = rapidUndoStack46.filter(function (u) { return u.kind === "shot"; });
+      if (auditPlayer49 !== "all" && auditPlayer49 !== "0" && auditPlayer49 !== "1") auditPlayer49 = "all";
     }
-    var all = missingList46(a);
+    var shot = shotModeActive49();
+    if (!shot) auditPlayer49 = "all";
+    var ending = effEnding48();
+    var all = dbl ? endingFilter48(missingList46(a), ending) : [];
     var c1 = all.filter(function (q) { return q.mh.team === 1; }).length;
     var c2 = all.length - c1;
+    var shotAll = endingFilter48(missingShotList49(a), ending);
     bar.classList.remove("hidden");
-    var defs = [
-      ["all", "All points", "Show every point"],
-      ["missing-all", "Missing hitter (" + all.length + ")", "Doubles points that ended on shot 3 or later with no hitter tag yet, both teams"],
-      ["missing-t1", "Team 1: " + escapeHtmlV6(teamNames46(1)) + " (" + c1 + ")", "Missing-hitter points where Team 1 hit the last shot"],
-      ["missing-t2", "Team 2: " + escapeHtmlV6(teamNames46(2)) + " (" + c2 + ")", "Missing-hitter points where Team 2 hit the last shot"]
-    ];
+    var defs = [["all", "All points", "Show every point"]];
+    if (dbl) {
+      defs.push(["missing-all", "Missing hitter (" + all.length + ")", "Doubles points that ended on shot 3 or later with no hitter tag yet, both teams"]);
+      defs.push(["missing-t1", "Team 1: " + escapeHtmlV6(teamNames46(1)) + " (" + c1 + ")", "Missing-hitter points where Team 1 hit the last shot"]);
+      defs.push(["missing-t2", "Team 2: " + escapeHtmlV6(teamNames46(2)) + " (" + c2 + ")", "Missing-hitter points where Team 2 hit the last shot"]);
+    }
+    defs.push(["missing-shot", "Missing shot type (" + shotAll.length + ")", "Points that ended in a winner or an error where the last shot has no shot type marked yet (forehand, backhand, volley and so on)"]);
     var h = "";
     for (var d = 0; d < defs.length; d++) h += '<button type="button" data-afilter="' + defs[d][0] + '" class="' + (auditFilter46 === defs[d][0] ? "on" : "") + '" title="' + defs[d][2] + '">' + defs[d][1] + '</button>';
     el("audFilterSeg").innerHTML = h;
+    // v0.48: Verify tagged row (live counts of endings already tagged with each player). Doubles only.
+    var vrow = el("audVerifyRow");
+    if (vrow) vrow.classList.toggle("hidden", !dbl);
+    var vh = "";
+    if (dbl) {
+      for (var vs = 0; vs < 4; vs++) {
+        var vslot = SLOT_FLAGS[vs].slice(1);
+        var vn = endingFilter48(verifyList48(a, vslot), ending).length;
+        vh += '<button type="button" data-vfilter="' + vslot + '" class="' + (auditFilter46 === "verify-" + vslot ? "on" : "") + '" title="Go through the ' + vn + ' ending' + (vn === 1 ? "" : "s") + ' tagged as hit by ' + escapeHtmlV6(playerName(vs)) + ' and fix any that are wrong">' + escapeHtmlV6(short46(playerName(vs), 14)) + ' (' + vn + ')</button>';
+      }
+    }
+    el("audVerifySeg").innerHTML = vh;
+    // v0.49: Player row (Missing shot type only)
+    var prow = el("audPlayerRow");
+    if (prow) prow.classList.toggle("hidden", !shot);
+    var ph = "";
+    if (shot) {
+      var cnt = [0, 0, 0, 0], cu = 0;
+      for (var si = 0; si < shotAll.length; si++) { var ow = shotAll[si].ms.owner; if (ow >= 0 && ow < 4) cnt[ow]++; else cu++; }
+      ph += '<button type="button" data-splayer="all" class="' + (auditPlayer49 === "all" ? "on" : "") + '" title="Missing shot types for every player">All (' + shotAll.length + ')</button>';
+      for (var pi = 0; pi < playerCount(); pi++) {
+        ph += '<button type="button" data-splayer="' + pi + '" class="' + (auditPlayer49 === String(pi) ? "on" : "") + '" title="Only the missing shot types where ' + escapeHtmlV6(playerName(pi)) + ' hit the last shot">' + escapeHtmlV6(short46(playerName(pi), 14)) + ' (' + cnt[pi] + ')</button>';
+      }
+      if (dbl && (cu > 0 || auditPlayer49 === "untagged")) ph += '<button type="button" data-splayer="untagged" class="' + (auditPlayer49 === "untagged" ? "on" : "") + '" title="Doubles points that ended on shot 3 or later with no hitter tag yet. Tag the hitter with Missing hitter to move them to a player.">Untagged (' + cu + ')</button>';
+    }
+    el("audPlayerSeg").innerHTML = ph;
+    var ew = el("audEndWrap");
+    if (ew) ew.classList.toggle("hidden", auditFilter46 === "all");
+    var eh = "", edefs = [["all", "All", "Errors and winners"], ["errors", "Errors", "Only points that ended in an error"], ["winners", "Winners", "Only points that ended in a winner"]];
+    for (var ed = 0; ed < edefs.length; ed++) eh += '<button type="button" data-ending="' + edefs[ed][0] + '" class="' + (auditEnding48 === edefs[ed][0] ? "on" : "") + '" title="' + edefs[ed][2] + '">' + edefs[ed][1] + '</button>';
+    el("audEndSeg").innerHTML = eh;
     if (auditFilter46 === "all") { rb.classList.add("hidden"); rd.classList.add("hidden"); return null; }
-    var queue = queue46(all, auditFilter46);
+    var verify = verifyActive48() ? verifySlot48() : "";
+    var queue = activeQueue48(a);
     var selOk = false;
     for (var i = 0; i < queue.length; i++) if (queue[i].info.row.id === rapidSelId46) selOk = true;
     if (!selOk) rapidSelId46 = queue.length ? queue[0].info.row.id : "";
+    if (shotPend50.id && shotPend50.id !== rapidSelId46) clearShotPend50(false); // v0.50
     var selQ = null;
     for (var j = 0; j < queue.length; j++) if (queue[j].info.row.id === rapidSelId46) selQ = queue[j];
-    var undoBtn = rapidUndoStack46.length ? '<button type="button" data-rapidundo="1" title="Put back the last hitter you tagged (Ctrl+Z)">Undo</button>' : "";
+    var undoBtn = rapidUndoStack46.length ? '<button type="button" data-rapidundo="1" title="' + (shot ? "Put back the last shot type you saved (Ctrl+Z)" : (verify ? "Put back the last swap or tag you made (Ctrl+Z)" : "Put back the last hitter you tagged (Ctrl+Z)")) + '">Undo</button>' : "";
     if (selQ) {
-      rb.innerHTML = '<span class="rb-text"><b>Rapid tag:</b> press <kbd>1</kbd> for ' + escapeHtmlV6(playerName(selQ.mh.idxs[0])) + ', <kbd>2</kbd> for ' + escapeHtmlV6(playerName(selQ.mh.idxs[1])) +
-        ' (jumps to the next point) \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 ' + queue.length + ' left</span>' + undoBtn;
+      if (shot) {
+        rb.innerHTML = '<span class="rb-text"><b>Pick shot types:</b> <kbd>F</kbd> FH \u00b7 <kbd>B</kbd> BH \u00b7 <kbd>V</kbd> Volley \u00b7 <kbd>H</kbd> Half V \u00b7 <kbd>O</kbd> OH \u00b7 <kbd>L</kbd> Lob \u00b7 <kbd>A</kbd> Appr' +
+          ' \u00b7 <kbd>Enter</kbd> save &amp; next \u00b7 <kbd>Esc</kbd> clear \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 ' + queue.length + ' in queue</span>' + undoBtn;
+      } else if (verify) {
+        rb.innerHTML = '<span class="rb-text"><b>Scrub:</b> press <kbd>1</kbd> to keep ' + escapeHtmlV6(playerName(selQ.mh.idxs[0])) + ', <kbd>2</kbd> to swap to ' + escapeHtmlV6(playerName(selQ.mh.idxs[1])) +
+          ' (jumps to next) \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 ' + queue.length + ' in queue</span>' + undoBtn;
+      } else {
+        rb.innerHTML = '<span class="rb-text"><b>Rapid tag:</b> press <kbd>1</kbd> for ' + escapeHtmlV6(playerName(selQ.mh.idxs[0])) + ', <kbd>2</kbd> for ' + escapeHtmlV6(playerName(selQ.mh.idxs[1])) +
+          ' (jumps to the next point) \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 ' + queue.length + ' left</span>' + undoBtn;
+      }
       rb.classList.remove("hidden");
-      rd.classList.add("hidden");
+      if (verifyMsg48) { rd.textContent = verifyMsg48; rd.classList.remove("hidden"); } else rd.classList.add("hidden");
     } else {
-      rb.innerHTML = undoBtn ? ('<span class="rb-text">Tagged a wrong one?</span>' + undoBtn) : "";
+      rb.innerHTML = undoBtn ? ('<span class="rb-text">' + (shot ? "Saved a wrong one?" : (verify ? "Swapped a wrong one?" : "Tagged a wrong one?")) + '</span>' + undoBtn) : "";
       rb.classList.toggle("hidden", !undoBtn);
-      var who = auditFilter46 === "missing-t1" ? ("Team 1 (" + teamNames46(1) + ")") : (auditFilter46 === "missing-t2" ? ("Team 2 (" + teamNames46(2) + ")") : "both teams");
-      rd.textContent = "All done \u2014 0 untagged endings left for " + who + ".";
+      if (shot) {
+        rd.textContent = shotDoneText49();
+      } else if (verify) {
+        rd.textContent = "Nothing to check \u2014 no " + (auditEnding48 === "errors" ? "error " : (auditEnding48 === "winners" ? "winner " : "")) + "endings are tagged " + playerName(rapidVerifyIdx48()) + ".";
+      } else {
+        var who = auditFilter46 === "missing-t1" ? ("Team 1 (" + teamNames46(1) + ")") : (auditFilter46 === "missing-t2" ? ("Team 2 (" + teamNames46(2) + ")") : "both teams");
+        rd.textContent = "All done \u2014 0 untagged endings left for " + who + ".";
+      }
       rd.classList.remove("hidden");
     }
-    return { queue: queue };
+    return { queue: queue, verify: verify, shot: shot };
+  }
+  function rapidVerifyIdx48() { return engSlotIndex(verifySlot48()); }
+  function verifyRowsHtml48(rap) {
+    var html = "";
+    for (var i = 0; i < rap.queue.length; i++) {
+      var q = rap.queue[i], r = q.info.row, id = r.id;
+      var n0 = playerName(q.mh.idxs[0]), n1 = playerName(q.mh.idxs[1]);
+      html += '<div class="prow point rapid' + (id === rapidSelId46 ? " sel" : "") + (verifyChecked48[id] ? " vchecked" : "") + '" data-id="' + id + '" data-rapidrow="' + id + '">' +
+        '<span class="num">' + q.info.pointNo + '</span>' +
+        '<span class="pts">' + fmtTime(r.t) + '</span>' +
+        '<button type="button" class="mini" data-rapidplay="' + id + '" title="Jump the video to this point and play it">&#9654;</button>' +
+        '<span class="rctx" title="Set, game and score before this point. A check mark means you already kept it.">' + escapeHtmlV6(ctx46(q.info)) + '</span>' +
+        '<span class="pcode">' + escapeHtmlV6(r.code) + '</span>' +
+        '<span class="rbtns">' +
+        '<button type="button" class="rbtn vb" data-vkeep="' + id + '" title="' + escapeHtmlV6(n0) + ' did hit it. Leaves the tag as it is and jumps to the next point."><kbd>1</kbd> Keep ' + escapeHtmlV6(short46(n0, 12)) + '</button>' +
+        '<button type="button" class="rbtn vb vswap" data-vswap="' + id + '" title="' + escapeHtmlV6(n1) + ' hit it, not ' + escapeHtmlV6(n0) + '. Changes the tag and jumps to the next point."><kbd>2</kbd> Swap &rarr; ' + escapeHtmlV6(short46(n1, 12)) + '</button>' +
+        '</span></div>';
+    }
+    return html;
   }
   function rapidRowsHtml46(rap) {
+    if (rap.shot) return shotRowsHtml49(rap);
+    if (rap.verify) return verifyRowsHtml48(rap);
     var html = "";
     for (var i = 0; i < rap.queue.length; i++) {
       var q = rap.queue[i], r = q.info.row, id = r.id;
@@ -7709,7 +8714,9 @@
   function rapidJump46(id, play) {
     var i = rowIndex(id);
     if (i < 0) return;
+    if (id !== rapidSelId46) clearShotPend50(false); // v0.50: switching point drops unsaved shot types
     rapidSelId46 = id;
+    if (verifyMsg48) setVerifyMsg48("");
     renderPointsList();
     var node = el("pointsList").querySelector('[data-rapidrow="' + id + '"]');
     if (node && node.scrollIntoView) node.scrollIntoView({ block: "nearest" });
@@ -7725,6 +8732,7 @@
     save();
   }
   function rapidStamp46(id, which) {
+    if (verifyActive48() || shotModeActive49()) return false; // v0.48: Verify mode uses verifyKeep48 / verifySwap48; v0.49: shot mode uses rapidStampShot49
     var a = analyze();
     var info = null;
     for (var i = 0; i < a.length; i++) if (a[i].row.id === id) { info = a[i]; break; }
@@ -7733,13 +8741,13 @@
     var row = info.row, before = row.code;
     var after = toggleGroupFlag(before, "-" + mh.slots[which === 1 ? 1 : 0], SLOT_FLAGS);
     if (after === before) return false;
-    var oldQ = queue46(missingList46(a), auditFilter46);
+    var oldQ = activeQueue48(a);
     var pos = -1;
     for (var k = 0; k < oldQ.length; k++) if (oldQ[k].info.row.id === id) { pos = k; break; }
     rapidSetRowCode46(row, after);
     rapidUndoStack46.push({ id: id, before: before, after: after });
     if (rapidUndoStack46.length > 50) rapidUndoStack46.shift();
-    var newQ = queue46(missingList46(analyze()), auditFilter46);
+    var newQ = activeQueue48(analyze());
     var nextId = "";
     if (pos >= 0 && oldQ[pos + 1]) nextId = oldQ[pos + 1].info.row.id;
     else if (newQ.length) nextId = newQ[0].info.row.id;
@@ -7748,18 +8756,74 @@
     return true;
   }
   function rapidUndo46() {
+    clearShotPend50(false); // v0.50
     while (rapidUndoStack46.length) {
       var u = rapidUndoStack46.pop();
       var i = rowIndex(u.id);
       if (i < 0 || M.rows[i].code !== u.after) continue; // point was deleted or edited since; skip it
       rapidSetRowCode46(M.rows[i], u.before);
-      var mh = missingHitterOf46(analyzeRowInfo46(u.id));
-      if (mh && ((auditFilter46 === "missing-t1" && mh.team !== 1) || (auditFilter46 === "missing-t2" && mh.team !== 2))) auditFilter46 = "missing-all";
+      delete verifyChecked48[u.id];
+      if (u.kind === "shot") { // v0.49: undoing a shot type puts the point back in the Missing shot type queue
+        auditFilter46 = "missing-shot";
+        var vis49 = activeQueue48(analyze());
+        if (!vis49.some(function (q) { return q.info.row.id === u.id; })) { auditEnding48 = "all"; vis49 = activeQueue48(analyze()); }
+        if (!vis49.some(function (q) { return q.info.row.id === u.id; })) auditPlayer49 = "all";
+        rapidJump46(u.id, true);
+        return true;
+      }
+      var uslot = extractExplicitSlot(splitCode(u.before).flags);
+      if (uslot) {
+        // v0.48: undoing a swap (or any tag that left a hitter on the point): show that player's list
+        if (auditFilter46 !== "verify-" + uslot) auditFilter46 = "verify-" + uslot;
+      } else {
+        var mh = missingHitterOf46(analyzeRowInfo46(u.id));
+        if (verifyActive48() || (mh && ((auditFilter46 === "missing-t1" && mh.team !== 1) || (auditFilter46 === "missing-t2" && mh.team !== 2)))) auditFilter46 = "missing-all";
+      }
+      var vis = activeQueue48(analyze());
+      if (!vis.some(function (q) { return q.info.row.id === u.id; })) auditEnding48 = "all"; // the Ending filter was hiding it
       rapidJump46(u.id, true);
       return true;
     }
     renderPointsList();
     return false;
+  }
+  function verifyKeep48(id) {
+    if (!verifyActive48()) return false;
+    var q = activeQueue48(analyze()), pos = -1;
+    for (var k = 0; k < q.length; k++) if (q[k].info.row.id === id) { pos = k; break; }
+    if (pos < 0) return false;
+    verifyChecked48[id] = true;
+    if (q[pos + 1]) { rapidJump46(q[pos + 1].info.row.id, true); return true; }
+    rapidSelId46 = id;
+    setVerifyMsg48("Reached end of " + playerName(q[pos].mh.idxs[0]) + "'s list");
+    renderPointsList();
+    return true;
+  }
+  function verifySwap48(id) {
+    if (!verifyActive48()) return false;
+    var a = analyze(), info = null;
+    for (var i = 0; i < a.length; i++) if (a[i].row.id === id) { info = a[i]; break; }
+    if (!info) return false;
+    var row = info.row, before = row.code;
+    var slot = extractExplicitSlot(splitCode(before).flags), partner = PARTNER_SLOT48[slot];
+    if (!partner) return false;
+    var after = toggleGroupFlag(before, "-" + partner, SLOT_FLAGS);
+    if (after === before) return false;
+    var oldQ = activeQueue48(a), pos = -1;
+    for (var k = 0; k < oldQ.length; k++) if (oldQ[k].info.row.id === id) { pos = k; break; }
+    var ownerName = pos >= 0 ? playerName(oldQ[pos].mh.idxs[0]) : playerName(engSlotIndex(slot));
+    rapidSetRowCode46(row, after);
+    rapidUndoStack46.push({ id: id, before: before, after: after, kind: "swap" });
+    if (rapidUndoStack46.length > 50) rapidUndoStack46.shift();
+    delete verifyChecked48[id];
+    var newQ = activeQueue48(analyze());
+    if (pos >= 0 && oldQ[pos + 1]) { rapidJump46(oldQ[pos + 1].info.row.id, true); return true; }
+    if (newQ.length) {
+      rapidSelId46 = newQ[newQ.length - 1].info.row.id;
+      setVerifyMsg48("Reached end of " + ownerName + "'s list");
+    } else { rapidSelId46 = ""; setVerifyMsg48(""); }
+    renderPointsList();
+    return true;
   }
   function analyzeRowInfo46(id) {
     var a = analyze();
@@ -7767,6 +8831,14 @@
     return null;
   }
   function rapidHandleClick46(ev) {
+    var rs = closestEl(ev.target, "[data-rshot]");
+    if (rs) { shotToggle50(rs.getAttribute("data-rshot"), rs.getAttribute("data-letter")); return; } // v0.50
+    var sv50 = closestEl(ev.target, "[data-rsave]");
+    if (sv50) { rapidSaveShot50(sv50.getAttribute("data-rsave")); return; } // v0.50
+    var vk = closestEl(ev.target, "[data-vkeep]");
+    if (vk) { verifyKeep48(vk.getAttribute("data-vkeep")); return; }
+    var vw = closestEl(ev.target, "[data-vswap]");
+    if (vw) { verifySwap48(vw.getAttribute("data-vswap")); return; }
     var st = closestEl(ev.target, "[data-rstamp]");
     if (st) { rapidStamp46(st.getAttribute("data-rstamp"), Number(st.getAttribute("data-which")) === 1 ? 1 : 0); return; }
     var pl = closestEl(ev.target, "[data-rapidplay]");
@@ -7777,12 +8849,42 @@
   (function () {
     var bar = el("audFilterBar"), rb = el("rapidBar");
     if (bar) bar.addEventListener("click", function (ev) {
+      clearShotPend50(false); // v0.50: any Show / Player / Ending / Verify change drops unsaved shot types
+      var eb = closestEl(ev.target, "[data-ending]");
+      if (eb) {
+        var ev48 = eb.getAttribute("data-ending");
+        if (["all", "errors", "winners"].indexOf(ev48) < 0 || ev48 === auditEnding48) return;
+        auditEnding48 = ev48; rapidSelId46 = ""; setVerifyMsg48("");
+        renderPointsList();
+        if (rapidActive46() && rapidSelId46) rapidJump46(rapidSelId46, true);
+        return;
+      }
+      var pb49 = closestEl(ev.target, "[data-splayer]");
+      if (pb49) {
+        var pv49 = pb49.getAttribute("data-splayer");
+        if (!shotModeActive49() || pv49 === auditPlayer49) return;
+        if (pv49 !== "all" && pv49 !== "untagged" && !(Number(pv49) >= 0 && Number(pv49) < playerCount())) return;
+        auditPlayer49 = pv49; rapidSelId46 = ""; setVerifyMsg48("");
+        renderPointsList();
+        if (rapidActive46() && rapidSelId46) rapidJump46(rapidSelId46, true);
+        return;
+      }
+      var vb = closestEl(ev.target, "[data-vfilter]");
+      if (vb) {
+        var vf = "verify-" + vb.getAttribute("data-vfilter");
+        if (SLOT_FLAGS.indexOf("-" + vf.slice(7)) < 0 || vf === auditFilter46) return;
+        auditFilter46 = vf; rapidSelId46 = ""; setVerifyMsg48("");
+        renderPointsList();
+        if (rapidActive46() && rapidSelId46) rapidJump46(rapidSelId46, true);
+        return;
+      }
       var b = closestEl(ev.target, "[data-afilter]");
       if (!b) return;
       var f = b.getAttribute("data-afilter");
-      if (["all", "missing-all", "missing-t1", "missing-t2"].indexOf(f) < 0 || f === auditFilter46) return;
-      auditFilter46 = f;
-      rapidSelId46 = "";
+      if (["all", "missing-all", "missing-t1", "missing-t2", "missing-shot"].indexOf(f) < 0 || f === auditFilter46) return;
+      if (!isDoubles() && f !== "all" && f !== "missing-shot") return; // v0.49: Doubles-only filters
+      auditFilter46 = f; auditPlayer49 = "all";
+      rapidSelId46 = ""; setVerifyMsg48("");
       renderPointsList();
       if (rapidActive46() && rapidSelId46) rapidJump46(rapidSelId46, true);
     });
@@ -8293,6 +9395,7 @@
         if (!d || typeof d !== "object") return;
         if (d.type === "ping") { try { ttSync16.postMessage({ type: "webtagger-here" }); } catch (_) {} return; }
         if (d.type === "retag-jump") { try { v25ConsumeRetag(d); } catch (e25) {} return; } // v0.25
+        if (d.type === "open-link-resolve") { try { t51OnChannel(d); } catch (e51) {} return; } // v0.51
         if (d.type !== "open-match") return;
         var ok = false;
         try { ok = openMatchAndPointFromExternal(d.matchId, d.matchTitle, d.pointIndex); } catch (e) { ok = false; }
@@ -8443,6 +9546,15 @@
   window.addEventListener("focus", function () { v25CheckStoredRetag(); });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) v25CheckStoredRetag(); });
   v25CheckStoredRetag();
+  // v0.51: Library handoff for Resolve Link Mismatches (localStorage tt-link-resolve on load / focus; ?resolveParent=&resolveChild= in the address).
+  window.addEventListener("focus", function () { t51CheckStored(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) t51CheckStored(); });
+  try {
+    var q51 = new URLSearchParams(window.location.search);
+    var rp51 = q51.get("resolveParent"), rc51 = q51.get("resolveChild");
+    if (rp51 && rc51) { t51RunHandoff({ parentId: rp51, childId: rc51 }); try { history.replaceState(null, "", window.location.pathname + window.location.hash); } catch (_) {} }
+  } catch (_) {}
+  t51CheckStored();
   renderPointsList();
   renderTrimBanner();
   setTimeout(layoutVideo, 50);
