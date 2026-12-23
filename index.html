@@ -5,7 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.44
+  TennisTracker Tagger  v0.45
+  v0.45: Point Entry serve-gap bar: cleaner 2-state layout and level buttons. The status is now one line on top:
+      "1st fault: — · 2nd serve: —" (real times when set), or while Tag serve gap is on
+      "Press F at 1st fault, then T at 2nd serve". The "F is Forehand here..." sentence and the long key hints
+      ("F in Tag serve gap", "T after F / 2") are gone. Below it, one row of equal-height (28px) buttons:
+      "Tag 1st serve" (renamed from "Tag serve gap"), Set 1st fault, Set 2nd serve with a small "2" badge; while tagging: Cancel with "Esc",
+      Set 1st fault with "F", Set 2nd serve with "T". "Go to 1st-serve fault" and "Clear marks" appear on a
+      second equal-height row only once a mark is set. The timestamp row above (time box, Replay Point,
+      Set Start, Set End) now uses one 28px height so all four line up.
+      The checkbox beside Start / End is renamed from "Mark 2nd serve start" to "Tag Serve Gaps" (and the
+      Point Entry shortcuts help text uses the new name). While Tag Serve Gaps is off, Point Entry does not stamp
+      1st-fault or 2nd-serve times: F still writes the 1st-serve fault into the code, but no fault time is saved and
+      T is not armed for the 2nd serve; 2 keeps its normal code meaning. The serve-gap bar is hidden whenever
+      Tag Serve Gaps is off. While it is on, live T > F > T > E (and 2) stamp the serve-gap times as before and
+      the bar shows on 12 / df points. Trim tab serve-gap keys (F, T after F, 2) are unchanged.
   v0.44: Point Entry: a short plain-English line under the code box appears once a point is finished, for example
       "Double fault by Kenneth", "1st serve ace by Kenneth", "2nd serve · missed return by Opponent" or
       "1st serve · 5-shot winner by Kenneth". It covers only the serve, shot count and outcome, plus who hit the
@@ -450,8 +464,9 @@
   .pe-head .sg { font-size: 11.5px; font-weight: 700; color: #202124; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pe-head .nav { margin-left: auto; display: flex; gap: 3px; }
   .pe-head .r2 { display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap; } /* v0.39 */
-  .pe-head .r2 .btn-small { height: 26px; padding: 0 7px; white-space: nowrap; } /* v0.39: compact so all four fit one line */
-  .pe-head .r2 .ts-input { flex: 0 0 66px; width: 66px; } /* v0.39 */
+  .pe-head .r2 .btn-small { height: 28px; padding: 0 7px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; line-height: 1; box-sizing: border-box; } /* v0.39: compact so all four fit one line; v0.45: level 28px */
+  .pe-head .r2 .btn-small kbd { line-height: 1; } /* v0.45 */
+  .pe-head .r2 .ts-input { flex: 0 0 66px; width: 66px; height: 28px; box-sizing: border-box; line-height: 1; } /* v0.39; v0.45 */
   @media (max-width: 1400px) { /* v0.39: narrower right panel, keep the four controls on one line */
     .pe-head .r2 { gap: 3px; }
     .pe-head .r2 .btn-small { padding: 0 3px; }
@@ -623,13 +638,16 @@
   #btnRally.tag2nd { background: #e0f2f1; border-color: #26a69a; box-shadow: 0 0 0 2px rgba(245,158,11,0.30); }
   #btnRally.tag2nd .lbl { color: #0b5d51; }
   #btnRally.tag2nd .code { color: #8a5a00; font-weight: 700; }
-  .s2-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; padding: 4px 8px; border-radius: 6px; background: #e0f2f1; border: 1px solid #b2dfdb; font-size: 12px; color: #0b5d51; }
-  .s2-bar .s2-text { font-weight: 600; margin-right: auto; }
-  .s2-bar button kbd.s2-kbd { margin-left: 5px; font-family: inherit; font-size: 10px; padding: 0 4px; border: 1px solid #80cbc4; border-bottom-width: 2px; border-radius: 4px; background: #f1f8f7; color: #0b5d51; }
-  .s2-bar.s2-gap-on { background: #fff3cd; border: 2px solid #e6a100; color: #6b4a00; } /* v0.43 */
+  .s2-bar { display: flex; flex-direction: column; align-items: stretch; gap: 5px; margin-top: 6px; padding: 5px 8px; border: 1px solid #b2dfdb; border-radius: 6px; background: #e0f2f1; font-size: 12px; color: #0b5d51; } /* v0.45 */
+  .s2-bar .s2-text { font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* v0.45: one status line */
+  .s2-bar .s2-btns, .s2-bar .s2-extra { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; } /* v0.45 */
+  .s2-bar button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex: 0 0 auto; height: 28px; box-sizing: border-box; padding: 0 9px; line-height: 1; white-space: nowrap; border: 1px solid #80cbc4; background: #ffffff; color: #0b5d51; border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer; } /* v0.45: identical height */
+  .s2-bar button kbd.s2-kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; box-sizing: border-box; padding: 0 3px; font-family: inherit; font-size: 10px; font-weight: 700; line-height: 1; border: 1px solid #80cbc4; border-bottom-width: 2px; border-radius: 4px; background: #f1f8f7; color: #0b5d51; } /* v0.45: tiny key badge */
+  .s2-bar.s2-gap-on { background: #fff3cd; border-color: #e6a100; box-shadow: inset 0 0 0 1px #e6a100; color: #6b4a00; } /* v0.43; v0.45: same 1px border so nothing shifts */
   .s2-bar button.s2-gap-btn { background: #0b5d51; color: #ffffff; border-color: #0b5d51; }
   .s2-bar.s2-gap-on button.s2-gap-btn { background: #ffffff; color: #6b4a00; border-color: #e6a100; }
-  .s2-bar button { border: 1px solid #80cbc4; background: #ffffff; color: #0b5d51; border-radius: 6px; padding: 2px 8px; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+  .s2-bar.s2-gap-on button kbd.s2-kbd { border-color: #e6a100; color: #6b4a00; background: #fffaf0; }
+  @media (max-width: 1400px) { .s2-bar button { padding: 0 6px; font-size: 11px; } .s2-bar .s2-btns, .s2-bar .s2-extra { gap: 4px; } } /* v0.45 */
 
   /* v0.06: one-click Reopen for the last local video */
   .reopen-btn { height: 34px; padding: 0 16px; font-size: 13.5px; font-weight: 700; border: 1px solid #1a73e8; border-radius: 8px; background: #1a73e8; color: #ffffff; cursor: pointer; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -854,7 +872,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.44</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.45</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1024,14 +1042,14 @@
                 <button type="button" class="btn-small" id="btnNextPoint" title="Next point">Next &#9654;</button>
               </span>
             </div>
-            <div class="se-row" id="peStartEnd"><span class="se-times"><span>Start <b id="peStartVal">&mdash;</b></span><span class="se-sep">&middot;</span><span>End <b id="peEndVal">&mdash;</b></span></span><label class="tag2nd-inline" id="tag2ndWrap" title="When checked, after a 1st-serve fault, pressing T marks when the 2nd serve starts, so the dead time between serves can be cut. Space always adds a Rally Shot. On a finished 2nd-serve or double-fault point, F marks the 1st-serve fault and the next T marks the 2nd serve start, even when this is unchecked."><input type="checkbox" id="chkTag2nd"> Mark 2nd serve start</label></div>
+            <div class="se-row" id="peStartEnd"><span class="se-times"><span>Start <b id="peStartVal">&mdash;</b></span><span class="se-sep">&middot;</span><span>End <b id="peEndVal">&mdash;</b></span></span><label class="tag2nd-inline" id="tag2ndWrap" title="When checked, after a 1st-serve fault, pressing T marks when the 2nd serve starts, so the dead time between serves can be cut. Space always adds a Rally Shot. On a finished 2nd-serve or double-fault point, F marks the 1st-serve fault and the next T marks the 2nd serve start, even when this is unchecked."><input type="checkbox" id="chkTag2nd"> Tag Serve Gaps</label></div>
             <div class="r2">
               <input id="tsInput" class="ts-input" type="text" autocomplete="off" spellcheck="false" placeholder="m:ss" title="Point timestamp (whole seconds)">
               <button type="button" class="btn-small" id="btnSeekPoint" title="Jump the video to this point's timestamp and play">Replay Point</button>
               <button type="button" class="btn-small" id="btnStampNow" title="Set this point's timestamp to the current video time (T when not typing in a box)">Set Start <kbd class="space-hint" style="position:static; margin-left:4px;">T</kbd></button>
               <button type="button" class="btn-small" id="btnSetEnd" title="Set this point's End to the current video time (E when not typing in a box)">Set End <kbd class="space-hint" style="position:static; margin-left:4px;">E</kbd></button>
             </div>
-            <div class="s2-bar hidden" id="s2Bar"><span class="s2-text" id="s2Text"></span><button type="button" class="s2-gap-btn" id="btnS2Gap" title="Replay this point from its Start, then press F at the 1st-serve fault and T or 2 at the 2nd serve">Tag serve gap</button><button type="button" id="btnS2SetFault" title="Set the 1st-serve fault time to the current video time">Set 1st fault<kbd class="s2-kbd">F in Tag serve gap</kbd></button><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Go to 1st-serve fault</button><button type="button" id="btnS2Retag" title="Set the 2nd serve start to the current video time">Set 2nd serve<kbd class="s2-kbd">T after F / 2</kbd></button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 1st-fault and 2nd-serve times for this point (the point code stays as it is)">Clear marks</button></div>
+            <div class="s2-bar hidden" id="s2Bar"><div class="s2-text" id="s2Text"></div><div class="s2-btns" id="s2Btns"><button type="button" class="s2-gap-btn" id="btnS2Gap" title="Replay this point from its Start, then press F at the 1st-serve fault and T or 2 at the 2nd serve"><span id="s2GapLbl">Tag 1st serve</span><kbd class="s2-kbd hidden" id="s2GapKey">Esc</kbd></button><button type="button" id="btnS2SetFault" title="Set the 1st-serve fault time to the current video time">Set 1st fault<kbd class="s2-kbd hidden" id="s2FaultKey">F</kbd></button><button type="button" id="btnS2Retag" title="Set the 2nd serve start to the current video time (or press 2)">Set 2nd serve<kbd class="s2-kbd" id="s2SecondKey">2</kbd></button></div><div class="s2-extra hidden" id="s2Extra"><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Go to 1st-serve fault</button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 1st-fault and 2nd-serve times for this point (the point code stays as it is)">Clear marks</button></div></div>
             <div class="roles" id="peRoles"></div>
           </div>
 
@@ -1137,7 +1155,7 @@
             <summary>Keyboard shortcuts</summary>
             Before the point ends: <kbd>2</kbd> 2nd serve, <kbd>3</kbd> double fault (<kbd>123</kbd>), <kbd>F</kbd> Fault (1st-serve fault, press again for double fault), <kbd>A</kbd> Ace, <kbd>Space</kbd> Rally Shot (or lowercase <kbd>r</kbd> when Returner is next, <kbd>s</kbd> when Server is next), <kbd>X</kbd> Error, <kbd>Shift+S</kbd> Srv Winner, <kbd>Shift+R</kbd> Ret Winner. During the rally: <kbd>W</kbd>/<kbd>A</kbd>/<kbd>G</kbd> Weak/Avg/Good return. After an ending: <kbd>F</kbd> FH, <kbd>B</kbd> BH, <kbd>A</kbd> Approach, <kbd>V</kbd> Volley, <kbd>H</kbd> Half Vol, <kbd>O</kbd> Overhead, <kbd>L</kbd> Lob; after an Error, <kbd>W</kbd> Wide, <kbd>N</kbd> Net, <kbd>G</kbd> Long, <kbd>C</kbd> COD.<br>
             Video: <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 5s, <kbd>J</kbd> back 5s, <kbd>P</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> or a quick tap of <kbd>Left Shift</kbd> Play/Pause, <kbd>Shift</kbd> + <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 2s, <kbd>Backspace</kbd> Go back 1 shot after an Error, once per Error (otherwise deletes the last character).<br>
-            Points: <kbd>Enter</kbd> Save &amp; Next / New Point, <kbd>E</kbd> sets the point's End to the current video time (the End is also set automatically when a final shot is entered), <kbd>T</kbd> or <kbd>1</kbd> Set Start on a new point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>, and puts <kbd>1</kbd> in the code box if it is empty); after a 1st-serve fault, when "Mark 2nd serve start" is checked, <kbd>T</kbd> or <kbd>2</kbd> marks when the 2nd serve starts. On a finished point, <kbd>F</kbd> is Forehand as usual. To add serve times to a finished 2nd-serve or double-fault point, click <b>Tag serve gap</b>: the point replays from its Start, then <kbd>F</kbd> at the 1st-serve fault and <kbd>T</kbd> (or <kbd>2</kbd>) at the 2nd serve start. After the 2nd serve is marked, <kbd>F</kbd> is Forehand again. <kbd>Esc</kbd> or <b>Cancel</b> stops serve-gap tagging. On that point <kbd>1</kbd> or <kbd>T</kbd> sets the Start, <kbd>2</kbd> marks the 2nd serve start, and <kbd>E</kbd> sets the End. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
+            Points: <kbd>Enter</kbd> Save &amp; Next / New Point, <kbd>E</kbd> sets the point's End to the current video time (the End is also set automatically when a final shot is entered), <kbd>T</kbd> or <kbd>1</kbd> Set Start on a new point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>, and puts <kbd>1</kbd> in the code box if it is empty); after a 1st-serve fault, when "Tag Serve Gaps" is checked, <kbd>T</kbd> or <kbd>2</kbd> marks when the 2nd serve starts. On a finished point, <kbd>F</kbd> is Forehand as usual. To add serve times to a finished 2nd-serve or double-fault point, click <b>Tag 1st serve</b>: the point replays from its Start, then <kbd>F</kbd> at the 1st-serve fault and <kbd>T</kbd> (or <kbd>2</kbd>) at the 2nd serve start. After the 2nd serve is marked, <kbd>F</kbd> is Forehand again. <kbd>Esc</kbd> or <b>Cancel</b> stops serve-gap tagging. On that point <kbd>1</kbd> or <kbd>T</kbd> sets the Start, <kbd>2</kbd> marks the 2nd serve start, and <kbd>E</kbd> sets the End. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
           </details>
           <button type="button" id="btnBackToBuilder" class="btn-back-builder hidden" title="Save this point and jump back to Builder">&larr; Back to Builder</button>
           </div>
@@ -3980,7 +3998,7 @@
       var pT42e = activeRow();
       var s2NextT42Live42 = Boolean(s2NextT42 && s2NextT42.live);
       var pT42e = activeRow();
-      if (currentTab === "entry" && pT42e && s2TArmed42(pT42e, "entry")) {
+      if (currentTab === "entry" && tag2ndOn && pT42e && s2TArmed42(pT42e, "entry")) { // v0.45
         var kT42e = serveKindOf(elCodeInput.value);
         s2NextT42 = null;
         var endedT42 = (kT42e === "12" || kT42e === "df") && s2PointEnded38(elCodeInput.value, kT42e);
@@ -4068,7 +4086,7 @@
       var k38 = serveKindOf(elCodeInput.value);
       var ended38k = p38 && (k38 === "12" || k38 === "df") && s2PointEnded38(elCodeInput.value, k38);
       // v0.43: on a finished point F is Forehand unless Tag serve gap is on.
-      if (!typingText38 && !pendingWinnerSwap && ended38k && (ev.key === "1" || ev.key === "2" || (lk === "f" && s2GapOn43(p38)))) {
+      if (!typingText38 && !pendingWinnerSwap && ended38k && (ev.key === "1" || ((ev.key === "2" || (lk === "f" && s2GapOn43(p38))) && tag2ndOn))) { // v0.45
         ev.preventDefault();
         if (ev.repeat) return;
         if (ev.key === "2") { s2NextT42 = null; s2GapId43 = null; s2SetSecondNow38(); renderSecondServeBar(); return; }
@@ -4098,7 +4116,7 @@
       // v0.38: right after a 1st-serve fault (waiting for the 2nd serve), 2 stamps the 2nd-serve start just like T.
       // v0.42: also when T is waiting to stamp the 2nd serve right after F, and 2 on a live 12 point stamps it too.
       var live12_42 = p38 && k38 === "12" && !parseCoreParts(splitCode(elCodeInput.value).core).outcome;
-      if (!typingText38 && !pendingWinnerSwap && ev.key === "2" && p38 && (needsSecondServeTag(p38, elCodeInput.value) || s2TArmed42(p38, "entry") || live12_42)) {
+      if (!typingText38 && !pendingWinnerSwap && ev.key === "2" && p38 && (needsSecondServeTag(p38, elCodeInput.value) || (tag2ndOn && (s2TArmed42(p38, "entry") || live12_42)))) { // v0.45
         ev.preventDefault();
         if (ev.repeat) return;
         s2NextT42 = null;
@@ -4160,7 +4178,7 @@
         s2FaultKey42 = false;
         var pF42 = activeRow();
         var kFB42 = serveKindOf(s2Before42), kFA42 = serveKindOf(elCodeInput.value);
-        if (pF42 && kFB42 === "1" && kFA42 === "12" && !s2PointEnded38(elCodeInput.value, kFA42)) s2NextT42 = { id: pF42.id, tab: "entry", live: true };
+        if (tag2ndOn && pF42 && kFB42 === "1" && kFA42 === "12" && !s2PointEnded38(elCodeInput.value, kFA42)) s2NextT42 = { id: pF42.id, tab: "entry", live: true };
         else if (kFA42 !== kFB42) s2NextT42 = null;
         renderSecondServeBar();
       }
@@ -4242,7 +4260,7 @@
     var p = activeRow();
     if (!p) return;
     var kb = serveKindOf(before), ka = serveKindOf(after);
-    if (kb === "1" && ka === "12") {
+    if (kb === "1" && ka === "12" && tag2ndOn) { // v0.45: only stamp the fault time while Tag Serve Gaps is on
       var now = Math.max(0, playerTime());
       p.faultTime = Math.floor(now);
       p.faultTimeRaw = Math.round(now * 10) / 10;
@@ -4297,33 +4315,35 @@
     // v0.38: also shown for already-tagged 12 / df points with no marks yet, so they can be stamped later.
     var armed38 = false; // v0.42: F no longer needs a 1 first
     var endedBar42 = Boolean(p && s2PointEnded38(code, k));
-    var show = Boolean(p && (k === "12" || k === "df") && (tag2ndOn || hasFaultMark(p) || hasSecondMark(p) || armed38 || endedBar42)); // v0.42: also on any ended 12 / df point
+    var show = Boolean(tag2ndOn && p && (k === "12" || k === "df") && (tag2ndOn || hasFaultMark(p) || hasSecondMark(p) || armed38 || endedBar42)); // v0.42: also on any ended 12 / df point
     bar.classList.toggle("hidden", !show);
     if (!show) return;
     var fault = p.faultTimeRaw != null ? p.faultTimeRaw : p.faultTime;
     var t2 = p.secondServeStartRaw != null ? p.secondServeStartRaw : p.secondServeStart;
     // v0.38: always spell out both times, "(not set)" when missing.
-    var bits = [];
-    bits.push("1st fault: " + (fault != null ? fmtTime(Math.floor(fault)) : "(not set)"));
     var tagged = t2 != null;
-    if (tagged) bits.push("2nd serve: " + fmtTime(Math.floor(t2)));
-    else if (needsSecondServeTag(p, code) || s2TArmed42(p, "entry")) bits.push("2nd serve: (not set) - press T or 2 at 2nd serve");
-    else bits.push("2nd serve: (not set)");
     var gapOn43 = s2GapOn43(p);
-    if (gapOn43) bits.push(s2TArmed42(p, "entry") ? "Tagging serve gap: now press T or 2 at 2nd serve (Esc to cancel)" : "Tagging serve gap: press F at 1st fault, then T or 2 at 2nd serve (Esc to cancel)"); // v0.43
-    else if (endedBar42) bits.push("F is Forehand here. To add serve times, click Tag serve gap"); // v0.43
-    el("s2Text").textContent = bits.join(" \u00b7 ");
+    // v0.45: one short status line. Default: both times (em dash when not set). Tagging: what to press next.
+    var times45 = "1st fault: " + (fault != null ? fmtTime(Math.floor(fault)) : "—") + " · 2nd serve: " + (tagged ? fmtTime(Math.floor(t2)) : "—");
+    var status45 = times45;
+    if (gapOn43) status45 = s2TArmed42(p, "entry") ? "Now press T at 2nd serve" : "Press F at 1st fault, then T at 2nd serve";
+    el("s2Text").textContent = status45;
+    el("s2Text").title = gapOn43 ? status45 + " (Esc to cancel) · " + times45 : times45;
     bar.classList.toggle("s2-gap-on", gapOn43);
     var gapBtn43 = el("btnS2Gap");
     if (gapBtn43) {
       gapBtn43.classList.toggle("hidden", !(endedBar42 || gapOn43));
-      gapBtn43.textContent = gapOn43 ? "Cancel" : "Tag serve gap";
+      el("s2GapLbl").textContent = gapOn43 ? "Cancel" : "Tag 1st serve"; // v0.45
+      el("s2GapKey").classList.toggle("hidden", !gapOn43); // v0.45: Esc badge while tagging
       gapBtn43.title = gapOn43 ? "Stop tagging the serve gap (Esc). F goes back to Forehand" : "Replay this point from its Start, then press F at the 1st-serve fault and T or 2 at the 2nd serve";
     }
     el("btnS2SetFault").classList.remove("hidden");
     el("btnS2Seek").classList.toggle("hidden", fault == null);
     el("btnS2Retag").classList.remove("hidden"); // v0.38: always available while the bar is shown
     el("btnS2Clear").classList.toggle("hidden", !(fault != null || tagged));
+    el("s2Extra").classList.toggle("hidden", !(fault != null || tagged)); // v0.45
+    el("s2FaultKey").classList.toggle("hidden", !gapOn43); // v0.45: F badge only while tagging
+    el("s2SecondKey").textContent = gapOn43 ? "T" : "2"; // v0.45
   }
   var s2GapId43 = null; // v0.43: point id while "Tag serve gap" is on in Point Entry
   function s2GapOn43(p) { return Boolean(p && s2GapId43 && s2GapId43 === p.id && currentTab === "entry"); }
@@ -4381,6 +4401,7 @@
 
   el("chkTag2nd").addEventListener("change", function () {
     tag2ndOn = this.checked;
+    if (!tag2ndOn) { s2GapId43 = null; if (s2NextT42 && s2NextT42.tab === "entry") s2NextT42 = null; } // v0.45
     saveTrimPrefs(); renderTrimPrefs();
     syncButtonHighlights();
     this.blur();
