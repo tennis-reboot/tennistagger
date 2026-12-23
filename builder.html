@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.29
+  TennisTracker Builder v0.31
+  - v0.31: (1) New per-clip Reel comment: open a clip's Trim panel and type a short note (up to 64 characters, with a live counter), for example Position good? or Too early?. It is burned into the top-left of the video for the whole clip in a dark, mostly opaque box of one fixed size (680 x 128 px, at most 2 lines, centered), dark enough to cover old text underneath. The comment is saved with the playlist, is kept apart from your match notes (Tagger notes are never changed), and a dark Comment pill on the clip row shows which clips have one (click it to edit). (2) New Clip comments (top-left) checkbox under Point info on video lets you leave comments out of an export without deleting them; comments also work when Show point info on video is off. If the point info card is set to Top-Left, comments move to the bottom-left so they never overlap.
+  - v0.30: (1) New overlay row order, all centered inside the fixed card: Row 1 = score, with a middle dot between the set games and the game score (e.g. 2-5  ·  0-0); Row 2 = shot details · outcome (e.g. BH Volley  ·  Error); Row 3 = name · rally length (e.g. Ken  ·  3 shots). The optional match name, when shown, stays above them. (2) The To Review / Done divider can now be dragged all the way up to just below To Review (smallest list height 30px instead of 90px), and the empty-list notice is compact, so Done gets almost the full height when nothing is left to review. (3) The bottom-right Made With / TennisTracker watermark is 30% smaller (still 20% opacity).
   - v0.29: (1) The point info overlay now sits on ONE fixed-size translucent card in its corner (the card never resizes between clips): its size is worked out from the widest line and the most lines anywhere in the reel, and each clip's text is centered inside it. (2) The subtle Made With / TennisTracker watermark moved to the bottom-right corner and is more subtle (20% opacity). (3) Removed overscroll-behavior: contain from the lists (it felt stuck when scrolling down to Export); the draggable bottom handles are unchanged. (4) The downloaded .ps1 now gets a short time stamp in its name (e.g. my_reel_181845.ps1) so Chrome never saves it as (1).ps1; the video stays my_reel.mp4. Copy PowerShell Command and the command box use the exact name just downloaded.
   - v0.28: (1) Fixed garbled characters (Â· instead of ·) in the burned-in overlay on Windows PowerShell 5.1: the downloaded .ps1 script now starts with a UTF-8 byte-order mark so PowerShell reads names and symbols correctly. (2) The overlay text sits on ONE clean translucent box (ASS BorderStyle 4) instead of one box per line, so the dark seams where lines overlapped are gone. (3) The overlay score now shows the set games score followed by the game score, e.g. 4-3 0-30 (6-6 3-2 in a tiebreak), instead of S1 G4 0-30. The point list still shows S1 G4 0-30. (4) New optional "Name override" box under Show: type a name (e.g. Ken) to show it instead of the final shot hitter name; blank = automatic. Shot length is unchanged (original rally length). Remembered in this browser.
   - v0.28 (more): Every clip added to Included remembers the search it came from (highlighted player + a short summary, shown as a blue Search badge and saved in playlists), and later filter changes never change it. On a Winner or Error the overlay shows that highlighted player name (e.g. Ken instead of Ken / Laura) when that player hit the final shot; a typed Name override always wins. The subtle two-line watermark (Made With / TennisTracker, semi-transparent) is now always on and its checkbox is gone; it moves to the bottom-right if the overlay is in the Bottom-Left corner.
@@ -241,6 +243,7 @@
   .plist { flex: 1 1 auto; border: 1px solid #e0e0e0; border-radius: 8px; background: #fafafa; padding: 4px; overflow-y: auto; max-height: 62vh; min-height: 260px; position: relative; }
   .plist.over { outline: 2px dashed #1a73e8; outline-offset: -2px; background: #f3f7ff; }
   .empty { color: #80868b; text-align: center; padding: 24px 8px; font-size: 12.5px; }
+  .plist.sub .empty { padding: 6px 10px; } /* v0.30: compact empty notice so To Review can shrink to just below its label */
   .pt { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #dadce0; border-radius: 7px; padding: 5px 7px; margin: 3px 0; cursor: grab; position: relative; }
   .pt.dragging { opacity: 0.45; }
   .pt.match { background: #fff8e1; border: 2px solid #f9ab00; padding: 4px 6px; box-shadow: 0 0 0 2px rgba(249,171,0,0.18); }
@@ -432,6 +435,12 @@
   .trimdrawer .tbtn:disabled { opacity: 0.45; cursor: default; background: #fff; }
   .trimdrawer .tbtn.donego { background: #e6f4ea; border-color: #81c995; color: #137333; font-weight: 700; }
   .trimdrawer .tin { flex: 0 0 64px; width: 64px; }
+  .trimdrawer .cin { flex: 1 1 260px; min-width: 180px; padding: 3px 6px; border: 1px solid #dadce0; border-radius: 5px; font-size: 12px; font-family: inherit; }
+  .trimdrawer .cin:focus { outline: 2px solid #1a73e8; outline-offset: -1px; }
+  .trimdrawer .ccount { flex: 0 0 auto; min-width: 34px; font-size: 11px; color: #5f6368; font-variant-numeric: tabular-nums; }
+  .trimdrawer .ccount.full { color: #b06000; font-weight: 700; }
+  .pt.incl .cmtbadge { font: inherit; font-size: 10.5px; font-weight: 600; color: #fff; background: #202124; border: 0; border-radius: 9px; padding: 1px 7px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .pt.incl .cmtbadge:hover { background: #3c4043; }
   .trimdrawer .tunit { flex: 0 0 10px; width: 10px; }
   .trimdrawer .trimnote { min-height: 2.9em; }
   .trimdrawer .trimmsg { min-height: 1.5em; }
@@ -486,7 +495,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.29</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.31</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html" class="active">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -717,6 +726,8 @@
             </div>
           </div>
         </div>
+        <label class="chk" style="margin-top:8px" title="Burns each clip's Reel comment (typed in its Trim panel) into the top-left of the video. Uncheck for a clean export; your comments are kept."><input type="checkbox" id="ovComments" checked> <b>Clip comments (top-left)</b></label>
+        <div style="font-size:11.5px;color:#5f6368;margin:2px 0 0 20px">Shows the Reel comment you typed for a clip in its Trim panel. Uncheck for a clean export; your comments are kept.</div>
       </div>
       <div>
         <div class="exp-row">
@@ -797,6 +808,16 @@
       if (isFinite(a) && isFinite(b) && (a || b)) trims[k] = { s: round3(a), e: round3(b) };
     });
   })();
+  // v0.31: Reel comments: key -> short text (max 64 characters) burned into the top-left of that clip in the finished reel. Kept apart from the Tagger point note (p.notes), so match data is never changed. Saved in settings and in playlists.
+  var CMT_MAX = 64;
+  function cleanComment(v) { return String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, CMT_MAX); }
+  var clipComments = {};
+  (function () {
+    var t = settings.clipComments;
+    if (!t || typeof t !== "object") return;
+    Object.keys(t).forEach(function (k) { var v = cleanComment(t[k]); if (v) clipComments[k] = v; });
+  })();
+  function commentOf(k) { return clipComments[k] || ""; }
   var trimOpen = ""; // key of the reel clip whose trim panel is open
   // v0.25: clips marked Done (key -> true). Only decides which list a clip shows in; the reel order (included) never changes.
   var doneKeys = {};
@@ -809,7 +830,7 @@
     if (!t || typeof t !== "object") return;
     Object.keys(t).forEach(function (k) { var v = t[k]; if (v && typeof v === "object") clipSearch[k] = { player: String(v.player || ""), query: String(v.query || "") }; });
   })();
-  var DEF_LISTS_H = 600, MIN_LISTS_H = 380, MAX_LISTS_H = 950, DEF_SPLIT = 0.6, MIN_SUB_H = 90;
+  var DEF_LISTS_H = 600, MIN_LISTS_H = 380, MAX_LISTS_H = 950, DEF_SPLIT = 0.6, MIN_SUB_H = 30; // v0.30: divider can go up to just below To Review
   var listsH = Number(settings.listsH); if (!isFinite(listsH) || listsH <= 0) listsH = DEF_LISTS_H;
   listsH = Math.max(MIN_LISTS_H, Math.min(MAX_LISTS_H, Math.round(listsH)));
   var splitRatio = Number(settings.splitRatio); if (!isFinite(splitRatio) || splitRatio <= 0 || splitRatio >= 1) splitRatio = DEF_SPLIT;
@@ -834,7 +855,7 @@
 
   function plNowIso() { return new Date().toISOString(); }
   function plNewId() { return "pl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6); }
-  function plSig() { return included.map(function (k) { var t = trimOf(k); return t ? k + "|" + t.s + "|" + t.e : k; }).join("\n"); }
+  function plSig() { return included.map(function (k) { var t = trimOf(k), s = t ? k + "|" + t.s + "|" + t.e : k, c = commentOf(k); return c ? s + "|c|" + c : s; }).join("\n"); } // v0.31: reel comments are part of the saved signature
   function plRaw() { try { return localStorage.getItem(WT_LIBRARY_KEY) || ""; } catch (e) { return ""; } }
   // Playlists of the Library saved in this browser. Libraries without playlists give [].
   function plList() {
@@ -880,6 +901,8 @@
     if (tr) { item.trimStartOffset = tr.s; item.trimEndOffset = tr.e; } // v0.24
     var cs = clipSearch[p.key]; // v0.28: the search this clip was added from
     if (cs) { item.searchPlayer = cs.player; item.searchQuery = cs.query; }
+    var cmt0 = commentOf(p.key); // v0.31: reel comment (never the Tagger point note)
+    if (cmt0) item.comment = cmt0;
     return item;
   }
   // Find the point a playlist item stands for in the loaded Library (null when its match or point is not there).
@@ -905,7 +928,7 @@
     return null;
   }
   function plResolveAll(pl) {
-    var points = [], missing = [], seen = {}, trimByKey = {}, searchByKey = {};
+    var points = [], missing = [], seen = {}, trimByKey = {}, searchByKey = {}, commentByKey = {};
     (pl.items || []).forEach(function (it) {
       var p = plResolve(it);
       if (!p) { missing.push(it); return; }
@@ -913,10 +936,11 @@
       seen[p.key] = true; points.push(p);
       var a = Number(it.trimStartOffset), b = Number(it.trimEndOffset); // v0.24: older playlists have none
       a = isFinite(a) ? a : 0; b = isFinite(b) ? b : 0;
+      var cmt1 = cleanComment(it.comment); if (cmt1) commentByKey[p.key] = cmt1; // v0.31: older playlists have none
       if (a || b) trimByKey[p.key] = { s: round3(a), e: round3(b) };
       if (typeof it.searchQuery === "string" || typeof it.searchPlayer === "string") searchByKey[p.key] = { player: String(it.searchPlayer || ""), query: String(it.searchQuery || "") }; // v0.28: older playlists have none
     });
-    return { points: points, missing: missing, trimByKey: trimByKey, searchByKey: searchByKey };
+    return { points: points, missing: missing, trimByKey: trimByKey, searchByKey: searchByKey, commentByKey: commentByKey };
   }
   // Writes library.playlists into the Library saved in this browser. Every other key stays exactly as it was.
   function plWrite(mutator) {
@@ -998,6 +1022,7 @@
     try {
       included = r.points.map(function (p) { return p.key; });
       trims = r.trimByKey || {}; trimOpen = ""; // v0.24
+      clipComments = r.commentByKey || {}; // v0.31
       clipSearch = r.searchByKey || {}; // v0.28
       unskipKeys(included);
       plActiveId = id;
@@ -1041,6 +1066,7 @@
     settings.selectedMids = matches.map(function (m) { return m.mid; });
     settings.included = included.slice();
     settings.trims = trims; // v0.24
+    settings.clipComments = clipComments; // v0.31
     settings.clipSearch = clipSearch; // v0.28
     settings.doneKeys = Object.keys(doneKeys).filter(function (k) { return included.indexOf(k) >= 0 || !included.length; }); // v0.25
     settings.listsH = listsH; settings.splitRatio = Math.round(splitRatio * 1000) / 1000; // v0.25
@@ -1643,7 +1669,7 @@
     if (isNewClip) stampClip(key); // v0.28
     unskipKeys([key]); // v0.11: a point added to the reel is no longer skipped
   }
-  function removeFromIncluded(key) { var i = included.indexOf(key); if (i >= 0) included.splice(i, 1); delete trims[key]; delete doneKeys[key]; delete clipSearch[key]; if (trimOpen === key) trimOpen = ""; }
+  function removeFromIncluded(key) { var i = included.indexOf(key); if (i >= 0) included.splice(i, 1); delete trims[key]; delete clipComments[key]; delete doneKeys[key]; delete clipSearch[key]; if (trimOpen === key) trimOpen = ""; }
   // Matches that matter for the reel: matches with clips in the reel, or (when the reel is empty) the selected matches.
   function reelMatches() {
     var out = [], seen = {};
@@ -1692,6 +1718,7 @@
 
   // v0.24: trim panel helpers
   function fmtOff(v) { v = round3(v); var t = (Math.abs(v - Math.round(v * 10) / 10) < 0.0005) ? v.toFixed(1) : v.toFixed(2); return (v > 0 ? "+" : "") + t; }
+  function cmtBadgeHtml(c) { return '<button type="button" class="cmtbadge" data-act="cmt" title="' + esc("Reel comment (shown top-left on this clip): " + c + " \u2014 click to edit") + '">Comment: ' + esc(c.length > 24 ? c.slice(0, 23) + "\u2026" : c) + '</button>'; } // v0.31
   function trimDrawerHtml(p) {
     var t = trimOf(p.key), cb = clipBounds(p), custom = Boolean(t);
     var so = t ? t.s : 0, eo = t ? t.e : 0;
@@ -1709,6 +1736,11 @@
       h += '<button type="button" class="tbtn" data-tact="set" data-f="' + f[0] + '" title="Use the video player\'s current position (keyboard: ' + f[4] + ')">Set from player<kbd>' + f[4] + '</kbd></button>';
       h += '<span class="thint">' + f[3] + '</span></div>';
     });
+    var cmt = commentOf(p.key); // v0.31: Reel comment row (separate from the match note)
+    h += '<div class="trimrow cmtrow"><span class="tlab" title="A short note burned into the top-left of the video for the whole of this clip. It never changes your match notes.">Reel comment (top-left)</span>';
+    h += '<input type="text" class="cin" data-cfield="1" maxlength="' + CMT_MAX + '" autocomplete="off" value="' + esc(cmt) + '" placeholder="e.g. Position good? Too early? \u2014 shown top-left on this clip" title="Shown top-left on this clip in the exported video (up to ' + CMT_MAX + ' characters, 2 lines)">';
+    h += '<span class="ccount' + (cmt.length >= CMT_MAX ? " full" : "") + '" data-ccount>' + cmt.length + '/' + CMT_MAX + '</span>';
+    h += '<button type="button" class="tbtn' + (cmt ? "" : " hidden") + '" data-tact="ccl" title="Remove this clip\'s reel comment">Clear</button></div>';
     h += '<div class="trimnote' + (custom ? " custom" : "") + '">' + (custom
       ? 'Custom trim: overrides the Seconds before / after padding for this clip. Offsets are measured from the point\'s own start (' + fmtClock(p.start, 1) + ') and end (' + fmtClock(p.end, 1) + ').'
       : 'Full point: this clip uses the Seconds before / after padding (' + leadVal() + 's / ' + tailVal() + 's). Change an offset below to trim just this clip; that overrides the padding.') + '</div>';
@@ -1745,6 +1777,8 @@
       }
       var cs2 = clipSearch[p.key]; // v0.28: what search this clip came from
       if (cs2 && cs2.query) h += '<span class="srchbadge" title="Added from this search: ' + esc(cs2.query) + (cs2.player ? " (highlighted player: " + esc(cs2.player) + ")" : "") + '">Search: ' + esc(cs2.player || (cs2.query.length > 22 ? cs2.query.slice(0, 21) + "\u2026" : cs2.query)) + '</span>';
+      var cm2 = commentOf(p.key); // v0.31: dark pill shows which clips have a reel comment
+      if (cm2) h += cmtBadgeHtml(cm2);
       h += '<span class="rdur" title="' + fmtClock(cb.start, 3) + ' to ' + fmtClock(cb.end, 3) + '">' + cb.dur.toFixed(1) + 's</span>';
       if (p.notes.trim()) h += '<span class="rnote" title="' + esc(p.notes) + '">\u201c' + esc(p.notes) + '\u201d</span>';
       h += '</div></div><div class="pbtns">';
@@ -1797,6 +1831,7 @@
     }
     cleanIncluded();
     if (included.length) Object.keys(clipSearch).forEach(function (k) { if (included.indexOf(k) < 0) delete clipSearch[k]; }); // v0.28
+    if (included.length) Object.keys(clipComments).forEach(function (k) { if (included.indexOf(k) < 0) delete clipComments[k]; }); // v0.31: same as trims: a clip taken out of the reel loses its comment
     if (included.length) Object.keys(trims).forEach(function (k) { if (included.indexOf(k) < 0) delete trims[k]; }); // v0.24: a clip taken out of the reel loses its trim
     if (trimOpen && included.indexOf(trimOpen) < 0) trimOpen = "";
     var availAll = availablePoints();
@@ -2485,7 +2520,7 @@
     var pl = plActive();
     if (!pl || !library) return false;
     var ra = plResolveAll(pl); // v0.25: build the saved signature exactly like plSig() (trim offsets included)
-    return ra.points.map(function (p) { var t = ra.trimByKey[p.key]; return t ? p.key + "|" + t.s + "|" + t.e : p.key; }).join("\n") !== plSig();
+    return ra.points.map(function (p) { var t = ra.trimByKey[p.key], s = t ? p.key + "|" + t.s + "|" + t.e : p.key, c = ra.commentByKey[p.key]; return c ? s + "|c|" + c : s; }).join("\n") !== plSig(); // v0.31: comments counted the same way on both sides, so a comment edit never shows a false unsaved mark
   }
   function plRenderBar() {
     var sel = el("plSelect");
@@ -2743,11 +2778,11 @@
     var pick = filtersActive() ? all.filter(function (p) { return pointMatches(p, p.owner); }) : all;
     plDetach(); // v0.21: starting the reel over never changes a saved playlist
     included = pick.map(function (p) { return p.key; });
-    trims = {}; trimOpen = ""; doneKeys = {}; clipSearch = {}; pick.forEach(function (p) { stampClip(p.key); }); // v0.24, v0.28
+    trims = {}; clipComments = {}; trimOpen = ""; doneKeys = {}; clipSearch = {}; pick.forEach(function (p) { stampClip(p.key); }); // v0.24, v0.28
     renderLists(); saveSettings();
     setMsg("expMsg", "Reel replaced with " + pick.length + (pick.length === 1 ? " point" : " points") + (filtersActive() ? " matching the filter" : "") + ", in match order.");
   });
-  el("btnClearReel").addEventListener("click", function () { plDetach(); included = []; trims = {}; trimOpen = ""; doneKeys = {}; clipSearch = {}; renderLists(); saveSettings(); }); // v0.21: the playlist itself is not changed
+  el("btnClearReel").addEventListener("click", function () { plDetach(); included = []; trims = {}; clipComments = {}; trimOpen = ""; doneKeys = {}; clipSearch = {}; renderLists(); saveSettings(); }); // v0.21: the playlist itself is not changed
   el("btnSortChrono").addEventListener("click", function () {
     var order = {};
     var ids = library ? library.matches.map(function (e) { return e.id; }).reverse() : Object.keys(registry);
@@ -2895,6 +2930,12 @@
     else if (act === "reopen" && i >= 0) { delete doneKeys[key]; } // v0.25
     else if (act === "play") { previewClip(pointByKey(key), row.getAttribute("data-where") === "incl"); return; } // v0.24: Included side plays the exact output
     else if (act === "trim") { trimOpen = trimOpen === key ? "" : key; renderLists(); return; } // v0.24
+    else if (act === "cmt") { // v0.31: the Comment pill opens this clip's Trim panel and puts the cursor in the comment box
+      trimOpen = key; renderLists();
+      var ci = el("inclList").querySelector('.trimdrawer[data-key="' + String(key).replace(/"/g, "") + '"] .cin');
+      if (ci) { try { ci.focus(); ci.scrollIntoView({ block: "nearest" }); } catch (e5) {} }
+      return;
+    }
     else if (act === "retag") { retagPoint(pointByKey(key)); return; } // v0.16
     else if (act === "skip") { // v0.11: skip this point, or every selected Available point when this one is selected
       var sk = (selAvail[key] && selCount(selAvail) > 1) ? selKeysInOrder("avail") : [key];
@@ -2976,7 +3017,12 @@
     var p = pointByKey(key);
     if (!p) return;
     var t = trims[key] || { s: 0, e: 0 };
-    if (act === "full") { delete trims[key]; renderLists(); saveSettings(); }
+    if (act === "ccl") { // v0.31: Clear the reel comment
+      delete clipComments[key]; renderLists(); saveSettings();
+      var ci2 = el("inclList").querySelector('.trimdrawer[data-key="' + String(key).replace(/"/g, "") + '"] .cin');
+      if (ci2) { try { ci2.focus(); } catch (e6) {} }
+    }
+    else if (act === "full") { delete trims[key]; renderLists(); saveSettings(); }
     else if (act === "close") { trimOpen = ""; renderLists(); }
     else if (act === "done") { doneKeys[key] = true; trimOpen = ""; renderLists(); saveSettings(); } // v0.25: Done moves the clip to the Done list and closes the panel
     else if (act === "prev") { previewClip(p, true); }
@@ -3000,6 +3046,40 @@
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (tg && tg.isContentEditable)) return;
     ev.preventDefault();
     trimSetFromPlayer(trimOpen, k === "t" ? "s" : "e");
+  });
+  // v0.31: Reel comment box (inside the Trim panel). Typing updates the comment live without redrawing the list (so the cursor stays put); the row pill and the active playlist follow shortly after.
+  // Plain typing never triggers Builder shortcuts: the T / E shortcut above ignores INPUT and TEXTAREA targets.
+  var cmtTimer = 0;
+  function cmtSync(key) {
+    var k = String(key).replace(/"/g, ""), c = commentOf(key);
+    var row = el("inclList").querySelector('.pt[data-key="' + k + '"]');
+    if (row) {
+      var old = row.querySelector(".cmtbadge");
+      if (old) old.remove();
+      var anchor = row.querySelector(".rdur");
+      if (c && anchor) anchor.insertAdjacentHTML("beforebegin", cmtBadgeHtml(c));
+    }
+    plAfterRender(); // saves to the active playlist like a trim edit does
+  }
+  el("inclList").addEventListener("input", function (e) {
+    var inp = e.target;
+    if (!inp || !inp.getAttribute || !inp.getAttribute("data-cfield")) return;
+    var dr = inp.closest(".trimdrawer");
+    if (!dr) return;
+    var key = dr.getAttribute("data-key"), v = cleanComment(inp.value);
+    if (v) clipComments[key] = v; else delete clipComments[key];
+    var cnt = dr.querySelector("[data-ccount]"), clr = dr.querySelector('[data-tact="ccl"]');
+    if (cnt) { cnt.textContent = inp.value.length + "/" + CMT_MAX; cnt.classList.toggle("full", inp.value.length >= CMT_MAX); }
+    if (clr) clr.classList.toggle("hidden", !inp.value);
+    saveSettings();
+    clearTimeout(cmtTimer); cmtTimer = setTimeout(function () { cmtSync(key); }, 500);
+  });
+  el("inclList").addEventListener("change", function (e) {
+    var inp = e.target;
+    if (!inp || !inp.getAttribute || !inp.getAttribute("data-cfield")) return;
+    var dr = inp.closest(".trimdrawer");
+    if (!dr) return;
+    clearTimeout(cmtTimer); cmtSync(dr.getAttribute("data-key"));
   });
   el("btnUndoneAll").addEventListener("click", function () { doneKeys = {}; renderLists(); saveSettings(); });
   el("inclList").addEventListener("change", function (e) {
@@ -3645,7 +3725,7 @@
     var timing = "whole", corner = "tr";
     document.querySelectorAll('input[name="ovTiming"]').forEach(function (r) { if (r.checked) timing = r.value; });
     document.querySelectorAll('input[name="ovCorner"]').forEach(function (r) { if (r.checked) corner = r.value; });
-    return { on: el("ovOn").checked, len: el("ovLen").checked, outcome: el("ovOutcome").checked, hitter: el("ovHitter").checked, details: el("ovDetails").checked, score: el("ovScore").checked, match: el("ovMatch").checked, nameOverride: el("ovHitterName").value.trim(), timing: timing, corner: corner };
+    return { on: el("ovOn").checked, len: el("ovLen").checked, outcome: el("ovOutcome").checked, hitter: el("ovHitter").checked, details: el("ovDetails").checked, score: el("ovScore").checked, match: el("ovMatch").checked, nameOverride: el("ovHitterName").value.trim(), comments: el("ovComments").checked, timing: timing, corner: corner };
   }
   function cleanFileName(s) { return String(s || "").replace(/[\\\/:*?"<>|]/g, "").trim(); }
 
@@ -3748,19 +3828,30 @@
 
   // v0.28: overlay score = set games + game score, e.g. "4-3  0-30" (tiebreak: "6-6  3-2"). Falls back to the point-list score when the games are unknown.
   function overlayScore(p) {
-    if (p && p.setGames && p.gameScore) return p.setGames + "  " + p.gameScore;
+    if (p && p.setGames && p.gameScore) return p.setGames + "  \u00b7  " + p.gameScore; // v0.30: middle dot between set games and game score
     return String((p && p.score) || "");
   }
+  // v0.30: row order = [match name] / score / shot details · outcome / name · rally length
   function overlayLines(p, opt, scoreOnly) {
     var f = facts(p, p.owner || match);
     if (scoreOnly) return opt.score ? [overlayScore(p)] : [];
     var lines = [];
     if (opt.match && p.owner) lines.push(matchLabel(p.owner));
-    var l1 = [];
-    if (opt.len && f.shotCount) l1.push(f.shotCount + (f.shotCount === 1 ? " shot" : " shots"));
-    if (opt.outcome && outcomeWord(f)) l1.push(outcomeWord(f));
-    if (l1.length) lines.push(l1.join("  \u00b7  "));
+    // Row 1: score
+    if (opt.score && overlayScore(p)) lines.push(overlayScore(p));
+    // Row 2: shot details · outcome
     var l2 = [];
+    if (opt.details && !f.df && !f.ace) {
+      var st = shotText(f), ms = missText(f);
+      var d = st + (ms ? (st ? " " : "") + "(" + ms + ")" : "");
+      if (d) l2.push(d);
+    }
+    if (f.fe && (opt.outcome || opt.details)) l2.push("Forced");
+    if (f.ast && (opt.outcome || opt.details)) l2.push("Assist");
+    if (opt.outcome && outcomeWord(f)) l2.push(outcomeWord(f));
+    if (l2.length) lines.push(l2.join("  \u00b7  "));
+    // Row 3: name · rally length
+    var l3 = [];
     // v0.28: hitter name priority: (a) typed Name override; (b) on a Winner or Error, the highlighted player the clip was added from (stamped when added; older playlists use the player highlighted now) when that player hit the final shot; (c) the automatic hitter name.
     var nameOv = String(opt.nameOverride || "").trim();
     var hname = f.hitterName;
@@ -3771,19 +3862,13 @@
       if (hp) String(hname).split(/\s*(?:\/|,|&|\band\b)\s*/i).forEach(function (n) { if (n.trim().toLowerCase() === hp) hOrig = n.trim(); });
       if (hOrig) hname = stamp ? (stamp.player || hOrig) : hOrig;
     }
-    if (opt.hitter && (nameOv || hname)) l2.push(nameOv || hname);
-    if (opt.details && !f.df && !f.ace) {
-      var st = shotText(f), ms = missText(f);
-      var d = st + (ms ? (st ? " " : "") + "(" + ms + ")" : "");
-      if (d) l2.push(d);
-    }
-    if (f.fe && (opt.outcome || opt.details)) l2.push("Forced");
-    if (f.ast && (opt.outcome || opt.details)) l2.push("Assist");
-    if (l2.length) lines.push(l2.join("  \u00b7  "));
-    if (opt.score) lines.push(overlayScore(p));
+    if (opt.hitter && (nameOv || hname)) l3.push(nameOv || hname);
+    if (opt.len && f.shotCount) l3.push(f.shotCount + (f.shotCount === 1 ? " shot" : " shots"));
+    if (l3.length) lines.push(l3.join("  \u00b7  "));
     if (!lines.length && !f.coded) lines.push("Point #" + p.no);
     return lines;
   }
+
 
   function buildAss(clips, opt) {
     // v0.29: ONE fixed-size translucent card (a vector rectangle on layer 0) in the chosen corner; every clip's text is centered inside it on layer 1. The card size comes from the widest line and the most lines anywhere in the reel, so it never resizes between clips.
@@ -3803,7 +3888,7 @@
     }
     var L = [];
     L.push("[Script Info]");
-    L.push("; TennisTracker Builder v0.29 point overlay");
+    L.push("; TennisTracker Builder v0.31 point overlay");
     L.push("ScriptType: v4.00+");
     L.push("PlayResX: 1920");
     L.push("PlayResY: 1080");
@@ -3822,7 +3907,7 @@
       if (!lines.length || b <= a) return;
       evs.push({ a: a, b: b, lines: lines.map(assEscape) });
     }
-    clips.forEach(function (c) {
+    if (opt.on) clips.forEach(function (c) { // v0.31: point info events only when point info is on (reel comments can be burned on their own)
       if (opt.timing === "end" && c.dur > 2.5) {
         var split = c.reelStart + c.dur - 2.5;
         ev(c.reelStart, split, overlayLines(c.p, opt, true));
@@ -3849,6 +3934,66 @@
       });
       evs.forEach(function (e) {
         L.push("Dialogue: 1," + assTime(e.a) + "," + assTime(e.b) + ",Point,,0,0,0,,{\\an5\\pos(" + cx + "," + cy + ")}" + e.lines.join("\\N"));
+      });
+    }
+    // v0.31: Reel comments. ONE defined dark box (680 x 128 px, about 82% opaque) at the top-left (bottom-left when the point info card is in the top-left, so they never overlap). The comment is wrapped to at most 2 lines (the font shrinks a little if a long comment needs it), centered in the box, and shown for the whole clip.
+    if (opt.comments) {
+      var CW = 680, CH = 128, CPX = 24, CMAXW = CW - 2 * CPX;
+      var cbx = MX, cby = (opt.on && corner === "tl") ? 1080 - MY - CH : MY;
+      var ccx = cbx + CW / 2, ccy = cby + CH / 2;
+      var cwFn = function (t, fs) { return lineW(t) * fs / FS; };
+      var cWrap = function (txt, fs) {
+        var lines = [], cur = "";
+        txt.split(" ").forEach(function (word) {
+          var test = cur ? cur + " " + word : word;
+          if (cwFn(test, fs) <= CMAXW) { cur = test; return; }
+          if (cur) { lines.push(cur); cur = ""; }
+          while (cwFn(word, fs) > CMAXW && word.length > 1) { // one very long word: break it by letters
+            var n = word.length - 1;
+            while (n > 1 && cwFn(word.slice(0, n), fs) > CMAXW) n--;
+            lines.push(word.slice(0, n)); word = word.slice(n);
+          }
+          cur = word;
+        });
+        if (cur) lines.push(cur);
+        return lines;
+      };
+      var cFit = function (txt) {
+        var fs, lines = [];
+        for (fs = 42; fs >= 28; fs -= 2) {
+          lines = cWrap(txt, fs);
+          if (lines.length <= 2) {
+            if (lines.length === 2 && txt.indexOf(" ") > 0) { // balance the two lines
+              var ws = txt.split(" "), best = null;
+              for (var i = 1; i < ws.length; i++) {
+                var la = ws.slice(0, i).join(" "), lb = ws.slice(i).join(" "), mw = Math.max(cwFn(la, fs), cwFn(lb, fs));
+                if (mw <= CMAXW && (!best || mw < best.mw)) best = { mw: mw, l: [la, lb] };
+              }
+              if (best) lines = best.l;
+            }
+            return { fs: fs, lines: lines };
+          }
+        }
+        lines = lines.slice(0, 2); lines[1] = lines[1].replace(/.{1,2}$/, "") + "\u2026"; // never more than 2 lines
+        return { fs: 28, lines: lines };
+      };
+      var cEv = [];
+      clips.forEach(function (c) {
+        var txt = cleanComment(commentOf(c.p.key));
+        if (!txt || c.reelEnd <= c.reelStart) return;
+        var ft = cFit(txt);
+        cEv.push({ a: c.reelStart, b: c.reelEnd, fs: ft.fs, lines: ft.lines.map(assEscape) });
+      });
+      var cSpans = []; // back-to-back commented clips share one box, so it never blinks between them
+      cEv.forEach(function (e) {
+        var last = cSpans[cSpans.length - 1];
+        if (last && e.a <= last.b + 0.005) last.b = Math.max(last.b, e.b); else cSpans.push({ a: e.a, b: e.b });
+      });
+      cSpans.forEach(function (s) {
+        L.push("Dialogue: 0," + assTime(s.a) + "," + assTime(s.b) + ",Point,,0,0,0,,{\\an7\\pos(" + cbx + "," + cby + ")\\bord0\\shad0\\1c&H000000&\\1a&H2E&\\p1}m 0 0 l " + CW + " 0 " + CW + " " + CH + " 0 " + CH + "{\\p0}");
+      });
+      cEv.forEach(function (e) {
+        L.push("Dialogue: 1," + assTime(e.a) + "," + assTime(e.b) + ",Point,,0,0,0,,{\\an5\\pos(" + ccx + "," + ccy + ")\\fs" + e.fs + "}" + e.lines.join("\\N"));
       });
     }
     return L.join("\r\n") + "\r\n";
@@ -3890,16 +4035,18 @@
       for (var i = 0; i < files.length; i++) if (files[i].name.toLowerCase() === fn) return files[i].full;
       return files[0].full;
     }
+    var hasCmt = Boolean(opt.comments) && clips.some(function (c) { return Boolean(commentOf(c.p.key)); }); // v0.31
+    var burn = opt.on || hasCmt; // v0.31: the overlay file is needed for point info and / or reel comments
     var fpsMode = el("reelFps").value || "60";
     var wmOn = true; // v0.28: the subtle watermark is always on
     // v0.29: always-on, 20% opacity two-line watermark in the bottom-right: small "Made With" stacked right above a big "TennisTracker".
     var wmRight = !(opt.on && opt.corner === "br"); // v0.29: bottom-right by default (overlay corners are tr / tl / bl, so no clash); flips to bottom-left only if the overlay were ever in the bottom-right
     var WMC = ":fontcolor=white@0.20:shadowcolor=black@0.20:shadowx=2:shadowy=2";
     var WMF = "fontfile='C\\:/Windows/Fonts/arial.ttf'";
-    var WM = "drawtext=" + WMF + ":text='Made With':x=" + (wmRight ? "w-tw-30" : "30") + ":y=h-24-h*0.088-th:fontsize=h*0.032" + WMC + ",drawtext=" + WMF + ":text='TennisTracker':x=" + (wmRight ? "w-tw-28" : "28") + ":y=h-th-24:fontsize=h*0.085" + WMC;
+    var WM = "drawtext=" + WMF + ":text='Made With':x=" + (wmRight ? "w-tw-30" : "30") + ":y=h-24-h*0.062-th:fontsize=h*0.022" + WMC + ",drawtext=" + WMF + ":text='TennisTracker':x=" + (wmRight ? "w-tw-28" : "28") + ":y=h-th-24:fontsize=h*0.060" + WMC;
     var L = [];
-    L.push("# TennisTracker Builder v0.29 - highlight reel script");
-    L.push("# Reel: " + clips.length + " clips, " + reelTotal().toFixed(3) + " seconds, from " + files.length + (files.length === 1 ? " video file" : " video files") + (opt.on ? ", with point info overlay" : "") + (wmOn ? ", with subtle TennisTracker watermark" : ""));
+    L.push("# TennisTracker Builder v0.31 - highlight reel script");
+    L.push("# Reel: " + clips.length + " clips, " + reelTotal().toFixed(3) + " seconds, from " + files.length + (files.length === 1 ? " video file" : " video files") + (opt.on ? ", with point info overlay" : "") + (hasCmt ? ", with reel comments" : "") + (wmOn ? ", with subtle TennisTracker watermark" : ""));
     L.push("# The .ps1 can stay in your Downloads folder. Run it with:");
     L.push("#   " + psCommand());
     L.push("# Needs ffmpeg (https://ffmpeg.org). Each clip is re-encoded so the cuts are frame-accurate.");
@@ -3911,7 +4058,7 @@
     L.push(")");
     L.push("$InputFile  = $InputFiles[0]");
     L.push("$OutputFile = " + psQuote(fullOut));
-    L.push("$BurnOverlay = $" + (opt.on ? "true" : "false"));
+    L.push("$BurnOverlay = $" + (burn ? "true" : "false"));
     L.push("$FpsMode = " + psQuote(fpsMode));
     L.push("");
     L.push("# Clips in reel order (Start = seconds from the start of that clip's video, Duration = seconds)");
@@ -3921,7 +4068,7 @@
     });
     L.push(")");
     L.push("");
-    if (opt.on) {
+    if (burn) {
       L.push("# Point info overlay (Advanced SubStation Alpha), timed to the finished reel");
       L.push("$OverlayText = @'");
       buildAss(clips, opt).replace(/\r\n$/, "").split("\r\n").forEach(function (line) { L.push(line.replace(/^'@/, "' @")); });
@@ -4119,7 +4266,7 @@
     renderExportInfo(); saveSettings();
   });
   el("reelFps").addEventListener("change", function () { fpsChoice = el("reelFps").value; });
-  ["ovOn", "ovLen", "ovOutcome", "ovHitter", "ovDetails", "ovScore", "ovMatch", "reelFps"].forEach(function (id) { el(id).addEventListener("change", function () { renderExportInfo(); saveSettings(); }); });
+  ["ovOn", "ovLen", "ovOutcome", "ovHitter", "ovDetails", "ovScore", "ovMatch", "ovComments", "reelFps"].forEach(function (id) { el(id).addEventListener("change", function () { renderExportInfo(); saveSettings(); }); });
   document.querySelectorAll('input[name="ovTiming"], input[name="ovCorner"]').forEach(function (r) { r.addEventListener("change", function () { saveSettings(); }); });
   el("ovHitterName").addEventListener("input", function () { saveSettings(); }); // v0.28
 
@@ -4215,6 +4362,7 @@
       el("ovHitterName").value = typeof ov.nameOverride === "string" ? ov.nameOverride : ""; // v0.28
       el("ovDetails").checked = ov.details !== false;
       el("ovScore").checked = ov.score !== false;
+      el("ovComments").checked = ov.comments !== false; // v0.31
       document.querySelectorAll('input[name="ovTiming"]').forEach(function (r) { r.checked = r.value === (ov.timing || "whole"); });
       document.querySelectorAll('input[name="ovCorner"]').forEach(function (r) { r.checked = r.value === (ov.corner || "tr"); });
     }
