@@ -5,7 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.24
+  TennisTracker Builder v0.25
+  - v0.25: Trim workflow polish. (1) Fixed the false amber "• unsaved" on playlists that contain trimmed clips; the note now says
+    points you add, remove, reorder or trim are saved automatically. (2) The Trim panel no longer jumps: fixed-width Full point /
+    Trimmed label, timestamp readout, offset labels, inputs and buttons (Preview output, Use full point and Done always stay in
+    place; Use full point is dimmed when the clip is already a full point). (3) With a Trim panel open, press T to set Start and E
+    to set End from the video player (same as the Set from player buttons). (4) Included & Ordering is split into two scrollable
+    lists, To Review (top) and Done (bottom), with a draggable divider (double-click it to reset). Marking a clip Done (Done in the
+    Trim panel, or Done / Reopen on the row) never changes its reel order or position number. Done marks are remembered in this
+    browser. (5) The Available / Included section has a drag handle on its bottom edge to make the whole section taller or
+    shorter (double-click it to reset); the height and split are remembered.
   - v0.24: Trim each clip in the reel. In Included & Ordering click Trim on a clip (or double-click the clip) to open a small
     panel right under it: Full point, Start offset (front) and End offset (back) in seconds with -1 / -0.5 / +0.5 / +1 nudges and
     Set from player, a live range readout, and Preview output. Offsets are measured from the point's own start and end, and a clip
@@ -378,6 +387,45 @@
   .trimnote { font-size: 11.5px; color: #5f6368; }
   .trimnote.custom { color: #b06000; font-weight: 600; }
   .trimmsg { font-size: 11.5px; color: #c5221f; }
+
+  /* v0.25: fixed-height section with a resize handle, split Included list, stable Trim panel */
+  :root { --listsH: 600px; }
+  .lists { align-items: start; }
+  .list-card { height: var(--listsH); min-height: 0; overflow-y: auto; }
+  #availList { flex: 1 1 0; min-height: 0; max-height: none; }
+  .incl-split { flex: 1 1 0; min-height: 200px; display: flex; flex-direction: column; }
+  .incl-split .plist.sub { flex: 1 1 0; min-height: 0; max-height: none; }
+  .sub-head { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; height: 24px; font-size: 12px; font-weight: 700; color: #3c4043; }
+  .sub-head.done-head { color: #137333; }
+  .sub-head .spacer { flex: 1 1 auto; }
+  .sub-head .btn.small { height: 22px; padding: 0 8px; font-size: 11px; }
+  .splitter { flex: 0 0 10px; height: 10px; margin: 2px 0; cursor: ns-resize; display: flex; align-items: center; justify-content: center; touch-action: none; border-radius: 5px; background: #eef1f4; }
+  .splitter:hover, .splitter.drag, .splitter:focus-visible { background: #d2e3fc; outline: 0; }
+  .grip { display: block; width: 44px; height: 4px; border-radius: 2px; background: radial-gradient(circle, #80868b 1.3px, transparent 1.6px) 0 0 / 8px 4px repeat-x; }
+  .lists-resize { height: 14px; margin: 2px 0 6px; cursor: ns-resize; display: flex; align-items: center; justify-content: center; touch-action: none; border-radius: 6px; background: #eef1f4; }
+  .lists-resize:hover, .lists-resize.drag, .lists-resize:focus-visible { background: #d2e3fc; outline: 0; }
+  .lists-resize .grip { width: 64px; }
+  .pt.incl.isdone { background: #f6fbf7; border-color: #ceead6; }
+  .pt.incl.isdone .psum, .pt.incl.isdone .pmatch { color: #5f6368; }
+  .pt.incl .donebtn { width: auto; padding: 0 6px; font-weight: 600; min-width: 52px; }
+  .pt.incl .donebtn.go { color: #137333; border-color: #81c995; background: #e6f4ea; }
+  kbd { display: inline-block; min-width: 15px; padding: 0 4px; margin-left: 4px; font-family: inherit; font-size: 10.5px; font-weight: 700; line-height: 15px; text-align: center; color: #5f6368; background: #f1f3f4; border: 1px solid #dadce0; border-bottom-width: 2px; border-radius: 4px; }
+  .trimdrawer .tpill { flex: 0 0 auto; display: inline-block; width: 86px; text-align: center; font-size: 11px; font-weight: 700; line-height: 20px; border-radius: 10px; border: 1px solid #dadce0; background: #f1f3f4; color: #5f6368; }
+  .trimdrawer .tpill.custom { background: #fff3cd; border-color: #f9ab00; color: #b06000; }
+  .trimdrawer .trimrange { flex: 0 0 auto; display: inline-block; min-width: 30ch; white-space: nowrap; margin-right: auto; }
+  .trimdrawer .tlab { flex: 0 0 150px; min-width: 150px; }
+  .trimdrawer .tbtn { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .trimdrawer .tbtn.nudge { flex: 0 0 auto; min-width: 46px; text-align: center; }
+  .trimdrawer .tbtn[data-tact="set"] { min-width: 132px; }
+  .trimdrawer .tbtn[data-tact="prev"] { min-width: 112px; }
+  .trimdrawer .tbtn[data-tact="full"] { min-width: 100px; }
+  .trimdrawer .tbtn[data-tact="close"], .trimdrawer .tbtn[data-tact="done"] { min-width: 56px; }
+  .trimdrawer .tbtn:disabled { opacity: 0.45; cursor: default; background: #fff; }
+  .trimdrawer .tbtn.donego { background: #e6f4ea; border-color: #81c995; color: #137333; font-weight: 700; }
+  .trimdrawer .tin { flex: 0 0 64px; width: 64px; }
+  .trimdrawer .tunit { flex: 0 0 10px; width: 10px; }
+  .trimdrawer .trimnote { min-height: 2.9em; }
+  .trimdrawer .trimmsg { min-height: 1.5em; }
   .pt.incl .rdur { font-size: 11px; color: #80868b; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .pt.incl .rnote { font-size: 11px; color: #80868b; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pt.incl .pline1 { flex-wrap: nowrap; gap: 6px; overflow: hidden; }
@@ -429,7 +477,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.24</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.25</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html" class="active">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -616,9 +664,16 @@
       </div>
       <div class="note pl-note" id="plNote"></div>
       <div class="note" style="margin-bottom:4px;">Uncheck a clip to take it out. The reel plays these clips from top to bottom. Drag to reorder, or use &#9650; &#9660;. Click rows (Ctrl or Shift click for several) to select a group and drag the group together. &#10005; puts a point back in Available.</div>
-      <div class="plist" id="inclList"><div class="empty">Your reel is empty. Add points from the left.</div></div>
+      <div class="incl-split" id="inclList">
+        <div class="sub-head" id="inclTopHead"><span>To Review <span class="count" id="inclTopCount"></span></span></div>
+        <div class="plist sub" id="inclTop"><div class="empty">Your reel is empty. Add points from the left.</div></div>
+        <div class="splitter" id="inclSplit" role="separator" aria-orientation="horizontal" tabindex="0" title="Drag up or down to give To Review or Done more room. Double-click to reset."><span class="grip"></span></div>
+        <div class="sub-head done-head" id="inclDoneHead"><span>Done <span class="count" id="inclDoneCount"></span></span><span class="spacer"></span><button type="button" class="btn small hidden" id="btnUndoneAll" title="Move every Done clip back to To Review (the reel order does not change)">Mark all not done</button></div>
+        <div class="plist sub" id="inclDone"><div class="empty">Clips you mark Done appear here.</div></div>
+      </div>
     </div>
   </div>
+  <div class="lists-resize" id="listsResize" role="separator" aria-orientation="horizontal" tabindex="0" title="Drag up or down to make the Available and Included lists taller or shorter. Double-click to reset."><span class="grip"></span></div>
 
   <!-- ===================== 4 + 5. Overlay and export ===================== -->
   <div class="card">
@@ -735,6 +790,14 @@
     });
   })();
   var trimOpen = ""; // key of the reel clip whose trim panel is open
+  // v0.25: clips marked Done (key -> true). Only decides which list a clip shows in; the reel order (included) never changes.
+  var doneKeys = {};
+  (Array.isArray(settings.doneKeys) ? settings.doneKeys : []).forEach(function (k) { doneKeys[String(k)] = true; });
+  function isDone(k) { return doneKeys[k] === true; }
+  var DEF_LISTS_H = 600, MIN_LISTS_H = 380, MAX_LISTS_H = 950, DEF_SPLIT = 0.6, MIN_SUB_H = 90;
+  var listsH = Number(settings.listsH); if (!isFinite(listsH) || listsH <= 0) listsH = DEF_LISTS_H;
+  listsH = Math.max(MIN_LISTS_H, Math.min(MAX_LISTS_H, Math.round(listsH)));
+  var splitRatio = Number(settings.splitRatio); if (!isFinite(splitRatio) || splitRatio <= 0 || splitRatio >= 1) splitRatio = DEF_SPLIT;
   function trimOf(k) { var t = trims[k]; return t && (t.s || t.e) ? t : null; }
   function unskipKeys(keys) {
     var before = skipped.length;
@@ -960,6 +1023,8 @@
     settings.selectedMids = matches.map(function (m) { return m.mid; });
     settings.included = included.slice();
     settings.trims = trims; // v0.24
+    settings.doneKeys = Object.keys(doneKeys).filter(function (k) { return included.indexOf(k) >= 0 || !included.length; }); // v0.25
+    settings.listsH = listsH; settings.splitRatio = Math.round(splitRatio * 1000) / 1000; // v0.25
     settings.skipped = skipped.slice(); // v0.11
     settings.filters = statsFilter ? {} : { player: filters.player, role: filters.role, serve: filters.serve, outcome: filters.outcome,
       shots: filters.shots.slice(), miss: filters.miss, rq: filters.rq, len: filters.len }; // v0.11
@@ -1541,7 +1606,7 @@
     included.splice(atIndex, 0, key);
     unskipKeys([key]); // v0.11: a point added to the reel is no longer skipped
   }
-  function removeFromIncluded(key) { var i = included.indexOf(key); if (i >= 0) included.splice(i, 1); delete trims[key]; if (trimOpen === key) trimOpen = ""; }
+  function removeFromIncluded(key) { var i = included.indexOf(key); if (i >= 0) included.splice(i, 1); delete trims[key]; delete doneKeys[key]; if (trimOpen === key) trimOpen = ""; }
   // Matches that matter for the reel: matches with clips in the reel, or (when the reel is empty) the selected matches.
   function reelMatches() {
     var out = [], seen = {};
@@ -1594,15 +1659,17 @@
     var t = trimOf(p.key), cb = clipBounds(p), custom = Boolean(t);
     var so = t ? t.s : 0, eo = t ? t.e : 0;
     var h = '<div class="trimdrawer" data-key="' + p.key + '">';
-    h += '<div class="trimhead"><button type="button" class="tbtn full' + (custom ? "" : " on") + '" data-tact="full" title="Use the whole point again (with the Seconds before / after padding)">Full point</button>';
+    h += '<div class="trimhead"><span class="tpill' + (custom ? " custom" : "") + '" title="' + (custom ? "This clip has its own start and end offsets" : "This clip uses the whole point with the Seconds before / after padding") + '">' + (custom ? "Trimmed" : "Full point") + '</span>';
     h += '<span class="trimrange">' + fmtClock(cb.start, 1) + ' \u2192 ' + fmtClock(cb.end, 1) + ' \u00b7 ' + cb.dur.toFixed(1) + 's</span>';
-    if (canPreviewPoint(p)) h += '<button type="button" class="tbtn" data-tact="prev" title="Play this clip exactly as it will end up in the reel">&#9654; Preview output</button>';
-    h += '<button type="button" class="tbtn" data-tact="close" title="Close this trim panel">Done</button></div>';
-    [["s", "Start offset (front)", so, "+ trims the front, \u2212 adds earlier padding"], ["e", "End offset (back)", eo, "\u2212 trims the end, + adds extra at the end"]].forEach(function (f) {
+    h += '<button type="button" class="tbtn" data-tact="prev"' + (canPreviewPoint(p) ? "" : " disabled") + ' title="Play this clip exactly as it will end up in the reel">&#9654; Preview output</button>';
+    h += '<button type="button" class="tbtn" data-tact="full"' + (custom ? "" : " disabled") + ' title="Use the whole point again (with the Seconds before / after padding)">Use full point</button>';
+    if (isDone(p.key)) h += '<button type="button" class="tbtn" data-tact="close" title="Close this trim panel">Close</button></div>';
+    else h += '<button type="button" class="tbtn donego" data-tact="done" title="Finished with this clip: move it to the Done list and close this panel. Its place in the reel does not change.">Done</button></div>';
+    [["s", "Start offset (front)", so, "+ trims the front, \u2212 adds earlier padding", "T"], ["e", "End offset (back)", eo, "\u2212 trims the end, + adds extra at the end", "E"]].forEach(function (f) {
       h += '<div class="trimrow"><span class="tlab">' + f[1] + '</span>';
       [-1, -0.5, 0.5, 1].forEach(function (d) { h += '<button type="button" class="tbtn nudge" data-tact="nudge" data-f="' + f[0] + '" data-d="' + d + '">' + (d > 0 ? "+" : "\u2212") + Math.abs(d) + 's</button>'; });
-      h += '<input type="text" inputmode="decimal" class="tin" data-tfield="' + f[0] + '" value="' + fmtOff(f[2]) + '" title="Seconds. ' + f[3] + '"> <span class="tunit">s</span>';
-      h += '<button type="button" class="tbtn" data-tact="set" data-f="' + f[0] + '" title="Use the video player\'s current position">Set from player</button>';
+      h += '<input type="text" inputmode="decimal" class="tin" data-tfield="' + f[0] + '" value="' + fmtOff(f[2]) + '" title="Seconds. ' + f[3] + '"><span class="tunit">s</span>';
+      h += '<button type="button" class="tbtn" data-tact="set" data-f="' + f[0] + '" title="Use the video player\'s current position (keyboard: ' + f[4] + ')">Set from player<kbd>' + f[4] + '</kbd></button>';
       h += '<span class="thint">' + f[3] + '</span></div>';
     });
     h += '<div class="trimnote' + (custom ? " custom" : "") + '">' + (custom
@@ -1612,13 +1679,19 @@
     return h;
   }
 
+  // v0.25: index in the reel of the nearest clip above (-1) or below (+1) that is in the same list (To Review or Done); -1 if none.
+  function groupNeighbor(i, dir) {
+    var d = isDone(included[i]);
+    for (var j = i + dir; j >= 0 && j < included.length; j += dir) if (isDone(included[j]) === d) return j;
+    return -1;
+  }
   function rowHtml(p, where, idx) {
     var f = facts(p, p.owner);
     var skip = where === "avail" && isSkipped(p.key); // v0.11
     var isMatch = where === "avail" && !skip && filtersActive() && pointMatches(p, p.owner);
     var picked = where === "avail" ? Boolean(selAvail[p.key]) : Boolean(selReel[p.key]);
     var cb = clipBounds(p);
-    var h = '<div class="pt ' + where + (isMatch ? " match" : "") + (skip ? " skipped" : "") + (picked ? " picked" : "") + '" draggable="true" data-key="' + p.key + '" data-where="' + where + '">';
+    var h = '<div class="pt ' + where + (where === "incl" && isDone(p.key) ? " isdone" : "") + (isMatch ? " match" : "") + (skip ? " skipped" : "") + (picked ? " picked" : "") + '" draggable="true" data-key="' + p.key + '" data-where="' + where + '">';
     var inReel = included.indexOf(p.key) >= 0;
     var mShort = (p.owner.matchDate ? shortDate(p.owner.matchDate) + " " : "") + (p.owner.libTitle || p.owner.nickname || "Untitled match");
     if (where === "incl") {
@@ -1636,11 +1709,13 @@
       h += '<span class="rdur" title="' + fmtClock(cb.start, 3) + ' to ' + fmtClock(cb.end, 3) + '">' + cb.dur.toFixed(1) + 's</span>';
       if (p.notes.trim()) h += '<span class="rnote" title="' + esc(p.notes) + '">\u201c' + esc(p.notes) + '\u201d</span>';
       h += '</div></div><div class="pbtns">';
+      if (isDone(p.key)) h += '<button type="button" class="ib donebtn" data-act="reopen" title="Move this clip back to To Review (its place in the reel does not change)">Reopen</button>';
+      else h += '<button type="button" class="ib donebtn go" data-act="done" title="Mark this clip Done: it moves to the Done list (its place in the reel does not change)">Done</button>';
       h += '<button type="button" class="ib trimbtn' + (trimOpen === p.key ? " on" : "") + (cb.custom ? " set" : "") + '" data-act="trim" title="Trim this clip: set a start and end offset for just this clip">Trim</button>'; // v0.24
       if (canPreviewPoint(p)) h += '<button type="button" class="ib" data-act="play" title="Preview this clip exactly as it will be in the reel">&#9654;</button>';
       h += '<button type="button" class="ib" data-act="retag" title="Open this point in Tagger to re-tag">&#9998;</button>'; // v0.16
-      h += '<button type="button" class="ib" data-act="up" title="Move up"' + (idx === 0 ? " disabled" : "") + '>&#9650;</button>';
-      h += '<button type="button" class="ib" data-act="down" title="Move down"' + (idx === included.length - 1 ? " disabled" : "") + '>&#9660;</button>';
+      h += '<button type="button" class="ib" data-act="up" title="Move up"' + (groupNeighbor(idx, -1) < 0 ? " disabled" : "") + '>&#9650;</button>';
+      h += '<button type="button" class="ib" data-act="down" title="Move down"' + (groupNeighbor(idx, 1) < 0 ? " disabled" : "") + '>&#9660;</button>';
       h += '<button type="button" class="ib rm" data-act="rm" title="Remove from reel">&#10005;</button>';
       h += '</div></div>';
       return h;
@@ -1668,12 +1743,14 @@
 
   function renderLists() { renderListsCore(); plAfterRender(); } // v0.21: playlist autosave hook
   function renderListsCore() {
-    var av = el("availList"), inc = el("inclList");
+    var av = el("availList");
     renderStatsBanner(); // v0.20
     pruneSelection(); // v0.11
     if (!matches.length && !included.length) {
       av.innerHTML = '<div class="empty">' + (library ? "Check one or more matches above to see their points." : "Load a match to see its points.") + '</div>';
-      inc.innerHTML = '<div class="empty">Your reel is empty. Add points from the left.</div>';
+      el("inclTop").innerHTML = '<div class="empty">Your reel is empty. Add points from the left.</div>';
+      el("inclDone").innerHTML = '<div class="empty">Clips you mark Done appear here.</div>';
+      el("inclTopCount").textContent = ""; el("inclDoneCount").textContent = ""; el("btnUndoneAll").classList.add("hidden");
       el("availCount").textContent = ""; el("inclCount").textContent = "";
       updateSelUi();
       el("matchingOnly").disabled = !filtersActive(); // v0.10
@@ -1689,7 +1766,17 @@
       : availAll.filter(function (p) { return !isSkipped(p.key); }).concat(availAll.filter(function (p) { return isSkipped(p.key); }));
     av.innerHTML = avail.length ? avail.map(function (p) { return rowHtml(p, "avail", 0); }).join("") : '<div class="empty">' + (matches.length ? (moOn && availAll.length ? "No available points match the current filter." : "Every point from the checked matches is in your reel.") : "Check one or more matches above to see their points.") + '</div>';
     var incl = includedPoints();
-    inc.innerHTML = incl.length ? incl.map(function (p, i) { return rowHtml(p, "incl", i) + (trimOpen === p.key ? trimDrawerHtml(p) : ""); }).join("") : '<div class="empty">Your reel is empty. Drag points here, click +, or use Add matching to reel.</div>';
+    // v0.25: two lists. Every clip keeps its reel position number (i + 1); Done only decides which list shows it.
+    if (included.length) Object.keys(doneKeys).forEach(function (k) { if (included.indexOf(k) < 0) delete doneKeys[k]; });
+    var topH = "", doneH = "", nTop = 0, nDone = 0;
+    incl.forEach(function (p, i) {
+      var rh = rowHtml(p, "incl", i) + (trimOpen === p.key ? trimDrawerHtml(p) : "");
+      if (isDone(p.key)) { doneH += rh; nDone++; } else { topH += rh; nTop++; }
+    });
+    el("inclTop").innerHTML = topH || '<div class="empty">' + (incl.length ? "Every clip is Done. Nothing left to review." : "Your reel is empty. Drag points here, click +, or use Add matching to reel.") + '</div>';
+    el("inclDone").innerHTML = doneH || '<div class="empty">Clips you mark Done appear here.</div>';
+    el("inclTopCount").textContent = "(" + nTop + ")"; el("inclDoneCount").textContent = "(" + nDone + ")";
+    el("btnUndoneAll").classList.toggle("hidden", nDone === 0);
     el("availCount").textContent = moOn ? avail.length + " matching of " + availAll.length + (availAll.length === 1 ? " point" : " points") : avail.length + (avail.length === 1 ? " point" : " points");
     el("matchingOnly").disabled = !filtersActive();
     var total = reelTotal();
@@ -2357,7 +2444,8 @@
   function plDirty() {
     var pl = plActive();
     if (!pl || !library) return false;
-    return plResolveAll(pl).points.map(function (p) { return p.key; }).join("\n") !== plSig();
+    var ra = plResolveAll(pl); // v0.25: build the saved signature exactly like plSig() (trim offsets included)
+    return ra.points.map(function (p) { var t = ra.trimByKey[p.key]; return t ? p.key + "|" + t.s + "|" + t.e : p.key; }).join("\n") !== plSig();
   }
   function plRenderBar() {
     var sel = el("plSelect");
@@ -2384,7 +2472,7 @@
     var note = el("plNote");
     if (!hasLib) note.textContent = "Playlists are saved with the Library kept in this browser. Open Tagger or Library first, then they appear here.";
     else if (active && plMissingCount > 0) note.textContent = plMissingCount + (plMissingCount === 1 ? " point in this playlist is" : " points in this playlist are") + " from a match that is not in the loaded Library. " + (plMissingCount === 1 ? "It is" : "They are") + " not shown in the reel, but stay in the playlist.";
-    else note.textContent = "While a playlist is selected, points you add, remove or reorder are saved to it automatically. To copy playlists into your Library file, open Library and click Save Library.";
+    else note.textContent = "While a playlist is selected, points you add, remove, reorder or trim are saved to it automatically. To copy playlists into your Library file, open Library and click Save Library.";
   }
   function plNameFromUser(title, def) {
     var v = window.prompt(title, def);
@@ -2615,11 +2703,11 @@
     var pick = filtersActive() ? all.filter(function (p) { return pointMatches(p, p.owner); }) : all;
     plDetach(); // v0.21: starting the reel over never changes a saved playlist
     included = pick.map(function (p) { return p.key; });
-    trims = {}; trimOpen = ""; // v0.24
+    trims = {}; trimOpen = ""; doneKeys = {}; // v0.24
     renderLists(); saveSettings();
     setMsg("expMsg", "Reel replaced with " + pick.length + (pick.length === 1 ? " point" : " points") + (filtersActive() ? " matching the filter" : "") + ", in match order.");
   });
-  el("btnClearReel").addEventListener("click", function () { plDetach(); included = []; trims = {}; trimOpen = ""; renderLists(); saveSettings(); }); // v0.21: the playlist itself is not changed
+  el("btnClearReel").addEventListener("click", function () { plDetach(); included = []; trims = {}; trimOpen = ""; doneKeys = {}; renderLists(); saveSettings(); }); // v0.21: the playlist itself is not changed
   el("btnSortChrono").addEventListener("click", function () {
     var order = {};
     var ids = library ? library.matches.map(function (e) { return e.id; }).reverse() : Object.keys(registry);
@@ -2761,8 +2849,10 @@
     var i = included.indexOf(key);
     if (act === "add") addToIncluded(key, null);
     else if (act === "rm") removeFromIncluded(key);
-    else if (act === "up" && i > 0) { included.splice(i, 1); included.splice(i - 1, 0, key); }
-    else if (act === "down" && i >= 0 && i < included.length - 1) { included.splice(i, 1); included.splice(i + 1, 0, key); }
+    else if (act === "up" && i > 0) { var ju = groupNeighbor(i, -1); if (ju >= 0) { included.splice(i, 1); included.splice(ju, 0, key); } } // v0.25: swaps with the clip above it in the same list
+    else if (act === "down" && i >= 0 && i < included.length - 1) { var jd = groupNeighbor(i, 1); if (jd >= 0) { included.splice(i, 1); included.splice(jd, 0, key); } }
+    else if (act === "done" && i >= 0) { doneKeys[key] = true; if (trimOpen === key) trimOpen = ""; } // v0.25
+    else if (act === "reopen" && i >= 0) { delete doneKeys[key]; } // v0.25
     else if (act === "play") { previewClip(pointByKey(key), row.getAttribute("data-where") === "incl"); return; } // v0.24: Included side plays the exact output
     else if (act === "trim") { trimOpen = trimOpen === key ? "" : key; renderLists(); return; } // v0.24
     else if (act === "retag") { retagPoint(pointByKey(key)); return; } // v0.16
@@ -2836,15 +2926,30 @@
     var t = trims[key] || { s: 0, e: 0 };
     if (act === "full") { delete trims[key]; renderLists(); saveSettings(); }
     else if (act === "close") { trimOpen = ""; renderLists(); }
+    else if (act === "done") { doneKeys[key] = true; trimOpen = ""; renderLists(); saveSettings(); } // v0.25: Done moves the clip to the Done list and closes the panel
     else if (act === "prev") { previewClip(p, true); }
     else if (act === "nudge") { setTrim(key, f, (f === "s" ? t.s : t.e) + Number(b.getAttribute("data-d"))); }
-    else if (act === "set") {
-      if (!playerHoldsClip(p)) { trimMsg(key, "Play or pause this clip's video in the player first, then click Set from player."); return; }
-      var now = player.currentTime;
-      if (!isFinite(now)) return;
-      setTrim(key, f, f === "s" ? now - p.start : now - p.end);
-    }
+    else if (act === "set") trimSetFromPlayer(key, f);
   });
+  // v0.25: shared by the Set from player buttons and the T / E keys. f = "s" (Start) or "e" (End).
+  function trimSetFromPlayer(key, f) {
+    var p = pointByKey(key);
+    if (!p) return;
+    if (!playerHoldsClip(p)) { trimMsg(key, "Play or pause this clip's video in the player first, then click Set from player."); return; }
+    var now = player.currentTime;
+    if (!isFinite(now)) return;
+    setTrim(key, f, f === "s" ? now - p.start : now - p.end);
+  }
+  document.addEventListener("keydown", function (ev) { // v0.25: T = Start from player, E = End from player (while a Trim panel is open)
+    if (!trimOpen || ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat) return;
+    var k = String(ev.key || "").toLowerCase();
+    if (k !== "t" && k !== "e") return;
+    var tg = ev.target, tag = tg && tg.tagName ? String(tg.tagName).toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (tg && tg.isContentEditable)) return;
+    ev.preventDefault();
+    trimSetFromPlayer(trimOpen, k === "t" ? "s" : "e");
+  });
+  el("btnUndoneAll").addEventListener("click", function () { doneKeys = {}; renderLists(); saveSettings(); });
   el("inclList").addEventListener("change", function (e) {
     var inp = e.target;
     if (!inp || !inp.getAttribute || !inp.getAttribute("data-tfield")) return;
@@ -2904,27 +3009,44 @@
     return { index: rows.length, row: rows.length ? rows[rows.length - 1] : null, before: false };
   }
   var incl = el("inclList"), availEl = el("availList");
+  // v0.25: which of the two Included lists a drag is over, and the reel position that spot stands for.
+  function inclSubAt(clientY) {
+    if (dragFrom !== "incl") return el("inclTop"); // new clips from Available always join To Review
+    return clientY >= el("inclDoneHead").getBoundingClientRect().top ? el("inclDone") : el("inclTop");
+  }
+  function inclDropSpot(sub, clientY) {
+    var rows = Array.prototype.slice.call(sub.querySelectorAll(".pt"));
+    var d = inclDropIndex(sub, clientY), at;
+    if (d.index < rows.length) at = included.indexOf(rows[d.index].getAttribute("data-key"));
+    else if (rows.length) at = included.indexOf(rows[rows.length - 1].getAttribute("data-key")) + 1;
+    else at = sub.id === "inclDone" ? included.length : 0;
+    if (at < 0) at = included.length;
+    return { index: at, row: d.row, before: d.before };
+  }
   incl.addEventListener("dragover", function (e) {
     if (!dragKey) return;
     e.preventDefault();
     try { e.dataTransfer.dropEffect = "move"; } catch (err) {}
     clearDropMarks();
-    incl.classList.add("over");
-    var d = inclDropIndex(incl, e.clientY);
+    var sub = inclSubAt(e.clientY);
+    sub.classList.add("over");
+    var d = inclDropIndex(sub, e.clientY);
     if (d.row) d.row.classList.add(d.before ? "drop-before" : "drop-after");
   });
   incl.addEventListener("dragleave", function (e) { if (!incl.contains(e.relatedTarget)) clearDropMarks(); });
   incl.addEventListener("drop", function (e) {
     if (!dragKey) return;
     e.preventDefault();
-    var d = inclDropIndex(incl, e.clientY);
+    var sub = inclSubAt(e.clientY);
+    var d = inclDropSpot(sub, e.clientY);
     var keys = dragKeys.length ? dragKeys.slice() : [dragKey];
     if (dragFrom === "incl") {
       // v0.11: move the dragged clips together as one block, keeping their relative order.
+      // v0.25: dropping on the Done list marks them Done, dropping on To Review marks them not done.
       var at = d.index;
       var before = included.slice(0, at).filter(function (k) { return keys.indexOf(k) < 0; }).length;
       included = included.filter(function (k) { return keys.indexOf(k) < 0; });
-      keys.forEach(function (k, i) { included.splice(before + i, 0, k); });
+      keys.forEach(function (k, i) { included.splice(before + i, 0, k); if (sub.id === "inclDone") doneKeys[k] = true; else delete doneKeys[k]; });
       selReel = {};
       keys.forEach(function (k) { selReel[k] = true; }); // keep them selected so you can see where they landed
     } else {
@@ -2960,6 +3082,67 @@
     clearDropMarks();
     renderLists(); saveSettings();
   });
+
+  /* =====================================================================
+     v0.25: drag handles - divider between To Review and Done, and the bottom edge of the whole section
+     ===================================================================== */
+  function applyListsH() { document.documentElement.style.setProperty("--listsH", listsH + "px"); }
+  function splitAvail() {
+    var w = el("inclList");
+    return w.clientHeight - el("inclTopHead").offsetHeight - el("inclDoneHead").offsetHeight - el("inclSplit").offsetHeight - 4;
+  }
+  function splitMinEach(avail) { return Math.min(MIN_SUB_H, Math.floor(avail / 2)); }
+  function applySplit() {
+    var avail = splitAvail();
+    if (avail < 40) return;
+    var minEach = splitMinEach(avail);
+    var top = Math.max(minEach, Math.min(avail - minEach, Math.round(avail * splitRatio)));
+    el("inclTop").style.flex = "0 0 " + top + "px";
+    el("inclDone").style.flex = "1 1 0";
+  }
+  // begin() -> start state; move(state, dy) applies it; end() saves; reset() restores the default.
+  function bindResizeHandle(handle, begin, move, end, reset) {
+    handle.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      var y0 = e.clientY, st = begin();
+      try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+      handle.classList.add("drag");
+      function mv(ev) { move(st, ev.clientY - y0); }
+      function up() {
+        handle.classList.remove("drag");
+        handle.removeEventListener("pointermove", mv); handle.removeEventListener("pointerup", up); handle.removeEventListener("pointercancel", up);
+        end();
+      }
+      handle.addEventListener("pointermove", mv); handle.addEventListener("pointerup", up); handle.addEventListener("pointercancel", up);
+    });
+    handle.addEventListener("dblclick", function (e) { e.preventDefault(); reset(); end(); });
+    handle.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      move(begin(), e.key === "ArrowUp" ? -24 : 24); end();
+    });
+  }
+  bindResizeHandle(el("inclSplit"),
+    function () { return { top: el("inclTop").offsetHeight }; },
+    function (st, dy) {
+      var avail = splitAvail();
+      if (avail < 40) return;
+      var minEach = splitMinEach(avail);
+      var top = Math.max(minEach, Math.min(avail - minEach, st.top + dy));
+      splitRatio = top / avail;
+      applySplit();
+    },
+    function () { saveSettings(); },
+    function () { splitRatio = DEF_SPLIT; applySplit(); });
+  bindResizeHandle(el("listsResize"),
+    function () { return { h: listsH }; },
+    function (st, dy) { listsH = Math.max(MIN_LISTS_H, Math.min(MAX_LISTS_H, Math.round(st.h + dy))); applyListsH(); applySplit(); },
+    function () { saveSettings(); },
+    function () { listsH = DEF_LISTS_H; applyListsH(); applySplit(); });
+  applyListsH(); applySplit();
+  if (typeof ResizeObserver === "function") { try { new ResizeObserver(function () { applySplit(); }).observe(el("inclList")); } catch (err) {} }
+  window.addEventListener("resize", applySplit);
 
   /* =====================================================================
      Video preview
