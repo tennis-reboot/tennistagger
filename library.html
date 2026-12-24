@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.12
+  TennisTracker Library v0.12.1
+  - v0.12.1: Automatic Baseline export enrichment from point-level SwingVision metadata (svShots / svFirstFault) saved
+    by Tagger v0.77 SwingVision import, using the exact same zero-bias rule (exact-count rallies get full mid-rally
+    strokes and serve speeds; mismatched-count rallies keep exact scores and winners with untyped non-serve shots).
+  - v0.12:
   - v0.12: Compact "TT" shorthand on sharing buttons ("Export for TT" on each match row and "Export for TT sharing:"
     always visible in the toolbar with Checked matches (N)), plus optional built-in SwingVision (.xlsx / .csv) singles
     merge right inside Export for Baseline (100% offline, zero external libraries). Exact-count singles rallies get
@@ -251,7 +255,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.12</small></div>
+  <div class="brand">TennisTracker <small>Library v0.12.1</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -2349,6 +2353,8 @@
           row.code = String(r.code || "");
           row.notes = String(r.notes || "");
           if (typeof r.tRaw === "number" && isFinite(r.tRaw)) row.tRaw = r.tRaw;
+          if (Array.isArray(r.svShots) && r.svShots.length) row.svShots = r.svShots;
+          if (r.svFirstFault && typeof r.svFirstFault === "object") row.svFirstFault = r.svFirstFault;
         }
         return row;
       });
@@ -2378,6 +2384,8 @@
         }
         if (t !== "point") return null;
         var lp = { id: String(r.id || ("noid" + k)), type: "point", t: bl11ParseTime(r.timestamp) || 0, code: String(r.code || ""), notes: String(r.notes || "") };
+        if (Array.isArray(r.svShots) && r.svShots.length) lp.svShots = r.svShots;
+        if (r.svFirstFault && typeof r.svFirstFault === "object") lp.svFirstFault = r.svFirstFault;
         ["tRaw"].forEach(function (kk) { if (typeof r[kk] === "number" && isFinite(r[kk])) lp[kk] = r[kk]; });
         return lp;
       }).filter(Boolean);
@@ -2647,7 +2655,7 @@
       return "unknown";
     }
     var a = bl11Analyze(M);
-    var points = [], skippedLets = 0, noCode = 0;
+    var points = [], pointRows = [], skippedLets = 0, noCode = 0;
     for (var i = 0; i < a.length; i++) {
       var info = a[i], row = info.row;
       if (!row || row.type !== "point") continue;
@@ -2706,8 +2714,9 @@
       var note = noteBits.join(" \u00b7 ").slice(0, 500).trim();
       if (note) p.notes = note;
       points.push(p);
+      pointRows.push(row);
     }
-    return { setup: setup, points: points, skippedLets: skippedLets, noCode: noCode };
+    return { setup: setup, points: points, pointRows: pointRows, skippedLets: skippedLets, noCode: noCode };
   }
   function bl11B64(bytes) {
     var s = "";
@@ -3404,6 +3413,141 @@
     if (parts.length) msg(parts.join(" "), errors.length > 0 && !added);
   }
 
+  function sv12MatchHasSavedShots(rev) {
+    var rows = rev && Array.isArray(rev.pointRows) ? rev.pointRows : [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (r && ((Array.isArray(r.svShots) && r.svShots.length) || r.svFirstFault)) return true;
+    }
+    return false;
+  }
+  async function sv12MergeSavedSingles(entry, rev, stamp) {
+    var s0Setup = rev.setup;
+    var roster = { player: s0Setup.player, opponent: s0Setup.opponent };
+    var pRows = Array.isArray(rev.pointRows) ? rev.pointRows : [];
+    var outShots = [], outReviews = [], rowNum = 0;
+    var summary = { totalPoints: rev.points.length, serveOnly: 0, exactRallies: 0, mismatchedRallies: 0, serveSpeedAdded: 0, midEnriched: 0 };
+    function otherOf(name) { return name === s0Setup.player ? s0Setup.opponent : (name === s0Setup.opponent ? s0Setup.player : null); }
+    function speedKphSaved(s) {
+      if (!s || typeof s !== "object") return null;
+      if (typeof s.speedKmh === "number" && isFinite(s.speedKmh) && s.speedKmh > 0) return Math.round(s.speedKmh * 100) / 100;
+      if (typeof s.speed === "number" && isFinite(s.speed) && s.speed > 0) return Math.round(s.speed * (s.speedMph ? SV12_MPH_TO_KPH : 1) * 100) / 100;
+      return null;
+    }
+    function placeSaved(s) { return s && s.direction && !/^-+$/.test(String(s.direction)) ? String(s.direction) : null; }
+    function timeSaved(s) { return s && typeof s.t === "number" && isFinite(s.t) ? Math.round(s.t * 100) / 100 : null; }
+    for (var pi = 0; pi < rev.points.length; pi++) {
+      var rv = rev.points[pi];
+      var tRow = pRows[pi] || null;
+      var svList = (tRow && Array.isArray(tRow.svShots)) ? tRow.svShots : [];
+      var svFault = (tRow && tRow.svFirstFault && typeof tRow.svFirstFault === "object") ? tRow.svFirstFault : null;
+      var L = Math.max(1, rv.rallyLength || 1);
+      var isDF = rv.serve === "double-fault";
+      var server = rv.server || null;
+      var returner = rv.returner || (server ? otherOf(server) : null);
+      var firstRow = rowNum + 1;
+      var pointId = "tt" + (pi + 1);
+      function mk(fields) {
+        rowNum++;
+        return Object.assign({
+          row: rowNum, player: null, team: null, timestamp: null, pointId: pointId, phase: "match",
+          kind: "unknown", stroke: null, outcome: "in", serveNumber: null, courtSide: null,
+          placement: null, speedKph: null, winner: null, winnerTeam: null
+        }, fields);
+      }
+      var stripEndingKind = false;
+      if (isDF || L === 1) {
+        summary.serveOnly++;
+        if (isDF) {
+          var sa = svFault, sb = svList[0] || null;
+          var spA = speedKphSaved(sa), spB = speedKphSaved(sb);
+          outShots.push(mk({ kind: "serve", player: server, outcome: "fault", serveNumber: 1, timestamp: timeSaved(sa) != null ? timeSaved(sa) : (rv.timestamp != null ? rv.timestamp : null), speedKph: spA, placement: placeSaved(sa) }));
+          outShots.push(mk({ kind: "serve", player: server, outcome: "double-fault", serveNumber: 2, timestamp: timeSaved(sb), speedKph: spB, placement: placeSaved(sb) }));
+          if (spA) summary.serveSpeedAdded++;
+          if (spB) summary.serveSpeedAdded++;
+        } else {
+          var live0 = svList[0] || null;
+          if (rv.serve === "second-in" && svFault) {
+            var spF = speedKphSaved(svFault);
+            outShots.push(mk({ kind: "serve", player: server, outcome: "fault", serveNumber: 1, timestamp: timeSaved(svFault), speedKph: spF, placement: placeSaved(svFault) }));
+            if (spF) summary.serveSpeedAdded++;
+          }
+          var spL0 = speedKphSaved(live0);
+          outShots.push(mk({ kind: "serve", player: server, outcome: rv.endingOutcome || "winner", serveNumber: rv.serve === "second-in" ? 2 : 1, timestamp: timeSaved(live0) != null ? timeSaved(live0) : (rv.timestamp != null ? rv.timestamp : null), speedKph: spL0, placement: placeSaved(live0) }));
+          if (spL0) summary.serveSpeedAdded++;
+        }
+      } else {
+        var exactMatch = svList.length === L;
+        if (exactMatch) summary.exactRallies++;
+        else { summary.mismatchedRallies++; stripEndingKind = true; }
+        if (rv.serve === "second-in" && svFault) {
+          var spF2 = speedKphSaved(svFault);
+          outShots.push(mk({ kind: "serve", player: server, outcome: "fault", serveNumber: 1, timestamp: timeSaved(svFault), speedKph: spF2, placement: placeSaved(svFault) }));
+          if (spF2) summary.serveSpeedAdded++;
+        }
+        for (var pos = 1; pos <= L; pos++) {
+          var isFinal = pos === L;
+          var player = (pos % 2 === 1) ? server : returner;
+          if (pos === 1 && server) player = server;
+          if (pos === 2 && returner) player = returner;
+          if (isFinal && rv.endingPlayer) player = rv.endingPlayer;
+          if (exactMatch) {
+            var s = svList[pos - 1] || null;
+            var kind = "unknown", stroke = null, outcome = "in", serveNumber = null;
+            if (pos === 1) { kind = "serve"; serveNumber = rv.serve === "second-in" ? 2 : 1; }
+            else if (pos === 2) { kind = "return"; stroke = s ? sv12Stroke(s) : null; }
+            else { kind = s ? sv12Kind(s) : "unknown"; stroke = s ? sv12Stroke(s) : null; if (kind === "serve") kind = stroke || "unknown"; }
+            if (isFinal) {
+              if (rv.endingOutcome) { kind = rv.endingKind || (pos === 2 ? "return" : "unknown"); outcome = rv.endingOutcome; }
+              else outcome = "in";
+              if (kind !== "return") stroke = (rv.endingKind === "forehand" || rv.endingKind === "backhand") ? rv.endingKind : stroke;
+            }
+            if (pos > 1 && !isFinal && ((pos === 2 && stroke) || (pos > 2 && kind !== "unknown"))) summary.midEnriched++;
+            var spS = speedKphSaved(s);
+            if (pos === 1 && spS) summary.serveSpeedAdded++;
+            outShots.push(mk({ kind: kind, stroke: stroke, outcome: outcome, serveNumber: serveNumber, player: player, timestamp: timeSaved(s) != null ? timeSaved(s) : (pos === 1 ? (rv.timestamp != null ? rv.timestamp : null) : null), speedKph: spS, placement: placeSaved(s) }));
+          } else {
+            if (pos === 1) {
+              var sSrv = svList.find(sv12IsServe) || null;
+              var spSrv = speedKphSaved(sSrv);
+              if (spSrv) summary.serveSpeedAdded++;
+              outShots.push(mk({ kind: "serve", stroke: null, outcome: "in", serveNumber: rv.serve === "second-in" ? 2 : 1, player: player, timestamp: timeSaved(sSrv) != null ? timeSaved(sSrv) : (rv.timestamp != null ? rv.timestamp : null), speedKph: spSrv, placement: placeSaved(sSrv) }));
+            } else {
+              var outc = (isFinal && rv.endingOutcome) ? rv.endingOutcome : "in";
+              outShots.push(mk({ kind: "unknown", stroke: null, outcome: outc, serveNumber: null, player: player, timestamp: null, speedKph: null, placement: null }));
+            }
+          }
+        }
+      }
+      var lastRow = rowNum;
+      var revCopy = {};
+      Object.keys(rv).forEach(function (k) { if (k !== "id") revCopy[k] = rv[k]; });
+      revCopy.id = "rows:" + firstRow + ":" + lastRow;
+      if (stripEndingKind && revCopy.endingKind && revCopy.returnResult !== "error") delete revCopy.endingKind;
+      outReviews.push(revCopy);
+    }
+    var enc = new TextEncoder();
+    var copyId = await bl11Sha256(enc.encode(JSON.stringify(outShots) + String(s0Setup.date || "")));
+    var copy = {
+      id: copyId,
+      importedAt: stamp,
+      date: s0Setup.date,
+      typeOverride: s0Setup.type,
+      opponent: [s0Setup.opponent, s0Setup.opponentPartner].filter(Boolean).join(" / ").slice(0, 100),
+      focus: "",
+      correction: {
+        recording: roster,
+        videoUrl: s0Setup.videoUrl !== undefined ? s0Setup.videoUrl : null,
+        startRow: 1,
+        endRow: rowNum,
+        pointReviews: outReviews
+      },
+      shots: outShots,
+      normalizedCopyAliases: []
+    };
+    return { copy: copy, summary: summary, matchTitle: titleOf(entry) || entry.id, svName: "saved SwingVision data" };
+  }
+
   async function bl11LibraryBackup(list) {
     var enc = new TextEncoder();
     var out = { format: "baseline-library", version: 1, aliases: [], workbooks: [], matches: [] };
@@ -3451,6 +3595,10 @@
         var merged = await sv12MergeSingles(item.entry, rev2, pairOf[j], stamp);
         normalizedCopies.push(merged.copy);
         rep.svMerged.push(merged);
+      } else if (s.type === "singles" && sv12MatchHasSavedShots(rev2)) {
+        var mergedSaved = await sv12MergeSavedSingles(item.entry, rev2, stamp);
+        normalizedCopies.push(mergedSaved.copy);
+        rep.svMerged.push(mergedSaved);
       } else {
         var roster = { player: s.player, opponent: s.opponent };
         if (s.partner !== undefined) roster.partner = s.partner;
