@@ -5,7 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.77
+  TennisTracker Tagger  v0.77.2
+  v0.77.2: SwingVision Start always uses the earliest serve (1st-serve fault on multi-serve points); End uses at least the
+      Points sheet end (Video Time + Duration) when that is later than the last shot + 2s. Timing-row keycap badges no longer overlap button text.
+  v0.77.2: Import SwingVision always creates a brand-new library match (the "Replace current match" choice is removed), with its own
+      name and date and no carried-over video, and selects it in the Match Library list.
+  v0.77.2: Moved Save Library from the top bar to Match Setup under Match Name / Match Date, relabeled "Save To Library"; it saves the
+      open match into the Match Library and selects it in the Match Library list.
+  v0.77.2: Removed the Match Details... button and its popup. Match Name and Match Date are now always editable
+      right in Match Setup and save as you type (Match Name is also the name shown in the Match Library list).
+      Remove Match from Library now sits beside Reset Match at the bottom of Match Setup.
   v0.77.1: Removed duplicate Import SwingVision button beside Reset Match; grouped Match Library bar cleanly into Match | Library | Import.
   v0.77: Built-in Import SwingVision (.xlsx/.csv) right in Match Setup (plus Match Library bar), storing quiet per-shot
       SwingVision metadata (svShots, svFirstFault, svGuessedCode) on each point for automatic Baseline enrichment in Library.
@@ -758,6 +767,14 @@
   .setup input[type=text] { height: 28px; padding: 3px 8px; font-size: 13px; border: 1px solid #bdc1c6; border-radius: 6px; color: #202124; background: #fff; min-width: 0; }
   .setup input[type=text]:focus { outline: none; border-color: #1a73e8; box-shadow: 0 0 0 2px rgba(26,115,232,0.15); }
   #nickInput { width: 230px; }
+  /* v0.77.2: inline Match Date in Match Setup */
+  .setup .btn.setup-save-lib772 { width: 230px; height: 28px; margin-top: 4px; font-size: 12.5px; font-weight: 600; color: #1a73e8; border-color: #a8c7fa; background: #f8fbff; }
+  .setup .btn.setup-save-lib772:hover { background: #e8f0fe; }
+  .setup label.setup-date-lbl772 { margin-top: 4px; }
+  .setup input[type=date]#setupMatchDate { width: 230px; height: 28px; padding: 3px 8px; font-size: 13px; border: 1px solid #bdc1c6; border-radius: 6px; color: #202124; background: #fff; font-family: inherit; }
+  .setup input[type=date]#setupMatchDate:focus { outline: none; border-color: #1a73e8; box-shadow: 0 0 0 2px rgba(26,115,232,0.15); }
+  .btn.danger-subtle772 { color: #a50e0e; border-color: transparent; background: transparent; text-decoration: underline; text-underline-offset: 2px; }
+  .btn.danger-subtle772:hover:not(:disabled) { background: #fce8e6; border-color: #f6aea9; text-decoration: none; }
   .hint { font-size: 11px; color: #b06000; min-height: 14px; }
   .hint.err { color: #c5221f; }
   .seg { display: inline-flex; border: 1px solid #bdc1c6; border-radius: 6px; overflow: hidden; height: 28px; }
@@ -1250,6 +1267,10 @@
   #btnRallyMe76 > .kbcap66, #btnRallyPartner76 > .kbcap66 { top: 50%; transform: translateY(-50%); right: 3px; }
   #btnStampNow > .kbst761 { right: 19px; }
   #btnStampNow.kbst761dbl { padding-right: 34px; }
+  /* v0.77.2: keep the corner keycap badges off the timing-row button text (Prev, Next, Tag Start, Tag End). */
+  #btnPrevPoint.kbcorner66, #btnNextPoint.kbcorner66, #btnStampNow.kbcorner66, #btnSetEnd.kbcorner66,
+  .pe-head .r2 #btnStampNow.kbcorner66, .pe-head .r2 #btnSetEnd.kbcorner66 { padding-right: 24px; padding-left: 8px; }
+  #btnStampNow.kbst761dbl, .pe-head .r2 #btnStampNow.kbst761dbl { padding-right: 40px; }
   .tok-btn.kbcorner66 { padding: 6px 15px 6px 3px; }
   .tok-btn > .kbcap66 { position: absolute; }
   .tok-btn.active > .kbcap66 { border-color: rgba(255,255,255,0.55); background: rgba(255,255,255,0.16); color: #fff; }
@@ -1566,7 +1587,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.77.1</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.77.2</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1576,10 +1597,8 @@
   <select id="libPicker" title="Open a saved match (newest first)"></select>
   <span class="lib-count" id="libCount"></span>
   <button type="button" class="btn-small" id="btnLibNew" title="Start a new match. Your current match stays saved in the Match Library.">+ New Match</button>
-  <button type="button" class="btn-small" id="btnLibInfo" title="Change this match's name and date, and the video file names linked to it">Match Details&hellip;</button>
   <span class="lib-sep"></span>
   <button type="button" class="btn-small" id="btnLibOpenFile" title="Open one of your library files. The library in that file replaces the one open now (nothing in the other library's file is changed). An older single-match JSON is added to the current library. A Google Sheets Excel file (.xlsx) adds all its match tabs. In Chrome or Edge, Save Library can then write straight back to a library file.">Open Library File&hellip;</button>
-  <button type="button" class="btn-small" id="btnLibSaveFile" title="Save all matches to the linked library file">Save Library</button>
   <button type="button" class="btn-small" id="btnLibExport" title="Download a copy of the library file with all matches">Download Backup</button>
   <span class="lib-sep"></span>
   <button type="button" class="btn-small" id="btnImportCsv67" title="Load point start times (or start and end times) from a .csv or .txt file, or from a DaVinci Resolve .edl file (timeline cuts or exported timeline markers). Tagger creates one blank point per timestamp, so you can step through the points and enter codes without tagging Start and End by hand.">Import timestamps (CSV / EDL)&hellip;</button>
@@ -1605,7 +1624,10 @@
   <div class="grp">
     <label for="nickInput">Match name</label>
     <input type="text" id="nickInput" maxlength="100" placeholder="e.g. Ken vs Mike 12-18" autocomplete="off" spellcheck="false">
-    <div class="hint" id="nickHint">Becomes the sheet tab name.</div>
+    <label for="setupMatchDate" class="setup-date-lbl772">Match date</label>
+    <input type="date" id="setupMatchDate" title="The date this match was played. Shown next to the match name in the Match Library list.">
+    <div class="hint" id="nickHint">Match name becomes the sheet tab name.</div>
+    <button type="button" class="btn setup-save-lib772" id="btnLibSaveFile" title="Save this match in the Match Library and show it in the Match Library list up top. If a library file is linked, also writes all matches to that file.">Save To Library</button>
   </div>
   <div class="grp">
     <span class="glbl">Match Type</span>
@@ -1661,6 +1683,7 @@
     <div class="src-toggle-row hidden" id="srcToggleRow"><span class="src-toggle-lbl">Show:</span><span class="src-toggle" id="srcToggle" role="group" aria-label="Local or YouTube video"><button type="button" data-src="local" title="Show the local video file (default when a match has both)">Local</button><button type="button" data-src="yt" title="Show the YouTube video">YouTube</button></span></div>
     <div class="grp reset-grp" id="resetGrp" style="margin-left:auto; align-self:flex-end; display:flex; flex-direction:row; gap:8px; flex-wrap:wrap; align-items:center;">
       <button type="button" class="btn danger" id="btnReset" title="Clears all marked points, codes, and notes for this match. Match Setup stays as it is.">Reset Match</button>
+      <button type="button" class="btn danger-subtle772" id="btnLibDelete772" title="Delete this match and its points from the Match Library in this browser. You are asked to confirm first.">Remove Match from Library</button>
     </div>
   </div>
 
@@ -2148,21 +2171,6 @@
 </div>
 
 
-<div class="ff-modal hidden" id="libInfoModal">
-  <div class="ff-dialog" role="dialog" aria-modal="true" style="max-width:520px;">
-    <div class="ff-head"><h2>Match Details</h2><button type="button" class="x" id="btnLibInfoClose" title="Close">&times;</button></div>
-    <div class="lib-info-grid">
-      <label>Match Title<input type="text" id="libInfoTitle" maxlength="120" autocomplete="off" spellcheck="false" placeholder="e.g. Dec 14 Doubles vs Mike &amp; Jason"></label>
-      <label>Match Date<input type="date" id="libInfoDate"></label>
-    </div>
-    <div class="ff-note">The Match Title is only a name in the Match Library. It does not rename any video file. Leave it blank to use an automatic title.</div>
-    <h3>Linked video files</h3>
-    <div class="ff-note">If any of these file names is opened with Open Local Video, this match loads. If you rename a video on your computer, add the new file name here so both names open this match.</div>
-    <div class="lib-files" id="libInfoFiles"></div>
-    <div class="lib-add-row"><input type="text" id="libInfoAdd" placeholder="Video file name, e.g. 20261214_193155.mp4" autocomplete="off" spellcheck="false"><button type="button" class="btn" id="btnLibInfoAdd">Add file name</button></div>
-    <div class="ff-row" style="margin-top:10px;"><button type="button" class="btn primary" id="btnLibInfoSave">Save</button><button type="button" class="btn" id="btnLibInfoCancel">Cancel</button><button type="button" class="btn danger" id="btnLibInfoDelete" style="margin-left:auto;">Remove Match from Library</button></div>
-  </div>
-</div>
 <div class="lib-toast hidden" id="libToast"></div>
 
 <!-- v0.23 popups -->
@@ -2248,11 +2256,8 @@
       <div class="sv74-prev" id="svPreviewBox74"></div>
     </div>
     <div class="sv74-sec">
-      <div class="sv74-sec-lbl">Destination</div>
-      <div class="sv74-dest-row">
-        <label><input type="radio" name="svDest74" id="svDestNew74" value="new" checked> Add as new match</label>
-        <label><input type="radio" name="svDest74" id="svDestReplace74" value="replace"> Replace current match</label>
-      </div>
+      <div class="sv74-sec-lbl">New match</div>
+      <div class="hint" id="svDestNote772" style="color:#5f6368;">Always added as a new match in the Match Library. Your other matches are not changed.</div>
       <div class="sv74-name-row" id="svNameWrap74">
         <label for="svMatchName74" style="font-weight:600;color:#5f6368;white-space:nowrap;">Match name</label>
         <input type="text" id="svMatchName74" maxlength="100" placeholder="Match name">
@@ -4344,7 +4349,8 @@
      ===================================================================== */
   var BAD_TAB_CHARS = /[*?:\/\\\[\]]/g;
   function renderSetup() {
-    el("nickInput").value = M.matchNickname;
+    el("nickInput").value = setupNameShown772(); // v0.77.2: Match Name is the Match Library name
+    renderSetupDate772();
     Array.prototype.forEach.call(document.querySelectorAll("#typeSeg button"), function (b) { b.classList.toggle("on", b.getAttribute("data-type") === M.matchType); });
     var dbl = isDoubles();
     Array.prototype.forEach.call(document.querySelectorAll(".pname"), function (inp) {
@@ -4357,6 +4363,7 @@
     el("setupCaret").innerHTML = M.setupCollapsed ? "&#9656;" : "&#9662;";
     renderYtBadge();
     if (M.localName && VP.mode !== "local") el("localName").textContent = "Last local file: " + M.localName + " (open it again after refreshing)";
+    else if (VP.mode !== "local") el("localName").textContent = ""; // v0.77.2: do not keep showing the previous match's local file name
     renderSetupSummary();
     updateRolesUi();
     renderAdsUi();
@@ -4419,16 +4426,55 @@
       hint.className = "hint";
     }
     M.matchNickname = cleaned;
+    setupNameToLib772(cleaned);
     save();
     renderSetupSummary();
+    libRenderBar();
   });
   el("nickInput").addEventListener("blur", function () {
     var t = el("nickInput").value.trim();
     el("nickInput").value = t;
     M.matchNickname = t;
+    setupNameToLib772(t);
     save();
     renderSetupSummary();
+    libRenderBar();
   });
+  /* v0.77.2: Match Name / Match Date edited inline in Match Setup */
+  function setupLibEntry772() { return (typeof libReady !== "undefined" && libReady && LIB) ? libEntry(libCurId) : null; }
+  function setupNameShown772() {
+    var e = setupLibEntry772();
+    var nick = String(M.matchNickname || "");
+    if (e && e.titleAuto === false && String(e.title || "").trim() && !nick.trim()) return String(e.title).trim();
+    return nick;
+  }
+  function setupNameToLib772(v) {
+    var e = setupLibEntry772();
+    if (!e) return;
+    var t = String(v || "").trim().slice(0, 120);
+    if (t) {
+      if (e.title !== t || e.titleAuto !== false) { e.title = t; e.titleAuto = false; e.updatedAt = libNow(); }
+    } else if (e.titleAuto === false && String(e.title || "").trim()) {
+      e.titleAuto = true; e.title = libAutoTitle(e); e.updatedAt = libNow();
+    }
+  }
+  var setupDateShownFor772 = null;
+  function renderSetupDate772() {
+    var di = el("setupMatchDate");
+    if (!di) return;
+    var e = setupLibEntry772();
+    var d = e ? String(e.matchDate || "") : "";
+    if (document.activeElement !== di || setupDateShownFor772 !== libCurId) di.value = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "";
+    setupDateShownFor772 = libCurId;
+    var del = el("btnLibDelete772");
+  }
+  el("setupMatchDate").addEventListener("change", function () {
+    var e = setupLibEntry772();
+    var d = String(this.value || "");
+    if (!e || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    if (d !== e.matchDate) { e.dateManual = true; e.matchDate = d; e.updatedAt = libNow(); libSaveStore(); libRenderBar(); }
+  });
+  el("btnLibDelete772").addEventListener("click", function () { this.blur(); libDeleteCurrent(); renderSetupDate772(); });
   el("btnSetupToggle").addEventListener("click", function () { M.setupCollapsed = !M.setupCollapsed; save(); renderSetup(); setTimeout(layoutVideo, 0); });
 
   Array.prototype.forEach.call(document.querySelectorAll("#typeSeg button"), function (b) {
@@ -8623,6 +8669,7 @@
     sel.innerHTML = html;
     var c = el("libCount");
     if (c) c.textContent = LIB.matches.length + (LIB.matches.length === 1 ? " match" : " matches");
+    if (typeof renderSetupDate772 === "function") renderSetupDate772(); // v0.77.2
   }
 
   /* ---- switching matches ---- */
@@ -9119,7 +9166,7 @@
     if (!n) return;
     n.textContent = libFileHandle ? ("Linked file: " + libFileName) : (libCanFs() ? "No linked file yet" : "Direct file saving needs Chrome or Edge");
     var b = el("btnLibSaveFile");
-    if (b) b.textContent = libFileHandle ? "Save Library" : (libCanFs() ? "Save Library" : "Save Library");
+    if (b) b.textContent = "Save To Library"; // v0.77.2
   }
   function libCanFs() { return typeof window.showOpenFilePicker === "function" && typeof window.showSaveFilePicker === "function"; }
   function libEnsurePermission(h) {
@@ -9189,52 +9236,7 @@
     el("libFileInput").click();
   }
 
-  /* ---- Match Info / Rename dialog ---- */
-  var libInfoFiles = [];
-  function libRenderInfoFiles() {
-    var box = el("libInfoFiles");
-    if (!box) return;
-    if (!libInfoFiles.length) { box.innerHTML = '<div class="hint">No video files linked yet. Open a video, or type a file name below.</div>'; return; }
-    box.innerHTML = libInfoFiles.map(function (f, i) {
-      return '<div class="lib-file-row"><span class="mono">' + escapeHtmlV6(f) + '</span><button type="button" class="btn-small" data-lib-rm="' + i + '" title="Remove this linked file name">Remove</button></div>';
-    }).join("");
-  }
-  function libOpenInfo() {
-    var e = libEntry(libCurId);
-    if (!e) return;
-    el("libInfoTitle").value = e.title || "";
-    el("libInfoDate").value = e.matchDate || "";
-    libInfoFiles = (e.videoFiles || []).slice();
-    el("libInfoAdd").value = "";
-    libRenderInfoFiles();
-    el("libInfoModal").classList.remove("hidden");
-    setTimeout(function () { el("libInfoTitle").focus(); el("libInfoTitle").select(); }, 0);
-  }
-  function libCloseInfo() { el("libInfoModal").classList.add("hidden"); }
-  function libInfoAddFile() {
-    var v = libBaseName(el("libInfoAdd").value);
-    if (!v) return;
-    var n = v.toLowerCase();
-    if (!libInfoFiles.some(function (f) { return libNormName(f) === n; })) libInfoFiles.push(v);
-    el("libInfoAdd").value = "";
-    libRenderInfoFiles();
-  }
-  function libSaveInfo() {
-    var e = libEntry(libCurId);
-    if (!e) return;
-    libInfoAddFile();
-    var t = String(el("libInfoTitle").value || "").trim().slice(0, 120);
-    if (t && t !== e.title) { e.title = t; e.titleAuto = false; }
-    else if (!t) { e.titleAuto = true; e.title = libAutoTitle(e); }
-    var d = String(el("libInfoDate").value || "");
-    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) { if (d !== e.matchDate) e.dateManual = true; e.matchDate = d; } // v0.21: a typed date is kept
-    e.videoFiles = libInfoFiles.slice();
-    e.updatedAt = libNow();
-    libSaveStore();
-    libRenderBar();
-    libCloseInfo();
-    libToast("Match info saved.");
-  }
+  /* v0.77.2: Match Details popup removed; name/date are edited inline in Match Setup. */
   function libDeleteCurrent() {
     var e = libEntry(libCurId);
     if (!e || !LIB) return;
@@ -9244,7 +9246,6 @@
     LIB.matches = LIB.matches.filter(function (x) { return x.id !== e.id; });
     var next = libSorted()[0];
     libCurId = "";
-    libCloseInfo();
     libSwitchTo(next.id, { skipSave: true });
     libSaveStore();
     libToast("Removed from the Match Library." + (promoted51 ? " Its " + (promoted51 === 1 ? "tight cut is" : promoted51 + " tight cuts are") + " now a stand-alone match." : ""));
@@ -9259,7 +9260,6 @@
       if (currentHasWork() && !confirm("Start a new match? Your current match stays saved in the Match Library.")) return;
       libStartNewMatch("");
     });
-    el("btnLibInfo").addEventListener("click", function () { libOpenInfo(); this.blur(); });
     var ownInp = el("libOwnerInput");
     if (ownInp) {
       libRenderOwner();
@@ -9277,7 +9277,22 @@
       ownInp.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === "Escape") { ev.preventDefault(); ownInp.blur(); } });
     }
     el("btnLibOpenFile").addEventListener("click", function () { libOpenFile(); this.blur(); });
-    el("btnLibSaveFile").addEventListener("click", function () { libSaveToFile(); this.blur(); });
+    el("btnLibSaveFile").addEventListener("click", function () {
+      this.blur();
+      // v0.77.2: make sure the open match is stored in the library, then show and select it in the Match Library list.
+      try { saveActivePoint(); } catch (x0) {}
+      if (LIB && libReady) {
+        if (!Array.isArray(LIB.matches)) LIB.matches = [];
+        var se772 = libCurId ? libEntry(libCurId) : null;
+        if (!se772) { se772 = libEntryNew(); LIB.matches.push(se772); libCurId = se772.id; }
+      }
+      save();
+      try { libSaveStore(); } catch (x1) {}
+      libRenderBar();
+      var pk772 = el("libPicker");
+      if (pk772 && libCurId) pk772.value = libCurId;
+      libSaveToFile();
+    });
     el("btnLibExport").addEventListener("click", function () { var exName = libOwnerFileName(); libDownload(libExportText(), exName); libStatus("Downloaded " + exName + " (" + LIB.matches.length + (LIB.matches.length === 1 ? " match)." : " matches).")); this.blur(); });
     el("libFileInput").addEventListener("change", function () {
       var f = this.files && this.files[0];
@@ -9289,18 +9304,6 @@
         libOpenJsonText64(String(rd.result || ""), f.name, null); // v0.64
       };
       rd.readAsText(f);
-    });
-    el("btnLibInfoSave").addEventListener("click", libSaveInfo);
-    el("btnLibInfoCancel").addEventListener("click", libCloseInfo);
-    el("btnLibInfoClose").addEventListener("click", libCloseInfo);
-    el("btnLibInfoDelete").addEventListener("click", libDeleteCurrent);
-    el("btnLibInfoAdd").addEventListener("click", libInfoAddFile);
-    el("libInfoAdd").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); libInfoAddFile(); } });
-    el("libInfoFiles").addEventListener("click", function (ev) {
-      var b = closestEl(ev.target, "[data-lib-rm]");
-      if (!b) return;
-      libInfoFiles.splice(Number(b.getAttribute("data-lib-rm")), 1);
-      libRenderInfoFiles();
     });
     el("btnLibAlias").addEventListener("click", function () {
       var cur = libEntry(libCurId);
@@ -17556,7 +17559,7 @@ var TTBrowserMp4Exporter = (function () {
               kind: "DF", team: srvTeam, second: true, orphan: false,
               tStart: t0, firstFaultTime: t0, secondServeTime: nt0, tLastShot: nt0,
               firstFaultShot: s0, shots: [ns0], allShots75: [s0, ns0], servers: [s0.player, ns0.player],
-              setNum: s0.setNum || ns0.setNum || 0, gameNum: s0.gameNum || ns0.gameNum || 0, pMeta: pMeta
+              setNum: s0.setNum || ns0.setNum || 0, gameNum: s0.gameNum || ns0.gameNum || 0, pMeta: pMeta, pMeta2: ptMetaById[String(nxt.pid)] || null
             });
           } else {
             var lastT2 = ng[ng.length - 1].videoTime != null ? ng[ng.length - 1].videoTime : nt0;
@@ -17564,7 +17567,7 @@ var TTBrowserMp4Exporter = (function () {
               kind: "rally", team: srvTeam, second: true, orphan: false,
               tStart: t0, firstFaultTime: t0, secondServeTime: nt0, tLastShot: lastT2,
               firstFaultShot: s0, shots: ng, allShots75: [s0].concat(ng), servers: [s0.player, ns0.player],
-              setNum: s0.setNum || ns0.setNum || 0, gameNum: s0.gameNum || ns0.gameNum || 0, pMeta: pMeta
+              setNum: s0.setNum || ns0.setNum || 0, gameNum: s0.gameNum || ns0.gameNum || 0, pMeta: pMeta, pMeta2: ptMetaById[String(nxt.pid)] || null
             });
           }
           i += 2;
@@ -17643,8 +17646,22 @@ var TTBrowserMp4Exporter = (function () {
         code = p.kind === "DF" ? "123" : (servePrefix + "x");
       }
 
-      var tStart = Math.max(0, sv74Round3(p.tStart));
+      // v0.77.2: Start always comes from the earliest serve in the point (the 1st-serve fault on multi-serve points),
+      // never from the 2nd serve, so Start < 1st Fault < 2nd Serve < End.
+      var earliest772 = p.tStart;
+      if (p.firstFaultTime != null && isFinite(p.firstFaultTime)) earliest772 = Math.min(earliest772, p.firstFaultTime);
+      (p.allShots75 || []).forEach(function (sh) { if (sh && typeof sh.videoTime === "number" && isFinite(sh.videoTime)) earliest772 = Math.min(earliest772, sh.videoTime); });
+      var tStart = Math.max(0, sv74Round3(earliest772));
       var tEnd = sv74Round3(Math.max(tStart + 1.0, (p.tLastShot != null ? p.tLastShot : tStart) + 2.0));
+      // v0.77.2: SwingVision's Points sheet can run longer than the last logged shot; keep at least its point end.
+      var pmEnd772 = null;
+      [p.pMeta].concat(p.pMeta2 ? [p.pMeta2] : []).forEach(function (pm) {
+        if (pm && typeof pm.videoTime === "number" && isFinite(pm.videoTime) && typeof pm.duration === "number" && isFinite(pm.duration) && pm.duration > 0.3) {
+          var pe = sv74Round3(pm.videoTime + pm.duration);
+          if (pmEnd772 == null || pe > pmEnd772) pmEnd772 = pe;
+        }
+      });
+      if (pmEnd772 != null && pmEnd772 > tEnd) tEnd = pmEnd772;
       var faultRaw = null, secondRaw = null;
       if (p.firstFaultTime != null && p.secondServeTime != null && p.secondServeTime > p.firstFaultTime + 0.6) {
         faultRaw = sv74Round3(Math.min(p.firstFaultTime + 1.5, p.secondServeTime - 0.4));
@@ -17675,6 +17692,9 @@ var TTBrowserMp4Exporter = (function () {
       if (built[q].tEnd > maxEnd && maxEnd > built[q].tStart + 0.3) {
         built[q].tEnd = maxEnd;
       }
+      // v0.77.2: keep End after the 2nd serve on multi-serve points when the next point allows it.
+      var ss772 = built[q].secondServeStartRaw;
+      if (ss772 != null && built[q].tEnd <= ss772 && maxEnd > ss772 + 0.3) built[q].tEnd = sv74Round3(Math.min(maxEnd, ss772 + 0.5));
     }
     return built;
   }
@@ -17997,16 +18017,6 @@ var TTBrowserMp4Exporter = (function () {
     }).join("");
     el("svPreviewBox74").innerHTML = sampleRows || '<div class="sv74-prev-row">No points detected.</div>';
 
-    var destReplace = el("svDestReplace74").checked;
-    el("svNameWrap74").classList.toggle("hidden", destReplace);
-    var curPts = pointRows().filter(function (r) { return (r.code || "").trim() || r.tRaw != null; }).length;
-    var warnEl = el("svReplaceWarn74");
-    if (destReplace && curPts > 0) {
-      warnEl.textContent = 'This will overwrite the current match ("' + (String(M.matchNickname || "").trim() || "untitled match") + '", ' + curPts + ' point' + (curPts === 1 ? '' : 's') + ').';
-      warnEl.classList.remove("hidden");
-    } else {
-      warnEl.classList.add("hidden");
-    }
   }
 
   function sv74OpenDialog(parsed, done) {
@@ -18018,8 +18028,6 @@ var TTBrowserMp4Exporter = (function () {
     }
     sv74Pending = parsed;
     sv74DoneCb = done || null;
-    el("svDestNew74").checked = true;
-    el("svDestReplace74").checked = false;
     el("svMatchName74").value = sv74CleanTitle(parsed.fileName);
     sv74RenderDialog();
     el("svImportModal74").classList.remove("hidden");
@@ -18058,7 +18066,7 @@ var TTBrowserMp4Exporter = (function () {
     var done = sv74DoneCb;
     if (!parsed) return;
     var mode = sv74PrefillGet();
-    var replaceCur = el("svDestReplace74").checked;
+    var replaceCur = false; // v0.77.2: a SwingVision import always becomes a brand-new library match
     var matchName = String(el("svMatchName74").value || "").trim().replace(BAD_TAB_CHARS, "").slice(0, 100) || sv74CleanTitle(parsed.fileName);
 
     saveActivePoint();
@@ -18103,12 +18111,25 @@ var TTBrowserMp4Exporter = (function () {
       e.match = newMatch;
       e.videoFiles = [];
       e.videoFolder = "";
+      // v0.77.2: own date (from the SwingVision file name if it has one, otherwise today), never the previous match's date.
+      e.matchDate = extractExplicitDateFromText(parsed.fileName || "") || extractExplicitDateFromText(matchName) || libToday();
+      e.dateManual = true;
+      if (!LIB || !Array.isArray(LIB.matches)) LIB = libFresh();
+      while (!e.id || LIB.matches.some(function (x) { return x.id === e.id; })) e.id = libUid();
       LIB.matches.push(e);
       try { libAddPlayers64(LIB, newMatch.players); } catch (x) {}
       libSaveStore();
       libSwitchTo(e.id);
+      // v0.77.2: never carry the previous match's local video or YouTube link into the new SwingVision match.
+      try { if (VP.mode === "local") { localVideo.pause(); } } catch (xV) {}
+      if (VP.mode === "yt") { try { destroyYt(); } catch (xY) {} }
+      VP.mode = "";
+      M.youtubeId = ""; M.localName = "";
+      e.videoFiles = [];
+      showStage();
       applyAllSetRoles(true);
       save();
+      e.videoFiles = [];
       libSaveStore();
       try { if (typeof lib16QuietFileSave === "function") lib16QuietFileSave(); } catch (x) {}
       libRenderBar();
@@ -18116,6 +18137,8 @@ var TTBrowserMp4Exporter = (function () {
 
     sv74CloseDialog();
     renderSetup();
+    libRenderBar();
+    if (el("libPicker") && libCurId) el("libPicker").value = libCurId; // v0.77.2
     showTab("entry");
     if (M.activeId) selectPoint(M.activeId, true);
     renderPointsList();
@@ -18180,8 +18203,6 @@ var TTBrowserMp4Exporter = (function () {
         sv74RenderDialog();
       });
     }
-    if (el("svDestNew74")) el("svDestNew74").addEventListener("change", sv74RenderDialog);
-    if (el("svDestReplace74")) el("svDestReplace74").addEventListener("change", sv74RenderDialog);
     if (el("btnSvCancel74")) el("btnSvCancel74").addEventListener("click", sv74CloseDialog);
     if (el("btnSvCloseX74")) el("btnSvCloseX74").addEventListener("click", sv74CloseDialog);
     if (el("btnSvApply74")) el("btnSvApply74").addEventListener("click", sv74ApplyImport);
