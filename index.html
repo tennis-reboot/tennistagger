@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.75
+  TennisTracker Tagger  v0.75.1
+  v0.75.1: Live shotTimes capture (serve, 2nd serve, rally, ending, and Re-time shots) now subtracts 0.3s x playback speed when the video is playing (0s when paused) so timestamps land on the actual hit even at 2x-3x.
   v0.75: Per-shot timestamps (shotTimes): while a video is open, each shot logged on the active point in Point Entry (serve / 1st-serve
       fault F / 2nd serve T or 2 / Ace A / Rally Shot Space / ending X, S, R) silently saves the video time (seconds, 0.01) in the
       point's optional shotTimes list. Clear empties it, Remove 1 rally shot / Backspace remove the matching time, toggling or swapping
@@ -1516,7 +1517,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.75</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.75.1</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -18000,7 +18001,26 @@ var TTBrowserMp4Exporter = (function () {
     return false;
   }
   function shotRound75(t) { return Math.round(Math.max(0, Number(t) || 0) * 100) / 100; }
-  function shotNow75() { return shotRound75(playerTime()); }
+  function shotPlayState75() {
+    if (VP.mode === "local") {
+      var lr = (localVideo && isFinite(localVideo.playbackRate) && localVideo.playbackRate > 0) ? localVideo.playbackRate : 1;
+      return { playing: !!(localVideo && !localVideo.paused && !localVideo.ended), rate: lr };
+    }
+    if (VP.mode === "yt" && VP.yt && VP.ytReady) {
+      try {
+        var playing = typeof VP.yt.getPlayerState === "function" && VP.yt.getPlayerState() === 1;
+        var yr = typeof VP.yt.getPlaybackRate === "function" ? Number(VP.yt.getPlaybackRate()) : 1;
+        return { playing: playing, rate: (isFinite(yr) && yr > 0) ? yr : 1 };
+      } catch (e) {}
+    }
+    return { playing: false, rate: 1 };
+  }
+  function shotCompensate75(t) {
+    var ps = shotPlayState75();
+    var lag = ps.playing ? 0.3 * ps.rate : 0;
+    return shotRound75((Number(t) || 0) - lag);
+  }
+  function shotNow75() { return shotCompensate75(playerTime()); }
   function shotKnown75(a) { return Array.isArray(a) && a.some(function (v) { return typeof v === "number"; }); }
   function shotTrim75(a) { a = (a || []).slice(); while (a.length && a[a.length - 1] == null) a.pop(); return a; }
 
@@ -18032,7 +18052,7 @@ var TTBrowserMp4Exporter = (function () {
   var shotApplying75 = false;
   var shotTagStart75 = null; // { id, time } serve time from Tag Start before any shot was logged
   function shotCopy75(a) { return Array.isArray(a) ? a.slice() : null; }
-  function shotSet75(p, a) { a = shotTrim75(a); if (shotKnown75(a)) p.shotTimes = a; else delete p.shotTimes; }
+  function shotSet75(p, a) { a = shotTrim75(a); var prev = -1; for (var i = 0; i < a.length; i++) { if (typeof a[i] === "number" && isFinite(a[i])) { if (a[i] < prev) a[i] = prev; prev = a[i]; } } if (shotKnown75(a)) p.shotTimes = a; else delete p.shotTimes; }
   function shotPushUndo75(u) { shotUndo75.push(u); if (shotUndo75.length > 200) shotUndo75.shift(); shotRedo75 = []; }
 
   function shotTimesAfterCodeChange75(p, before, after) {
@@ -18081,7 +18101,7 @@ var TTBrowserMp4Exporter = (function () {
 
   function shotTimesOnTagStart75(p, rawNow) {
     if (!p || !shotVideoOk75()) return;
-    if (!splitCode(p.code || "").core && !shotKnown75(p.shotTimes)) shotTagStart75 = { id: p.id, time: shotRound75(rawNow), pre: !splitCode(elCodeInput.value || "").core };
+    if (!splitCode(p.code || "").core && !shotKnown75(p.shotTimes)) shotTagStart75 = { id: p.id, time: shotCompensate75(rawNow), pre: !splitCode(elCodeInput.value || "").core };
   }
   function shotTimesOnSecondServe75(p, now) {
     if (!p || !shotVideoOk75() || shotApplying75) return;
@@ -18089,7 +18109,7 @@ var TTBrowserMp4Exporter = (function () {
     if (!/^12$/.test(core)) return; // only while the point is at "1st fault, 2nd serve"
     var cur = Array.isArray(p.shotTimes) ? p.shotTimes.slice() : [];
     if (cur.length > 1 && cur[1] != null) return;
-    var t = shotRound75(now);
+    var t = shotCompensate75(now);
     if (cur.length && cur[0] != null && t < cur[0]) return;
     var before = cur.slice();
     while (cur.length < 1) cur.push(null);
