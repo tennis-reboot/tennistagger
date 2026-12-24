@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.77.3
+  TennisTracker Tagger  v0.77.4
+  v0.77.4: The green "The video ... is not linked to any saved match" banner closes by itself when the library is reloaded from another tab
+      (Reload latest, or the other tab's update arriving) if that video is now linked to a saved match. The banner is only as wide as its text and buttons (up to 820px), so the x sits beside the links.
   v0.77.3: The placeholder name "match.mp4" is never saved as a linked video (videoFiles / videoFile); older matches that only
       list "match.mp4" count as having no local video. Opening a local video that no other saved match uses links it straight to the
       open match when that match has no real local video and no YouTube link (no "not linked to any saved match" question).
@@ -1034,6 +1036,7 @@
   .resume-banner { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; margin: 6px 10px 0; padding: 6px 12px; border-radius: 8px; background: #e6f4ea; border: 1px solid #81c995; color: #137333; font-weight: 600; font-size: 12.5px; }
   .resume-banner button { border: 0; background: transparent; color: #137333; text-decoration: underline; cursor: pointer; font-weight: 700; font-size: 12.5px; }
   .resume-banner .x { margin-left: auto; text-decoration: none; font-size: 16px; }
+  #libVideoPrompt { width: fit-content; max-width: min(820px, 100%); } /* v0.77.4: keep the x beside the links instead of at the far edge */
   .roles-box { border: 2px solid #dadce0; border-radius: 10px; padding: 6px 8px; background: #fff; display: flex; flex-direction: column; gap: 4px; transition: background 0.2s; }
   .roles-box .rline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .roles-box .rl { font-size: 11px; font-weight: 700; color: #3c4043; min-width: 118px; }
@@ -1601,7 +1604,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.77.3</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.77.4</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -8994,6 +8997,11 @@
     libPromptFor = "";
     setTimeout(layoutVideo, 0);
   }
+  /* v0.77.4: after the library is reloaded from another tab, drop the green video question if that video is now linked to a saved match. */
+  function libDismissLinkedVideoPrompt774() {
+    if (!libPromptFor) return;
+    try { if (libFindAllByVideo(libPromptFor).length) libHideVideoPrompt(); } catch (e774) {}
+  }
 
   /* ---- import / export ---- */
   function libExportObject() {
@@ -11422,6 +11430,7 @@
   }
   function lib16ReloadOpenMatch(e) {
     libLoadEntry(e);
+    libDismissLinkedVideoPrompt774(); // v0.77.4
     hideResumeBanner();
     libDetachVideoIfOther(e);
     if (M.youtubeId && VP.mode !== "local" && !v23MatchHasLocal()) { VP.mode = "yt"; loadYouTube(M.youtubeId); } // v0.23
@@ -11481,6 +11490,7 @@
       }
       libRenderBar();
       libRenderOwner();
+      libDismissLinkedVideoPrompt774(); // v0.77.4: other matches from the other tab may now link this video
     } finally { lib16Syncing = false; }
   }
   function lib16KeepCopy(entry, label) {
@@ -11515,6 +11525,7 @@
     }
     libSaveStore();
     libRenderBar();
+    libDismissLinkedVideoPrompt774(); // v0.77.4
     libToast("Reloaded the latest version of this match. Your earlier version is kept in the Match Library as a separate copy.");
   }
 
@@ -11541,6 +11552,7 @@
     lib16LastSeen = text; lib16LastWritten = text; lib16LastSig = lib16Sig(text);
     libLoadEntry(cur);
     hideResumeBanner();
+    libDismissLinkedVideoPrompt774(); // v0.77.4
     libDetachVideoIfOther(cur);
     if (M.youtubeId && VP.mode !== "local" && !v23MatchHasLocal()) { VP.mode = "yt"; loadYouTube(M.youtubeId); }
     else if (VP.mode === "yt") { destroyYt(); VP.mode = ""; }
