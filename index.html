@@ -5,7 +5,42 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.69
+  TennisTracker Tagger  v0.71
+  v0.71: Philip McMahon's feedback.
+      Replay Point (and Replay serves, and the jump when a video is reopened) now goes to the point's exact Start, including the fraction of a second
+      (for example 10.97s from a DaVinci EDL). Before, it went to the whole second below, which could land in the previous clip on tight cuts.
+      Imported EDL / CSV times were already stored to 0.001s; they stay that way.
+      Merge next / Merge prev: joins two neighbouring points into one, for 1st and 2nd serves cut into separate clips or a GoPro file rollover mid-point.
+      In Point Entry on the Start / End line (right side, under the point header line, so the header never gets cut off)
+      and in Polish > All points (next to Undo / Prev / Next). A button shows only when there is a point on that side.
+      The merged point keeps the earlier point's Start and the later point's End. If only one of the two has a code, that code is kept.
+      If both have codes, or both have different notes, a question shows what is kept and what is lost before merging.
+      Serve-gap marks: the earlier point's are kept if it has any, otherwise the later point's. Ctrl+Z (or Undo in Polish > All points) splits them back.
+      [ = previous point and ] = next point in Point Entry and Polish > All points, with corner key badges on the Prev / Next buttons.
+      The "Go back 1 shot" button in Point Entry is now "Remove 1 rally shot", with a Backspace corner key badge instead of "(Backspace)".
+      Left / Right arrow keys now step by the skip button you clicked last (-10s ... +10s, remembered between visits; 5s until you click one).
+      Shift + Left / Right steps one size smaller (10 -> 5 -> 2 -> 0.5 -> 0.1 -> 1 frame). The remembered skip buttons get a light outline.
+  v0.70: Three tabs: Point Entry, Polish, Generate. The Trim tab is gone.
+      Polish > All points now has the full per-point trimming tools from the old Trim tab, in a trimming box above the point list:
+      point summary in plain English, Edit Code (opens Point Entry, with Back to Polish), Undo, Prev / Next, Start and End with the cut time,
+      nudges -0.5s -0.1s -1 frame +1 frame +0.1s +0.5s, Tag here (T / E), and for 2nd-serve and double-fault points the serve-gap timeline,
+      1st Fault and 2nd Serve rows with the same nudges, Tag here (F / T) and Clear. Play This Clip, plus Look at start and Look at end.
+      Clicking a Start / End / 1st Fault / 2nd Serve time jumps the video to that cut. The old All Point Clips list is kept as a fold-out under the box.
+      Clicking a point row in All points now selects it in the trimming box and jumps to its Start (before, it opened Point Entry; Edit or G still does that).
+      Each All points row shows Start -> End, and clicking a time jumps to that cut. Enter goes to the next point.
+      Trim keys work in Polish > All points: T / S / 1 Start, E End (then next point), F 1st Fault, T after F or 2 = 2nd Serve, Space play / pause, Ctrl+Z undo.
+      , / . step one frame back / forward in every Polish mode.
+      Generate: Preview Tight-Cut, its clip count / kept time, and its help moved to the top of the Tight-Cut Video (FFmpeg) card.
+      The duplicate "Cut space between 1st & 2nd serve" and "Subtle watermark" checkboxes from Trim are gone; Generate and Polish > Serve gaps keep theirs.
+  v0.69.1: Point Entry serve-gap box: the mini timeline under the Start / 1st Fault / 2nd Serve / End line was a flex item with only
+      absolutely placed parts, so it shrank to 0 width and all its labels piled up on each other. It now spans the full width of the box and
+      shows only the track, the striped fault-to-2nd-serve gap with its "Gap 7.2s" label and the marker ticks (the line above already lists the times).
+      Corner key badges no longer sit on the button text: every button with a corner badge keeps enough right padding for its badge
+      (single-letter badges, and more for Esc / Enter), including Tag Start / Tag End, which a narrow-panel rule had cut to 3px.
+      Point Entry Start / End line: the "<b>" tags were missing their closing ">", so the middot and End ended up inside the Start time; fixed, so it reads "Start 0:19.9 · End 0:48.4".
+      Serve-gap box button "Tag 1st serve" is renamed "Replay serves" (it still reads Cancel while tagging).
+      Logging a 1st-serve fault in Point Entry (F, the Serve Fault / 2nd Serve button, or 2 / 3) while a video is loaded now saves the 1st-fault time on the point
+      even when Tag Serve Gaps is unchecked. An already saved fault time is not overwritten. Serve-gap display, Polish, Trim and Generate still ignore serve gaps while Tag Serve Gaps is off.
   v0.69: Generate tab: new "Export for Baseline" card downloads this match as a Baseline recording file (baseline-extension-review JSON),
       which Baseline (tennis.asce-dev.com) imports on its Record a match page under "Extension review file".
       Won / Lost is from the Library owner's side when the owner plays in the match, otherwise from Player 1. Let points are left out.
@@ -780,7 +815,7 @@
   .pe-head .se-row b.pe-ts632.jump632:hover { background: #d2e3fc; color: #174ea6; }
   .crow .cbtn.seekb.fine632 { padding: 0 5px; min-width: 32px; } /* v0.63.2 */
   .pe-head .se-row b { color: #202124; font-variant-numeric: tabular-nums; font-weight: 800; }
-  .pe-head .se-row .se-sep { color: #9aa0a6; }
+  .pe-head .se-row .se-sep { color: #9aa0a6; padding: 0 2px; } /* v0.69.1: balanced space around the middot */
   .pe-head .roles { margin-top: 3px; font-size: 10.5px; color: #5f6368; line-height: 1.3; }
   .ts-input { flex: 0 0 78px; width: 78px; min-width: 0; text-align: center; height: 26px; padding: 2px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; border: 1px solid #bdc1c6; border-radius: 6px; color: #202124; background: #fff; }
   .ts-input:focus { outline: none; border-color: #1a73e8; box-shadow: 0 0 0 2px rgba(26,115,232,0.15); }
@@ -1137,6 +1172,23 @@
   .rapid-act .rbtn.sb.kbcorner66 { padding: 0 14px 0 7px; } /* v0.66: slim shot / error toggle buttons */
   .rapid-act .rbtn.on .kbcap66 { border-color: #c6dafc; background: #fff; color: #1a73e8; } /* v0.66 */
   .rapid-act .rbtn .kbcap66 { position: absolute; top: 1px; right: 2px; display: inline-flex; align-items: center; justify-content: center; min-width: 11px; height: 11px; box-sizing: border-box; padding: 0 2px; font-family: inherit; font-size: 9px; font-weight: 600; line-height: 1; border: 1px solid #dadce0; border-bottom-width: 2px; border-radius: 4px; background: #f8f9fa; color: #80868b; pointer-events: none; } /* v0.66: same keycap look as Tag Start [T] / Tag End [E] */
+  /* v0.69.1: keep corner badges off the button text. Single-letter badge: 3px inset + ~13px badge + gap. */
+  .kbcap66, .rapid-act .rbtn .kbcap66 { top: 2px; right: 3px; }
+  button.kbcorner66, .btn-small.kbcorner66, .s2-btns button.kbcorner66, .s2-bar button.kbcorner66, .s2-bar .s2-btns button.kbcorner66,
+  .pe-head .r2 .btn-small.kbcorner66, .rapid-act .rbtn.kbcorner66, .rapid-act .rbtn.sb.kbcorner66 { padding-right: 22px; }
+  button.kbcorner66:has(> .kbcap66.kbwide691:not(.hidden)) { padding-right: 34px; }
+  .pe-head .r2 .btn-small.kbcorner66:has(> .kbcap66.kbwide691), .s2-bar button.kbcorner66:has(> .kbcap66.kbwide691), .rapid-act .rbtn.kbcorner66:has(> .kbcap66.kbwide691) { padding-right: 34px; }
+  @media (max-width: 1400px) {
+    .pe-head .r2 .btn-small.kbcorner66 { padding-right: 22px; }
+    .s2-bar button.kbcorner66, .s2-bar .s2-btns button.kbcorner66 { padding-right: 22px; }
+    .s2-bar button.kbcorner66:has(> .kbcap66.kbwide691:not(.hidden)) { padding-right: 34px; }
+  }
+  .cbtn.seekb.arrowmem71 { outline: 2px solid #aecbfa; outline-offset: 1px; } /* v0.71: skip buttons the Left / Right arrows use */
+  .pe-head .nav .btn-small, .trim-meta-row .btn-small { white-space: nowrap; } /* v0.71 */
+  .pe-head .se-row .pe-merge71 { display: inline-flex; gap: 4px; margin-left: 6px; } /* v0.71: Merge prev / Merge next on the Start / End line, not the point header line */
+  .pe-head .se-row .pe-merge71 .btn-small { height: 22px; padding: 0 8px; font-size: 11.5px; }
+  .pe-head .se-row .pe-merge71:not(:has(button:not(.hidden))) { display: none; }
+  .goback-btn.kbcorner66 { position: relative; padding-right: 70px; padding-left: 70px; } /* v0.71: room for the Backspace corner badge, text stays centered */
   .kbnote66 { margin-top: 5px; font-size: 11px; color: #9aa0a6; font-weight: 400; } /* v0.66 */
   .rapid-done .rd-undo66 { margin-left: 10px; font-weight: 400; } /* v0.66 */
   .rapid-done .rd-undo66 button { border: 1px solid #137333; background: #fff; color: #137333; border-radius: 6px; padding: 3px 10px; font-size: 12px; font-weight: 600; cursor: pointer; height: auto; } /* v0.66 */
@@ -1289,22 +1341,22 @@
   .ra-sum .sgsum57.bar { margin-left: 8px; font-size: 12px; }
   .rapid-act .sg-sum57 { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
   .rapid-act .sg-sum57 .rbtn.redit { margin-left: auto; }
-  .sg-tl57 { position: relative; height: 46px; margin: 4px 0 8px; cursor: pointer; user-select: none; }
+  .sg-tl57 { position: relative; height: 68px; margin: 4px 0 8px; cursor: pointer; user-select: none; } /* v0.69.1: extra top row for the Gap label */
   .sg-tl57.none { height: auto; cursor: default; font-size: 12px; color: #92400e; }
-  .sg-tl-track { position: absolute; left: 0; right: 0; top: 20px; height: 6px; border-radius: 3px; background: #cbd5e1; }
-  .sg-tl-gap { position: absolute; top: 17px; height: 12px; border-radius: 3px; background: repeating-linear-gradient(45deg, #fcd34d, #fcd34d 5px, #fde68a 5px, #fde68a 10px); border: 1px solid #d97706; box-sizing: border-box; display: flex; align-items: center; justify-content: center; overflow: visible; }
+  .sg-tl-track { position: absolute; left: 0; right: 0; top: 38px; height: 6px; border-radius: 3px; background: #cbd5e1; }
+  .sg-tl-gap { position: absolute; top: 35px; height: 12px; border-radius: 3px; background: repeating-linear-gradient(45deg, #fcd34d, #fcd34d 5px, #fde68a 5px, #fde68a 10px); border: 1px solid #d97706; box-sizing: border-box; display: flex; align-items: center; justify-content: center; overflow: visible; }
   .sg-tl-gap.bad { background: repeating-linear-gradient(45deg, #fca5a5, #fca5a5 5px, #fecaca 5px, #fecaca 10px); border-color: #b91c1c; }
-  .sg-tl-gap span { position: absolute; top: -1px; font-size: 10px; font-weight: 800; color: #78350f; white-space: nowrap; transform: translateY(-100%); pointer-events: none; }
-  .sg-tl-mk { position: absolute; top: 14px; width: 3px; height: 18px; margin-left: -1.5px; border-radius: 2px; background: #475569; pointer-events: none; }
+  .sg-tl-gap span { position: absolute; top: -19px; left: 50%; transform: translate(-50%, -100%); font-size: 10px; font-weight: 800; color: #78350f; white-space: nowrap; pointer-events: none; }
+  .sg-tl-mk { position: absolute; top: 32px; width: 3px; height: 18px; margin-left: -1.5px; border-radius: 2px; background: #475569; pointer-events: none; }
   .sg-tl-mk.fault { background: #b45309; }
   .sg-tl-mk.s2 { background: #1d4ed8; }
   .sg-tl-lb { position: absolute; font-size: 10.5px; font-weight: 700; white-space: nowrap; transform: translateX(-50%); pointer-events: none; color: #334155; }
-  .sg-tl-lb.edge { top: 33px; }
+  .sg-tl-lb.edge { top: 51px; }
   .sg-tl-lb.edge.l { left: 0 !important; transform: none; }
   .sg-tl-lb.edge.r { left: auto !important; right: 0; transform: none; }
-  .sg-tl-lb.fault { top: 0; color: #92400e; }
-  .sg-tl-lb.s2 { top: 33px; color: #1e40af; }
-  .sg-tl-head { position: absolute; top: 10px; height: 26px; width: 2px; margin-left: -1px; background: #dc2626; box-shadow: 0 0 0 1px #fff; pointer-events: none; z-index: 2; }
+  .sg-tl-lb.fault { top: 17px; color: #92400e; } /* v0.69.1 */
+  .sg-tl-lb.s2 { top: 51px; color: #1e40af; }
+  .sg-tl-head { position: absolute; top: 28px; height: 26px; width: 2px; margin-left: -1px; background: #dc2626; box-shadow: 0 0 0 1px #fff; pointer-events: none; z-index: 2; }
   .sg-cutopt59 { margin-left: auto; }
   .sg-cutoff59 { font-size: 11.5px; color: #80868b; font-style: italic; }
   .sg-row57 { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
@@ -1325,13 +1377,42 @@
   .sb55 .sb-gap57 { background: #d97706; color: #fff; border-radius: 5px; padding: 0 6px; font-size: 11.5px; font-weight: 800; }
   .s2-bar .s2-ctx57 { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; font-weight: 600; }
   .s2-bar .s2-ctx57 .gaplen { color: #92400e; font-weight: 800; }
-  .s2-bar .sg-tl57 { height: 44px; margin: 0 0 2px; background: transparent; }
+  .s2-bar .sg-tl57 { height: 30px; margin: 0 0 2px; background: transparent; }
+  /* v0.69.1: #s2Ctx57 is a wrapping flex row; the timeline has only absolutely placed children, so give it the full row width */
+  .s2-bar .s2-ctx57 > .sg-tl57 { flex: 0 0 100%; width: 100%; min-width: 0; box-sizing: border-box; }
+  .s2-bar .s2-ctx57 .sg-tl-lb { display: none; } /* v0.69.1: the line above already lists Start / 1st Fault / 2nd Serve / End */
+  .s2-bar .s2-ctx57 .sg-tl-track { top: 18px; background: #b2dfdb; box-shadow: inset 0 0 0 1px #80cbc4; }
+  .s2-bar .s2-ctx57 .sg-tl-mk { top: 12px; }
+  .s2-bar .s2-ctx57 .sg-tl-gap { top: 15px; }
+  .s2-bar .s2-ctx57 .sg-tl-gap span { top: -2px; left: 50%; }
+  .s2-bar .s2-ctx57 .sg-tl-head { top: 8px; }
+
+  /* v0.70: three tabs. Per-point trimming lives in Polish > All points; Preview Tight-Cut lives on Generate. */
+  #polishTrim70 .card { margin-bottom: 8px; }
+  #polishTrim70 .trim-nudge-lbl { flex: 0 0 58px; }
+  .trim-time-read.jump70 { cursor: pointer; border-radius: 4px; padding: 0 2px; }
+  .trim-time-read.jump70:hover { background: #d2e3fc; }
+  .trim-nudge-btns button.set-now.kbcorner66 { position: relative; padding-right: 18px; padding-left: 4px; }
+  .trim-play-row70 { flex-wrap: wrap; }
+  .trim-play-row70 .btn { flex: 1 1 auto; white-space: nowrap; font-size: 12px; padding: 0 6px; }
+  details.trim-cliplist70 > summary { cursor: pointer; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; list-style-position: inside; }
+  details.trim-cliplist70 > summary .hint-pill { font-weight: 500; }
+  details.trim-cliplist70[open] > summary { margin-bottom: 6px; }
+  .prow .pts.pts70 { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; font-size: 11px; }
+  .prow .pts.pts70 .tr-ts { cursor: pointer; padding: 0 2px; border-radius: 3px; }
+  .prow .pts.pts70 .tr-ts:hover { background: #d2e3fc; color: #174ea6; text-decoration: underline; }
+  .prow .pts.pts70 .tr-dur70 { color: #1967d2; font-weight: 600; margin-left: 3px; }
+  .prow .pts.pts70 .noend70 { color: #b06000; }
+  #polishTrim70 #trimSgTl70 .sg-tl57 { margin: 2px 0 6px; }
+  .gen-preview70 { margin: 2px 0 8px; }
+  .exp-step .gen-preview70 .btn.primary, .gen-preview70 #btnPreviewTight { width: auto; flex: 0 0 auto; padding: 0 12px; }
+  .gen-preview70 #trimPreviewStatus { flex: 0 1 auto; min-width: max-content; overflow: visible; text-overflow: clip; }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.69</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.71</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1493,7 +1574,6 @@
     <div class="tabs" id="tabs">
       <button type="button" data-tab="entry" class="on">Point Entry</button>
       <button type="button" data-tab="points" id="tabPoints">Polish (0)</button>
-      <button type="button" data-tab="trim" id="tabTrim">Trim</button>
       <button type="button" data-tab="generate">Generate</button>
     </div>
     <div class="tab-body" id="tabBody">
@@ -1508,18 +1588,18 @@
               <span class="pn" id="pePointNum">Point -</span>
               <span class="sg" id="peSetGame"></span>
               <span class="nav">
-                <button type="button" class="btn-small" id="btnPrevPoint" title="Previous point">&#9664; Prev</button>
-                <button type="button" class="btn-small" id="btnNextPoint" title="Next point">Next &#9654;</button>
+                <button type="button" class="btn-small kbcorner66" id="btnPrevPoint" title="Previous point (key [)">&#9664; Prev <kbd class="kbcap66">[</kbd></button>
+                <button type="button" class="btn-small kbcorner66" id="btnNextPoint" title="Next point (key ])">Next &#9654; <kbd class="kbcap66">]</kbd></button>
               </span>
             </div>
-            <div class="se-row" id="peStartEnd"><span class="se-times"><span>Start <b id="peStartVal" class="pe-ts632" role="button" tabindex="0"&mdash;</b></span><span class="se-sep">&middot;</span><span>End <b id="peEndVal" class="pe-ts632" role="button" tabindex="0"&mdash;</b></span></span><span class="pe-twarn60 hidden" id="peTimeWarn60"></span><label class="tag2nd-inline" id="tag2ndWrap" title="When checked, after a 1st-serve fault, pressing T marks when the 2nd serve starts, so the dead time between serves can be cut. Space always adds a Rally Shot. On a finished 2nd-serve or double-fault point, F marks the 1st-serve fault and the next T marks the 2nd serve start, even when this is unchecked."><input type="checkbox" id="chkTag2nd"> Tag Serve Gaps</label></div>
+            <div class="se-row" id="peStartEnd"><span class="se-times"><span>Start <b id="peStartVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span><span class="se-sep">&middot;</span><span>End <b id="peEndVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span></span><span class="pe-twarn60 hidden" id="peTimeWarn60"></span><label class="tag2nd-inline" id="tag2ndWrap" title="When checked, after a 1st-serve fault, pressing T marks when the 2nd serve starts, so the dead time between serves can be cut. Space always adds a Rally Shot. On a finished 2nd-serve or double-fault point, F marks the 1st-serve fault and the next T marks the 2nd serve start, even when this is unchecked."><input type="checkbox" id="chkTag2nd"> Tag Serve Gaps</label><span class="pe-merge71" id="peMerge71"><button type="button" class="btn-small hidden" id="btnMergePrev71" title="Join the previous point and this point into one point. Keeps the previous point's Start and this point's End. Ctrl+Z splits them back.">Merge prev</button><button type="button" class="btn-small hidden" id="btnMergeNext71" title="Join this point and the next point into one point. Keeps this point's Start and the next point's End. Ctrl+Z splits them back.">Merge next</button></span></div>
             <div class="r2">
               <input id="tsInput" class="ts-input" type="text" autocomplete="off" spellcheck="false" placeholder="m:ss" title="Point timestamp (whole seconds)">
               <button type="button" class="btn-small" id="btnSeekPoint" title="Jump the video to this point's timestamp and play">Replay Point</button>
               <button type="button" class="btn-small kbcorner66" id="btnStampNow" title="Set this point's timestamp to the current video time (T when not typing in a box)">Tag Start <kbd class="kbcap66">T</kbd></button>
               <button type="button" class="btn-small kbcorner66" id="btnSetEnd" title="Set this point's End to the current video time (E when not typing in a box)">Tag End <kbd class="kbcap66">E</kbd></button>
             </div>
-            <div class="s2-bar hidden" id="s2Bar"><div class="s2-text" id="s2Text"></div><div class="s2-ctx57 hidden" id="s2Ctx57"></div><div class="s2-btns" id="s2Btns"><button type="button" class="kbcorner66 s2-gap-btn" id="btnS2Gap" title="Replay this point from its Start, then press F at the 1st-serve fault and T or 2 at the 2nd serve"><span id="s2GapLbl">Tag 1st serve</span><kbd class="s2-kbd kbcap66 hidden" id="s2GapKey">Esc</kbd></button><button class="kbcorner66" type="button" id="btnS2SetFault" title="Set the 1st-serve fault time to the current video time">Tag 1st fault<kbd class="s2-kbd kbcap66 hidden" id="s2FaultKey">F</kbd></button><button class="kbcorner66" type="button" id="btnS2Retag" title="Set the 2nd serve start to the current video time (or press 2)">Tag 2nd serve<kbd class="s2-kbd kbcap66" id="s2SecondKey">2</kbd></button></div><div class="s2-extra hidden" id="s2Extra"><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Go to 1st-serve fault</button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 1st-fault and 2nd-serve times for this point (the point code stays as it is)">Clear marks</button></div></div>
+            <div class="s2-bar hidden" id="s2Bar"><div class="s2-text" id="s2Text"></div><div class="s2-ctx57 hidden" id="s2Ctx57"></div><div class="s2-btns" id="s2Btns"><button type="button" class="kbcorner66 s2-gap-btn" id="btnS2Gap" title="Replay this point from its Start, then press F at the 1st-serve fault and T or 2 at the 2nd serve"><span id="s2GapLbl">Replay serves</span><kbd class="s2-kbd kbcap66 kbwide691 hidden" id="s2GapKey">Esc</kbd></button><button class="kbcorner66" type="button" id="btnS2SetFault" title="Set the 1st-serve fault time to the current video time">Tag 1st fault<kbd class="s2-kbd kbcap66 hidden" id="s2FaultKey">F</kbd></button><button class="kbcorner66" type="button" id="btnS2Retag" title="Set the 2nd serve start to the current video time (or press 2)">Tag 2nd serve<kbd class="s2-kbd kbcap66" id="s2SecondKey">2</kbd></button></div><div class="s2-extra hidden" id="s2Extra"><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Go to 1st-serve fault</button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 1st-fault and 2nd-serve times for this point (the point code stays as it is)">Clear marks</button></div></div>
             <div class="roles" id="peRoles"></div>
           </div>
 
@@ -1554,7 +1634,7 @@
               <button type="button" class="tok-btn" data-action="outcome" data-val="S"><span class="lbl">Srv Winner</span><span class="code" title="Keyboard: Shift+S">S</span></button>
               <button type="button" class="tok-btn" data-action="outcome" data-val="R"><span class="lbl">Ret Winner</span><span class="code" title="Keyboard: Shift+R">R</span></button>
             </div>
-            <button type="button" id="btnGoBackShot" class="goback-btn hidden" title="Remove the last rally shot before the ending (Backspace when not typing in a box). Works once per ending."></button>
+            <button type="button" id="btnGoBackShot" class="goback-btn kbcorner66 hidden" title="Remove the last rally shot before the ending (Backspace when not typing in a box). Works once per ending."></button>
             <div id="winnerSwap" class="winner-swap hidden"></div>
             <div id="winnerPrompt" class="winner-prompt hidden"></div>
           </div>
@@ -1626,7 +1706,7 @@
             <summary>Keyboard shortcuts</summary>
             Before the point ends: <kbd>2</kbd> 2nd serve, <kbd>3</kbd> double fault (<kbd>123</kbd>), <kbd>F</kbd> Fault (1st-serve fault, press again for double fault), <kbd>A</kbd> Ace, <kbd>Space</kbd> Rally Shot (or lowercase <kbd>r</kbd> when Returner is next, <kbd>s</kbd> when Server is next), <kbd>X</kbd> Error, <kbd>Shift+S</kbd> Srv Winner, <kbd>Shift+R</kbd> Ret Winner. During the rally: <kbd>W</kbd>/<kbd>A</kbd>/<kbd>G</kbd> Weak/Avg/Good return. After an ending: <kbd>F</kbd> FH, <kbd>B</kbd> BH, <kbd>A</kbd> Approach, <kbd>V</kbd> Volley, <kbd>H</kbd> Half Vol, <kbd>O</kbd> Overhead, <kbd>L</kbd> Lob; after an Error, <kbd>W</kbd> Wide, <kbd>N</kbd> Net, <kbd>G</kbd> Long, <kbd>C</kbd> COD.<br>
             Video: <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 5s, <kbd>J</kbd> back 5s, <kbd>P</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> or a quick tap of <kbd>Left Shift</kbd> Play/Pause, <kbd>Shift</kbd> + <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 2s, <kbd>Backspace</kbd> Go back 1 shot after an Error, once per Error (otherwise deletes the last character).<br>
-            Points: <kbd>Enter</kbd> Save &amp; Next / New Point, <kbd>E</kbd> sets the point's End to the current video time (the End is also set automatically when a final shot is entered), <kbd>T</kbd> Tag Start (on a new point, and on a point that already has a code, where it resets the Start without changing the code), <kbd>1</kbd> Tag Start on a new point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>, and puts <kbd>1</kbd> in the code box if it is empty); after a 1st-serve fault, when "Tag Serve Gaps" is checked, <kbd>T</kbd> or <kbd>2</kbd> marks when the 2nd serve starts. On a finished point, <kbd>F</kbd> is Forehand as usual. To add serve times to a finished 2nd-serve or double-fault point, click <b>Tag 1st serve</b>: the point replays from its Start, then <kbd>F</kbd> at the 1st-serve fault and <kbd>T</kbd> (or <kbd>2</kbd>) at the 2nd serve start. After the 2nd serve is marked, <kbd>F</kbd> is Forehand again. <kbd>Esc</kbd> or <b>Cancel</b> stops serve-gap tagging. On that point <kbd>1</kbd> or <kbd>T</kbd> sets the Start, <kbd>2</kbd> marks the 2nd serve start, and <kbd>E</kbd> sets the End. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
+            Points: <kbd>Enter</kbd> Save &amp; Next / New Point, <kbd>E</kbd> sets the point's End to the current video time (the End is also set automatically when a final shot is entered), <kbd>T</kbd> Tag Start (on a new point, and on a point that already has a code, where it resets the Start without changing the code), <kbd>1</kbd> Tag Start on a new point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>, and puts <kbd>1</kbd> in the code box if it is empty); after a 1st-serve fault, when "Tag Serve Gaps" is checked, <kbd>T</kbd> or <kbd>2</kbd> marks when the 2nd serve starts. On a finished point, <kbd>F</kbd> is Forehand as usual. To add serve times to a finished 2nd-serve or double-fault point, click <b>Replay serves</b>: the point replays from its Start, then <kbd>F</kbd> at the 1st-serve fault and <kbd>T</kbd> (or <kbd>2</kbd>) at the 2nd serve start. After the 2nd serve is marked, <kbd>F</kbd> is Forehand again. <kbd>Esc</kbd> or <b>Cancel</b> stops serve-gap tagging. On that point <kbd>1</kbd> or <kbd>T</kbd> sets the Start, <kbd>2</kbd> marks the 2nd serve start, and <kbd>E</kbd> sets the End. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
           </details>
           <button type="button" id="btnBackToBuilder" class="btn-back-builder hidden" title="Save this point and jump back to Builder">&larr; Back to Builder</button>
           </div>
@@ -1659,7 +1739,7 @@
           <span class="aud-seg" id="audContSeg55"></span><span id="contJumpWrap621" style="display:inline-flex; align-items:center; gap:4px;"><span class="lbl" style="margin-left:14px" title="Where the video jumps when you pick or move to a point in Continuity">Jump to:</span>
           <span class="aud-seg" id="contJumpSeg60"><button type="button" data-cjump60="prevEnd" title="Jump to the End of the previous point (or its Start if it has no End), so you see the lead-in to this point">Prev point end</button><button type="button" data-cjump60="thisStart" title="Jump to this point's own Start">This point start</button></span></span></div>
           <div class="aud-row hidden" id="audSgRow57"><span class="lbl" title="Show only the serve gaps that look wrong, or every 2nd-serve point">Serve gaps:</span>
-          <span class="aud-seg" id="audSgSeg57"></span><label class="trim-opt sub sg-cutopt59" id="cutBetweenWrapSg59" title="When checked, Preview Tight-Cut and FFmpeg Export cut out the dead time between a 1st-serve fault and the 2nd serve (saved per match in the JSON). The same checkbox is on the Trim and Generate tabs. Unchecking keeps the point as one continuous clip without erasing your saved marks."><input type="checkbox" id="chkCutBetweenServesSg59" checked> Cut space between 1st &amp; 2nd serve</label><span class="sg-cutoff59 hidden" id="cutBetweenOffNote59" title="Tight-cut previews and exports keep each 2nd-serve point as one continuous clip. You can still add and nudge serve gaps here.">(cutting off for this match)</span></div>
+          <span class="aud-seg" id="audSgSeg57"></span><label class="trim-opt sub sg-cutopt59" id="cutBetweenWrapSg59" title="When checked, Preview Tight-Cut and FFmpeg Export cut out the dead time between a 1st-serve fault and the 2nd serve (saved per match in the JSON). The same checkbox is also on the Generate tab. Unchecking keeps the point as one continuous clip without erasing your saved marks."><input type="checkbox" id="chkCutBetweenServesSg59" checked> Cut space between 1st &amp; 2nd serve</label><span class="sg-cutoff59 hidden" id="cutBetweenOffNote59" title="Tight-cut previews and exports keep each 2nd-serve point as one continuous clip. You can still add and nudge serve gaps here.">(cutting off for this match)</span></div>
           <div class="aud-row aud-endwrap hidden" id="audEndWrap"><span class="lbl" title="Narrow the list to errors or winners">Ending:</span>
           <span class="aud-seg" id="audEndSeg"></span></div>
           <div class="aud-row aud-linkrow" id="audLinkRow51"><span class="lbl" title="Link a tight-cut match to its full-length original so Stats counts them once">Tight cuts:</span>
@@ -1670,110 +1750,99 @@
         <div class="rapid-act hidden" id="rapidAct52"></div>
         <div class="rapid-done hidden" id="rapidDone"></div>
         <div class="link-banner hidden" id="linkBanner51"></div>
+        <!-- v0.70: per-point trimming moved here from the old Trim tab (Polish > All points) -->
+        <div class="polish-trim70 hidden" id="polishTrim70">
+          <div class="empty-note hidden" id="trimEmpty">No points yet. Tag points in <b>Point Entry</b> first.</div>
+          <div id="trimEditorWrap">
+              <div class="card">
+                <div class="trim-meta-row">
+                  <span class="trim-meta-txt" id="trimPtMeta">Point -</span>
+                  <span style="display:flex; gap:4px; flex:0 0 auto;">
+                    <button type="button" class="btn-small" id="btnTrimUndo" title="Undo last trim change (Ctrl+Z)" disabled>Undo</button>
+                    <button type="button" class="btn-small kbcorner66" id="btnTrimPrev" title="Previous point (key [)">&#9664; Prev <kbd class="kbcap66">[</kbd></button>
+                    <button type="button" class="btn-small kbcorner66" id="btnTrimNext" title="Next point (key ])">Next &#9654; <kbd class="kbcap66">]</kbd></button>
+                    <button type="button" class="btn-small hidden" id="btnTrimMergePrev71" title="Join the previous point and this point into one point. Keeps the previous point's Start and this point's End. Undo / Ctrl+Z splits them back.">Merge prev</button>
+                    <button type="button" class="btn-small hidden" id="btnTrimMergeNext71" title="Join this point and the next point into one point. Keeps this point's Start and the next point's End. Undo / Ctrl+Z splits them back.">Merge next</button>
+                  </span>
+                </div>
+                <div class="trim-code-row">
+                  <span class="trim-code-lock" title="What happened on this point, in plain English. Use Edit Code to change it in Point Entry.">Point</span>
+                  <span class="trim-code-pill" id="trimFrozenCode">(no code)</span>
+                  <button type="button" class="btn-small" id="btnTrimEditCode" title="Jump to Point Entry to edit this point. A Back to Polish button brings you straight back here (key G).">Edit Code</button>
+                </div>
+                <div class="trim-nudge-row">
+                  <span class="trim-nudge-lbl">Start</span>
+                  <span class="trim-time-read jump70" id="trimStartRead" data-trim-seek="start" role="button" title="Jump the video to this Start cut (Start minus the seconds before each point)"><span class="trim-raw-line">0:00.0</span><span class="trim-cut-line">&nbsp;</span></span>
+                  <div class="trim-nudge-btns">
+                    <button type="button" data-trim-nudge="start" data-delta="-0.5">-0.5s</button>
+                    <button type="button" data-trim-nudge="start" data-delta="-0.1">-0.1s</button>
+                    <button type="button" data-trim-nudge="start" data-delta="-1f" title="Back 1 frame (1/30 s)">-1 frame</button>
+                    <button type="button" class="set-now kbcorner66" data-trim-nudge="start" data-delta="now" title="Set the Start to the current video time (key T)">Tag here <kbd class="kbcap66">T</kbd></button>
+                    <button type="button" data-trim-nudge="start" data-delta="1f" title="Forward 1 frame (1/30 s)">+1 frame</button>
+                    <button type="button" data-trim-nudge="start" data-delta="0.1">+0.1s</button>
+                    <button type="button" data-trim-nudge="start" data-delta="0.5">+0.5s</button>
+                  </div>
+                </div>
+                <div class="trim-nudge-row">
+                  <span class="trim-nudge-lbl">End</span>
+                  <span class="trim-time-read jump70" id="trimEndRead" data-trim-seek="end" role="button" title="Jump the video to this End cut (End plus the seconds after each point)"><span class="trim-raw-line">(not set)</span><span class="trim-cut-line">&nbsp;</span></span>
+                  <div class="trim-nudge-btns">
+                    <button type="button" data-trim-nudge="end" data-delta="-0.5">-0.5s</button>
+                    <button type="button" data-trim-nudge="end" data-delta="-0.1">-0.1s</button>
+                    <button type="button" data-trim-nudge="end" data-delta="-1f" title="Back 1 frame (1/30 s)">-1 frame</button>
+                    <button type="button" class="set-now kbcorner66" data-trim-nudge="end" data-delta="now" title="Set the End to the current video time (key E)">Tag here <kbd class="kbcap66">E</kbd></button>
+                    <button type="button" data-trim-nudge="end" data-delta="1f" title="Forward 1 frame (1/30 s)">+1 frame</button>
+                    <button type="button" data-trim-nudge="end" data-delta="0.1">+0.1s</button>
+                    <button type="button" data-trim-nudge="end" data-delta="0.5">+0.5s</button>
+                  </div>
+                </div>
+                <div id="trimServeGapWrap" class="hidden">
+                  <div class="hidden" id="trimServeGapNote">Serve-gap cutting is off for this match</div>
+                  <div id="trimSgTl70"></div>
+                  <div class="trim-nudge-row">
+                    <span class="trim-nudge-lbl">1st Fault</span>
+                    <span class="trim-time-read jump70" id="trimFaultRead" data-trim-seek="fault" role="button" title="Jump the video to the 1st Fault cut (1st Fault plus the seconds after each point)"><span class="trim-raw-line">(not set)</span><span class="trim-cut-line">&nbsp;</span></span>
+                    <div class="trim-nudge-btns">
+                      <button type="button" data-trim-nudge="fault" data-delta="-0.5">-0.5s</button>
+                      <button type="button" data-trim-nudge="fault" data-delta="-0.1">-0.1s</button>
+                      <button type="button" data-trim-nudge="fault" data-delta="-1f" title="Back 1 frame (1/30 s)">-1 frame</button>
+                      <button type="button" class="set-now kbcorner66" data-trim-nudge="fault" data-delta="now" title="Set the 1st Fault to the current video time (key F)">Tag here <kbd class="kbcap66">F</kbd></button>
+                      <button type="button" data-trim-nudge="fault" data-delta="1f" title="Forward 1 frame (1/30 s)">+1 frame</button>
+                      <button type="button" data-trim-nudge="fault" data-delta="0.1">+0.1s</button>
+                      <button type="button" data-trim-nudge="fault" data-delta="0.5">+0.5s</button>
+                      <button type="button" class="trim-clear-btn hidden" id="btnTrimClearFault" data-trim-clear="fault" title="Remove the 1st-fault mark for this point (Ctrl+Z undoes)">Clear</button>
+                    </div>
+                  </div>
+                  <div class="trim-nudge-row">
+                    <span class="trim-nudge-lbl">2nd Serve</span>
+                    <span class="trim-time-read jump70" id="trimS2Read" data-trim-seek="s2" role="button" title="Jump the video to the 2nd Serve cut (2nd Serve minus the seconds before each point)"><span class="trim-raw-line">(not set)</span><span class="trim-cut-line">&nbsp;</span></span>
+                    <div class="trim-nudge-btns">
+                      <button type="button" data-trim-nudge="s2" data-delta="-0.5">-0.5s</button>
+                      <button type="button" data-trim-nudge="s2" data-delta="-0.1">-0.1s</button>
+                      <button type="button" data-trim-nudge="s2" data-delta="-1f" title="Back 1 frame (1/30 s)">-1 frame</button>
+                      <button type="button" class="set-now kbcorner66" data-trim-nudge="s2" data-delta="now" title="Set the 2nd Serve to the current video time (key T)">Tag here <kbd class="kbcap66">T</kbd></button>
+                      <button type="button" data-trim-nudge="s2" data-delta="1f" title="Forward 1 frame (1/30 s)">+1 frame</button>
+                      <button type="button" data-trim-nudge="s2" data-delta="0.1">+0.1s</button>
+                      <button type="button" data-trim-nudge="s2" data-delta="0.5">+0.5s</button>
+                      <button type="button" class="trim-clear-btn hidden" id="btnTrimClearS2" data-trim-clear="s2" title="Remove the 2nd-serve start mark for this point (Ctrl+Z undoes)">Clear</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="trim-play-row trim-play-row70">
+                  <button type="button" class="btn" id="btnTrimPlayClip" title="Play this point as it will appear in the tight-cut video: from the Start cut (Start minus the seconds before each point) to the End cut (End plus the seconds after each point), skipping the serve gap when serve-gap cutting is on">&#9654; Play This Clip</button>
+                  <button type="button" class="btn" id="btnTrimLookStart70" data-trim-look70="start" title="Play about 2 seconds from this point's Start">&#9654; Look at start</button>
+                  <button type="button" class="btn" id="btnTrimLookEnd70" data-trim-look70="end" title="Play from 1.5 seconds before this point's End to 0.3 seconds after it">&#9654; Look at end</button>
+                </div>
+              </div>
+
+            <details class="card trim-cliplist70" id="trimClipListCard70">
+              <summary class="section-label"><span>All Point Clips</span><span class="hint-pill" id="trimListHint">Click a point to jump &middot; click a time to check that cut</span></summary>
+              <div class="trim-list" id="trimClipList"></div>
+            </details>
+          </div>
+        </div>
         <div class="empty-note" id="pointsEmpty">Nothing marked yet. Use <b>+ Point</b> above when a point starts.</div>
         <div class="plist" id="pointsList"></div>
-      </div>
-
-      <!-- ================= Trim ================= -->
-      <div class="pane hidden" id="paneTrim">
-        <div class="card">
-          <div class="trim-top-row">
-            <button type="button" class="btn primary" id="btnPreviewTight">&#9654; Preview Tight-Cut</button>
-            <span class="trim-status-pill" id="trimPreviewStatus">0 clips</span>
-            <button type="button" id="btnTrimHelp" title="Trim shortcuts and what the video countdowns mean" aria-label="Trim help">?</button>
-          </div>
-          <div class="trim-row2">
-            <button type="button" class="btn-small" id="btnTrimGoExport" title="Open the Generate tab to make the Tight-Cut Video (FFmpeg) script">Generate Video</button>
-            <label class="trim-opt sub" id="cutBetweenWrap" title="When checked, Preview Tight-Cut and FFmpeg Export cut out the dead time between a 1st-serve fault and the 2nd serve (saved per match in the JSON). Unchecking keeps the point as one continuous clip without erasing your saved marks."><input type="checkbox" id="chkCutBetweenServes" checked> Cut space between 1st &amp; 2nd serve</label>
-            <label class="trim-opt sub" id="wmWrapTrim" title="When checked, the PowerShell ffmpeg script burns a subtle bottom-left &quot;TennisTracker&quot; watermark into the trimmed video. The video is re-encoded (libx264) instead of the fast final stream-copy, so it takes a little longer. LosslessCut .llc files ignore it."><input type="checkbox" id="chkSubtleWatermarkTrim"> Subtle watermark</label>
-          </div>
-        </div>
-
-        <div class="empty-note hidden" id="trimEmpty">No points yet. Tag points in <b>Point Entry</b> first.</div>
-
-        <div id="trimEditorWrap">
-          <div class="card">
-            <div class="trim-meta-row">
-              <span class="trim-meta-txt" id="trimPtMeta">Point -</span>
-              <span style="display:flex; gap:4px; flex:0 0 auto;">
-                <button type="button" class="btn-small" id="btnTrimUndo" title="Undo last trim change (Ctrl+Z)" disabled>Undo</button>
-                <button type="button" class="btn-small" id="btnTrimPrev" title="Previous point">&#9664; Prev</button>
-                <button type="button" class="btn-small" id="btnTrimNext" title="Next point">Next &#9654;</button>
-              </span>
-            </div>
-            <div class="trim-code-row">
-              <span class="trim-code-lock" title="Point codes are read-only on the Trim tab">Code (locked)</span>
-              <span class="trim-code-pill" id="trimFrozenCode">(no code)</span>
-              <button type="button" class="btn-small" id="btnTrimEditCode" title="Jump to Point Entry to edit this point's code">Edit Code</button>
-            </div>
-            <div class="trim-nudge-row">
-              <span class="trim-nudge-lbl">Start</span>
-              <span class="trim-time-read" id="trimStartRead"><span class="trim-raw-line">0:00.0</span><span class="trim-cut-line">&nbsp;</span></span>
-              <div class="trim-nudge-btns">
-                <button type="button" data-trim-nudge="start" data-delta="-0.5">-0.5s</button>
-                <button type="button" data-trim-nudge="start" data-delta="-0.1">-0.1s</button>
-                <button type="button" data-trim-nudge="start" data-delta="-1f" title="Back 1 frame (1/30 s)">-1 frame</button>
-                <button type="button" class="set-now" data-trim-nudge="start" data-delta="now">Use current time</button>
-                <button type="button" data-trim-nudge="start" data-delta="1f" title="Forward 1 frame (1/30 s)">+1 frame</button>
-                <button type="button" data-trim-nudge="start" data-delta="0.1">+0.1s</button>
-                <button type="button" data-trim-nudge="start" data-delta="0.5">+0.5s</button>
-              </div>
-            </div>
-            <div class="trim-nudge-row">
-              <span class="trim-nudge-lbl">End</span>
-              <span class="trim-time-read" id="trimEndRead"><span class="trim-raw-line">(not set)</span><span class="trim-cut-line">&nbsp;</span></span>
-              <div class="trim-nudge-btns">
-                <button type="button" data-trim-nudge="end" data-delta="-0.5">-0.5s</button>
-                <button type="button" data-trim-nudge="end" data-delta="-0.1">-0.1s</button>
-                <button type="button" data-trim-nudge="end" data-delta="-1f" title="Back 1 frame (1/30 s)">-1 frame</button>
-                <button type="button" class="set-now" data-trim-nudge="end" data-delta="now">Use current time</button>
-                <button type="button" data-trim-nudge="end" data-delta="1f" title="Forward 1 frame (1/30 s)">+1 frame</button>
-                <button type="button" data-trim-nudge="end" data-delta="0.1">+0.1s</button>
-                <button type="button" data-trim-nudge="end" data-delta="0.5">+0.5s</button>
-              </div>
-            </div>
-            <div id="trimServeGapWrap" class="hidden">
-              <div class="hidden" id="trimServeGapNote">Serve-gap cutting is off for this match</div>
-              <div class="trim-nudge-row">
-                <span class="trim-nudge-lbl">1st Fault</span>
-                <span class="trim-time-read" id="trimFaultRead"><span class="trim-raw-line">(not set)</span><span class="trim-cut-line">&nbsp;</span></span>
-                <div class="trim-nudge-btns">
-                  <button type="button" data-trim-nudge="fault" data-delta="-0.5">-0.5s</button>
-                  <button type="button" data-trim-nudge="fault" data-delta="-0.1">-0.1s</button>
-                  <button type="button" data-trim-nudge="fault" data-delta="-1f" title="Back 1 frame (1/30 s)">-1 frame</button>
-                  <button type="button" class="set-now" data-trim-nudge="fault" data-delta="now">Use current time</button>
-                  <button type="button" data-trim-nudge="fault" data-delta="1f" title="Forward 1 frame (1/30 s)">+1 frame</button>
-                  <button type="button" data-trim-nudge="fault" data-delta="0.1">+0.1s</button>
-                  <button type="button" data-trim-nudge="fault" data-delta="0.5">+0.5s</button>
-                  <button type="button" class="trim-clear-btn hidden" id="btnTrimClearFault" data-trim-clear="fault" title="Remove the 1st-fault mark for this point (Ctrl+Z undoes)">Clear</button>
-                </div>
-              </div>
-              <div class="trim-nudge-row">
-                <span class="trim-nudge-lbl">2nd Serve</span>
-                <span class="trim-time-read" id="trimS2Read"><span class="trim-raw-line">(not set)</span><span class="trim-cut-line">&nbsp;</span></span>
-                <div class="trim-nudge-btns">
-                  <button type="button" data-trim-nudge="s2" data-delta="-0.5">-0.5s</button>
-                  <button type="button" data-trim-nudge="s2" data-delta="-0.1">-0.1s</button>
-                  <button type="button" data-trim-nudge="s2" data-delta="-1f" title="Back 1 frame (1/30 s)">-1 frame</button>
-                  <button type="button" class="set-now" data-trim-nudge="s2" data-delta="now">Use current time</button>
-                  <button type="button" data-trim-nudge="s2" data-delta="1f" title="Forward 1 frame (1/30 s)">+1 frame</button>
-                  <button type="button" data-trim-nudge="s2" data-delta="0.1">+0.1s</button>
-                  <button type="button" data-trim-nudge="s2" data-delta="0.5">+0.5s</button>
-                  <button type="button" class="trim-clear-btn hidden" id="btnTrimClearS2" data-trim-clear="s2" title="Remove the 2nd-serve start mark for this point (Ctrl+Z undoes)">Clear</button>
-                </div>
-              </div>
-            </div>
-            <div class="trim-play-row">
-              <button type="button" class="btn" id="btnTrimPlayClip">&#9654; Play This Clip</button>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="section-label"><span>All Point Clips</span><span class="hint-pill" id="trimListHint">Click a point to jump &middot; click a time to check that cut</span></div>
-            <div class="trim-list" id="trimClipList"></div>
-          </div>
-        </div>
-
       </div>
 
       <!-- ================= Generate ================= -->
@@ -1781,6 +1850,12 @@
         <!-- v0.40: Tight-Cut Video (FFmpeg) card moved here from the bottom of the Trim tab -->
         <div class="card exp-step" id="ffCard">
           <h3>Tight-Cut Video (FFmpeg)</h3>
+          <!-- v0.70: Preview Tight-Cut moved here from the old Trim tab -->
+          <div class="trim-top-row gen-preview70" id="genPreviewRow70">
+            <button type="button" class="btn primary" id="btnPreviewTight" title="Play the match the way the tight-cut video will look: dead time between points, and serve gaps when serve-gap cutting is on, are skipped">&#9654; Preview Tight-Cut</button>
+            <span class="trim-status-pill" id="trimPreviewStatus">0 clips</span>
+            <button type="button" id="btnTrimHelp" title="Tight-cut preview shortcuts and what the video countdowns mean" aria-label="Tight-cut preview help">?</button>
+          </div>
           <p>Makes a PowerShell script that cuts your raw video down to just the points, using each point's start and end. After the script makes the trimmed video, load it here and the timestamps are recalculated to match.</p>
           <div class="ff-grid">
             <label>Seconds before each point<input type="number" id="ffLead" min="0" step="0.5" value="1.5"></label>
@@ -1793,7 +1868,7 @@
           <div class="ff-missing hidden" id="ffMissing"></div>
           <label class="trim-opt sub" id="skip1stWrap" style="margin:2px 0 2px;" title="When checked, every 2nd-serve or double-fault point that has a 2nd-serve time starts right at that 2nd serve. The missed 1st serve and the gap before the 2nd serve are cut out. Saved per match in the JSON."><input type="checkbox" id="chkSkipMissed1st"> Skip missed 1st serves</label>
           <div class="skip1st-note" id="skip1stNote"></div>
-          <label class="trim-opt sub" id="cutBetweenWrapGen59" style="margin:2px 0 2px;" title="When checked, Preview Tight-Cut and FFmpeg Export cut out the dead time between a 1st-serve fault and the 2nd serve (saved per match in the JSON). The same checkbox is on the Trim tab and in Polish > Serve gaps. Skip missed 1st serves, when on, replaces this for those points."><input type="checkbox" id="chkCutBetweenServesGen59" checked> Cut space between 1st &amp; 2nd serve</label>
+          <label class="trim-opt sub" id="cutBetweenWrapGen59" style="margin:2px 0 2px;" title="When checked, Preview Tight-Cut and FFmpeg Export cut out the dead time between a 1st-serve fault and the 2nd serve (saved per match in the JSON). The same checkbox is also in Polish > Serve gaps. Skip missed 1st serves, when on, replaces this for those points."><input type="checkbox" id="chkCutBetweenServesGen59" checked> Cut space between 1st &amp; 2nd serve</label>
           <div class="skip1st-note" id="ffLinkNote51"></div>
           <label class="trim-opt sub" id="wmWrapExport" style="margin:2px 0 6px;" title="When checked, the PowerShell ffmpeg script burns a subtle bottom-left &quot;TennisTracker&quot; watermark into the trimmed video. The video is re-encoded (libx264) instead of the fast final stream-copy, so it takes a little longer. LosslessCut .llc files ignore it."><input type="checkbox" id="chkSubtleWatermark"> Subtle watermark</label><br>
           <button type="button" class="btn primary" id="btnExportFfmpeg">Export FFmpeg Script</button>
@@ -1859,8 +1934,8 @@
 <!-- v0.23 popups -->
 <div class="ff-modal hidden" id="trimHelpModal">
   <div class="ff-dialog" role="dialog" aria-modal="true" style="max-width:520px;">
-    <div class="ff-head"><h2>Trim help</h2><button type="button" class="x" id="btnTrimHelpClose" title="Close">&times;</button></div>
-    <div class="ff-note">Point codes are frozen on the Trim tab so you can focus on trimming.</div>
+    <div class="ff-head"><h2>Tight-cut preview help</h2><button type="button" class="x" id="btnTrimHelpClose" title="Close">&times;</button></div>
+    <div class="ff-note">Preview Tight-Cut plays the match the way the tight-cut video will look. To trim single points, open <b>Polish</b> and choose <b>All points</b>.</div>
     <h3>Shortcuts</h3>
     <ul class="trim-help-list">
       <li><kbd>Space</kbd> / <kbd>Z</kbd> / <kbd>Left Shift</kbd>: Play / Pause</li>
@@ -2220,7 +2295,7 @@
     var t = activeRow() ? trimOneRallyShot(elCodeInput.value) : null;
     if (t != null && goBackAlreadyUsed()) t = null;
     if (t == null) { b.classList.add("hidden"); b.innerHTML = ""; return; }
-    b.innerHTML = '&#9003; Go back 1 shot &rarr; <span class="mono">' + escapeHtmlV6(t) + '</span> <span class="kh">(Backspace)</span>';
+    b.innerHTML = 'Remove 1 rally shot &rarr; <span class="mono">' + escapeHtmlV6(t) + '</span> <kbd class="kbcap66 kbwide691">Backspace</kbd>'; // v0.71
     b.classList.remove("hidden");
   }
   function backspaceCode(raw) {
@@ -3674,11 +3749,16 @@
      Rendering
      ===================================================================== */
   var currentTab = "entry";
+  /* v0.70: the old Trim tab is gone. Its per-point trimming lives in Polish > All points, and its Preview Tight-Cut lives on Generate. */
+  function polishTrim70() {
+    return currentTab === "points" && typeof auditFilter46 !== "undefined" && auditFilter46 === "all" && !(typeof linkRes51 !== "undefined" && linkRes51 && linkRes51.active);
+  }
   function showTab(name) {
     if (typeof s2NextT42 !== "undefined" && name !== currentTab) s2NextT42 = null; // v0.38 / v0.42
     if (typeof s2GapId43 !== "undefined" && name !== currentTab) s2GapId43 = null; // v0.43
-    if (name !== "entry" && name !== "points" && name !== "trim" && name !== "generate") name = "entry"; // v0.40: Generate tab added; unknown / old Export / Load tab falls back to Point Entry
-    if (currentTab === "trim" && name !== "trim" && typeof stopTightPreview === "function") stopTightPreview();
+    if (name === "trim") name = "points"; // v0.70: old Trim tab -> Polish (All points)
+    if (name !== "entry" && name !== "points" && name !== "generate") name = "entry"; // v0.40: Generate tab added; unknown / old Export / Load tab falls back to Point Entry
+    if (currentTab !== name && typeof previewState !== "undefined" && previewState.running && typeof stopTightPreview === "function") stopTightPreview(); // v0.70: a running preview / Play This Clip stops when leaving its tab
     if (name !== "points" && typeof shotPend50 !== "undefined") clearShotPend50(false); // v0.50
     currentTab = name;
     if (typeof syncTrimModeToTab === "function") { syncTrimModeToTab(); if (typeof syncButtonHighlights === "function") syncButtonHighlights(); } // v0.15
@@ -3686,15 +3766,13 @@
     Array.prototype.forEach.call(document.querySelectorAll("#tabs button"), function (b) { b.classList.toggle("on", b.getAttribute("data-tab") === name); });
     el("paneEntry").classList.toggle("hidden", name !== "entry");
     el("panePoints").classList.toggle("hidden", name !== "points");
-    el("paneTrim").classList.toggle("hidden", name !== "trim");
     el("paneGenerate").classList.toggle("hidden", name !== "generate"); // v0.40
     el("peFooter").classList.toggle("hidden", name !== "entry" || !activeRow());
     if (name === "points" && typeof auditReturn53 !== "undefined") auditReturn53 = null; // v0.53: back in Audit, the return trip is over
     if (typeof updateAuditBack53 === "function") updateAuditBack53();
     if (name === "points") renderPointsList();
-    if (name === "trim" && typeof renderTrimTab === "function") renderTrimTab();
     if (typeof updateCutCountdown === "function") updateCutCountdown(); // v0.10
-    if (name === "trim" || name === "generate") renderTightCard(); // v0.40: Tight-Cut Video card lives on Generate
+    if (name === "generate") renderTightCard(); // v0.40: Tight-Cut Video card lives on Generate
   }
 
   function refreshEntryHeader() {
@@ -3713,6 +3791,7 @@
     var idx = pts.indexOf(p);
     el("btnPrevPoint").disabled = idx <= 0;
     el("btnNextPoint").disabled = idx < 0 || idx >= pts.length - 1;
+    mergeUpdateButtons71(); // v0.71
     var roles = info.roles || [];
     var bits = [];
     for (var i = 0; i < playerCount(); i++) if (roles[i]) bits.push(roles[i] + ": " + playerName(i));
@@ -3827,8 +3906,19 @@
     return '<div class="prow setdone651" title="This set finished here"><span class="tag">' + escapeHtmlV6(text) + '</span></div>';
   }
 
+  /* v0.70: All points row times: Start -> End, each clickable to jump to that cut (Start minus lead-in, End plus tail), plus the point length. */
+  function allPtsSpanHtml70(q) {
+    var qStart = isNum(q.tRaw) ? q.tRaw : (Number(q.t) || 0);
+    var qHasEnd = isNum(q.endTimeRaw) || isNum(q.endTime);
+    var qEnd = qHasEnd ? (isNum(q.endTimeRaw) ? q.endTimeRaw : q.endTime) : null;
+    var h = '<span class="tr-ts" data-trim-seek="start" data-trim-seek-pt="' + q.id + '" title="Jump the video to this Start cut (keeps the selected point)">' + escapeHtmlV6(fmtTenth(qStart)) + '</span> \u2192 ' +
+      (qHasEnd ? '<span class="tr-ts" data-trim-seek="end" data-trim-seek-pt="' + q.id + '" title="Jump the video to this End cut (keeps the selected point)">' + escapeHtmlV6(fmtTenth(qEnd)) + '</span>' : '<span class="noend70">(no end)</span>');
+    if (qHasEnd) h += ' <span class="tr-dur70">' + Math.max(0, round1(qEnd - qStart)).toFixed(1) + 's</span>';
+    return h;
+  }
   function renderPointsList() {
     var list = el("pointsList");
+    if (typeof renderTrimTab === "function" && el("polishTrim70")) { try { renderTrimTab(); } catch (e70) { if (window.console) console.error(e70); } } // v0.70
     if (typeof syncServeGapOpts621 === "function") syncServeGapOpts621(); // v0.62.1
     var a = analyze();
     buildScoreCache55(); // v0.55
@@ -3874,7 +3964,7 @@
         var eng13 = engPolish632(info, r.code); // v0.63.2: no Note in Polish
         html += '<div class="prow point eng' + (r.id === M.activeId ? " active" : "") + '" data-id="' + r.id + '" data-point="' + r.id + '" title="Code: ' + escapeHtmlV6(r.code || "(no code)") + '">' +
           '<span class="num">' + info.pointNo + '</span>' +
-          '<span class="pts">' + fmtTime(r.t) + '</span>' +
+          '<span class="pts pts70">' + allPtsSpanHtml70(r) + '</span>' +
           '<button type="button" class="mini"' + playDis621() + ' data-seekpt="' + r.id + '" title="Jump the video to this point\'s Start and play it">&#9654;</button>' + timeWarnHtml55(r.id) +
           '<span class="peng' + (r.code ? "" : " blank") + '">' + escapeHtmlV6(eng13) + '</span>' + letBadgeHtml63(r.code) +
           '<button type="button" class="mini edit53" data-edit53="' + r.id + '" title="Open this point in Point Entry to fix its time or code (key G for the highlighted point)">Edit</button>' +
@@ -4267,7 +4357,7 @@
   el("speedSlider").addEventListener("change", function () { playerSetRate(Number(this.value)); this.blur(); });
   el("speedVal").addEventListener("click", function () { playerSetRate(1); });
   Array.prototype.forEach.call(document.querySelectorAll(".seekb"), function (b) {
-    b.addEventListener("click", function () { playerSeek(playerTime() + Number(b.getAttribute("data-seek"))); b.blur(); });
+    b.addEventListener("click", function () { playerSeek(playerTime() + Number(b.getAttribute("data-seek"))); arrowRememberSkip71(Number(b.getAttribute("data-seek"))); /* v0.71 */ b.blur(); });
   });
   el("seekBar").addEventListener("input", function () { seeking = true; playerSeek(Number(el("seekBar").value)); });
   el("seekBar").addEventListener("change", function () { seeking = false; el("seekBar").blur(); });
@@ -4313,7 +4403,7 @@
   }
   el("btnPrevPoint").addEventListener("click", function () { gotoNeighbor(-1); this.blur(); });
   el("btnNextPoint").addEventListener("click", function () { gotoNeighbor(1); this.blur(); });
-  el("btnSeekPoint").addEventListener("click", function () { if (!(VP.mode === "yt" || VP.mode === "local")) { this.blur(); return; } var p = activeRow(); if (p) { if (typeof p.t === "number" && isFinite(p.t)) playerSeek(p.t); armPointPause55(p); playerPlay(); } this.blur(); });
+  el("btnSeekPoint").addEventListener("click", function () { if (!(VP.mode === "yt" || VP.mode === "local")) { this.blur(); return; } var p = activeRow(); if (p) { var st71 = v25StartOf(p); if (st71 != null) playerSeek(st71); /* v0.71: exact Start (tRaw), not the whole second below */ armPointPause55(p); playerPlay(); } this.blur(); });
   el("btnStampNow").addEventListener("click", function () {
     var p = activeRow(); if (!p) return;
     if (!(VP.mode === "yt" || VP.mode === "local")) { setStatus("warn", "Open a video first, then set the Start time."); return; } // v0.62.1
@@ -4611,10 +4701,21 @@
       }
       return;
     }
+    var ts70 = closestEl(ev.target, "[data-trim-seek]"); // v0.70
+    if (ts70) { trimSeekCut70(ts70); return; }
     var ed53 = closestEl(ev.target, "[data-edit53]");
     if (ed53) { auditEdit53(ed53.getAttribute("data-edit53")); return; } // v0.53
     var pr = closestEl(ev.target, "[data-point]");
-    if (pr) { auditEdit53(pr.getAttribute("data-point")); } // v0.53: same jump as the Edit button (video moves, Back to Audit appears)
+    if (pr) { // v0.70: select the point in the trimming editor above the list and jump the video to its Start (Edit or G opens it in Point Entry)
+      var pid70 = pr.getAttribute("data-point"), pi70 = rowIndex(pid70);
+      if (pi70 >= 0 && M.rows[pi70].type === "point") {
+        stopTightPreview();
+        if (M.activeId !== pid70) selectPoint(pid70, true);
+        var q70 = M.rows[pi70];
+        if (VP.mode === "yt" || VP.mode === "local") playerSeek(isNum(q70.tRaw) ? q70.tRaw : (Number(q70.t) || 0));
+        renderPointsList();
+      } else auditEdit53(pid70);
+    }
   });
   (function () { var rd66 = el("rapidDone"); if (rd66) rd66.addEventListener("click", function (ev) { if (rapidActive46() && closestEl(ev.target, "[data-rapidundo]")) rapidUndo46(); }); })(); // v0.66
   el("pointsList").addEventListener("change", function (ev) {
@@ -4661,6 +4762,194 @@
     playerToggle();
   }, true);
 
+
+  /* =====================================================================
+     v0.71: Merge neighbouring points, [ / ] point navigation, remembered arrow skip
+     ===================================================================== */
+  /* ---- Arrow skip memory ---- */
+  var ARROW_SKIP_KEY71 = "tennisTrackerWebTagger.arrowSkip71";
+  var ARROW_TIERS71 = [0.1, 0.5, 2, 5, 10];
+  var arrowSkipStep71 = (function () {
+    try { var v = Math.abs(Number(localStorage.getItem(ARROW_SKIP_KEY71))); if (isFinite(v) && v > 0) return v; } catch (e) {}
+    return 5;
+  })();
+  function arrowRememberSkip71(delta) {
+    var v = Math.abs(Number(delta));
+    if (!isFinite(v) || v <= 0) return;
+    arrowSkipStep71 = v;
+    try { localStorage.setItem(ARROW_SKIP_KEY71, String(v)); } catch (e) {}
+    arrowMarkSkip71();
+  }
+  function arrowFineStep71(step) {
+    for (var i = ARROW_TIERS71.length - 1; i >= 0; i--) if (ARROW_TIERS71[i] < step - 1e-6) return ARROW_TIERS71[i];
+    return typeof TRIM_FRAME_SEC === "number" && TRIM_FRAME_SEC > 0 ? TRIM_FRAME_SEC : 1 / 30; // already the smallest: one frame
+  }
+  function arrowMarkSkip71() {
+    Array.prototype.forEach.call(document.querySelectorAll(".seekb"), function (b) {
+      var v = Math.abs(Number(b.getAttribute("data-seek")));
+      var on = Math.abs(v - arrowSkipStep71) < 1e-6;
+      b.classList.toggle("arrowmem71", on);
+      var base = b.getAttribute("data-title71");
+      if (base == null) { base = b.getAttribute("title") || ""; b.setAttribute("data-title71", base); }
+      b.title = (base ? base + ". " : "") + (on ? "Left / Right arrow keys step " + v + "s; Shift + Left / Right steps " + arrowFineStep71(v) + "s." : "Clicking this also makes the Left / Right arrow keys step " + v + "s.");
+    });
+  }
+  arrowMarkSkip71();
+
+  /* ---- Merge points ---- */
+  var mergeUndo71 = []; // { before: rows JSON, activeBefore, afterSig, matchId }
+  function mergeTxt71(x) { return String(x == null ? "" : x).trim(); }
+  function mergeSig71() { try { return JSON.stringify(M.rows); } catch (e) { return ""; } }
+  function mergeNeighbor71(p, dir) {
+    var pts = pointRows(), i = pts.indexOf(p);
+    if (i < 0) return null;
+    return pts[i + dir] || null;
+  }
+  function mergeUpdateButtons71() {
+    var p = activeRow();
+    var hasPrev = Boolean(p && mergeNeighbor71(p, -1)), hasNext = Boolean(p && mergeNeighbor71(p, 1));
+    [["btnMergePrev71", hasPrev], ["btnMergeNext71", hasNext], ["btnTrimMergePrev71", hasPrev], ["btnTrimMergeNext71", hasNext]].forEach(function (x) {
+      var b = el(x[0]); if (b) b.classList.toggle("hidden", !x[1]);
+    });
+  }
+  function mergeUndoTop71() {
+    var u = mergeUndo71[mergeUndo71.length - 1];
+    return Boolean(u && u.afterSig === mergeSig71());
+  }
+  function mergePointNo71(p) {
+    var info = infoForRow(p.id) || {};
+    return "Point " + (info.pointNo || (pointRows().indexOf(p) + 1));
+  }
+  function mergePlain71(p) { // plain English, never the raw code
+    var c = mergeTxt71(p.code);
+    if (!c) return "(no code)";
+    try { return engOutside632(infoForRow(p.id) || {}, c); } catch (e) { return "coded"; }
+  }
+  function mergeFmt71(t) { return t == null ? "not set" : (Math.round(t * 100) / 100).toFixed(2).replace(/\.?0+$/, "") + "s"; }
+  // Merge point A with the point right after it (B).
+  function mergeWithNext71(aId) {
+    var pts = pointRows();
+    var a = null;
+    for (var k = 0; k < M.rows.length; k++) if (M.rows[k].id === aId && M.rows[k].type === "point") a = M.rows[k];
+    if (!a) return false;
+    var b = mergeNeighbor71(a, 1);
+    if (!b) return false;
+    if (activeRow()) { try { saveActivePoint(); } catch (eS) {} } // v0.71: save typed changes before the undo snapshot
+    var codeA = mergeTxt71(a.code), codeB = mergeTxt71(b.code), noteA = mergeTxt71(a.notes), noteB = mergeTxt71(b.notes);
+    var bothCodes = Boolean(codeA && codeB && codeA !== codeB);
+    var bothNotes = Boolean(noteA && noteB && noteA !== noteB);
+    var keepFromB = !codeA && Boolean(codeB);
+    var newNote = noteA && noteB ? (noteA === noteB ? noteA : noteA + " / " + noteB) : (noteA || noteB);
+    var bEnd = v25EndOf(b), aEnd = v25EndOf(a);
+    var newEnd = bEnd != null ? bEnd : aEnd;
+    if (bothCodes || bothNotes) {
+      var lines = ["Both points already have data:", ""];
+      lines.push(mergePointNo71(a) + ": " + mergePlain71(a) + (noteA ? '  |  note: "' + noteA + '"' : ""));
+      lines.push(mergePointNo71(b) + ": " + mergePlain71(b) + (noteB ? '  |  note: "' + noteB + '"' : ""));
+      lines.push("");
+      if (bothCodes) lines.push("The merged point keeps " + mergePointNo71(keepFromB ? b : a) + "'s code. " + mergePointNo71(keepFromB ? a : b) + "'s code is lost.");
+      if (bothNotes) lines.push("The two notes are joined into one note.");
+      lines.push("", "Merge them into one point? (Ctrl+Z splits them back afterwards.)");
+      if (!confirm(lines.join("\n"))) return false;
+    }
+    var before = JSON.stringify(M.rows);
+    var activeBefore = M.activeId;
+    var keepCode = keepFromB ? b.code : a.code;
+    // Serve-gap marks: keep A's if it has any, otherwise B's.
+    var aHasGap = S2_FIELDS.some(function (f) { return isNum(a[f]); });
+    if (!aHasGap) S2_FIELDS.forEach(function (f) { if (isNum(b[f])) a[f] = b[f]; else delete a[f]; });
+    if (keepFromB) {
+      // Copy B's other point details (flags stored on the row, etc.) but keep A's identity and Start.
+      var keepId = a.id, keepT = a.t, keepTRaw = a.tRaw, gapKeep = {};
+      S2_FIELDS.forEach(function (f) { if (isNum(a[f])) gapKeep[f] = a[f]; });
+      Object.keys(a).forEach(function (key) { if (key !== "type") delete a[key]; });
+      Object.keys(b).forEach(function (key) { if (key !== "type" && key !== "id") a[key] = JSON.parse(JSON.stringify(b[key])); });
+      a.id = keepId; a.t = keepT; if (keepTRaw !== undefined) a.tRaw = keepTRaw;
+      S2_FIELDS.forEach(function (f) { delete a[f]; });
+      Object.keys(gapKeep).forEach(function (f) { a[f] = gapKeep[f]; });
+    }
+    a.code = keepCode || "";
+    a.notes = newNote || "";
+    if (newEnd != null) { a.endTimeRaw = newEnd; a.endTime = Math.floor(newEnd); }
+    if (!isNum(a.tRaw) && isNum(a.t)) a.tRaw = a.t;
+    var bi = M.rows.indexOf(b);
+    if (bi >= 0) M.rows.splice(bi, 1);
+    // v0.71: save what is typed on the open point, then leave no point open while Game dividers are re-synced,
+    // so selectPoint does not write the old point's boxes onto another point.
+    M.activeId = "";
+    try { if (typeof syncAutoMarkers === "function") syncAutoMarkers(); } catch (eM) {}
+    M.activeId = "";
+    selectPoint(a.id, true);
+    save();
+    renderPointsList();
+    refreshEntryHeader();
+    try { renderTrimTab(); } catch (eR) {}
+    try { renderTightCard(); } catch (eR2) {}
+    try { updateTrimUndoBtn(); } catch (eR3) {}
+    mergeUpdateButtons71();
+    mergeUndo71.push({ before: before, activeBefore: activeBefore, afterSig: mergeSig71() }); // v0.71: signature after all re-rendering
+    if (mergeUndo71.length > 30) mergeUndo71.shift();
+    try { updateTrimUndoBtn(); } catch (eR4) {}
+    try { setStatus("ok", "Merged into one point: Start " + mergeFmt71(v25StartOf(a)) + ", End " + mergeFmt71(v25EndOf(a)) + ". Ctrl+Z splits them back."); } catch (eT) {}
+    return true;
+  }
+  function mergeUndoLast71() {
+    if (!mergeUndoTop71()) return false;
+    var u = mergeUndo71.pop();
+    var rows = JSON.parse(u.before);
+    M.rows = rows;
+    var back = u.activeBefore && rowIndex(u.activeBefore) >= 0 ? u.activeBefore : (pointRows()[0] ? pointRows()[0].id : "");
+    M.activeId = "";
+    selectPoint(back, true);
+    try { if (typeof syncAutoMarkers === "function") syncAutoMarkers(); } catch (eM) {}
+    save();
+    renderPointsList();
+    refreshEntryHeader();
+    try { renderTrimTab(); } catch (eR) {}
+    try { renderTightCard(); } catch (eR2) {}
+    try { updateTrimUndoBtn(); } catch (eR3) {}
+    mergeUpdateButtons71();
+    try { setStatus("ok", "Merge undone: the two points are separate again."); } catch (eT) {}
+    return true;
+  }
+  (function () {
+    [["btnMergePrev71", -1], ["btnTrimMergePrev71", -1], ["btnMergeNext71", 1], ["btnTrimMergeNext71", 1]].forEach(function (x) {
+      var b = el(x[0]); if (!b) return;
+      b.addEventListener("click", function () {
+        var p = activeRow();
+        if (p) {
+          if (x[1] > 0) mergeWithNext71(p.id);
+          else { var prev = mergeNeighbor71(p, -1); if (prev) mergeWithNext71(prev.id); }
+        }
+        this.blur();
+      });
+    });
+    var ub = el("btnTrimUndo");
+    if (ub) ub.addEventListener("click", function (ev) { if (mergeUndoTop71()) { ev.stopImmediatePropagation(); mergeUndoLast71(); } }, true);
+  })();
+
+  // v0.71: Ctrl+Z splits back the last merge while it is still the latest change (any tab, when not typing).
+  document.addEventListener("keydown", function (ev) {
+    if (!(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey || typeof ev.key !== "string" || ev.key.toLowerCase() !== "z") return;
+    if (!mergeUndoTop71()) return;
+    if (isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement)) return;
+    if (document.querySelector(".ff-modal:not(.hidden)")) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    mergeUndoLast71();
+  }, true);
+
+  // v0.71: [ = previous point, ] = next point, in Point Entry and Polish > All points (not while typing).
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "[" && ev.key !== "]") return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (!(currentTab === "entry" || polishTrim70())) return;
+    if (isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement)) return;
+    if (document.querySelector(".ff-modal:not(.hidden)")) return;
+    ev.preventDefault();
+    if (ev.repeat) return;
+    gotoNeighbor(ev.key === "[" ? -1 : 1);
+  });
+
   /* =====================================================================
      Keyboard shortcuts (SideBar v10 stage-aware keys + video keys)
      ===================================================================== */
@@ -4679,7 +4968,7 @@
     }
     // v0.11: Ctrl+Z / Cmd+Z on the Trim tab = undo last trim change.
     if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && typeof ev.key === "string" && ev.key.toLowerCase() === "z") {
-      if (currentTab === "trim" && !(isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement))) {
+      if (polishTrim70() && trimUndoStack.length && !(isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement))) { // v0.70: Polish > All points
         ev.preventDefault();
         if (el("ffmpegModal") && !el("ffmpegModal").classList.contains("hidden")) return;
         undoTrimEdit();
@@ -4751,7 +5040,8 @@
     // Video seek / play keys that never collide with point entry keys.
     if (!typing && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) {
       ev.preventDefault();
-      playerSeek(playerTime() + (ev.key === "ArrowLeft" ? -5 : 5) * (ev.shiftKey ? 0.4 : 1));
+      var step71 = ev.shiftKey ? arrowFineStep71(arrowSkipStep71) : arrowSkipStep71; // v0.71: last clicked skip; Shift = one size smaller
+      playerSeek(round3(Math.max(0, playerTime() + (ev.key === "ArrowLeft" ? -step71 : step71))));
       return;
     }
     var lk = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
@@ -4763,7 +5053,7 @@
     }
 
     // v0.10: on the Trim tab, , = back 1 frame and . = forward 1 frame (paused video), then refresh countdown.
-    if (currentTab === "trim" && !typing && (ev.key === "," || ev.key === "." || ev.key === "<" || ev.key === ">")) {
+    if (currentTab === "points" && !(linkRes51 && linkRes51.active) && !typing && (ev.key === "," || ev.key === "." || ev.key === "<" || ev.key === ">")) { // v0.70: frame step in every Polish mode
       ev.preventDefault();
       if (VP.mode === "yt" || VP.mode === "local") {
         playerPause();
@@ -4775,7 +5065,7 @@
     }
 
     // v0.09: on the Trim tab, Space = Play/Pause (never scrolls, never a Rally Shot). Preview state stays alive.
-    if (currentTab === "trim" && (ev.code === "Space" || ev.key === " " || ev.key === "Spacebar")) {
+    if (polishTrim70() && (ev.code === "Space" || ev.key === " " || ev.key === "Spacebar")) { // v0.70
       ev.preventDefault();
       if (typing || ev.repeat) return;
       if (VP.mode === "yt" || VP.mode === "local") playerToggle();
@@ -4788,7 +5078,7 @@
     var typingTextV35 = isTextEntryTargetV35(ev.target) || isTextEntryTargetV35(document.activeElement);
     // v0.38: on the Trim tab, F = set 1st Fault and 2 = set 2nd Serve to the current video time on 12 / df points.
     // v0.42: F also makes the next T set 2nd Serve (T -> F -> T -> E).
-    if (currentTab === "trim" && !typingTextV35 && (ev.key === "2" || lk === "f")) {
+    if (polishTrim70() && !typingTextV35 && (ev.key === "2" || lk === "f")) { // v0.70
       var p38t = activeRow();
       var k38t = p38t ? serveKindOf(p38t.code) : "1";
       if (p38t && (k38t === "12" || k38t === "df") && !tag2ndOn) return; // v0.65.3: no serve-gap edits while Tag Serve Gaps is off
@@ -4803,7 +5093,7 @@
       }
     }
     // v0.38: 1 also sets the Start on the Trim tab (same as T / S), on any point.
-    if (currentTab === "trim" && !typingTextV35 && (lk === "s" || lk === "t" || lk === "e" || ev.key === "1")) {
+    if (polishTrim70() && !typingTextV35 && (lk === "s" || lk === "t" || lk === "e" || ev.key === "1")) { // v0.70
       ev.preventDefault();
       if (ev.repeat) return;
       // v0.42: T right after F on a 12 / df point sets 2nd Serve; otherwise T sets the Start.
@@ -4822,7 +5112,16 @@
     }
 
     // v0.08: while Trim tab is active or Preview Tight-Cut is running, all point-entry shortcuts are frozen.
-    if (currentTab === "trim" || (typeof previewState !== "undefined" && previewState.running)) return;
+    // v0.70: in the other Polish modes, T / E / S / 1 / 2 / F keep their Polish meaning (or do nothing), never Point Entry tagging.
+    if (currentTab === "points" && !(linkRes51 && linkRes51.active) && !typingTextV35 && (lk === "s" || lk === "t" || lk === "e" || lk === "f" || ev.key === "1" || ev.key === "2")) return;
+    if (polishTrim70() && ev.key === "Enter" && !(isTextEntryTargetV35(ev.target) || isTextEntryTargetV35(document.activeElement))) { // v0.70: Enter = next point in Polish > All points
+      ev.preventDefault();
+      if (ev.repeat) return;
+      var ae70 = document.activeElement; if (ae70 && ae70.blur && ae70 !== document.body) ae70.blur();
+      if (typeof trimGoNextPoint === "function") trimGoNextPoint();
+      return;
+    }
+    if (polishTrim70() || (typeof previewState !== "undefined" && previewState.running)) return;
 
     // v0.06: T = Tag Point (same as clicking the Tag Point button).
     // v0.08: T checks only core code so pre-point flags (-ad / -deuce) still allow tagging.
@@ -5065,7 +5364,7 @@
     }
   } catch (e) {}
   function syncTrimModeToTab() {
-    trimModeOn = (typeof currentTab !== "undefined" && currentTab === "trim");
+    trimModeOn = (typeof polishTrim70 === "function" && polishTrim70()); // v0.70
   }
 
   function saveTrimPrefs() {
@@ -5121,12 +5420,13 @@
     var p = activeRow();
     if (!p) return;
     var kb = serveKindOf(before), ka = serveKindOf(after);
-    if (kb === "1" && ka === "12" && tag2ndOn) { // v0.45: only stamp the fault time while Tag Serve Gaps is on
-      var now = Math.max(0, playerTime());
-      p.faultTime = Math.floor(now);
-      p.faultTimeRaw = Math.round(now * 10) / 10;
-      delete p.secondServeStart;
-      delete p.secondServeStartRaw;
+    if (kb === "1" && (ka === "12" || ka === "df") && (VP.mode === "yt" || VP.mode === "local")) { // v0.69.1: save the 1st-fault time even while Tag Serve Gaps is off (video loaded only)
+      if (!hasFaultMark(p)) { // v0.69.1: never overwrite a fault time that is already saved
+        var now = Math.max(0, playerTime());
+        p.faultTime = Math.floor(now);
+        p.faultTimeRaw = Math.round(now * 10) / 10;
+      }
+      if (tag2ndOn) { delete p.secondServeStart; delete p.secondServeStartRaw; }
     } else if (ka === "1") {
       clearSecondServeFields(p);
     }
@@ -5194,7 +5494,7 @@
     var gapBtn43 = el("btnS2Gap");
     if (gapBtn43) {
       gapBtn43.classList.toggle("hidden", !(endedBar42 || gapOn43));
-      el("s2GapLbl").textContent = gapOn43 ? "Cancel" : "Tag 1st serve"; // v0.45
+      el("s2GapLbl").textContent = gapOn43 ? "Cancel" : "Replay serves"; // v0.69.1: renamed from "Tag 1st serve" // v0.45
       el("s2GapKey").classList.toggle("hidden", !gapOn43); // v0.45: Esc badge while tagging
       gapBtn43.title = gapOn43 ? "Stop tagging the serve gap (Esc). F goes back to Forehand" : "Replay this point from its Start, then press F at the 1st-serve fault and T or 2 at the 2nd serve";
     }
@@ -5229,6 +5529,7 @@
       h += tl;
     }
     box.innerHTML = h;
+    sgSeparateLabels691(box.querySelector(".sg-tl57")); // v0.69.1
     box.classList.remove("hidden");
   }
   var s2GapId43 = null; // v0.43: point id while "Tag serve gap" is on in Point Entry
@@ -5324,7 +5625,7 @@
     if (p) {
       s2GapId43 = p.id;
       s2NextT42 = null;
-      if (VP.mode === "yt" || VP.mode === "local") { if (typeof p.t === "number" && isFinite(p.t)) playerSeek(p.t); playerPlay(); }
+      if (VP.mode === "yt" || VP.mode === "local") { var st71g = v25StartOf(p); if (st71g != null) playerSeek(st71g); playerPlay(); } /* v0.71: exact Start */
       renderSecondServeBar();
     }
     this.blur();
@@ -5487,9 +5788,8 @@
   function syncWatermarkCheckboxes() {
     var on = subtleWatermarkOn();
     if (el("chkSubtleWatermark")) el("chkSubtleWatermark").checked = on;
-    if (el("chkSubtleWatermarkTrim")) el("chkSubtleWatermarkTrim").checked = on;
-  }
-  ["chkSubtleWatermark", "chkSubtleWatermarkTrim"].forEach(function (id) {
+      }
+  ["chkSubtleWatermark"].forEach(function (id) {
     if (!el(id)) return;
     el(id).addEventListener("change", function () {
       try { localStorage.setItem(WATERMARK_KEY, this.checked ? "1" : "0"); } catch (e) {}
@@ -5630,7 +5930,8 @@
   }
   function seekToActivePoint() {
     var p = activeRow();
-    if (p && isNum(p.t)) seekWhenReady(p.t);
+    var st71 = p ? v25StartOf(p) : null; // v0.71: exact Start
+    if (st71 != null) seekWhenReady(st71);
   }
 
   /* ---- Snapshots of point times ---- */
@@ -5778,7 +6079,7 @@
     M.skipMissedFirstServes = this.checked;
     save();
     renderTightCard();
-    if (currentTab === "trim") renderTrimTab();
+    if (typeof renderTrimTab === "function") renderTrimTab(); // v0.70
     if (previewState.running) {
       var ap46 = activeRow();
       refreshPreviewPlanAfterNudge(ap46 ? ap46.id : "", "start");
@@ -5880,7 +6181,7 @@
     showTab("entry");
     if (pts.length) selectPoint(pts[0].id, true);
     refreshTimesUi();
-    if (pts.length) seekWhenReady(pts[0].t);
+    if (pts.length) seekWhenReady(v25StartOf(pts[0]) || 0); // v0.71: exact Start
     setStatus("info", "Trimmed timestamps applied. Use Next to check each point against the cut video.");
   }
 
@@ -5998,7 +6299,7 @@
     else fallback();
     btn.blur();
   });
-  ["ffLead", "ffTail"].forEach(function (id) { el(id).addEventListener("input", function () { renderTightCard(); if (currentTab === "trim") { renderTrimTab(); updateCutCountdown(); } }); }); // v0.09
+  ["ffLead", "ffTail"].forEach(function (id) { el(id).addEventListener("input", function () { renderTightCard(); renderTrimTab(); updateCutCountdown(); }); }); // v0.70 // v0.09
   el("ffInputName").addEventListener("input", function () { ffInputTouched = true; renderTightCard(); });
   el("ffOutputName").addEventListener("input", function () { ffOutputTouched = true; });
   el("btnFfClose").addEventListener("click", closeFfmpegModal);
@@ -6825,7 +7126,7 @@
       }
       return res;
     }
-    if (currentTab === "trim") {
+    if (polishTrim70()) { // v0.70
       var ap = activeRow();
       if (ap) {
         var ti = tightInputs();
@@ -6843,7 +7144,7 @@
     var badge = el("trimCutBadge");
     if (!badge) return;
     var show = false, green = false, lbl = "CUT IN", num = "", pct = "0%";
-    if (currentTab === "trim" && (VP.mode === "yt" || VP.mode === "local")) {
+    if (polishTrim70() && (VP.mode === "yt" || VP.mode === "local")) { // v0.70
       var b = overlayClipBounds();
       var now = playerTime();
       var remainingEnd = b.end != null ? (b.end - now) : null;
@@ -7012,6 +7313,10 @@
   }
 
   function renderTrimTab() {
+    var box70 = el("polishTrim70"); // v0.70
+    var on70 = polishTrim70();
+    if (box70) box70.classList.toggle("hidden", !on70);
+    if (!on70) return;
     ensureTrimActiveVisible(); // v0.12
     var pts = trimPointRows(); // v0.12
     var hasPts = pts.length > 0;
@@ -7027,6 +7332,7 @@
     el("trimPtMeta").textContent = "Point " + (info.pointNo || (idx + 1)) + " \u00b7 Set " + (info.setNo || 1) + " \u00b7 " + (info.sectionLabel || "") + (info.scoreBefore ? (" \u00b7 " + info.scoreBefore) : "");
     el("btnTrimPrev").disabled = idx <= 0;
     el("btnTrimNext").disabled = idx < 0 || idx >= pts.length - 1;
+    mergeUpdateButtons71(); // v0.71
     var codeTxt = (p.code || "").trim();
     el("trimFrozenCode").textContent = codeTxt ? engOutside632(info, codeTxt) : "(no code)"; // v0.63.2: plain English
     var startVal = isNum(p.tRaw) ? p.tRaw : (Number(p.t) || 0);
@@ -7079,7 +7385,7 @@
 
   /* v0.18: per-match "Cut space between 1st & 2nd serve" (saved in the match JSON). */
   function cutBetweenServesOn() { return M.cutBetweenServes !== false; }
-  var CUT_BETWEEN_IDS59 = ["chkCutBetweenServes", "chkCutBetweenServesSg59", "chkCutBetweenServesGen59"]; // v0.59: Trim, Polish > Serve gaps, Generate
+  var CUT_BETWEEN_IDS59 = ["chkCutBetweenServesSg59", "chkCutBetweenServesGen59"]; // v0.59: Polish > Serve gaps, Generate (v0.70: Trim copy removed)
   /* v0.62.1: serve-gap cut options need at least one point with a 1st-fault or 2nd-serve mark. */
   function matchHasServeGapMarks621() {
     var rows = (M && M.rows) || [];
@@ -7091,7 +7397,7 @@
   }
   function syncServeGapOpts621() {
     var has = matchHasServeGapMarks621() && Boolean(tag2ndOn); // v0.65.3: also off while Tag Serve Gaps is off
-    var ids = [["chkCutBetweenServes", "cutBetweenWrap"], ["chkCutBetweenServesSg59", "cutBetweenWrapSg59"], ["chkCutBetweenServesGen59", "cutBetweenWrapGen59"], ["chkSkipMissed1st", "skip1stWrap"]];
+    var ids = [["chkCutBetweenServesSg59", "cutBetweenWrapSg59"], ["chkCutBetweenServesGen59", "cutBetweenWrapGen59"], ["chkSkipMissed1st", "skip1stWrap"]];
     for (var i = 0; i < ids.length; i++) {
       var c = el(ids[i][0]), w = el(ids[i][1]);
       if (c) c.disabled = !has;
@@ -7173,6 +7479,13 @@
     el("trimS2Read").classList.toggle("missing", s2 == null);
     el("btnTrimClearFault").classList.toggle("hidden", fault == null);
     el("btnTrimClearS2").classList.toggle("hidden", s2 == null);
+    var tl70 = el("trimSgTl70"); // v0.70: serve-gap timeline bar, same as Polish > Serve gaps
+    if (tl70) {
+      var q70 = null, aa70 = analyze();
+      for (var i70 = 0; i70 < aa70.length; i70++) if (aa70[i70].row && aa70[i70].row.id === p.id) { q70 = { info: aa70[i70] }; break; }
+      tl70.innerHTML = q70 ? sgTimelineHtml57(q70).replace('id="sgTl57"', 'id="sgTl70"') : "";
+      sgSeparateLabels691(tl70.querySelector(".sg-tl57"));
+    }
   }
   function afterTrimServeChange(p, which, seekVal) {
     save();
@@ -7250,7 +7563,7 @@
   }
   function updateTrimUndoBtn() {
     var b = el("btnTrimUndo");
-    if (b) b.disabled = trimUndoStack.length === 0;
+    if (b) b.disabled = trimUndoStack.length === 0 && !mergeUndoTop71(); // v0.71: also on while the last change was a merge
   }
   function undoTrimEdit() {
     if (typeof s2NextT42 !== "undefined") s2NextT42 = null; // v0.42
@@ -7415,16 +7728,16 @@
 
   /* v0.10: keep the countdown current on the Trim tab outside previews (scrubbing, seeks, playback). */
   ["timeupdate", "seeked", "pause", "play", "seeking"].forEach(function (t) {
-    localVideo.addEventListener(t, function () { if (currentTab === "trim") updateCutCountdown(); });
+    localVideo.addEventListener(t, function () { if (polishTrim70()) updateCutCountdown(); });
   });
   document.addEventListener("keyup", function (ev) {
-    if (currentTab !== "trim") return;
+    if (!polishTrim70()) return;
     updateCutCountdown();
     setTimeout(updateCutCountdown, 150);
   });
-  if (el("seekBar")) el("seekBar").addEventListener("input", function () { if (currentTab === "trim") setTimeout(updateCutCountdown, 80); });
+  if (el("seekBar")) el("seekBar").addEventListener("input", function () { if (polishTrim70()) setTimeout(updateCutCountdown, 80); });
   setInterval(function () {
-    if (currentTab === "trim" && !previewState.running) updateCutCountdown();
+    if (polishTrim70() && !previewState.running) updateCutCountdown();
   }, 100);
 
   if (el("btnPreviewTight")) el("btnPreviewTight").addEventListener("click", function () { startTightPreview(); this.blur(); });
@@ -7468,6 +7781,8 @@
     if (p) {
       // v0.12: keep the updated Start (t / tRaw) and reload Point Entry's form + timestamp box from the point.
       var keepT = p.t, keepTRaw = p.tRaw;
+      // v0.70: remember Polish > All points and this point, so "Back to Polish" brings you straight back here.
+      auditReturn53 = { filter: "all", player: auditPlayer49, ending: auditEnding48, id: p.id, qi: -1, sub: finalSub66 };
       selectPoint(p.id, true);
       p = activeRow() || p;
       p.t = keepT;
@@ -7479,14 +7794,36 @@
       if (VP.mode === "yt" || VP.mode === "local") {
         var nowE = playerTime();
         var endE = isNum(p.endTimeRaw) ? p.endTimeRaw : (isNum(p.endTime) ? p.endTime : stE + 15);
-        // Only move the video if it is not already around this point.
         if (nowE < stE - 3 || nowE > endE + 3) playerSeek(stE);
       }
     }
     showTab("entry");
     this.blur();
   });
-  if (el("paneTrim")) el("paneTrim").addEventListener("click", function (ev) {
+  function trimSeekCut70(tsEl) { // v0.70
+      var seekPt70 = tsEl.getAttribute("data-trim-seek-pt"); // v0.70: the editor readouts jump for the selected point
+      var tq = seekPt70 ? M.rows[rowIndex(seekPt70)] : activeRow();
+      if (tq && (VP.mode === "yt" || VP.mode === "local")) {
+        var tiT = tightInputs();
+        var seekTo = null;
+        var wS70 = tsEl.getAttribute("data-trim-seek");
+        if (wS70 === "fault" || wS70 === "s2") {
+          var mk70 = trimServeMarkVal(tq, wS70);
+          if (mk70 != null) seekTo = Math.max(0, round3(wS70 === "fault" ? mk70 + tiT.tail : mk70 - tiT.lead));
+        } else if (wS70 === "end") {
+          var eT = isNum(tq.endTimeRaw) ? tq.endTimeRaw : (isNum(tq.endTime) ? tq.endTime : null);
+          if (eT != null) seekTo = Math.max(0, round3(eT + tiT.tail));
+        } else {
+          seekTo = Math.max(0, round3((isNum(tq.tRaw) ? tq.tRaw : (Number(tq.t) || 0)) - tiT.lead));
+        }
+        if (seekTo != null) { playerSeek(seekTo); updateCutCountdown(); setTimeout(updateCutCountdown, 150); }
+      }
+  }
+  if (el("polishTrim70")) el("polishTrim70").addEventListener("click", function (ev) {
+    var tl70 = closestEl(ev.target, ".sg-tl57"); // v0.70
+    if (tl70) { sgSeekTimeline57(tl70, ev); return; }
+    var lk70 = closestEl(ev.target, "[data-trim-look70]"); // v0.70: Look at start / Look at end
+    if (lk70) { var ap70 = activeRow(); if (ap70) { stopTightPreview(); contLook58(ap70.id, lk70.getAttribute("data-trim-look70")); } if (lk70.blur) lk70.blur(); return; }
     var cb18 = closestEl(ev.target, "[data-trim-clear]"); // v0.18
     if (cb18) { clearTrimServeMark(cb18.getAttribute("data-trim-clear")); if (typeof cb18.blur === "function") cb18.blur(); return; }
     var nb = closestEl(ev.target, "[data-trim-nudge]");
@@ -7501,18 +7838,7 @@
     var tsEl = closestEl(ev.target, "[data-trim-seek]");
     if (tsEl) {
       ev.stopPropagation();
-      var tq = M.rows[rowIndex(tsEl.getAttribute("data-trim-seek-pt"))];
-      if (tq && (VP.mode === "yt" || VP.mode === "local")) {
-        var tiT = tightInputs();
-        var seekTo = null;
-        if (tsEl.getAttribute("data-trim-seek") === "end") {
-          var eT = isNum(tq.endTimeRaw) ? tq.endTimeRaw : (isNum(tq.endTime) ? tq.endTime : null);
-          if (eT != null) seekTo = Math.max(0, round3(eT + tiT.tail));
-        } else {
-          seekTo = Math.max(0, round3((isNum(tq.tRaw) ? tq.tRaw : (Number(tq.t) || 0)) - tiT.lead));
-        }
-        if (seekTo != null) { playerSeek(seekTo); updateCutCountdown(); setTimeout(updateCutCountdown, 150); }
-      }
+      trimSeekCut70(tsEl);
       return;
     }
     var row = closestEl(ev.target, "[data-trim-pt]");
@@ -7539,10 +7865,10 @@
     if (isTypingTargetV6(target)) return true;
     return Boolean(closestEl(target, "[data-trim-seek]"));
   }
-  if (el("paneTrim")) {
+  if (el("polishTrim70")) {
     // v0.23: right-click is no longer used here, so the browser menu works normally.
-    el("paneTrim").addEventListener("auxclick", function (ev) {
-      if (ev.button === 1 && currentTab === "trim" && !trimClickNavBlocked(ev.target)) ev.preventDefault();
+    el("polishTrim70").addEventListener("auxclick", function (ev) {
+      if (ev.button === 1 && polishTrim70() && !trimClickNavBlocked(ev.target)) ev.preventDefault();
     });
   }
 
@@ -8050,7 +8376,7 @@
     showStage();
     selectPoint(M.activeId, true);
     renderPointsList();
-    if (currentTab === "trim" && typeof renderTrimTab === "function") renderTrimTab();
+    if (typeof renderTrimTab === "function") renderTrimTab(); // v0.70
     libRenderBar();
     return true;
   }
@@ -8369,7 +8695,7 @@
       showStage();
       selectPoint(M.activeId, true);
       renderPointsList();
-      if (currentTab === "trim" && typeof renderTrimTab === "function") renderTrimTab();
+      if (typeof renderTrimTab === "function") renderTrimTab(); // v0.70
       libRenderBar();
       libRenderOwner();
       libRenderPlayersList64();
@@ -10589,7 +10915,8 @@
   var lastTabV11 = "entry";
   try {
     var ltV11 = localStorage.getItem("tt_web_last_tab");
-    if (ltV11 === "entry" || ltV11 === "points" || ltV11 === "trim" || ltV11 === "generate") lastTabV11 = ltV11; // v0.40
+    if (ltV11 === "trim") ltV11 = "points"; // v0.70: the Trim tab is now Polish
+    if (ltV11 === "entry" || ltV11 === "points" || ltV11 === "generate") lastTabV11 = ltV11; // v0.40
   } catch (e) {}
   showTab(lastTabV11);
   // libInit moved above the startup video choice (v0.23)
@@ -10678,7 +11005,7 @@
     showStage();
     selectPoint(M.activeId, true);
     renderPointsList();
-    if (currentTab === "trim" && typeof renderTrimTab === "function") renderTrimTab();
+    if (typeof renderTrimTab === "function") renderTrimTab(); // v0.70
   }
   function lib16ApplyExternal(text) {
     if (!LIB || !libReady || !text) return;
@@ -10881,7 +11208,7 @@
     setTimeout(function () {
       var row = document.querySelector('#pointsList .prow.point[data-id="' + p.id + '"]');
       if (row && row.scrollIntoView) { try { row.scrollIntoView({ block: "center" }); } catch (x) { row.scrollIntoView(); } }
-      if ((VP.mode === "yt" || VP.mode === "local") && isNum(p.t) && p.t > 0) { try { seekWhenReady(p.t); } catch (x2) {} }
+      var st71o = v25StartOf(p); if ((VP.mode === "yt" || VP.mode === "local") && st71o != null && st71o > 0) { try { seekWhenReady(st71o); } catch (x2) {} } /* v0.71: exact Start */
     }, 60);
     var info = infoForRow(p.id) || {};
     libToast("Jumped to " + title + " \u00b7 Point #" + (info.pointNo || (idx + 1)));
@@ -12219,7 +12546,7 @@
     showStage();
     selectPoint(M.activeId, true);
     renderPointsList();
-    if (currentTab === "trim" && typeof renderTrimTab === "function") renderTrimTab();
+    if (typeof renderTrimTab === "function") renderTrimTab(); // v0.70
     libRenderBar();
     updateReopenButtons();
     libToast("Canceled. Nothing was changed.");
@@ -13124,7 +13451,7 @@
       '<button type="button" class="rbtn sglook57" data-clook58="end" data-cid58="' + id + '"' + (en == null ? " disabled" : "") + ' title="Play from 1.5 seconds before this point\'s End to 0.3 seconds after it">&#9654; Look at end</button></div>';
     var b = '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Tag</button>' +
       '<button type="button" class="rbtn cdel55" data-cdel55="' + id + '" title="Delete this point, for example a point that was tagged twice. Asks first; Ctrl+Z puts it back.">Delete point</button>' +
-      '<button type="button" class="rbtn sgnext57 kbcorner66" data-cnext60="1" title="Go on to the next item in this list (Enter)">Next <kbd class="kbcap66">Enter</kbd></button>'; // v0.60
+      '<button type="button" class="rbtn sgnext57 kbcorner66" data-cnext60="1" title="Go on to the next item in this list (Enter)">Next <kbd class="kbcap66 kbwide691">Enter</kbd></button>'; // v0.60
     return sum + rowS + rowE + '<div class="ra-btns" style="margin-top:6px">' + b + '</div>';
   }
 
@@ -13468,7 +13795,7 @@
     var row = '<div class="sg-row57"><span class="sg-lbl57">Server</span>' + picks +
       '<button type="button" class="rbtn srplay58" data-srvplay58="' + id + '"' + (fp ? "" : " disabled") + ' title="Jump to the first point of this Game and play it, to see who is serving (key R)">&#9654; Play 1st point</button>' +
       '<button type="button" class="rbtn" data-srvshow58="' + id + '" title="Go to All points and scroll to this Game row">Show in All points</button>' +
-      '<button type="button" class="rbtn sgnext57 kbcorner66" data-cnext60="1" title="Go on to the next item in this list (Enter)">Next <kbd class="kbcap66">Enter</kbd></button></div>'; // v0.60
+      '<button type="button" class="rbtn sgnext57 kbcorner66" data-cnext60="1" title="Go on to the next item in this list (Enter)">Next <kbd class="kbcap66 kbwide691">Enter</kbd></button></div>'; // v0.60
     return sum + row;
   }
   /* Set player k as the server of Game row gid and arrange the other roles sensibly. */
@@ -13656,7 +13983,41 @@
     h += '</div>';
     return h;
   }
+  /* v0.69.1: Polish serve-gap timeline: keep the labels from colliding. The Gap label has its own top row.
+     1st Fault (middle row) and 2nd Serve (bottom row, shared with Start / End) are centered on their ticks; if a label would run past
+     an edge or into Start / End, slide it sideways so it stays inside the bar with a small gap. */
+  function sgSeparateLabels691(tl) {
+    if (!tl || !tl.querySelectorAll || !tl.getBoundingClientRect) return;
+    var W = tl.getBoundingClientRect().width;
+    if (!W) return;
+    var labs = tl.querySelectorAll(".sg-tl-lb");
+    for (var i = 0; i < labs.length; i++) { labs[i].style.marginLeft = ""; labs[i].style.transform = ""; }
+    var lb = tl.querySelector(".sg-tl-lb.edge.l"), rb = tl.querySelector(".sg-tl-lb.edge.r");
+    var lEdge = lb ? lb.getBoundingClientRect().width + 6 : 0;
+    var rEdge = W - (rb ? rb.getBoundingClientRect().width + 6 : 0);
+    [".sg-tl-lb.fault", ".sg-tl-lb.s2"].forEach(function (sel) {
+      var e = tl.querySelector(sel);
+      if (!e) return;
+      var q = e.getBoundingClientRect(), base = tl.getBoundingClientRect();
+      var l = q.left - base.left, w = q.width;
+      var lo = sel.indexOf("fault") >= 0 ? 0 : lEdge, hi = sel.indexOf("fault") >= 0 ? W : rEdge;
+      var nl = l;
+      if (nl + w > hi) nl = hi - w;
+      if (nl < lo) nl = lo;
+      if (Math.abs(nl - l) > 0.5) { e.style.transform = "none"; e.style.marginLeft = (nl - (l + w / 2)).toFixed(1) + "px"; }
+    });
+    var gs = tl.querySelector(".sg-tl-gap span");
+    if (gs) {
+      gs.style.marginLeft = "";
+      var gq = gs.getBoundingClientRect(), gb = tl.getBoundingClientRect();
+      var gl = gq.left - gb.left, shift = 0;
+      if (gl + gq.width > W) shift = W - (gl + gq.width);
+      if (gl + shift < 0) shift = -gl;
+      if (Math.abs(shift) > 0.5) gs.style.marginLeft = shift.toFixed(1) + "px";
+    }
+  }
   function sgUpdateTimeline57() {
+    sgUpdateTimeline70(); // v0.70
     var bar = el("sgTl57"), head = bar && bar.querySelector ? bar.querySelector(".sg-tl-head") : null;
     if (!bar || !head || !bar.getAttribute) return;
     if (!(currentTab === "points" && sgActive57() && videoLoaded55())) { head.classList.add("hidden"); return; }
@@ -13664,6 +14025,15 @@
     if (!isFinite(st) || !isFinite(en) || en <= st || !isNum(t)) { head.classList.add("hidden"); return; }
     var p = Math.max(0, Math.min(100, (t - st) / (en - st) * 100));
     head.style.left = p.toFixed(2) + "%";
+    head.classList.toggle("hidden", t < st - 0.5 || t > en + 0.5);
+  }
+  function sgUpdateTimeline70() { // v0.70: playhead on the All points serve-gap timeline
+    var bar = el("sgTl70"), head = bar && bar.querySelector ? bar.querySelector(".sg-tl-head") : null;
+    if (!bar || !head || !bar.getAttribute) return;
+    if (!(polishTrim70() && videoLoaded55())) { head.classList.add("hidden"); return; }
+    var st = Number(bar.getAttribute("data-st")), en = Number(bar.getAttribute("data-en")), t = playerTime();
+    if (!isFinite(st) || !isFinite(en) || en <= st || !isNum(t)) { head.classList.add("hidden"); return; }
+    head.style.left = Math.max(0, Math.min(100, (t - st) / (en - st) * 100)).toFixed(2) + "%";
     head.classList.toggle("hidden", t < st - 0.5 || t > en + 0.5);
   }
   function sgSeekTimeline57(bar, ev) {
@@ -13707,7 +14077,7 @@
     var quick = '<div class="sg-row57 quick">' +
       '<button type="button" class="rbtn" data-sgcut57="' + id + '"' + (both ? "" : " disabled") + ' title="Play the end of the 1st serve, jump straight across the gap, and play the start of the 2nd serve">Preview cut</button>' +
       '<button type="button" class="rbtn sgclear57" data-sgclear57="' + id + '"' + ((f != null || s != null) ? "" : " disabled") + ' title="Remove the 1st Fault and 2nd Serve times from this point. Ctrl+Z puts them back.">Clear gap</button>' +
-      '<button type="button" class="rbtn sgnext57 kbcorner66" data-sgnext57="1" title="Go to the next point in this list (Enter)">Next <kbd class="kbcap66">Enter</kbd></button></div>';
+      '<button type="button" class="rbtn sgnext57 kbcorner66" data-sgnext57="1" title="Go to the next point in this list (Enter)">Next <kbd class="kbcap66 kbwide691">Enter</kbd></button></div>';
     return sum + tl + row1 + row2 + quick;
   }
 
@@ -13734,7 +14104,7 @@
     if (selQ) {
       rb.innerHTML = '<span class="rb-text"><b>Serve gaps:</b> <kbd>F</kbd> set 1st Fault here \u00b7 <kbd>T</kbd> / <kbd>2</kbd> set 2nd Serve here \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 <kbd>Enter</kbd> next \u00b7 <kbd>G</kbd> edit in Tag \u00b7 <kbd>Ctrl+Z</kbd> undo \u00b7 ' + queue.length + ' in list</span>' + undoBtn;
       rb.classList.remove("hidden");
-      if (ab) { ab.innerHTML = sgActionBarHtml57(selQ); ab.classList.remove("hidden"); }
+      if (ab) { ab.innerHTML = sgActionBarHtml57(selQ); ab.classList.remove("hidden"); sgSeparateLabels691(ab.querySelector(".sg-tl57")); } // v0.69.1
       setTimeout(sgUpdateTimeline57, 0);
     } else {
       rb.innerHTML = undoBtn ? ('<span class="rb-text">Changed a wrong one?</span>' + undoBtn) : "";
