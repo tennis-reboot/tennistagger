@@ -5,7 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.39.1
+  TennisTracker Builder v0.40
+  - v0.40: (1) Reel Presets: a compact row above the filters in "2. Find points by category" with Match Highlights, Aces & Winners,
+      Break Points, Unforced Errors and Long Rallies (7+). Each preset sets the real filter controls (you see what it picked and can
+      change anything right away). Clicking the active preset again, or Clear Filters, resets it. The Player and Player role you picked
+      stay, and loaded / checked matches are never changed. The active preset is highlighted until you change a filter away from it.
+      New Score situation buttons (Break point, Game point; a point counts if it is any of the ones picked) and a new
+      "Match any filter group (OR)" choice, both remembered in this browser. New Rally Length choice "7+ shots".
+      Match Highlights = Outcome Winner (winners and aces) OR Break point OR 7+ shot rallies, using Match any filter group (OR).
+      Aces & Winners = Outcome Winner. Break Points = Score situation: Break point. Unforced Errors = Error detail: Unforced.
+      Long Rallies (7+) = Rally Length 7+ shots.
+      Break point = the receiving side wins the game by winning this point (in a tiebreak: wins the tiebreak); Game point = the
+      serving side wins the game by winning this point. A no-ad deciding point counts as both.
+      (2) YouTube chapters: new "YouTube chapters" box under the reel length in "3. Point overlay and export", shown only when the reel
+      has clips. Copy YouTube Chapters copies chapter lines timed with the exact clip lengths of the reel (Seconds before / after,
+      per-clip trims, Skip missed 1st serves, reel order; clips taken out of the reel are left out), starting at 0:00, with plain-English
+      labels such as "0:00 Set 1, 0-0 (0-0) - Forehand Winner". Chapters: One per clip / One per game. Show chapters opens a preview
+      to check before pasting. A short note says when YouTube would not use the list (fewer than 3 chapters, or chapters under 10 seconds).
   - v0.39.1: Reel export > MP4 in Browser: small yellow warning-triangle badge "Best in Chrome or Edge - may not work in this browser."
       shown only when the browser is not Chrome or Edge (hidden when WebCodecs is unavailable and the unsupported message already says so).
   - v0.39: Reel export: new "MP4 in Browser" zero-install output type (WebCodecs H.264 + AAC passthrough,
@@ -591,11 +607,27 @@
   .mp4-prog-fill { height:100%; width:0%; background:#1a73e8; transition:width 0.12s linear; }
   .mp4-prog-txt { font-size:11px; color:#3c4043; margin-top:3px; font-variant-numeric:tabular-nums; }
 
+  /* v0.40: Reel Presets */
+  .preset-row40 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; }
+  .preset-row40 .lbl { margin: 0; }
+  .preset-row40 .btn.small { border-radius: 999px; padding: 3px 10px; }
+  .preset-row40 .btn.small.on { background: #174ea6; border-color: #174ea6; color: #fff; font-weight: 700; }
+  .preset-row40 .preset-hint40 { font-size: 11.5px; color: #5f6368; }
+  .combine-row40 { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 12px; }
+  /* v0.40: YouTube chapters */
+  .yt-box40 { margin: 4px 0 8px; padding: 6px 8px; border: 1px solid #d2e3fc; border-radius: 8px; background: #f8fbff; }
+  .yt-row40 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .yt-row40 .yt-title40 { font-size: 12.5px; font-weight: 700; color: #174ea6; margin-right: 2px; }
+  .yt-row40 select { font-size: 12px; padding: 2px 4px; }
+  .yt-status40 { font-size: 11.5px; color: #5f6368; }
+  .yt-status40.ok { color: #137333; font-weight: 700; }
+  .yt-status40.warn { color: #7c4d00; }
+  .yt-preview40 { margin: 6px 0 0; padding: 6px 8px; max-height: 220px; overflow: auto; background: #fff; border: 1px solid #dadce0; border-radius: 6px; font: 12px/1.45 Consolas, Menlo, monospace; white-space: pre; }
 </style>
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.39.1</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.40</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html" class="active">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -721,6 +753,16 @@
   <!-- ===================== 2. Filters ===================== -->
   <div class="card">
     <h2>2. Find points by category</h2>
+    <!-- v0.40: Reel Presets -->
+    <div class="preset-row40" id="presetRow40" role="group" aria-label="Reel Presets">
+      <span class="lbl" title="Each preset fills in the filters below. You can change any filter afterward.">Reel Presets</span>
+      <button type="button" class="btn small" data-preset40="highlights" aria-pressed="false" title="Winners and aces, break points, or rallies of 7+ shots (sets Match any filter group (OR)). Click again to clear.">Match Highlights</button>
+      <button type="button" class="btn small" data-preset40="winners" aria-pressed="false" title="Outcome: Winner (winners and aces). Click again to clear.">Aces &amp; Winners</button>
+      <button type="button" class="btn small" data-preset40="breaks" aria-pressed="false" title="Score situation: Break point. Click again to clear.">Break Points</button>
+      <button type="button" class="btn small" data-preset40="ue" aria-pressed="false" title="Error detail: Unforced. Click again to clear.">Unforced Errors</button>
+      <button type="button" class="btn small" data-preset40="long" aria-pressed="false" title="Rally Length: 7+ shots. Click again to clear.">Long Rallies (7+)</button>
+      <span class="preset-hint40">Fills in the filters below. Your Player choice stays.</span>
+    </div>
     <div class="filters">
       <div class="f"><span class="lbl">Player</span><select id="fPlayer"><option value="">Any</option></select></div>
       <div class="f"><span class="lbl">Player role</span><select id="fRole" disabled>
@@ -736,11 +778,14 @@
       <div class="f"><span class="lbl">Return Quality</span><select id="fRQ">
         <option value="">Any</option><option value="-rw">Weak</option><option value="-ra">Average</option><option value="-rg">Good</option></select></div>
       <div class="f"><span class="lbl">Rally Length</span><select id="fLen">
-        <option value="">Any</option><option value="1-2">1&ndash;2 shots</option><option value="3-4">3&ndash;4 shots</option><option value="5-8">5&ndash;8 shots</option><option value="9+">9+ shots</option></select></div>
+        <option value="">Any</option><option value="1-2">1&ndash;2 shots</option><option value="3-4">3&ndash;4 shots</option><option value="5-8">5&ndash;8 shots</option><option value="7+">7+ shots</option><option value="9+">9+ shots</option></select></div>
+      <div class="f"><span class="lbl" title="Break point: the receiving side wins the game (in a tiebreak, the tiebreak) by winning this point. Game point: the serving side does. A no-ad deciding point is both.">Score situation (pick one or more)</span><div class="shot-pills" id="fSit40"></div></div>
       <div class="f" id="wrapNote"><span class="lbl" title="Show only points whose note has these words (not case sensitive)">Note contains</span><input type="search" id="fNote" placeholder="Search notes..." autocomplete="off"></div>
       <div class="f"><button type="button" class="btn" id="btnClearFilters">Clear Filters</button></div>
       <div class="f"><span class="badge off" id="matchBadge">Load a match first</span></div>
     </div>
+    <!-- v0.40: shown only when 2 or more filter groups are chosen -->
+    <div class="combine-row40 hidden" id="combineRow40"><span class="lbl" style="margin:0;">Combine filters</span><select id="fCombine40" aria-label="Combine filters" title="Every filter group: a point must fit all the filter groups you chose (the usual way). Any filter group: a point fits if it matches at least one of the filter groups you chose. Player and Player role always apply."><option value="all">Every filter group must match (AND)</option><option value="any">Any filter group can match (OR)</option></select></div>
     <div class="filter-actions">
       <button type="button" class="btn gold" id="btnAddMatching" disabled>Add matching to reel</button>
       <button type="button" class="btn" id="btnReplaceMatching" disabled>Replace reel with matching</button>
@@ -888,6 +933,17 @@
         <div class="note" data-outonly38="ffmpeg">Reel file: <span class="mono" id="outNameLabel"></span> (saved in the Video folder; your original videos are never overwritten)</div>
         <div class="note" data-outonly38="ffmpeg">Script file: <span class="mono" id="scriptNameLabel"></span></div>
         <div style="margin:6px 0;" class="totals" id="reelTotals">0 clips &middot; 0.000 sec</div>
+        <!-- v0.40: YouTube chapters -->
+        <div class="yt-box40 hidden" id="ytBox40">
+          <div class="yt-row40">
+            <span class="yt-title40">YouTube chapters</span>
+            <select id="ytMode40" aria-label="Chapters" title="One per clip: a chapter for every clip. One per game: clips from the same game that follow each other share one chapter."><option value="clip">One per clip</option><option value="game">One per game</option></select>
+            <button type="button" class="btn small" id="btnYtCopy40" title="Copies the chapter list below, ready to paste into the YouTube video description">Copy YouTube Chapters</button>
+            <button type="button" class="btn small" id="btnYtShow40" aria-expanded="false" title="Show or hide the chapter list">Show chapters</button>
+            <span class="yt-status40" id="ytStatus40" role="status"></span>
+          </div>
+          <pre class="yt-preview40 hidden" id="ytPreview40" aria-label="YouTube chapter list"></pre>
+        </div>
         <div data-outonly38="ffmpeg">
         <div class="exp-row">
           <button type="button" class="btn primary" id="btnExport" disabled>1. Save Reel Script</button>
@@ -959,7 +1015,7 @@
   var matches = [];      // v0.08: matches currently selected (points of all of them are listed)
   var registry = {};     // v0.08: every match loaded this session, by mid (so reel clips from un-checked matches stay usable)
   var included = [];     // point keys in reel order (v0.08: "<mid>::ptN")
-  var filters = { player: "", role: "", serve: "", outcome: "", shots: [], miss: [], err: [], flags: [], rq: "", len: "", shotTypeMode: "any", missDirMode: "any", note: "" }; // v0.33: miss, err and flags are lists; v0.34: Match any / Match all
+  var filters = { player: "", role: "", serve: "", outcome: "", shots: [], miss: [], err: [], flags: [], rq: "", len: "", shotTypeMode: "any", missDirMode: "any", note: "", sit: [], combine: "all" }; // v0.33: miss, err and flags are lists; v0.34: Match any / Match all; v0.40: sit = Score situation, combine = all (AND) / any (OR)
   var statsFilter = null; // v0.20: { ts, label, keys: { "mid|pointNo": true }, sent, missing } while a Stats Deep Dive list is active
   var outNameTouched = false;
   var settings = {};
@@ -1248,7 +1304,7 @@
     settings.listsH = listsH; settings.splitRatio = Math.round(splitRatio * 1000) / 1000; // v0.25
     settings.skipped = skipped.slice(); // v0.11
     settings.filters = statsFilter ? {} : { player: filters.player, role: filters.role, serve: filters.serve, outcome: filters.outcome,
-      shots: filters.shots.slice(), miss: filters.miss.slice(), err: filters.err.slice(), flags: filters.flags.slice(), rq: filters.rq, len: filters.len, shotTypeMode: filters.shotTypeMode, missDirMode: filters.missDirMode, note: filters.note || "" }; // v0.11, v0.33, v0.34
+      shots: filters.shots.slice(), miss: filters.miss.slice(), err: filters.err.slice(), flags: filters.flags.slice(), rq: filters.rq, len: filters.len, shotTypeMode: filters.shotTypeMode, missDirMode: filters.missDirMode, note: filters.note || "", sit: (filters.sit || []).slice(), combine: filters.combine === "any" ? "any" : "all" }; // v0.11, v0.33, v0.34
     if (matches.length === 1) settings.matchKey = matches[0].key;
     try { localStorage.setItem(RB_KEY, JSON.stringify(settings)); } catch (e) {}
   }
@@ -1485,7 +1541,9 @@
           score: "S" + (setNo || 1) + " " + secLabel + " " + scoreTxt,
           setGames: marker ? (g1 + "-" + g2) : "", // v0.28: games won in this set so far (Team 1 - Team 2), used by the video overlay
           gameScore: scoreTxt, // v0.28: points in the current game (or tiebreak)
-          inTb: inTb
+          inTb: inTb,
+          p1: p1, p2: p2, // v0.40: points won in this game / tiebreak so far (Team 1, Team 2), for Score situation
+          tbNeed: inTb ? ((marker && (marker.tb === "TB10" || /10/.test(String(marker.label || "")))) ? 10 : 7) : 0 // v0.40
         };
         raw.push(pt);
         var isLet37 = fl.indexOf("-let") >= 0; // v0.37: a Let does not move the score, court or tiebreak server
@@ -1709,6 +1767,7 @@
   var MISS_CHOICES = [["n", "Net"], ["g", "Long"], ["w", "Wide"], ["c", "Change of direction"], ["none", "Not marked"]];
   var ERR_CHOICES = [["ue", "Unforced"], ["fe", "Forced"], ["df", "Double fault"]];
   var FLAG_CHOICES = [["ast", "Assist"], ["let", "Let"]]; // v0.37
+  var SIT_CHOICES = [["bp", "Break point"], ["gp", "Game point"]]; // v0.40
   function pillsHtml(choices, attr, sel) {
     return choices.map(function (c) {
       var on = sel.indexOf(c[0]) >= 0;
@@ -1726,6 +1785,7 @@
     el("fMiss").innerHTML = pillsHtml(MISS_CHOICES, "miss", filters.miss);
     el("fErr").innerHTML = pillsHtml(ERR_CHOICES, "err", filters.err);
     el("fFlags").innerHTML = pillsHtml(FLAG_CHOICES, "flag", filters.flags);
+    el("fSit40").innerHTML = pillsHtml(SIT_CHOICES, "sit", filters.sit || []); // v0.40
   }
   // Not marked can't go with Net / Long / Wide / Change of direction: the button you just pressed wins.
   function fixMissExclusive(changed) {
@@ -1762,7 +1822,7 @@
     return sh.indexOf(c) >= 0;
   }
   function filtersActive() {
-    return Boolean(statsFilter || filters.player !== "" || filters.serve || filters.outcome || filters.shots.length || filters.miss.length || filters.err.length || filters.flags.length || filters.rq || filters.len || String(filters.note || "").trim());
+    return Boolean(statsFilter || filters.player !== "" || filters.serve || filters.outcome || filters.shots.length || filters.miss.length || filters.err.length || filters.flags.length || filters.rq || filters.len || String(filters.note || "").trim() || (filters.sit && filters.sit.length));
   }
   function pointMatches(p, m) {
     m = m || p.owner || match;
@@ -1782,52 +1842,90 @@
       if (!role || role === "hitter") ok = ok || has(f.hitterIdxs);
       if (!ok) return false;
     }
+    var groups = []; // v0.40: one result per chosen filter group
     if (filters.serve) {
-      if (!f.coded) return false;
-      if (filters.serve === "1" && f.serve !== "1") return false;
-      if (filters.serve === "2" && f.serve !== "2") return false;
-      if (filters.serve === "ace" && !f.ace) return false;
-      if (filters.serve === "df" && !f.df) return false;
+      var okServe = f.coded;
+      if (filters.serve === "1" && f.serve !== "1") okServe = false;
+      if (filters.serve === "2" && f.serve !== "2") okServe = false;
+      if (filters.serve === "ace" && !f.ace) okServe = false;
+      if (filters.serve === "df" && !f.df) okServe = false;
+      groups.push(Boolean(okServe));
     }
     if (filters.outcome) {
-      if (filters.outcome === "winner" && !(f.outcome === "winner" || f.ace)) return false;
-      if (filters.outcome === "error" && !(f.outcome === "error" || f.df)) return false;
-      if (filters.outcome === "missret" && !f.missedReturn) return false;
+      var okOut = true;
+      if (filters.outcome === "winner" && !(f.outcome === "winner" || f.ace)) okOut = false;
+      if (filters.outcome === "error" && !(f.outcome === "error" || f.df)) okOut = false;
+      if (filters.outcome === "missret" && !f.missedReturn) okOut = false;
+      groups.push(okOut);
     }
     if (filters.err.length) { // v0.33: Unforced / Forced / Double fault (any of the ones picked)
-      if (!(f.outcome === "error" || f.df)) return false;
+      var okErr = (f.outcome === "error" || f.df);
       var ek = f.df ? "df" : (f.fe ? "fe" : "ue");
-      if (filters.err.indexOf(ek) < 0) return false;
+      if (filters.err.indexOf(ek) < 0) okErr = false;
+      groups.push(Boolean(okErr));
     }
     if (filters.flags.length) { // v0.33: the point must have every flag picked
-      if (filters.flags.indexOf("ast") >= 0 && !f.ast) return false;
-      if (filters.flags.indexOf("let") >= 0 && !f.let) return false; // v0.37
+      var okFlag = true;
+      if (filters.flags.indexOf("ast") >= 0 && !f.ast) okFlag = false;
+      if (filters.flags.indexOf("let") >= 0 && !f.let) okFlag = false; // v0.37
+      groups.push(okFlag);
     }
     if (f.let && filters.flags.indexOf("let") < 0) return false; // v0.37: Let points are left out unless Flags: Let is picked
     if (filters.shots.length) {
       if (filters.shotTypeMode === "all") { // v0.34: every picked shot type must be on the ending shot
-        if (!filters.shots.every(function (c) { return shotChoiceHitAll(f, c); })) return false;
+        groups.push(filters.shots.every(function (c) { return shotChoiceHitAll(f, c); }));
       } else {
-        var any = filters.shots.some(function (c) { return shotChoiceHit(f, c); });
-        if (!any) return false;
+        groups.push(filters.shots.some(function (c) { return shotChoiceHit(f, c); }));
       }
     }
     if (filters.miss.length) { // v0.33: the point must have every miss picked (Long + Wide = marked both); Not marked = an error with no miss marked
-      if (filters.miss.indexOf("none") >= 0) { if (!(f.outcome === "error" && !f.df && !f.miss.length)) return false; }
-      else if (filters.missDirMode === "all") { if (!filters.miss.every(function (c) { return f.miss.indexOf(c) >= 0; })) return false; } // v0.34: Match all = every miss picked
-      else if (!filters.miss.some(function (c) { return f.miss.indexOf(c) >= 0; })) return false; // v0.34: Match any (default) = any miss picked
+      if (filters.miss.indexOf("none") >= 0) { groups.push(f.outcome === "error" && !f.df && !f.miss.length); }
+      else if (filters.missDirMode === "all") { groups.push(filters.miss.every(function (c) { return f.miss.indexOf(c) >= 0; })); } // v0.34: Match all = every miss picked
+      else groups.push(filters.miss.some(function (c) { return f.miss.indexOf(c) >= 0; })); // v0.34: Match any (default) = any miss picked
     }
-    if (filters.rq && f.rq !== filters.rq) return false;
+    if (filters.rq) groups.push(f.rq === filters.rq);
     var nq371 = String(filters.note || "").trim().toLowerCase(); // v0.37.1: Note contains (notes only)
-    if (nq371 && String(p.notes || "").toLowerCase().indexOf(nq371) < 0) return false;
+    if (nq371) groups.push(String(p.notes || "").toLowerCase().indexOf(nq371) >= 0);
     if (filters.len) {
-      if (!f.shotCount) return false;
-      if (filters.len === "1-2" && f.shotCount > 2) return false;
-      if (filters.len === "3-4" && (f.shotCount < 3 || f.shotCount > 4)) return false;
-      if (filters.len === "5-8" && (f.shotCount < 5 || f.shotCount > 8)) return false;
-      if (filters.len === "9+" && f.shotCount < 9) return false;
+      var okLen = Boolean(f.shotCount);
+      if (filters.len === "1-2" && f.shotCount > 2) okLen = false;
+      if (filters.len === "3-4" && (f.shotCount < 3 || f.shotCount > 4)) okLen = false;
+      if (filters.len === "5-8" && (f.shotCount < 5 || f.shotCount > 8)) okLen = false;
+      if (filters.len === "7+" && f.shotCount < 7) okLen = false; // v0.40
+      if (filters.len === "9+" && f.shotCount < 9) okLen = false;
+      groups.push(Boolean(okLen));
     }
-    return true;
+    if (filters.sit && filters.sit.length) { // v0.40: any of the picked situations
+      groups.push(filters.sit.some(function (c) { return pointHasSituation40(p, m, c); }));
+    }
+    if (!groups.length) return true;
+    // v0.40: Match any filter group (OR) only when 2 or more groups are chosen
+    if (filters.combine === "any" && groups.length >= 2) return groups.some(Boolean);
+    return groups.every(Boolean);
+  }
+  // v0.40: Score situation. Break point: the receiving side wins the game (tiebreak: the tiebreak) by winning this point.
+  // Game point: the serving side does. A no-ad deciding point (3-3) is both.
+  function pointHasSituation40(p, m, kind) {
+    m = m || p.owner || match;
+    if (!m || p.isLet || !isNum(p.p1) || !isNum(p.p2)) return false;
+    var dbl = m.matchType === "doubles";
+    var s = serverIdx(p, dbl);
+    if (s < 0) return false;
+    var st = dbl ? teamOfIdx(s) : (s === 0 ? 1 : (s === 1 ? 2 : 0));
+    if (!st) return false;
+    var srv = st === 1 ? p.p1 : p.p2, ret = st === 1 ? p.p2 : p.p1;
+    var bp, gp;
+    if (p.inTb) {
+      var need = p.tbNeed || 7;
+      gp = (srv + 1 >= need) && (srv + 1 - ret >= 2);
+      bp = (ret + 1 >= need) && (ret + 1 - srv >= 2);
+    } else if (m.ads === false && srv >= 3 && ret >= 3) {
+      bp = true; gp = true;
+    } else {
+      bp = (ret >= 3 && srv < 3) || (ret >= 3 && ret === srv + 1);
+      gp = (srv >= 3 && ret < 3) || (srv >= 3 && srv === ret + 1);
+    }
+    return kind === "bp" ? bp : (kind === "gp" ? gp : false);
   }
   function readFilters() {
     filters.player = el("fPlayer").value;
@@ -1841,11 +1939,13 @@
     filters.flags = readPills("fFlags", "flag");
     filters.rq = el("fRQ").value;
     filters.len = el("fLen").value;
+    filters.sit = readPills("fSit40", "sit"); // v0.40
+    filters.combine = el("fCombine40").value === "any" ? "any" : "all"; // v0.40
     filters.note = el("fNote").value; // v0.37.1
     el("wrapNote").classList.toggle("noteon", Boolean(String(filters.note || "").trim()));
     el("fRole").disabled = filters.player === "";
     if (filters.player === "") { filters.role = ""; el("fRole").value = ""; }
-    document.querySelectorAll("#fShots label, #fMiss label, #fErr label, #fFlags label").forEach(function (l) { var c = l.querySelector("input"); l.classList.toggle("on", Boolean(c && c.checked)); });
+    document.querySelectorAll("#fShots label, #fMiss label, #fErr label, #fFlags label, #fSit40 label").forEach(function (l) { var c = l.querySelector("input"); l.classList.toggle("on", Boolean(c && c.checked)); });
   }
   // v0.28: short human-readable summary of the search / filters active right now (stamped on clips as they are added).
   function searchSummary() {
@@ -1859,9 +1959,11 @@
     if (filters.flags.length) parts.push(filters.flags.map(function (c) { return { ast: "assists", let: "lets" }[c] || c; }).join(" + "));
     if (filters.rq) parts.push({ "-rw": "weak returns", "-ra": "avg returns", "-rg": "good returns" }[filters.rq]);
     if (filters.len) parts.push(filters.len + " rallies");
+    if (filters.sit && filters.sit.length) parts.push(filters.sit.map(function (c) { return choiceLabel(SIT_CHOICES, c).toLowerCase() + "s"; }).join(" or ")); // v0.40
     if (String(filters.note || "").trim()) parts.push('note "' + String(filters.note).trim() + '"'); // v0.37.1
     if (statsFilter) parts.push("Stats: " + String(statsFilter.label || "").slice(0, 40));
-    return parts.length ? parts.join(", ") : "No filter";
+    var joiner = (filters.combine === "any" && parts.length >= 2 && filters.player === "") ? " or " : ", "; // v0.40
+    return parts.length ? parts.join(joiner) : "No filter";
   }
   function stampClip(key) { clipSearch[key] = { player: filters.player, query: searchSummary() }; } // call only for clips newly added to the reel
   function filterSlug() {
@@ -2146,12 +2248,13 @@
   }
   function renderBadge() {
     var b = el("matchBadge");
-    if (!matches.length) { b.textContent = library ? "Check a match first" : "Load a match first"; b.className = "badge off"; el("btnAddMatching").disabled = true; el("btnReplaceMatching").disabled = true; return; }
+    if (!matches.length) { b.textContent = library ? "Check a match first" : "Load a match first"; b.className = "badge off"; el("btnAddMatching").disabled = true; el("btnReplaceMatching").disabled = true; updatePresetUi40(); return; }
     var n = matchingAvailable().length;
     if (filtersActive()) { b.textContent = n + " matching in Available"; b.className = "badge"; }
     else { b.textContent = "No filter chosen (" + n + " in Available)"; b.className = "badge off"; }
     el("btnAddMatching").disabled = n === 0;
     el("btnReplaceMatching").disabled = false;
+    updatePresetUi40(); // v0.40
   }
   function renderAll() {
     if (matches.length === 1) {
@@ -2173,6 +2276,7 @@
   var FILTER_IDS = ["fPlayer", "fRole", "fServe", "fOutcome", "fRQ", "fLen", "fNote"]; // v0.37.1
   function resetFilters() {
     statsFilter = null; // v0.20
+    filters.sit = []; filters.combine = "all"; el("fCombine40").value = "all"; // v0.40
     FILTER_IDS.forEach(function (id) { el(id).value = ""; });
     filters.shots = []; filters.miss = []; filters.err = []; filters.flags = []; // v0.33
     filters.shotTypeMode = "any"; filters.missDirMode = "any"; renderModeToggles(); // v0.34
@@ -2673,6 +2777,7 @@
     filters.miss = normMiss(listOf(f.miss, MISS_CHOICES));
     filters.shots = Array.isArray(f.shots) ? f.shots.filter(function (c) { return SHOT_CHOICES.some(function (x) { return x[0] === c; }); }) : [];
     filters.shotTypeMode = normMode(f.shotTypeMode); filters.missDirMode = normMode(f.missDirMode); renderModeToggles(); // v0.34: older saved filters have no choice, so Match any
+    filters.sit = listOf(f.sit, SIT_CHOICES); filters.combine = f.combine === "any" ? "any" : "all"; // v0.40
     renderShotChoices();
     readFilters();
     prevPlayerChoice = el("fPlayer").value;
@@ -3091,7 +3196,7 @@
       saveSettings(); // v0.11: remember filters
     });
   });
-  ["fShots", "fMiss", "fErr", "fFlags"].forEach(function (pid) { // v0.33: all the pick-one-or-more button groups
+  ["fShots", "fMiss", "fErr", "fFlags", "fSit40"].forEach(function (pid) { // v0.33: all the pick-one-or-more button groups; v0.40: Score situation
     el(pid).addEventListener("change", function (ev) {
       statsFilter = null; // v0.20
       if (pid === "fMiss") fixMissExclusive(ev && ev.target); // v0.33
@@ -3113,6 +3218,13 @@
       saveSettings();
     });
   });
+  el("fCombine40").addEventListener("change", function () { // v0.40
+    statsFilter = null;
+    readFilters();
+    renderLists();
+    renderExportInfo();
+    saveSettings();
+  });
   el("fNote").addEventListener("input", function () { // v0.37.1: Note contains
     statsFilter = null; // changing a filter yourself ends the Stats list, so the Note words now apply on their own
     readFilters();
@@ -3121,6 +3233,217 @@
     saveSettings();
   });
   el("matchingOnly").addEventListener("change", function () { renderLists(); saveSettings(); }); // v0.10
+
+  /* =====================================================================
+     v0.40: Reel Presets. A preset only sets the real filter controls below it.
+     ===================================================================== */
+  var PRESETS40 = {
+    highlights: { outcome: "winner", sit: ["bp"], len: "7+", combine: "any" },
+    winners: { outcome: "winner" },
+    breaks: { sit: ["bp"] },
+    ue: { err: ["ue"] },
+    long: { len: "7+" }
+  };
+  function categorySig40() {
+    return JSON.stringify({ serve: filters.serve || "", outcome: filters.outcome || "", shots: (filters.shots || []).slice().sort(),
+      miss: (filters.miss || []).slice().sort(), err: (filters.err || []).slice().sort(), flags: (filters.flags || []).slice().sort(),
+      rq: filters.rq || "", len: filters.len || "", note: String(filters.note || "").trim(), sit: (filters.sit || []).slice().sort(),
+      sm: filters.shotTypeMode === "all" ? "all" : "any", mm: filters.missDirMode === "all" ? "all" : "any" });
+  }
+  function presetSig40(id) {
+    var p = PRESETS40[id] || {};
+    return JSON.stringify({ serve: "", outcome: p.outcome || "", shots: [], miss: [], err: (p.err || []).slice().sort(), flags: [],
+      rq: "", len: p.len || "", note: "", sit: (p.sit || []).slice().sort(), sm: "any", mm: "any" });
+  }
+  function activeGroupCount40() {
+    var n = 0;
+    if (filters.serve) n++;
+    if (filters.outcome) n++;
+    if (filters.err.length) n++;
+    if (filters.flags.length) n++;
+    if (filters.shots.length) n++;
+    if (filters.miss.length) n++;
+    if (filters.rq) n++;
+    if (filters.len) n++;
+    if (String(filters.note || "").trim()) n++;
+    if (filters.sit && filters.sit.length) n++;
+    return n;
+  }
+  function activePreset40() {
+    if (statsFilter) return "";
+    var sig = categorySig40(), ids = Object.keys(PRESETS40);
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i];
+      if (presetSig40(id) !== sig) continue;
+      var wantAny = PRESETS40[id].combine === "any";
+      var isAny = filters.combine === "any" && activeGroupCount40() >= 2;
+      if (wantAny === isAny) return id;
+    }
+    return "";
+  }
+  function updatePresetUi40() {
+    var act = activePreset40();
+    document.querySelectorAll("#presetRow40 button[data-preset40]").forEach(function (b) {
+      var on = b.getAttribute("data-preset40") === act;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    var row = el("combineRow40");
+    row.classList.toggle("hidden", activeGroupCount40() < 2);
+    el("fCombine40").value = filters.combine === "any" ? "any" : "all";
+  }
+  function clearCategoryFilters40() { // everything except Player and Player role
+    statsFilter = null;
+    ["fServe", "fOutcome", "fRQ", "fLen", "fNote"].forEach(function (id) { el(id).value = ""; });
+    filters.shots = []; filters.miss = []; filters.err = []; filters.flags = []; filters.sit = [];
+    filters.shotTypeMode = "any"; filters.missDirMode = "any"; filters.combine = "all";
+    el("fCombine40").value = "all";
+    renderModeToggles();
+    renderShotChoices();
+  }
+  function applyPreset40(id) {
+    var p = PRESETS40[id];
+    if (!p) return;
+    var wasActive = activePreset40() === id;
+    clearCategoryFilters40();
+    if (!wasActive) {
+      if (p.outcome) el("fOutcome").value = p.outcome;
+      if (p.len) el("fLen").value = p.len;
+      filters.err = (p.err || []).slice();
+      filters.sit = (p.sit || []).slice();
+      filters.combine = p.combine === "any" ? "any" : "all";
+      el("fCombine40").value = filters.combine;
+      renderShotChoices();
+    }
+    readFilters();
+    renderLists();
+    renderExportInfo();
+    saveSettings();
+  }
+  document.querySelectorAll("#presetRow40 button[data-preset40]").forEach(function (b) {
+    b.addEventListener("click", function () { applyPreset40(b.getAttribute("data-preset40")); });
+  });
+
+  /* =====================================================================
+     v0.40: YouTube chapters
+     ===================================================================== */
+  var ytCopiedText40 = "", ytCopiedTimer40 = null;
+  function ytStamp40(sec, hours) {
+    sec = Math.max(0, Math.floor(sec + 1e-6));
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), ss = sec % 60;
+    var z = function (n) { return (n < 10 ? "0" : "") + n; };
+    if (hours) return h + ":" + z(m) + ":" + z(ss);
+    return (h * 60 + m) + ":" + z(ss);
+  }
+  function ytGameKey40(p) {
+    var sc = String(p.score || "").split(" ");
+    return p.owner.mid + "|" + (p.setNo || 1) + "|" + (sc[1] || "");
+  }
+  function ytGameLabel40(p) {
+    var sc = String(p.score || "").split(" ");
+    var g = sc[1] || "";
+    var gl = /^G\d+$/.test(g) ? "Game " + g.slice(1) : (g === "TB" ? "Tiebreak" : "");
+    return "Set " + (p.setNo || 1) + (gl ? ", " + gl : "");
+  }
+  function ytPointLabel40(p, multi) {
+    var s = "Set " + (p.setNo || 1);
+    if (p.setGames) s += ", " + p.setGames;
+    if (p.gameScore) s += " (" + p.gameScore + ")";
+    var sum = shortSummaryText(p, p.owner);
+    if (sum) s += " \u2014 " + sum;
+    if (multi) s = (p.owner.libTitle || p.owner.nickname || "Untitled match") + ": " + s;
+    return s.replace(/\s+/g, " ").trim();
+  }
+  function ytChapters40() {
+    var clips = reelClips(); // same clips, order and lengths as the reel export
+    var mode = el("ytMode40").value === "game" ? "game" : "clip";
+    var mids = {}; clips.forEach(function (c) { mids[c.p.owner.mid] = true; });
+    var multi = Object.keys(mids).length > 1;
+    var total = clips.length ? clips[clips.length - 1].reelEnd : 0;
+    var hours = total >= 3600;
+    var chapters = [];
+    clips.forEach(function (c) {
+      var key = mode === "game" ? ytGameKey40(c.p) : null;
+      var last = chapters[chapters.length - 1];
+      if (mode === "game" && last && last.key === key) { last.end = c.reelEnd; last.n++; return; }
+      var label = mode === "game" ? ytGameLabel40(c.p) + (multi ? " (" + (c.p.owner.libTitle || c.p.owner.nickname || "Untitled match") + ")" : "") : ytPointLabel40(c.p, multi);
+      chapters.push({ key: key, start: c.reelStart, end: c.reelEnd, n: 1, label: label });
+    });
+    if (chapters.length) chapters[0].start = 0;
+    var lines = chapters.map(function (ch) {
+      var lab = ch.label;
+      if (mode === "game") lab += " (" + ch.n + (ch.n === 1 ? " clip" : " clips") + ")";
+      return ytStamp40(ch.start, hours) + " " + lab;
+    });
+    return { clips: clips, chapters: chapters, lines: lines, text: lines.join("\n"), total: total, mode: mode };
+  }
+  function renderYtChapters40() {
+    var box = el("ytBox40");
+    if (!box) return;
+    var n = includedPoints().length;
+    box.classList.toggle("hidden", n === 0);
+    if (!n) { el("ytPreview40").classList.add("hidden"); el("btnYtShow40").setAttribute("aria-expanded", "false"); el("btnYtShow40").textContent = "Show chapters"; return; }
+    var r = ytChapters40();
+    el("ytPreview40").textContent = r.text;
+    var st = el("ytStatus40");
+    if (ytCopiedText40 && ytCopiedText40 === r.text) return; // keep the "Copied" confirmation until it times out
+    var shortN = 0;
+    r.chapters.forEach(function (ch, i) {
+      var a = Math.floor(ch.start + 1e-6), b = Math.floor(ch.end + 1e-6);
+      if (b - a < 10) shortN++;
+    });
+    var notes = [];
+    notes.push(r.chapters.length + (r.chapters.length === 1 ? " chapter" : " chapters"));
+    if (r.chapters.length < 3) notes.push("YouTube needs at least 3 chapters");
+    if (shortN) notes.push(shortN + (shortN === 1 ? " chapter is" : " chapters are") + " under 10 seconds" + (r.mode === "clip" ? " (try One per game)" : ""));
+    st.textContent = notes.join(" \u00b7 ");
+    st.className = "yt-status40" + (r.chapters.length < 3 || shortN ? " warn" : "");
+    st.title = "YouTube shows chapters only when the list starts at 0:00, has at least 3 chapters, and each chapter is at least 10 seconds long.";
+  }
+  function ytShowStatus40(text, ok) {
+    var st = el("ytStatus40");
+    st.textContent = text;
+    st.className = "yt-status40" + (ok ? " ok" : " warn");
+  }
+  function ytCopyText40(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(function () { return ytCopyFallback40(text); });
+    }
+    return ytCopyFallback40(text);
+  }
+  function ytCopyFallback40(text) {
+    return new Promise(function (resolve, reject) {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.left = "-9999px";
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      if (ok) resolve(); else reject(new Error("copy failed"));
+    });
+  }
+  el("btnYtCopy40").addEventListener("click", function () {
+    var r = ytChapters40();
+    if (!r.lines.length) return;
+    ytCopyText40(r.text).then(function () {
+      ytCopiedText40 = r.text;
+      ytShowStatus40("Copied " + r.lines.length + (r.lines.length === 1 ? " chapter" : " chapters"), true);
+    }, function () {
+      ytCopiedText40 = "";
+      el("ytPreview40").classList.remove("hidden");
+      ytShowStatus40("Could not copy. Select the list below and copy it.", false);
+    }).then(function () {
+      if (ytCopiedTimer40) clearTimeout(ytCopiedTimer40);
+      ytCopiedTimer40 = setTimeout(function () { ytCopiedText40 = ""; ytCopiedTimer40 = null; renderYtChapters40(); }, 2500);
+    });
+  });
+  el("btnYtShow40").addEventListener("click", function () {
+    var pv = el("ytPreview40"), show = pv.classList.contains("hidden");
+    pv.classList.toggle("hidden", !show);
+    this.setAttribute("aria-expanded", show ? "true" : "false");
+    this.textContent = show ? "Hide chapters" : "Show chapters";
+  });
+  el("ytMode40").addEventListener("change", function () { ytCopiedText40 = ""; renderYtChapters40(); });
   el("btnClearFilters").addEventListener("click", function () {
     resetFilters();
     prevPlayerChoice = "";
@@ -4180,6 +4503,7 @@
     el("btnCopyCmd").disabled = n === 0;
     el("ovOpts").classList.toggle("off", !el("ovOn").checked);
     updateSkipUi(); // v0.32
+    renderYtChapters40(); // v0.40
   }
 
   function assTime(sec) {
