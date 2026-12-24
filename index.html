@@ -5,7 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.75.1
+  TennisTracker Tagger  v0.76.1
+  v0.76.1: My shot / Partner shot corner M / P badges centered vertically. S stamps Start (1st serve) on an empty point and on a finished point, and stays
+      Srv Winner during an unfinished rally; T keeps its behavior (Start, or 2nd serve when 2nd-serve tagging is armed). Tag Start shows live badges:
+      S T when both stamp Start, T only while S is Srv Winner, and drops T (Tag 2nd serve shows T) while T is armed for the 2nd serve.
+      Shot Type and Miss Detail buttons show square corner keycap badges. New Shot Type Dropshot (D, code letter d after the ending).
+      Doubles final-shot attribution: M picks me and P picks my partner when the Hit By choices are my team (badges M / P on those buttons only).
+  v0.76: Doubles only: M = Rally Shot (me), P = Rally Shot (partner). In Point Entry, while Space would add a Rally Shot, M adds the same Rally Shot and
+      records the Library owner's player role (t1p1 / t1p2 / t2p1 / t2p2, default t1p1) in the point's optional shotHitters list,
+      and P records the owner's partner (the other player on the same team, e.g. t1p2),
+      aligned with shotTimes; Space always records nothing (null). M on the other team's turn still adds the Rally Shot but records
+      nothing. In doubles the Space button reads "Rally Shot (Any)" and compact "My shot" (M) and "Partner shot" (P) buttons with corner keys sit beside it and is dimmed on the other team's
+      turn; same for P. P is no longer a global Play/Pause key (K, Z and solo Left Shift still are); P = prev end in Polish
+      Continuity is unchanged. Backspace / Remove 1 rally shot / Clear, Ctrl+Z / Ctrl+Y and Re-time shots (M / P re-stamp shotHitters too) keep it in step.
+      shotHitters is saved only when M was used; older points load unchanged with no warnings. Singles: no button, M does nothing.
+      The point code is never changed by M.
   v0.75.1: Live shotTimes capture (serve, 2nd serve, rally, ending, and Re-time shots) now subtracts 0.3s x playback speed when the video is playing (0s when paused) so timestamps land on the actual hit even at 2x-3x.
   v0.75: Per-shot timestamps (shotTimes): while a video is open, each shot logged on the active point in Point Entry (serve / 1st-serve
       fault F / 2nd serve T or 2 / Ace A / Rally Shot Space / ending X, S, R) silently saves the video time (seconds, 0.01) in the
@@ -903,6 +917,14 @@
   #btnRally { position: relative; }
   .space-hint { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-family: inherit; font-size: 9px; font-weight: 600; line-height: 1; padding: 2px 5px; border: 1px solid #dadce0; border-bottom-width: 2px; border-radius: 4px; background: #f8f9fa; color: #80868b; pointer-events: none; }
   #btnRally:disabled .space-hint { display: none; }
+  .rally-row76 { display: flex; flex-direction: column; gap: 3px; } /* v0.76 */
+  .rally-row76 #btnRally { width: 100%; }
+  .rally-row76.dbl76 #btnRally { min-height: 32px; height: 32px; } /* v0.76: slightly slimmer in doubles */
+  .rally-me-row76 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; } /* v0.76: My shot / Partner shot 50/50 under Rally Shot (Any) */
+  .rally-me-row76.hidden { display: none; }
+  #btnRallyMe76, #btnRallyPartner76 { min-height: 22px; height: 22px; padding: 1px 18px 1px 5px; } /* v0.76: compact half height */
+  #btnRallyMe76.hidden, #btnRallyPartner76.hidden { display: none; }
+  #btnRallyMe76.me-off76, #btnRallyPartner76.me-off76 { opacity: 0.45; background: #f8f9fa; color: #80868b; cursor: default; }
   .pill-btn { flex: 1 1 0; height: 36px; padding: 5px 4px; min-height: 36px; border: 1px solid #dadce0; border-radius: 999px; background: #ffffff; color: #3c4043; font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; white-space: nowrap; }
   .pill-btn:hover:not(:disabled) { background: #f1f3f4; }
   .pill-btn.active { background: #174ea6; border-color: #0d3c8a; color: #ffffff; }
@@ -1205,6 +1227,14 @@
   .rapid-act .fs-gap66 { margin-left: 12px; } /* v0.66 */
   .inl-act66 { margin: -2px 0 6px 18px; border-color: #aecbfa; background: #f8fbff; } /* v0.66: controls right under the selected row */
   .kbcorner66 { position: relative; } /* v0.66 */
+  /* v0.76.1 */
+  #btnRallyMe76 > .kbcap66, #btnRallyPartner76 > .kbcap66 { top: 50%; transform: translateY(-50%); right: 3px; }
+  #btnStampNow > .kbst761 { right: 19px; }
+  #btnStampNow.kbst761dbl { padding-right: 34px; }
+  .tok-btn.kbcorner66 { padding: 6px 15px 6px 3px; }
+  .tok-btn > .kbcap66 { position: absolute; }
+  .tok-btn.active > .kbcap66 { border-color: rgba(255,255,255,0.55); background: rgba(255,255,255,0.16); color: #fff; }
+  #finalShotGrid .tok-btn.kbcorner66 { padding-right: 17px; }
   button.kbcorner66 { padding-right: 16px; }
   .btn-small.kbcorner66, .s2-btns button.kbcorner66 { padding-right: 15px; }
   .kbcap66 { position: absolute; top: 1px; right: 2px; display: inline-flex; align-items: center; justify-content: center; min-width: 11px; height: 11px; box-sizing: border-box; padding: 0 2px; font-family: inherit; font-size: 8.5px; font-weight: 600; line-height: 1; border: 1px solid #dadce0; border-bottom-width: 2px; border-radius: 3px; background: #f8f9fa; color: #80868b; pointer-events: none; } /* v0.66: compact corner keycap badge */
@@ -1517,7 +1547,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.75.1</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.76.1</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1703,7 +1733,7 @@
             <div class="r2">
               <input id="tsInput" class="ts-input" type="text" autocomplete="off" spellcheck="false" placeholder="m:ss" title="Point timestamp (whole seconds)">
               <button type="button" class="btn-small" id="btnSeekPoint" title="Jump the video to this point's timestamp and play">Replay Point</button>
-              <button type="button" class="btn-small kbcorner66" id="btnStampNow" title="Set this point's timestamp to the current video time (T when not typing in a box)">Tag Start <kbd class="kbcap66">T</kbd></button>
+              <button type="button" class="btn-small kbcorner66" id="btnStampNow" title="Set this point's timestamp to the current video time (T when not typing in a box)">Tag Start <kbd class="kbcap66 kbst761 hidden" id="kbStartS761">S</kbd><kbd class="kbcap66" id="kbStartT761">T</kbd></button>
               <button type="button" class="btn-small kbcorner66" id="btnSetEnd" title="Set this point's End to the current video time (E when not typing in a box)">Tag End <kbd class="kbcap66">E</kbd></button>
               <button type="button" class="btn-small hidden" id="btnRetime75" title="Replay this point and tap Space at each shot to save shot times. The code is not changed." style="font-size:11px;padding:1px 6px;opacity:.75">Re-time shots</button>
               <span id="retimeBar75" class="hidden" style="font-size:11px;opacity:.85"></span>
@@ -1737,7 +1767,7 @@
 
           <div class="card">
             <div class="section-label"><span>Rally</span><span id="nextHint" class="hint-pill"></span></div>
-            <button type="button" class="tok-btn" id="btnRally" data-action="rally-next" style="width:100%;"><span class="lbl">Rally Shot</span><span class="code" id="rallyNextCode"></span><kbd class="space-hint" id="spaceHint" title="Press Space to add a Rally Shot">Space</kbd></button>
+            <div class="rally-row76"><button type="button" class="tok-btn" id="btnRally" data-action="rally-next" style="width:100%;"><span class="lbl" id="rallyLbl76">Rally Shot</span><span class="code" id="rallyNextCode"></span><kbd class="space-hint" id="spaceHint" title="Press Space to add a Rally Shot">Space</kbd></button><div class="rally-me-row76 hidden" id="rallyMeRow76"><button type="button" class="tok-btn kbcorner66 hidden" id="btnRallyMe76" title="Doubles: add a Rally Shot hit by me (M). Dimmed when it is the other team's turn to hit."><span class="lbl">My shot</span><kbd class="kbcap66">M</kbd></button><button type="button" class="tok-btn kbcorner66 hidden" id="btnRallyPartner76" title="Doubles: add a Rally Shot hit by my partner (P). Dimmed when it is the other team's turn to hit."><span class="lbl">Partner shot</span><kbd class="kbcap66">P</kbd></button></div></div>
             <div class="grid-3 sub-gap" id="outcomeGrid">
               <button type="button" class="tok-btn" data-action="outcome" data-val="x"><span class="lbl">Error</span><span class="code" title="Keyboard: X">X</span></button>
               <button type="button" class="tok-btn" data-action="outcome" data-val="S"><span class="lbl">Srv Winner</span><span class="code" title="Keyboard: S">S</span></button>
@@ -1761,22 +1791,23 @@
           <div class="card">
             <div class="section-label"><span>Shot Type</span></div>
             <div class="grid-4">
-              <button type="button" class="tok-btn" data-action="desc" data-val="f"><span class="lbl">FH</span></button>
-              <button type="button" class="tok-btn" data-action="desc" data-val="b"><span class="lbl">BH</span></button>
-              <button type="button" class="tok-btn" data-action="desc" data-val="a"><span class="lbl">Approach</span></button>
-              <button type="button" class="tok-btn" data-action="desc" data-val="v"><span class="lbl">Volley</span></button>
+              <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="f"><span class="lbl">FH</span><kbd class="kbcap66">F</kbd></button>
+              <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="b"><span class="lbl">BH</span><kbd class="kbcap66">B</kbd></button>
+              <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="a"><span class="lbl">Approach</span><kbd class="kbcap66">A</kbd></button>
+              <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="v"><span class="lbl">Volley</span><kbd class="kbcap66">V</kbd></button>
             </div>
-            <div class="grid-3 sub-gap">
-              <button type="button" class="tok-btn" data-action="desc" data-val="h"><span class="lbl">Half Vol</span></button>
-              <button type="button" class="tok-btn" data-action="desc" data-val="o"><span class="lbl">Overhead</span></button>
-              <button type="button" class="tok-btn" data-action="desc" data-val="l"><span class="lbl">Lob</span></button>
+            <div class="grid-4 sub-gap">
+              <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="h"><span class="lbl">Half Vol</span><kbd class="kbcap66">H</kbd></button>
+              <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="o"><span class="lbl">Overhead</span><kbd class="kbcap66">O</kbd></button>
+              <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="l"><span class="lbl">Lob</span><kbd class="kbcap66">L</kbd></button>
+              <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="d" title="The last shot was a dropshot (D)"><span class="lbl">Dropshot</span><kbd class="kbcap66">D</kbd></button>
             </div>
             <div class="section-label sub-gap"><span>Miss / Error Details</span></div>
             <div class="grid-4">
-              <button type="button" class="tok-btn" data-action="desc" data-val="n"><span class="lbl">Net</span></button>
-              <button type="button" class="tok-btn" data-action="desc" data-val="w"><span class="lbl">Wide</span></button>
-              <button type="button" class="tok-btn" data-action="desc" data-val="g"><span class="lbl">Long</span></button>
-              <button type="button" class="tok-btn" data-action="desc" data-val="c"><span class="lbl">Change of direction</span></button>
+              <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="n"><span class="lbl">Net</span><kbd class="kbcap66">N</kbd></button>
+              <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="w"><span class="lbl">Wide</span><kbd class="kbcap66">W</kbd></button>
+              <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="g"><span class="lbl">Long</span><kbd class="kbcap66">G</kbd></button>
+              <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="c"><span class="lbl">Change of direction</span><kbd class="kbcap66">C</kbd></button>
             </div>
           </div>
 
@@ -1813,9 +1844,9 @@
           <div class="pe-under-row">
           <details class="shortcut-help">
             <summary>Keyboard shortcuts</summary>
-            Before the point ends: <kbd>2</kbd> 2nd serve, <kbd>3</kbd> double fault (<kbd>123</kbd>), <kbd>F</kbd> Fault (1st-serve fault, press again for double fault), <kbd>A</kbd> Ace, <kbd>Space</kbd> Rally Shot, <kbd>X</kbd> Error, <kbd>S</kbd> Srv Winner, <kbd>R</kbd> Ret Winner. During the rally: <kbd>W</kbd>/<kbd>A</kbd>/<kbd>G</kbd> Weak/Avg/Good return. After an ending: <kbd>F</kbd> FH, <kbd>B</kbd> BH, <kbd>A</kbd> Approach, <kbd>V</kbd> Volley, <kbd>H</kbd> Half Vol, <kbd>O</kbd> Overhead, <kbd>L</kbd> Lob; after an Error, <kbd>W</kbd> Wide, <kbd>N</kbd> Net, <kbd>G</kbd> Long, <kbd>C</kbd> COD.<br>
-            Video: <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 5s, <kbd>J</kbd> back 5s, <kbd>P</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> or a quick tap of <kbd>Left Shift</kbd> Play/Pause, <kbd>Shift</kbd> + <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 2s, <kbd>Backspace</kbd> Go back 1 shot after an Error, once per Error (otherwise deletes the last character).<br>
-            Points: <kbd>Enter</kbd> Save &amp; Next / New Point, <kbd>E</kbd> sets the point's End to the current video time (the End is also set automatically when a final shot is entered), <kbd>T</kbd> Tag Start (on a new point, and on a point that already has a code, where it resets the Start without changing the code), <kbd>1</kbd> Tag Start on a new point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>, and puts <kbd>1</kbd> in the code box if it is empty); after a 1st-serve fault, when "Tag Serve Gaps" is checked, <kbd>T</kbd> or <kbd>2</kbd> marks when the 2nd serve starts. On a finished point, <kbd>F</kbd> is Forehand as usual. To add serve times to a finished 2nd-serve or double-fault point, click <b>Replay serves</b>: the point replays from its Start, then <kbd>F</kbd> at the 1st-serve fault and <kbd>T</kbd> (or <kbd>2</kbd>) at the 2nd serve start. After the 2nd serve is marked, <kbd>F</kbd> is Forehand again. <kbd>Esc</kbd> or <b>Cancel</b> stops serve-gap tagging. On that point <kbd>1</kbd> or <kbd>T</kbd> sets the Start, <kbd>2</kbd> marks the 2nd serve start, and <kbd>E</kbd> sets the End. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
+            Before the point ends: <kbd>2</kbd> 2nd serve, <kbd>3</kbd> double fault (<kbd>123</kbd>), <kbd>F</kbd> Fault (1st-serve fault, press again for double fault), <kbd>A</kbd> Ace, <kbd>Space</kbd> Rally Shot, <span class="dbl-only76"><kbd>M</kbd> Rally Shot hit by me / <kbd>P</kbd> Rally Shot hit by my partner (doubles only), </span><kbd>X</kbd> Error, <kbd>S</kbd> Srv Winner, <kbd>R</kbd> Ret Winner. During the rally: <kbd>W</kbd>/<kbd>A</kbd>/<kbd>G</kbd> Weak/Avg/Good return. After an ending: <kbd>F</kbd> FH, <kbd>B</kbd> BH, <kbd>A</kbd> Approach, <kbd>V</kbd> Volley, <kbd>H</kbd> Half Vol, <kbd>O</kbd> Overhead, <kbd>L</kbd> Lob, <kbd>D</kbd> Dropshot; after an Error, <kbd>W</kbd> Wide, <kbd>N</kbd> Net, <kbd>G</kbd> Long, <kbd>C</kbd> COD.<br>
+            Video: <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 5s, <kbd>J</kbd> back 5s, <kbd>K</kbd> / <kbd>Z</kbd> or a quick tap of <kbd>Left Shift</kbd> Play/Pause, <kbd>Shift</kbd> + <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 2s, <kbd>Backspace</kbd> Go back 1 shot after an Error, once per Error (otherwise deletes the last character).<br>
+            Points: <kbd>Enter</kbd> Save &amp; Next / New Point, <kbd>E</kbd> sets the point's End to the current video time (the End is also set automatically when a final shot is entered), <kbd>S</kbd> Tag Start on an empty point or a finished point (<kbd>S</kbd> is Srv Winner during an unfinished rally), <kbd>T</kbd> Tag Start (on a new point, and on a point that already has a code, where it resets the Start without changing the code), <kbd>1</kbd> Tag Start on a new point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>, and puts <kbd>1</kbd> in the code box if it is empty); after a 1st-serve fault, when "Tag Serve Gaps" is checked, <kbd>T</kbd> or <kbd>2</kbd> marks when the 2nd serve starts. On a finished point, <kbd>F</kbd> is Forehand as usual. To add serve times to a finished 2nd-serve or double-fault point, click <b>Replay serves</b>: the point replays from its Start, then <kbd>F</kbd> at the 1st-serve fault and <kbd>T</kbd> (or <kbd>2</kbd>) at the 2nd serve start. After the 2nd serve is marked, <kbd>F</kbd> is Forehand again. <kbd>Esc</kbd> or <b>Cancel</b> stops serve-gap tagging. On that point <kbd>1</kbd> or <kbd>T</kbd> sets the Start, <kbd>2</kbd> marks the 2nd serve start, and <kbd>E</kbd> sets the End. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
           </details>
           <button type="button" id="btnBackToBuilder" class="btn-back-builder hidden" title="Save this point and jump back to Builder">&larr; Back to Builder</button>
           </div>
@@ -2347,6 +2378,8 @@
               });
               var st75 = normShotTimes75(r.shotTimes); // v0.75
               if (st75) row.shotTimes = st75;
+              var sh76 = normShotHitters76(r.shotHitters); // v0.76
+              if (sh76) row.shotHitters = sh76;
             }
             return row;
           });
@@ -2605,7 +2638,7 @@
     var m = sp.core.match(/^(1|12)rS/);
     if (!m) return false;
     var after = sp.core.slice(m[0].length).toLowerCase();
-    if (!/^[fbvholngwca]*$/.test(after)) return false;
+    if (!/^[fbvholngwcad]*$/.test(after)) return false;
     var players = ctx.players || [];
     function roleOfSlot(slot) {
       for (var i = 0; i < players.length; i++) if (players[i].slot === slot) return String(players[i].role || "").toLowerCase();
@@ -2707,7 +2740,7 @@
     if (!hitPlayers.length) hitPlayers = players;
     var enabled = hitPlayers.map(function (p) { return p.slot; });
     var parts = parseCoreParts(sp.core);
-    var hasTags = /[fbvholngwca]/i.test(parts.desc || "");
+    var hasTags = /[fbvholngwcda]/i.test(parts.desc || "");
     var explicit = extractExplicitSlot(sp.flags);
     var nHits = matchNotesPlayers(ctx.notes, hitPlayers);
     var notesSlot = nHits.length === 1 ? nHits[0].slot : "";
@@ -2747,7 +2780,7 @@
     var rest = parts.prefix.indexOf("12") === 0 ? parts.prefix.slice(2) : parts.prefix.slice(1);
     if (!/^[rs]*$/i.test(rest)) return "other";
     if (parts.outcome) {
-      if (!/^[fbvholngwca]*$/i.test(parts.desc)) return "other";
+      if (!/^[fbvholngwcda]*$/i.test(parts.desc)) return "other";
       return (parts.outcome === "S" || parts.outcome === "R") ? "winner" : "error";
     }
     if (parts.desc) return "other";
@@ -3980,6 +4013,7 @@
     var stBefore75 = String(p.code || ""); // v0.75
     p.code = elCodeInput.value.trim();
     try { shotTimesAfterCodeChange75(p, stBefore75, p.code); } catch (eSt75) {} // v0.75
+    try { shotHittersAfterCodeChange76(p, stBefore75, p.code); } catch (eSh76) {} // v0.76
     syncSecondServeFields(p, p.code);
     save();
     renderPointsList();
@@ -5323,7 +5357,7 @@
       return;
     }
     var lk = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
-    if (!typing && (lk === "j" || lk === "k" || lk === "p" || lk === "z")) { // v0.06: Z = Play/Pause
+    if (!typing && (lk === "j" || lk === "k" || lk === "z")) { // v0.06: Z = Play/Pause; v0.76: P is no longer Play/Pause (doubles Partner)
       ev.preventDefault();
       if (ev.repeat) return;
       if (lk === "j") playerSeek(playerTime() - 5); else playerToggle();
@@ -5560,7 +5594,7 @@
       var keyOutcome = parseCoreParts(splitCode(keyRaw).core).outcome;
       var keyBtn = null;
       if (keyOutcome) {
-        if ("fbavhol".indexOf(lk) >= 0 || ((lk === "w" || lk === "n" || lk === "g" || lk === "c") && keyOutcome === "x")) { // v0.06: + G Long, C COD after an Error
+        if ("fbavhold".indexOf(lk) >= 0 || ((lk === "w" || lk === "n" || lk === "g" || lk === "c") && keyOutcome === "x")) { // v0.06: + G Long, C COD after an Error
           keyBtn = document.querySelector('[data-action="desc"][data-val="' + lk + '"]');
         } else if (lk === "x" || lk === "s" || lk === "r") {
           // v0.74.3: plain s/r (case-insensitive) trigger Srv/Ret Winner (Space handles rally shots)
@@ -6220,6 +6254,7 @@
       if (isNum(p.endTimeRaw)) e.endTimeRaw = p.endTimeRaw;
       S2_FIELDS.forEach(function (k) { if (isNum(p[k])) e[k] = p[k]; });
       if (Array.isArray(p.shotTimes) && p.shotTimes.length) e.shotTimes = p.shotTimes.slice(); // v0.75
+      if (Array.isArray(p.shotHitters) && p.shotHitters.length) e.shotHitters = p.shotHitters.slice(); // v0.76
       o[p.id] = e;
     });
     return o;
@@ -6235,6 +6270,7 @@
       if (isNum(e.endTimeRaw)) p.endTimeRaw = e.endTimeRaw; else delete p.endTimeRaw;
       S2_FIELDS.forEach(function (k) { if (isNum(e[k])) p[k] = e[k]; else delete p[k]; });
       if (Array.isArray(e.shotTimes)) { if (e.shotTimes.length) p.shotTimes = e.shotTimes.slice(); else delete p.shotTimes; } // v0.75
+      if (Array.isArray(e.shotHitters)) { if (e.shotHitters.length) p.shotHitters = e.shotHitters.slice(); else delete p.shotHitters; } // v0.76
       else if (Array.isArray(p.shotTimes) && p.shotTimes.length && M.trimmedActive && M.originalTimeline) {
         // v0.75: snapshot saved before shot times existed: map the trimmed shot times back to the original timeline.
         try { var back75 = shotTimesRemapBack75(p.shotTimes); if (back75) p.shotTimes = back75; } catch (eB75) {}
@@ -6648,6 +6684,7 @@
       });
       if (r.tsImport67 === true) o.tsImport67 = true; // v0.67
       if (Array.isArray(r.shotTimes) && r.shotTimes.length > 0) o.shotTimes = r.shotTimes.slice(); // v0.75: only when present
+      if (Array.isArray(r.shotHitters) && r.shotHitters.some(function (h) { return h != null; })) o.shotHitters = r.shotHitters.slice(); // v0.76: only when M was used
       return o;
     });
     var tiJ = tightInputs();
@@ -8568,6 +8605,7 @@
       }
       var lp = { id: uid(), type: "point", t: parseTime(r && r.timestamp) || 0, code: String(r && r.code || ""), notes: String(r && r.notes || "") };
       var lst75 = r && typeof r === "object" ? normShotTimes75(r.shotTimes) : null; if (lst75) lp.shotTimes = lst75; // v0.75
+      var lsh76 = r && typeof r === "object" ? normShotHitters76(r.shotHitters) : null; if (lsh76) lp.shotHitters = lsh76; // v0.76
       if (r && typeof r === "object") {
         ["tRaw", "endTime", "endTimeRaw", "faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (k) {
           if (typeof r[k] === "number" && isFinite(r[k])) lp[k] = r[k];
@@ -9917,7 +9955,7 @@
   function shotTypeMissing49(desc) {
     var d = String(desc || "").toLowerCase();
     var f = d.indexOf("f") >= 0, b = d.indexOf("b") >= 0;
-    return !(/[ovhla]/.test(d) || (f && !b) || (b && !f));
+    return !(/[ovhlad]/.test(d) || (f && !b) || (b && !f));
   }
   /* Who hit the last shot: a player number, or -1 when Doubles has no way to know (shot 3 or later without a hitter tag). */
   function shotOwnerOf49(info, sp, end) {
@@ -10983,6 +11021,7 @@
     if (d.indexOf("h") >= 0) words.push("Half Volley");
     if (d.indexOf("o") >= 0) words.push("Overhead");
     if (d.indexOf("l") >= 0) words.push("Lob");
+    if (d.indexOf("d") >= 0) words.push("Dropshot"); // v0.76.1
     words.push(outcome === "x" ? "Error" : "Winner");
     var s = words.join(" ");
     if (outcome === "x") {
@@ -18095,7 +18134,7 @@ var TTBrowserMp4Exporter = (function () {
       while (next.length < pre) next.push(null);
     }
     next = shotTrim75(next);
-    shotPushUndo75({ id: p.id, beforeCode: before, before: shotKnown75(cur) ? shotTrim75(cur) : null, afterCode: after, after: shotKnown75(next) ? next.slice() : null });
+    shotPushUndo75({ id: p.id, beforeCode: before, before: shotKnown75(cur) ? shotTrim75(cur) : null, afterCode: after, after: shotKnown75(next) ? next.slice() : null, hBefore: shotCopy75(p.shotHitters), hTrack: true }); // v0.76
     shotSet75(p, next);
   }
 
@@ -18114,7 +18153,7 @@ var TTBrowserMp4Exporter = (function () {
     var before = cur.slice();
     while (cur.length < 1) cur.push(null);
     cur[1] = t;
-    shotPushUndo75({ id: p.id, beforeCode: String(p.code || "").trim(), before: shotKnown75(before) ? before : null, afterCode: String(p.code || "").trim(), after: cur.slice() });
+    shotPushUndo75({ id: p.id, beforeCode: String(p.code || "").trim(), before: shotKnown75(before) ? before : null, afterCode: String(p.code || "").trim(), after: cur.slice(), hBefore: shotCopy75(p.shotHitters), hTrack: true }); // v0.76
     shotSet75(p, cur);
   }
 
@@ -18125,6 +18164,7 @@ var TTBrowserMp4Exporter = (function () {
       p.code = code;
       elCodeInput.value = code;
       shotSet75(p, times);
+      if (arguments.length > 3) hitSet76(p, arguments[3]); // v0.76
       syncSecondServeFields(p, p.code);
       pendingWinnerFix = null;
       syncButtonHighlights();
@@ -18139,7 +18179,7 @@ var TTBrowserMp4Exporter = (function () {
       var p = M.rows[idx];
       if (String(p.code || "").trim() !== u.afterCode) continue; // point changed elsewhere since
       shotRedo75.push(u);
-      shotApplyState75(p, u.beforeCode, u.before);
+      shotApplyState75(p, u.beforeCode, u.before, u.hTrack ? u.hBefore : (Array.isArray(p.shotHitters) ? p.shotHitters : null));
       return true;
     }
     return false;
@@ -18152,7 +18192,7 @@ var TTBrowserMp4Exporter = (function () {
       var p = M.rows[idx];
       if (String(p.code || "").trim() !== u.beforeCode) continue;
       shotUndo75.push(u);
-      shotApplyState75(p, u.afterCode, u.after);
+      shotApplyState75(p, u.afterCode, u.after, u.hTrack ? u.hAfter : (Array.isArray(p.shotHitters) ? p.shotHitters : null));
       return true;
     }
     return false;
@@ -18175,8 +18215,184 @@ var TTBrowserMp4Exporter = (function () {
     p.shotTimes = p.shotTimes.map(function (t) { return typeof t === "number" ? shotRound75(plan.mapTime(t)) : null; });
   }
 
+
+  /* =====================================================================
+     v0.76: doubles only, M = Rally Shot (me). shotHitters is an optional list aligned with shotTimes (same shot slots):
+     null = not marked (Space, or anything else), 't1p1' / 't1p2' / 't2p1' / 't2p2' = that shot was hit by me (M) or my partner (P).
+     The list is removed when nothing is marked. Never changes the point code; never warns about older points.
+     ===================================================================== */
+  var HIT_ROLES76 = ["t1p1", "t1p2", "t2p1", "t2p2"];
+  var mePending76 = null; // 'me' / 'partner' only while an M / P (Me / Partner) rally shot is being committed
+  function normShotHitters76(a) {
+    if (!Array.isArray(a)) return null;
+    var out = [], known = 0;
+    for (var i = 0; i < a.length; i++) {
+      var v = typeof a[i] === "string" ? a[i].toLowerCase().trim() : null;
+      if (v && ["t1p1", "t1p2", "t2p1", "t2p2"].indexOf(v) >= 0) { out.push(v); known++; } // literal: restore() runs before HIT_ROLES76 is initialised
+      else out.push(null);
+    }
+    while (out.length && out[out.length - 1] == null) out.pop();
+    return known ? out : null;
+  }
+  function hitKnown76(a) { return Array.isArray(a) && a.some(function (v) { return v != null; }); }
+  function hitSet76(p, a) {
+    a = (a || []).slice();
+    while (a.length && a[a.length - 1] == null) a.pop();
+    if (hitKnown76(a)) p.shotHitters = a; else delete p.shotHitters;
+  }
+  function hitNameKey76(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
+  /* Who is "me": the Library owner when the owner (or the owner's first name) matches exactly one of the 4 player names;
+     otherwise Team 1 Player 1. */
+  function meRole76() {
+    var owner = "";
+    try { owner = hitNameKey76(libOwnerValue()); } catch (e) { owner = ""; }
+    if (owner) {
+      var of = owner.split(" ")[0], full = [], first = [];
+      for (var i = 0; i < 4; i++) {
+        var nm = hitNameKey76(M.players[i]);
+        if (!nm) continue;
+        if (nm === owner) full.push(i);
+        if (nm.split(" ")[0] === of) first.push(i);
+      }
+      var pick = full.length === 1 ? full[0] : (full.length === 0 && first.length === 1 ? first[0] : -1);
+      if (pick >= 0) return HIT_ROLES76[pick];
+    }
+    return "t1p1";
+  }
+  function partnerRole76() { var r = meRole76(); return { t1p1: "t1p2", t1p2: "t1p1", t2p1: "t2p2", t2p2: "t2p1" }[r]; }
+  function meTeam76() { var r = meRole76(); return (r === "t1p1" || r === "t1p2") ? 1 : 2; }
+  /* Team (1 / 2) that hits rally shot number k (0 = first rally shot = the return). null when the server is unknown. */
+  function rallyTeamForK76(p, k) {
+    var info = null;
+    try { info = infoForRow(p.id); } catch (e) { info = null; }
+    var roles = (info && info.roles) || [];
+    var s = roles.indexOf("s");
+    if (s < 0) return null;
+    var st = s < 2 ? 1 : 2;
+    return (k % 2 === 0) ? (3 - st) : st;
+  }
+  /* Rally letters of a code in order (lowercase r / s), for codes that have shot slots. */
+  function rallyLetters76(code) {
+    var core = splitCode(code).core;
+    if (!core || !shotSlots75(code).length) return [];
+    var parts = parseCoreParts(core), pre = parts.prefix, rest = pre;
+    if (/^12/.test(pre)) rest = pre.slice(2); else if (/^[12]/.test(pre)) rest = pre.slice(1);
+    var out = [];
+    for (var i = 0; i < rest.length; i++) if (/[rs]/i.test(rest[i])) out.push(rest[i].toLowerCase());
+    return out;
+  }
+  function meTurnForK76(p, k, letter) {
+    var team = rallyTeamForK76(p, k);
+    if (team == null) team = (k % 2 === 0) ? 2 : 1; // server unknown: assume Team 1 serves
+    return team === meTeam76();
+  }
+  function shotHittersAfterCodeChange76(p, before, after) {
+    var me = mePending76;
+    mePending76 = false;
+    if (shotApplying75 || !p) return;
+    before = String(before || "").trim(); after = String(after || "").trim();
+    if (before === after) return;
+    var cur = Array.isArray(p.shotHitters) ? p.shotHitters.slice() : [];
+    if (!cur.length && !me) return;
+    var next;
+    if (!splitCode(after).core) next = [];
+    else {
+      var A = shotSlots75(before), B = shotSlots75(after);
+      if (!before) cur = [];
+      if (cur.length > A.length && before) cur = cur.slice(0, A.length);
+      var pre = 0;
+      while (pre < A.length && pre < B.length && A[pre] === B[pre]) pre++;
+      var suf = 0;
+      while (suf < A.length - pre && suf < B.length - pre && A[A.length - 1 - suf] === B[B.length - 1 - suf]) suf++;
+      var remA = A.length - pre - suf, addB = B.length - pre - suf;
+      var mid = cur.slice(pre, A.length - suf);
+      var tail = cur.slice(A.length - suf);
+      while (mid.length < remA) mid.push(null);
+      var repl = [];
+      for (var k = 0; k < addB; k++) repl.push(k < remA && mid[k] != null ? mid[k] : null);
+      next = cur.slice(0, pre).concat(repl, tail);
+      while (next.length < pre) next.push(null);
+      if (me && isDoubles()) {
+        // The new rally shot sits at B index = pre + addB - 1 when it was appended at the end of the rally (the normal case).
+        var idx = pre + addB - 1;
+        if (addB >= 1 && B[idx] === "r") {
+          var kRally = 0;
+          for (var q = 0; q < idx; q++) if (B[q] === "r") kRally++;
+          if (meTurnForK76(p, kRally)) next[idx] = me === "partner" ? partnerRole76() : meRole76();
+        }
+      }
+    }
+    hitSet76(p, next);
+    var top = shotUndo75[shotUndo75.length - 1];
+    if (top && top.hTrack && top.id === p.id && top.afterCode === after) top.hAfter = shotCopy75(p.shotHitters);
+  }
+  /* M / "My shot" is active only in doubles, in Point Entry, when Space would add a Rally Shot. */
+  function meRallyActive76() {
+    if (!isDoubles() || currentTab !== "entry" || !activeRow() || pendingWinnerSwap) return false;
+    var b = el("btnRally");
+    return Boolean(b && !b.disabled);
+  }
+  function meAddRally76(who) {
+    var b = el("btnRally");
+    if (!b || b.disabled) return;
+    pendingWinnerFix = null;
+    mePending76 = who === "partner" ? "partner" : "me";
+    try { b.click(); } finally { mePending76 = false; }
+  }
+  function meUpdateUi76() {
+    var ids = [["btnRallyMe76", "me"], ["btnRallyPartner76", "partner"]];
+    var rr76 = document.querySelector(".rally-row76");
+    if (rr76) rr76.classList.toggle("dbl76", isDoubles());
+    var dblHelp = document.querySelector(".dbl-only76");
+    if (dblHelp) dblHelp.style.display = isDoubles() ? "" : "none"; // v0.76: no M / P mention in singles
+    var rl76 = el("rallyLbl76"); // v0.76: doubles "Rally Shot (Any)", singles plain "Rally Shot"
+    if (rl76) { var want76 = isDoubles() ? "Rally Shot (Any)" : "Rally Shot"; if (rl76.textContent !== want76) rl76.textContent = want76; }
+    var show = isDoubles() && currentTab === "entry" && Boolean(activeRow()) && !retime75;
+    var rb = el("btnRally");
+    if (show && (!rb || rb.disabled)) show = false;
+    var p = show ? activeRow() : null;
+    var k = show ? rallyLetters76(elCodeInput.value).length : 0; // index of the next rally shot
+    var mine = show ? meTurnForK76(p, k) : false;
+    var mr76 = el("rallyMeRow76");
+    if (mr76) mr76.classList.toggle("hidden", !show);
+    ids.forEach(function (pair) {
+      var b = el(pair[0]);
+      if (!b) return;
+      b.classList.toggle("hidden", !show);
+      if (!show) return;
+      b.classList.toggle("me-off76", !mine);
+      b.setAttribute("aria-disabled", mine ? "false" : "true");
+      var role = pair[1] === "partner" ? partnerRole76() : meRole76();
+      var nm = String(M.players[HIT_ROLES76.indexOf(role)] || "").trim();
+      var who = nm ? nm : (pair[1] === "partner" ? "my partner" : "me");
+      b.title = "Doubles: add a Rally Shot hit by " + who + " (" + (pair[1] === "partner" ? "P" : "M") + ")." + (mine ? "" : " Dimmed: it is the other team's turn to hit, so it just adds a Rally Shot.");
+    });
+  }
+  (function () {
+    var b = el("btnRallyMe76");
+    if (b) b.addEventListener("click", function () { if (meRallyActive76()) meAddRally76("me"); this.blur(); });
+    var bp = el("btnRallyPartner76");
+    if (bp) bp.addEventListener("click", function () { if (meRallyActive76()) meAddRally76("partner"); this.blur(); });
+    var orig = syncButtonHighlights;
+    syncButtonHighlights = function () { var r = orig.apply(this, arguments); try { meUpdateUi76(); } catch (e) {} return r; };
+    var origTab = showTab;
+    showTab = function () { var r = origTab.apply(this, arguments); try { meUpdateUi76(); } catch (e) {} return r; };
+    try { meUpdateUi76(); } catch (e) {}
+  })();
+  document.addEventListener("keydown", function (ev) {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || typeof ev.key !== "string") return;
+    var mk76 = ev.key.toLowerCase();
+    if (mk76 !== "m" && mk76 !== "p") return;
+    if (retime75) return; // handled by the Re-time shots keys
+    if (!meRallyActive76()) return; // other stages / singles: M / P keep their old behavior (none)
+    if (isTextEntryTargetV35(ev.target) || isTextEntryTargetV35(document.activeElement)) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (ev.repeat) return;
+    meAddRally76(mk76 === "p" ? "partner" : "me");
+  }, true);
+
   /* ---- Re-time shots (quiet, optional) ---- */
-  var retime75 = null; // { id, code, times, count }
+  var retime75 = null; // { id, code, times, count, hitters }
   function retimeCanShow75() {
     var p = activeRow();
     return Boolean(p && currentTab === "entry" && (VP.mode === "local" || VP.mode === "yt") && String(p.code || "").trim() && !retime75);
@@ -18190,18 +18406,28 @@ var TTBrowserMp4Exporter = (function () {
       else {
         b.classList.add("hidden");
         bar.classList.remove("hidden");
-        bar.innerHTML = 'Re-time shots: ' + retime75.times.length + ' of ' + retime75.count + ' &middot; Space = shot &middot; <button type="button" class="btn-small" id="btnRetimeDone75" style="font-size:11px;padding:1px 6px">Done</button> <button type="button" class="btn-small" id="btnRetimeCancel75" style="font-size:11px;padding:1px 6px">Cancel</button>';
+        bar.innerHTML = 'Re-time shots: ' + retime75.times.length + ' of ' + retime75.count + ' &middot; Space = shot' + (isDoubles() ? ' &middot; M = my shot &middot; P = partner shot' : '') + ' &middot; <button type="button" class="btn-small" id="btnRetimeDone75" style="font-size:11px;padding:1px 6px">Done</button> <button type="button" class="btn-small" id="btnRetimeCancel75" style="font-size:11px;padding:1px 6px">Cancel</button>';
         return;
       }
     }
     bar.classList.add("hidden"); bar.innerHTML = "";
     b.classList.toggle("hidden", !retimeCanShow75());
   }
+  function retimeMeHit76(slotIdx, meTap) {
+    if ((meTap !== "me" && meTap !== "partner") || !isDoubles() || !retime75) return null;
+    var slots = retime75.slots || [];
+    if (slots[slotIdx] !== "r") return null; // serves and the ending shot are never marked by M
+    var k = 0;
+    for (var q = 0; q < slotIdx; q++) if (slots[q] === "r") k++;
+    var idx = rowIndex(retime75.id);
+    if (idx < 0) return null;
+    return meTurnForK76(M.rows[idx], k) ? (meTap === "partner" ? partnerRole76() : meRole76()) : null;
+  }
   function retimeStart75() {
     if (!retimeCanShow75()) return;
     var p = activeRow();
     var n = shotSlots75(p.code).length || 1;
-    retime75 = { id: p.id, code: String(p.code || "").trim(), times: [], count: n };
+    retime75 = { id: p.id, code: String(p.code || "").trim(), times: [], count: n, hitters: [], slots: shotSlots75(p.code) }; // v0.76
     var st = v25StartOf(p);
     try { playerSeek(st != null ? st : 0); playerPlay(); } catch (e) {}
     retimeUpdateUi75();
@@ -18209,7 +18435,9 @@ var TTBrowserMp4Exporter = (function () {
   function retimeTap75() {
     if (!retime75 || !shotVideoOk75()) return;
     if (retime75.times.length >= retime75.count) return;
+    var slotIdx76 = retime75.times.length; // v0.76
     retime75.times.push(shotNow75());
+    try { retime75.hitters.push(retimeMeHit76(slotIdx76, arguments[0] || null)); } catch (eH76) { retime75.hitters.push(null); }
     if (retime75.times.length >= retime75.count) { retimeDone75(); return; }
     retimeUpdateUi75();
   }
@@ -18218,6 +18446,7 @@ var TTBrowserMp4Exporter = (function () {
     var idx = rowIndex(retime75.id);
     if (idx >= 0 && retime75.times.length && String(M.rows[idx].code || "").trim() === retime75.code) {
       M.rows[idx].shotTimes = retime75.times.slice().sort(function (a, b) { return a - b; });
+      if (isDoubles() && Array.isArray(retime75.hitters)) hitSet76(M.rows[idx], retime75.hitters); // v0.76: re-stamp who hit each shot
       save();
     }
     retime75 = null;
@@ -18243,6 +18472,12 @@ var TTBrowserMp4Exporter = (function () {
       if (!ev.repeat) retimeTap75();
       return;
     }
+    var rk76 = typeof ev.key === "string" ? ev.key.toLowerCase() : "";
+    if (isDoubles() && (rk76 === "m" || rk76 === "p") && !typing) { // v0.76: M = my shot, P = partner shot
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      if (!ev.repeat) retimeTap75(rk76 === "p" ? "partner" : "me");
+      return;
+    }
     if (ev.key === "Enter") { if (typing) return; ev.preventDefault(); ev.stopImmediatePropagation(); retimeDone75(); return; }
     if (ev.key === "Escape") { ev.preventDefault(); ev.stopImmediatePropagation(); retimeCancel75(); return; }
     if (!typing) retimeCancel75(); // any other key leaves re-time mode without saving, then works as usual
@@ -18261,6 +18496,140 @@ var TTBrowserMp4Exporter = (function () {
     }, 400);
   })();
 
+
+  /* =====================================================================
+     v0.76.1: S stamps Start on empty / finished points, dynamic S / T badges,
+     M / P for doubles final-shot attribution
+     ===================================================================== */
+  function st761Core() { return String((splitCode(elCodeInput.value).core || "")).trim(); }
+  function st761Finished() {
+    var core = st761Core();
+    if (!core) return false;
+    if (/^(?:df|123d?|12d)$/i.test(core) || /^(?:1|2|12)a$/i.test(core)) return true;
+    return Boolean(parseCoreParts(core).outcome);
+  }
+  // S stamps Start on an empty point or a finished point; during an unfinished rally S stays Srv Winner.
+  function sStampsStart761() { return !st761Core() || st761Finished(); }
+  // Same conditions under which pressing T stamps the 2nd serve in Point Entry.
+  function tSecondArmed761() {
+    var p = activeRow();
+    if (!p || currentTab !== "entry" || pendingWinnerSwap) return false;
+    var code = elCodeInput.value, k = serveKindOf(code);
+    if (tag2ndOn && s2TArmed42(p, "entry")) {
+      var live = Boolean(s2NextT42 && s2NextT42.live);
+      var ended = (k === "12" || k === "df") && s2PointEnded38(code, k);
+      if ((k === "12" || k === "df") && !(live && ended)) return true;
+    }
+    return Boolean(needsSecondServeTag(p, code));
+  }
+  function st761StartBadgesOnly() {
+    var b = el("btnStampNow"), sb = el("kbStartS761"), tb = el("kbStartT761");
+    if (!b || !sb || !tb) return;
+    var sStart = currentTab === "entry" ? sStampsStart761() : true;
+    var tSecond = tSecondArmed761();
+    sb.classList.toggle("hidden", !sStart);
+    tb.classList.toggle("hidden", tSecond);
+    b.classList.toggle("kbst761dbl", sStart && !tSecond);
+  }
+  function st761UpdateBadges() {
+    var b = el("btnStampNow"), sb = el("kbStartS761"), tb = el("kbStartT761");
+    if (!b || !sb || !tb) return;
+    var sStart = currentTab === "entry" ? sStampsStart761() : true;
+    var tSecond = tSecondArmed761();
+    sb.classList.toggle("hidden", !sStart);
+    tb.classList.toggle("hidden", tSecond);
+    b.classList.toggle("kbst761dbl", sStart && !tSecond);
+    var k2 = el("s2SecondKey");
+    if (k2 && tSecond && k2.textContent !== "T") k2.textContent = "T";
+    b.title = (sStart ? "Set this point's Start (1st serve) to the current video time (S" : "Set this point's Start (1st serve) to the current video time (") + (tSecond ? (sStart ? ")" : "no key right now)") : (sStart ? " or T)" : "T)"));
+    try { attr761Update(); } catch (e) {}
+  }
+  (function () {
+    var origBar = renderSecondServeBar;
+    renderSecondServeBar = function () { var r = origBar.apply(this, arguments); try { st761StartBadgesOnly(); } catch (e0) {} try { var k2 = el("s2SecondKey"); if (k2 && tSecondArmed761() && k2.textContent !== "T") k2.textContent = "T"; } catch (e) {} return r; };
+  })();
+  function sStampStart761() {
+    var p = activeRow();
+    if (!p) return;
+    var core = st761Core();
+    if (!core) {
+      var tagBtn = el("btnStampNow");
+      if (tagBtn && !tagBtn.disabled) {
+        tagBtn.click();
+        elCodeInput.value = setServeByNumber(elCodeInput.value, "1");
+        syncButtonHighlights();
+        commitDraft();
+      }
+      return;
+    }
+    if (core === "1") { var tb = el("btnStampNow"); if (tb && !tb.disabled) tb.click(); return; }
+    tResetStart54(p);
+  }
+  document.addEventListener("keydown", function (ev) {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || typeof ev.key !== "string" || ev.key.toLowerCase() !== "s") return;
+    if (currentTab !== "entry" || retime75 || pendingWinnerSwap) return;
+    if (isTextEntryTargetV35(ev.target) || isTextEntryTargetV35(document.activeElement)) return;
+    if (!activeRow() || !sStampsStart761()) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (ev.repeat) return;
+    sStampStart761();
+    st761UpdateBadges();
+  }, true);
+
+  /* ---- M / P final-shot attribution (doubles, Hit By = my team) ---- */
+  function attr761Map() {
+    var out = { me: null, partner: null };
+    if (!isDoubles() || currentTab !== "entry" || !activeRow() || retime75) return out;
+    var grid = el("finalShotGrid"), card = el("finalShotCard");
+    if (!grid || !card || card.classList.contains("hidden")) return out;
+    var me = meRole76(), pa = partnerRole76();
+    var btns = grid.querySelectorAll("[data-action='final-hitter']");
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      if (b.disabled || b.offsetParent === null) continue;
+      var sl = b.getAttribute("data-slot");
+      if (sl === me) out.me = b;
+      else if (sl === pa) out.partner = b;
+    }
+    if (!out.me || !out.partner) return { me: null, partner: null }; // only when both choices are my team
+    return out;
+  }
+  function attr761Update() {
+    var grid = el("finalShotGrid");
+    if (!grid) return;
+    var m = attr761Map();
+    var btns = grid.querySelectorAll("[data-action='final-hitter']");
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i], key = b === m.me ? "M" : (b === m.partner ? "P" : "");
+      var kb = b.querySelector(":scope > .kbcap66");
+      if (!key) { if (kb) kb.remove(); b.classList.remove("kbcorner66"); continue; }
+      if (!kb) { kb = document.createElement("kbd"); kb.className = "kbcap66"; b.appendChild(kb); }
+      if (kb.textContent !== key) kb.textContent = key;
+      b.classList.add("kbcorner66");
+    }
+  }
+  document.addEventListener("keydown", function (ev) {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || typeof ev.key !== "string") return;
+    var k = ev.key.toLowerCase();
+    if (k !== "m" && k !== "p") return;
+    if (isTextEntryTargetV35(ev.target) || isTextEntryTargetV35(document.activeElement)) return;
+    var m = attr761Map();
+    var b = k === "m" ? m.me : m.partner;
+    if (!b) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (ev.repeat) return;
+    b.click();
+    st761UpdateBadges();
+  }, true);
+  (function () {
+    var orig = syncButtonHighlights;
+    syncButtonHighlights = function () { var r = orig.apply(this, arguments); try { st761UpdateBadges(); } catch (e) {} return r; };
+    var origTab = showTab;
+    showTab = function () { var r = origTab.apply(this, arguments); try { st761UpdateBadges(); } catch (e) {} return r; };
+    var ci = elCodeInput;
+    if (ci) ci.addEventListener("input", function () { try { st761UpdateBadges(); } catch (e) {} });
+    try { st761UpdateBadges(); } catch (e) {}
+  })();
 })();
 </script>
 </body>
