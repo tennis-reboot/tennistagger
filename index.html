@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.77.4
+  TennisTracker Tagger  v0.77.5
+  v0.77.5: Space never goes to the video player's own controls (it stays Rally Shot in Point Entry, even right after clicking the video);
+      Play/Pause stays Z / K / Left Shift. Clear leaves "1" in the code box, and S on a code of just "1" stamps Start like T.
+      SwingVision import: drops SwingVision "none" phantom shots, drops the earlier of two rally shots in a row by the same player,
+      never merges a lone 1st-serve fault with the next point's 1st serve, and makes every guessed code's winner agree with
+      SwingVision's Point Winner.
   v0.77.4: The green "The video ... is not linked to any saved match" banner closes by itself when the library is reloaded from another tab
       (Reload latest, or the other tab's update arriving) if that video is now linked to a saved match. The banner is only as wide as its text and buttons (up to 820px), so the x sits beside the links.
   v0.77.3: The placeholder name "match.mp4" is never saved as a linked video (videoFiles / videoFile); older matches that only
@@ -1604,7 +1609,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.77.4</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.77.5</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -4971,7 +4976,7 @@
     pendingWinnerFix = null; closeWinnerSwap();
     var p = activeRow();
     if (p && p.tsImport67 !== true) { delete p.endTime; delete p.endTimeRaw; } // v0.67: keep an imported End
-    elCodeInput.value = "";
+    elCodeInput.value = "1"; // v0.77.5: Clear leaves the 1st-serve "1" in place
     if (typeof s2NextT42 !== "undefined") s2NextT42 = null; // v0.42
     if (typeof s2GapId43 !== "undefined") s2GapId43 = null; // v0.43
     setStatus("", "");
@@ -17520,6 +17525,8 @@ var TTBrowserMp4Exporter = (function () {
       var r = rows[i];
       var stroke = String(sv74Cell(r, m, ["stroke"]) || "").trim();
       if (stroke.toLowerCase() === "feed") continue; // v0.77: ignore Feed rows
+      // v0.77.5: SwingVision "none" rows are phantom shots (usually the returner hitting a missed 1st serve back), not real shots.
+      if (String(sv74Cell(r, m, ["type"]) || "").trim().toLowerCase() === "none") continue;
       var vt = sv74ParseSec(sv74Cell(r, m, ["video time", "time", "start time"]));
       if (!stroke && vt == null) continue;
       var rawSpd = hasKph
@@ -17572,6 +17579,43 @@ var TTBrowserMp4Exporter = (function () {
       });
     }
     return out;
+  }
+
+  // v0.77.5: true = server won, false = returner won, null = no ending.
+  function sv775ServerWon775(code) {
+    var c = splitCode(code).core;
+    if (!c) return null;
+    if (/^(?:df|123d?|12d)$/i.test(c)) return false;
+    if (/^(?:1|2|12)a$/i.test(c)) return true;
+    var end = parseEndingSummary(c);
+    if (!end.hasEnding) return null;
+    var parts = parseCoreParts(c);
+    return parts.outcome === "x" ? end.hitSide !== "server" : end.hitSide === "server";
+  }
+  // v0.77.5: adjust a guessed code so its winner matches SwingVision's Point Winner.
+  // Winner ending: S when the server won, R when the returner won. Error: add one rally shot before x so the error hitter is the loser.
+  // Ace / double fault: swap to the other serve ending.
+  function sv775AlignWinner775(code, wantServer, servePrefix) {
+    var cur = sv775ServerWon775(code);
+    if (cur == null || cur === wantServer) return code;
+    var sp = splitCode(code);
+    var core = sp.core;
+    var pref = servePrefix || "1";
+    if (/^(?:df|123d?|12d)$/i.test(core)) return joinCode(pref === "123" ? "12a" : (pref + "a"), sp.flags);
+    if (/^(?:1|2|12)a$/i.test(core)) return joinCode(core.replace(/a$/i, "") + "x", sp.flags);
+    var parts = parseCoreParts(core);
+    if (parts.outcome === "S" || parts.outcome === "R") {
+      parts.outcome = wantServer ? "S" : "R";
+      return joinCode(buildCoreFromParts(parts), sp.flags);
+    }
+    if (parts.outcome === "x") {
+      var body = parts.prefix.indexOf("12") === 0 ? parts.prefix.slice(2) : parts.prefix.slice(1);
+      var rally = "";
+      for (var i = 0; i < body.length; i++) if (body[i] === "r" || body[i] === "s") rally += body[i];
+      parts.prefix = parts.prefix + (rally.length % 2 === 0 ? "r" : "s");
+      return joinCode(buildCoreFromParts(parts), sp.flags);
+    }
+    return code;
   }
 
   function sv74ReconstructFromShots(shots, setup, pointsList) {
@@ -17647,7 +17691,9 @@ var TTBrowserMp4Exporter = (function () {
         var ns0 = ng ? ng[0] : null;
         var nt0 = ns0 && ns0.videoTime != null ? ns0.videoTime : null;
         var nTeam = ns0 && isServe(ns0) ? setup.getTeam(ns0.player) : null;
-        if (ng && isServe(ns0) && srvTeam && nTeam === srvTeam && nt0 != null && (nt0 - t0) >= 0 && (nt0 - t0) < GAP) {
+        // v0.77.5: only merge when the next point ID starts with the 2nd serve; a following 1st serve is a new point.
+        var nIsSecond775 = ns0 && String(ns0.type || "").toLowerCase() === "second_serve";
+        if (ng && isServe(ns0) && nIsSecond775 && srvTeam && nTeam === srvTeam && nt0 != null && (nt0 - t0) >= 0 && (nt0 - t0) < GAP) {
           if (isLoneFault(ng)) {
             rawPts.push({
               kind: "DF", team: srvTeam, second: true, orphan: false,
@@ -17685,6 +17731,28 @@ var TTBrowserMp4Exporter = (function () {
       });
       i += 1;
     }
+
+    // v0.77.5: two rally shots in a row by the same player: the earlier one is a phantom (e.g. a Net that play continued after).
+    function sv775SamePlayer(a, b) {
+      var x = String(a && a.player || "").trim().toLowerCase(), y = String(b && b.player || "").trim().toLowerCase();
+      if (x && y) return x === y;
+      var tx = setup.getTeam(a && a.player), ty = setup.getTeam(b && b.player);
+      return Boolean(tx && ty && tx === ty);
+    }
+    rawPts.forEach(function (rp) {
+      if (rp.kind !== "rally" || !Array.isArray(rp.shots) || rp.shots.length < 3) return;
+      var rows0 = rp.shots, keep = [], dropped = [];
+      for (var q0 = 0; q0 < rows0.length; q0++) {
+        var a0 = rows0[q0], b0 = rows0[q0 + 1];
+        if (q0 >= 1 && b0 && !isServe(a0) && !isServe(b0) && sv775SamePlayer(a0, b0)) { dropped.push(a0); continue; }
+        keep.push(a0);
+      }
+      if (!dropped.length) return;
+      rp.shots = keep;
+      if (Array.isArray(rp.allShots75)) rp.allShots75 = rp.allShots75.filter(function (sh) { return dropped.indexOf(sh) < 0; });
+      var lastK = keep[keep.length - 1];
+      if (lastK && lastK.videoTime != null) rp.tLastShot = lastK.videoTime;
+    });
 
     // Build codes, winners, timestamps, and serve-gap marks
     var prevTeam = "H";
@@ -17738,6 +17806,15 @@ var TTBrowserMp4Exporter = (function () {
       // Guarantee 100% valid code through Tagger's own parser
       if (code && !parseEndingSummary(splitCode(code).core).hasEnding) {
         code = p.kind === "DF" ? "123" : (servePrefix + "x");
+      }
+
+      // v0.77.5: the guessed code must never contradict SwingVision's own Point Winner.
+      var pmW775 = p.pMeta || p.pMeta2 || null;
+      var svWin775 = pmW775 ? setup.getTeam(pmW775.winnerRaw) : null;
+      if (!svWin775 && p.pMeta2) svWin775 = setup.getTeam(p.pMeta2.winnerRaw);
+      if (svWin775 && (svWin775 === "H" || svWin775 === "G") && (team === "H" || team === "G")) {
+        code = sv775AlignWinner775(code, svWin775 === team, p.kind === "DF" && !p.second ? "1" : servePrefix);
+        win = svWin775;
       }
 
       // v0.77.2: Start always comes from the earliest serve in the point (the 1st-serve fault on multi-serve points),
@@ -18933,7 +19010,7 @@ var TTBrowserMp4Exporter = (function () {
     return Boolean(parseCoreParts(core).outcome);
   }
   // S stamps Start on an empty point or a finished point; during an unfinished rally S stays Srv Winner.
-  function sStampsStart761() { return !st761Core() || st761Finished(); }
+  function sStampsStart761() { return !st761Core() || st761Core() === "1" || st761Finished(); } // v0.77.5: just "1" stamps Start too
   // Same conditions under which pressing T stamps the 2nd serve in Point Entry.
   function tSecondArmed761() {
     var p = activeRow();
@@ -19064,6 +19141,25 @@ var TTBrowserMp4Exporter = (function () {
     if (!v) return;
     v.addEventListener("pointerdown", function () { setTimeout(function () { try { if (document.activeElement === v) v.blur(); } catch (e) {} }, 0); });
     v.addEventListener("focus", function () { setTimeout(function () { try { if (document.activeElement === v) v.blur(); } catch (e) {} }, 0); });
+    /* v0.77.5: Space never belongs to the video player's own controls (Play/Pause is Z / K / Left Shift).
+       Capture phase + preventDefault (no stopPropagation) cancels the player's play/pause toggle, and the key still
+       reaches Point Entry's Rally Shot handler. */
+    try { v.setAttribute("tabindex", "-1"); } catch (eT) {}
+    function isSpace775(ev) { return ev.code === "Space" || ev.key === " " || ev.key === "Spacebar"; }
+    function videoInPath775(ev) {
+      if (ev.target === v || document.activeElement === v) return true;
+      try { var path = typeof ev.composedPath === "function" ? ev.composedPath() : null; if (path && path.indexOf(v) >= 0) return true; } catch (eP) {}
+      return false;
+    }
+    function guardSpace775(ev) {
+      if (!isSpace775(ev) || !videoInPath775(ev)) return;
+      try { if (document.activeElement === v) v.blur(); } catch (eB) {}
+      ev.preventDefault();
+    }
+    window.addEventListener("keydown", guardSpace775, true);
+    window.addEventListener("keyup", guardSpace775, true);
+    v.addEventListener("keydown", guardSpace775, true);
+    v.addEventListener("keyup", guardSpace775, true);
   })();
 </script>
 </body>
