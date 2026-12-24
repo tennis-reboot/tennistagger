@@ -5,7 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.18
+  TennisTracker Stats v0.19.1
+  - v0.19.1: Deep Dive Note filter. New "Note contains" box next to Search keeps only points whose note has the words you type
+    (not case sensitive, notes only, unlike Search which also looks at the code and description). It shows in the filter summary,
+    Reset Filters clears it, saved views keep it, and Review Points / Build Reel sends it to Builder so Builder can show the same Note filter.
+    The Point by Point Notes column already shows each point's note (unchanged).
+  - v0.19: Let flag (-let) for a replayed point, for example a ball on court, or a rally stopped mid-way (1rsrs -let, 1r -let, -let).
+    Let points are ignored in the score and in every stat: they do not move the Deuce / Ad court or the tiebreak server, and they are left out of
+    all Overview, serve, return, rally, shot, winner, error and ranking counts and their denominators, and of the coded-point counts.
+    Deep Dive leaves Let points out by default. The new Flags buttons (Assist, Let) can show them: pick Let to review only Let points,
+    and Review Points / Build Reel sends the Flags choice (flags: ["let"]) to Builder.
   - v0.18: Linked tight-cut dedupe. A tight-cut library entry C linked to its original P (C.linkedParentId = P.id, C.linkType "tight",
     C.linkVerified true) is left out of every Stats total, KPI, Top Error Ranking, Shot Types, Rally Length, Match by Match, Compare and
     Deep Dive whenever P is also selected, so the match is counted once. If P is not selected or was deleted, C is counted normally, so there
@@ -374,7 +383,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.18</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.19</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./builder.html">Builder</a>
@@ -806,12 +815,21 @@
       var court = ptInSection % 2 === 0 ? "deuce" : "ad";
       var p = parseCode(r.code, dbl);
       if (!setAds && !inTb && p && p.noAdSide) court = p.noAdSide;
-      ptInSection++;
+      var isLet19 = hasFlag(r.code, "let"); // v0.19: a Let does not move the court or the tiebreak server
+      if (!isLet19) ptInSection++;
 
       var codeText = str(r.code);
       if (!codeText) { blank++; return; }
-      if (!p || !p.ending) { incomplete++; return; }
-      coded++;
+      if (!p || !p.ending) {
+        if (isLet19 && p) { // v0.19: a Let stopped mid-rally is kept only so Deep Dive can show it when Flags: Let is picked
+          points.push({ p: p, roles: roles, court: court, serverIdx: roles.indexOf("s"), returnerIdx: -1, serverTeam: -1, dbl: dbl,
+            code: codeText, notes: str(r.notes), timestamp: str(r.timestamp), sec: tsSeconds(r),
+            setGame: [setLabel, gameLabel].filter(Boolean).join(" / "), pointIndex: pointIndex16, isLet: true, letMidRally: true });
+          return;
+        }
+        incomplete++; return;
+      }
+      if (!isLet19) coded++;
 
       var serverIdx = roles.indexOf("s");
       var returnerIdx = -1;
@@ -826,7 +844,7 @@
       var serverTeam = serverIdx >= 0 ? teamOfIdx(serverIdx, dbl) : -1;
       points.push({ p: p, roles: roles, court: court, serverIdx: serverIdx, returnerIdx: returnerIdx, serverTeam: serverTeam, dbl: dbl,
         code: codeText, notes: str(r.notes), timestamp: str(r.timestamp), sec: tsSeconds(r),
-        setGame: [setLabel, gameLabel].filter(Boolean).join(" / "), pointIndex: pointIndex16 }); // v0.05
+        setGame: [setLabel, gameLabel].filter(Boolean).join(" / "), pointIndex: pointIndex16, isLet: hasFlag(codeText, "let") }); // v0.05, v0.19
     });
     return { dbl: dbl, ads: ads, players: players, points: points, coded: coded, blank: blank, incomplete: incomplete };
   }
@@ -967,6 +985,7 @@
     var myTeam = teamOfIdx(pi, dbl);
     st.matches++;
     m.points.forEach(function (pt) {
+      if (pt.isLet) return; // v0.19: Let points are ignored in every stat
       var p = pt.p;
       st.points++;
       var wonByServerTeam = p.serverWon;
@@ -1391,10 +1410,10 @@
   var ddShowAll = false;
   var DD_ROW_CAP = 200;
   var DD_DEFAULTS = { matchType: "all", role: "all", serve: "all", returnQuality: "all", rallyLength: "all", outcome: "all",
-    ending: "all", detail: "all", attribution: "all", shotTypes: [], missDirs: [], shotTypeMode: "any", missDirMode: "any", search: "" };
+    ending: "all", detail: "all", attribution: "all", shotTypes: [], missDirs: [], flags: [], shotTypeMode: "any", missDirMode: "any", search: "", noteSearch: "" }; // v0.19.1: noteSearch = Note contains
   // v0.15: Deep Dive state always starts from fresh arrays (never share the arrays inside DD_DEFAULTS)
-  function ddFresh() { var o = Object.assign({}, DD_DEFAULTS); o.shotTypes = []; o.missDirs = []; return o; }
-  function ddCopy(d) { var o = Object.assign({}, d); o.shotTypes = (d.shotTypes || []).slice(); o.missDirs = (d.missDirs || []).slice(); return o; }
+  function ddFresh() { var o = Object.assign({}, DD_DEFAULTS); o.shotTypes = []; o.missDirs = []; o.flags = []; return o; }
+  function ddCopy(d) { var o = Object.assign({}, d); o.shotTypes = (d.shotTypes || []).slice(); o.missDirs = (d.missDirs || []).slice(); o.flags = (d.flags || []).slice(); return o; }
   var dd = ddFresh();
   var DD_FIELDS = [
     ["matchType", "ddMatchType", "Match Type", [["all", "All"], ["doubles", "Doubles"], ["singles", "Singles"]]],
@@ -1411,6 +1430,8 @@
     ["shotTypes", "ddShots", "Shot Type", "", [["f", "Forehand"], ["b", "Backhand"], ["v", "Volley"], ["h", "Half Volley"], ["o", "Overhead"], ["l", "Lob"], ["a", "Approach"], ["d", "Drop shot"]]],
     ["missDirs", "ddMisses", "Miss Direction", " two", [["n", "Net"], ["g", "Long"], ["w", "Wide"], ["c", "Change of direction"], ["u", "Not marked"]]]
   ];
+  // v0.19: Flags. Let points are hidden unless Let is picked here; Assist / Let must both be on the point when both are picked.
+  var DD_FLAGS = [["ast", "Assist"], ["let", "Let"]];
   // v0.16: which switch belongs to which multi-select field
   var DD_MODE_OF = { shotTypes: "shotTypeMode", missDirs: "missDirMode" };
   function ddMode(key) { return dd[DD_MODE_OF[key]] === "all" ? "all" : "any"; }
@@ -1463,6 +1484,7 @@
       } else if (k === "detail" && typeof v === "string") { dd.detail = v; hadDetail = true; }
       else if (k === "shotType" && typeof v === "string") { if (DD_LEGACY_SHOT[v]) dd.shotTypes = [DD_LEGACY_SHOT[v]]; }
       else if (k === "missDirection" && typeof v === "string") { if (DD_LEGACY_MISS[v]) dd.missDirs = [DD_LEGACY_MISS[v]]; }
+      else if (k === "flags" && Array.isArray(v)) { dd.flags = DD_FLAGS.map(function (o) { return o[0]; }).filter(function (c) { return v.indexOf(c) >= 0; }); } // v0.19
       else if ((k === "shotTypes" || k === "missDirs") && Array.isArray(v)) {
         var f = DD_MULTI.filter(function (x) { return x[0] === k; })[0];
         dd[k] = f[4].map(function (o) { return o[0]; }).filter(function (c) { return v.indexOf(c) >= 0; });
@@ -1518,7 +1540,12 @@
           '<div class="tog-row" id="' + f[1] + '" role="group" aria-label="' + esc(f[2]) + ' (pick one or more)">' +
           f[4].map(function (o) { return '<button type="button" class="tog" aria-pressed="false" data-multi="' + f[0] + '" data-val="' + o[0] + '">' + esc(o[1]) + '</button>'; }).join("") + '</div></div>';
       }).join("") +
-      '<div class="f wide" id="wrap_ddSearch"><label class="lbl" for="ddSearch">Search (notes, code, or description)</label><input type="search" id="ddSearch" placeholder="e.g. volley, Ken floaty"></div>';
+      '<div class="f multi two" id="wrap_ddFlags"><div class="lbl-row"><span class="lbl">Flags</span></div>' +
+        '<div class="tog-row" id="ddFlags" role="group" aria-label="Flags (pick one or more)">' +
+        DD_FLAGS.map(function (o) { return '<button type="button" class="tog" aria-pressed="false" data-multi="flags" data-val="' + o[0] + '" title="' +
+          (o[0] === "let" ? "Show only Let points (replayed points, ignored in score and stats). Let points are hidden unless this is picked." : "Show only points with an Assist") + '">' + esc(o[1]) + '</button>'; }).join("") + '</div></div>' +
+      '<div class="f wide" id="wrap_ddSearch"><label class="lbl" for="ddSearch">Search (notes, code, or description)</label><input type="search" id="ddSearch" placeholder="e.g. volley, Ken floaty"></div>' +
+      '<div class="f" id="wrap_ddNote"><label class="lbl" for="ddNote" title="Show only points whose note has these words (not case sensitive)">Note contains</label><input type="search" id="ddNote" placeholder="Search notes..." autocomplete="off"></div>';
     DD_FIELDS.forEach(function (f) {
       el(f[1]).addEventListener("change", function () {
         dd[f[0]] = this.value;
@@ -1541,6 +1568,7 @@
       ddToggleMulti(key, v);
     });
     el("ddSearch").addEventListener("input", function () { dd.search = this.value; ddShowAll = false; renderDeepDive(); });
+    el("ddNote").addEventListener("input", function () { dd.noteSearch = this.value; ddShowAll = false; renderDeepDive(); }); // v0.19.1
   }
   function ddToggleMulti(key, v) {
     var arr = dd[key] || [], i = arr.indexOf(v);
@@ -1571,6 +1599,15 @@
       s.value = dd[f[0]];
       el("wrap_" + f[1]).classList.toggle("active", dd[f[0]] !== "all");
     });
+    (function () { // v0.19
+      var onF = dd.flags || [];
+      Array.prototype.forEach.call(el("ddFlags").querySelectorAll("button.tog"), function (b) {
+        var isOn = onF.indexOf(b.getAttribute("data-val")) >= 0;
+        b.classList.toggle("on", isOn);
+        b.setAttribute("aria-pressed", isOn ? "true" : "false");
+      });
+      el("wrap_ddFlags").classList.toggle("active", onF.length > 0);
+    })();
     DD_MULTI.forEach(function (f) {
       var on = dd[f[0]] || [];
       Array.prototype.forEach.call(el(f[1]).querySelectorAll("button.tog"), function (b) {
@@ -1590,6 +1627,8 @@
     Array.prototype.forEach.call(document.querySelectorAll("#ddResultSeg [data-res]"), function (b) { b.classList.toggle("on", b.getAttribute("data-res") === dd.ending); });
     if (el("ddSearch").value !== dd.search) el("ddSearch").value = dd.search;
     el("wrap_ddSearch").classList.toggle("active", Boolean(str(dd.search)));
+    if (el("ddNote").value !== str(dd.noteSearch)) el("ddNote").value = str(dd.noteSearch); // v0.19.1
+    el("wrap_ddNote").classList.toggle("active", Boolean(str(dd.noteSearch).trim()));
   }
 
   function hasFlag(code, flag) {
@@ -1678,6 +1717,11 @@
 
   function ddSummary(rec) {
     var e = rec.e, pt = rec.pt, p = pt.p, h = rec.h;
+    if (pt.letMidRally) { // v0.19
+      var rest19 = p.core.indexOf("12") === 0 ? p.core.slice(2) : (/^[12]/.test(p.core) ? p.core.slice(1) : "");
+      var n19 = /^[12]/.test(p.core) && /^[rs]*$/i.test(rest19) ? rest19.length + 1 : 0;
+      return (n19 ? n19 + (n19 === 1 ? " shot" : " shots") + " \u00b7 " : "") + "Let (unscored). Ignored in score and stats.";
+    }
     var server = nameOf(e, pt.serverIdx);
     var parts = [];
     if (p.df) {
@@ -1702,6 +1746,7 @@
       var names = e.m.players.filter(function (n, i) { return teamOfIdx(i, e.m.dbl) === winTeam; });
       parts.push("Point to " + names.join(" & ") + ".");
     }
+    if (pt.isLet) parts.push("Let (unscored). Ignored in score and stats."); // v0.19
     return parts.join(" ");
   }
 
@@ -1736,8 +1781,15 @@
       if (dd.missDirMode === "all") { if (!dd.missDirs.every(function (c) { return ddMissHit(rec, c); })) return false; }
       else if (!dd.missDirs.some(function (c) { return ddMissHit(rec, c); })) return false;
     }
+    // v0.19: Let points show only when Flags: Let is picked; every picked flag must be on the point (same as Builder)
+    var fl19 = dd.flags || [];
+    if (rec.pt.isLet && fl19.indexOf("let") < 0) return false;
+    if (fl19.indexOf("let") >= 0 && !rec.pt.isLet) return false;
+    if (fl19.indexOf("ast") >= 0 && !hasFlag(rec.pt.code, "ast")) return false;
     var q = str(dd.search).toLowerCase();
     if (q && rec.hay.indexOf(q) < 0) return false;
+    var nq191 = str(dd.noteSearch).trim().toLowerCase(); // v0.19.1: Note contains (notes only)
+    if (nq191 && str(rec.pt.notes).toLowerCase().indexOf(nq191) < 0) return false;
     if (drill && drill.test && !drill.test(rec)) return false;
     return true;
   }
@@ -2233,7 +2285,9 @@
     else if (dd.ending === "errors") addPart("Errors");
     if (dd.shotTypes.length) addPart(dd.shotTypes.map(function (c) { return ddMultiLabel("shotTypes", c); }).join(dd.shotTypeMode === "all" ? " + " : " or "));
     if (dd.missDirs.length) addPart(dd.missDirs.map(function (c) { return ddMultiLabel("missDirs", c); }).join(dd.missDirMode === "all" ? " + " : " or "));
+    if ((dd.flags || []).length) addPart("Flags: " + dd.flags.map(function (c) { return c === "let" ? "Let" : "Assist"; }).join(" + ")); // v0.19
     if (str(dd.search)) parts.push('"' + str(dd.search) + '"');
+    if (str(dd.noteSearch).trim()) parts.push('Note: "' + str(dd.noteSearch).trim() + '"'); // v0.19.1
     return parts.join(" \u00b7 ") || "All points";
   }
   function updateBuilderBtn() {
