@@ -5,7 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.20.2
+  TennisTracker Stats v0.21
+  - v0.21: Pressure Points card on Overview (single match and several matches): Break Points Converted (on return), Break Points Saved (on serve),
+      Game Points Won (on serve), Deuce & Ad Points Won, and Tiebreak Points Won (only when the chosen matches have tiebreak points).
+      Each cell shows won/played (win %). Scores are walked with the Tagger scoreboard rules (No-Ad deciding points, tiebreaks); Let points are ignored.
+      In doubles, pressure points count for the player's team.
+      Multi-Match Trends card (only when 2 or more matches are chosen): 1st Serve %, Points Won %, Winners vs Unforced Errors, and Double Faults
+      for the chosen player, oldest match on the left, with bars, exact values and hover details.
+      Export CSV and Print / PDF buttons next to Overview Stats | Deep Dive (hidden when no match is chosen or Deep Dive is open).
+      Export CSV downloads the summary, Pressure Points, trends (2+ matches) and Match by Match as a UTF-8 CSV with plain-English labels.
+      Print / PDF opens the print dialog with the tool bar, library bar, match list and buttons hidden, and a short report title.
   - v0.20.2: The "Not marked" hover tip now says "Open in Tagger -> Polish -> Final shot details to mark Net / Long / Wide for <Player>"
       (Tagger v0.66 merged Missing shot type and Missing error detail into Final shot details). The click still opens Tagger on that match,
       Polish, Final shot details, Missing error detail, for that player.
@@ -412,11 +421,55 @@
   .daterow select, .daterow input[type="date"] { height: 26px; font-size: 12px; max-width: 100%; }
   .daterow .lbl { margin: 0; }
   .side .mrow .mt { white-space: normal; overflow-wrap: anywhere; }
+  /* v0.21: report buttons, Pressure Points, Multi-Match Trends */
+  .view-head21 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .view-head21:has(> .view-switch:not(.hidden)) { margin-bottom: 10px; }
+  .view-head21 .view-switch { margin-bottom: 0; }
+  .report-actions21 { display: inline-flex; gap: 6px; align-items: center; }
+  .print-title21 { display: none; }
+  #results .card + .card, #results .tables + .card { margin-top: 8px; }
+  .trend-grid21 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; }
+  .trend-lbl21 { font-size: 12px; font-weight: 700; color: #3c4043; margin-bottom: 3px; }
+  .trend-key21 { font-weight: 600; color: #5f6368; font-size: 11px; margin-left: 6px; }
+  .trend-key21 i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin: 0 3px 0 4px; vertical-align: -1px; }
+  .trend-key21 i.w { background: #188038; } .trend-key21 i.e { background: #d93025; }
+  .trend-plot21 { display: grid; gap: 4px; align-items: end; }
+  .trend-col21 { display: flex; flex-direction: column; align-items: center; min-width: 0; cursor: default; }
+  .trend-val21 { font-size: 11.5px; font-weight: 700; color: #202124; white-space: nowrap; margin-bottom: 2px; }
+  .trend-bars21 { display: flex; align-items: flex-end; justify-content: center; gap: 2px; width: 100%; height: 54px; border-bottom: 1px solid #dadce0; }
+  .trend-bars21 .b { display: block; width: 60%; max-width: 34px; border-radius: 3px 3px 0 0; }
+  .trend-bars21 .b.w, .trend-bars21 .b.e { width: 32%; max-width: 18px; }
+  .trend-bars21 .b.first { background: #174ea6; }
+  .trend-bars21 .b.won { background: #1a73e8; }
+  .trend-bars21 .b.w { background: #188038; }
+  .trend-bars21 .b.e { background: #d93025; }
+  .trend-bars21 .b.df { background: #f29900; }
+  .trend-col21:hover .trend-bars21 .b { filter: brightness(1.12); }
+  .trend-x21 { display: flex; flex-direction: column; align-items: center; font-size: 10.5px; color: #5f6368; margin-top: 2px; max-width: 100%; line-height: 1.2; }
+  .trend-x21 span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .trend-grid21 { grid-template-columns: 1fr; gap: 6px; }
+  .trend-metric21 { min-width: 0; }
+  .trend-keyrow21 { display: grid; gap: 4px; margin: 4px 0 2px; padding-top: 3px; border-top: 1px solid #e8eaed; }
+  .trend-x21 .tn { font-weight: 700; color: #174ea6; }
+  @media print {
+    @page { margin: 12mm; }
+    body { background: #fff; }
+    .app-bar, .tool-nav, .load-bar, .side, .side-rail, .view-switch, .report-actions21, #deepDive, .drill-bar, .msg, .nm-link20::after { display: none !important; }
+    .workspace { grid-template-columns: 1fr !important; }
+    .wrap { padding: 0 !important; margin: 0 !important; }
+    #results { display: block !important; }
+    #results.hidden { display: none !important; }
+    .print-title21 { display: block; font-size: 15px; margin: 0 0 8px; color: #202124; }
+    .card { break-inside: avoid; page-break-inside: avoid; border-color: #bbb; box-shadow: none; }
+    .tscroll { overflow: visible !important; }
+    .trend-bars21 .b, .trend-key21 i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    a { color: inherit; text-decoration: none; }
+  }
 </style>
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.20.2</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.21</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -479,10 +532,17 @@
   <button class="btn side-rail" type="button" id="btnSideShow" title="Show the player and match list">Show match list</button>
 
   <main class="stage" id="stage">
+  <div class="view-head21" id="viewHead21">
   <div class="view-switch hidden" id="viewSwitch" role="tablist" aria-label="Stats view">
     <button type="button" class="on" data-view="overview" role="tab">Overview Stats</button>
     <button type="button" data-view="deep" role="tab">Deep Dive</button>
   </div>
+  <div class="report-actions21 hidden" id="reportActions21">
+    <button class="btn small" type="button" id="btnExportCsv21" title="Download these stats, including Pressure Points, as a CSV spreadsheet file">Export CSV</button>
+    <button class="btn small" type="button" id="btnPrintReport21" title="Print these stats or save them as a PDF">Print / PDF</button>
+  </div>
+  </div>
+  <div class="print-title21" id="printTitle21"></div>
   <div id="results"></div>
 
   <div id="deepDive" class="hidden" style="display:flex;flex-direction:column;gap:10px">
@@ -1310,6 +1370,297 @@
     return '<span class="we-val">' + w + (w === 1 ? " winner" : " winners") + '</span> / <span class="we-val">' + e + (e === 1 ? " error" : " errors") + '</span>';
   }
 
+
+  /* ======================= v0.21: Pressure Points, Multi-Match Trends, Export CSV / Print ======================= */
+
+  // Walks one match's rows with the Tagger scoreboard rules (games, No-Ad, tiebreaks; Let points never move the score)
+  // and records the score before each point. Only points that Stats itself counts (coded, not Let) get pressure labels,
+  // so the points line up exactly with the Overview stats.
+  function pressurePoints21(entry) {
+    var m = entry.m, o = entry.payload || {}, dbl = m.dbl;
+    var counted = {};
+    m.points.forEach(function (pt) { if (!pt.isLet) counted[pt.pointIndex] = pt; });
+    var ads = m.ads, setAds = ads;
+    var marker = null, inTb = false, tbNeed = 7, ptInSection = 0, pointIndex = -1;
+    var t0 = 0, t1 = 0; // points in the current game / tiebreak, by team (team 0 = players 1-2)
+    var out = [];
+    (Array.isArray(o.rows) ? o.rows : []).forEach(function (r) {
+      if (!r || typeof r !== "object") return;
+      var type = rowType(r);
+      if (type === "set") {
+        marker = null; inTb = false; ptInSection = 0; t0 = 0; t1 = 0;
+        if (typeof r.ads === "boolean") setAds = r.ads;
+        return;
+      }
+      if (type === "game" || type === "tb") {
+        marker = r; inTb = type === "tb"; ptInSection = 0; t0 = 0; t1 = 0;
+        tbNeed = r.tb === "TB10" ? 10 : 7;
+        return;
+      }
+      if (type !== "point") return;
+      pointIndex++;
+      var isLet = hasFlag(r.code, "let");
+      var pt = counted[pointIndex];
+      if (pt && marker && pt.serverTeam >= 0) {
+        var sT = pt.serverTeam, rT = 1 - sT;
+        var s = sT === 0 ? t0 : t1, q = rT === 0 ? t0 : t1;
+        var rec = { pt: pt, serverTeam: sT, returnTeam: rT, inTb: inTb, bp: false, gp: false, deuceAd: false, serverWon: Boolean(pt.p.serverWon) };
+        if (inTb) {
+          rec.tb = true;
+        } else {
+          rec.gp = setAds ? (s >= 3 && s > q) : (s === 3);
+          rec.bp = setAds ? (q >= 3 && q > s) : (q === 3);
+          rec.deuceAd = s >= 3 && q >= 3;
+        }
+        out.push(rec);
+      }
+      if (!isLet) ptInSection++;
+      if (!pt || !marker) return; // blank / unfinished codes and points outside a game do not move the score
+      if (pt.serverTeam < 0) return;
+      var wT = pt.p.serverWon ? pt.serverTeam : 1 - pt.serverTeam;
+      if (wT === 0) t0++; else t1++;
+      var done;
+      if (inTb) done = (t0 >= tbNeed || t1 >= tbNeed) && Math.abs(t0 - t1) >= 2;
+      else if (!setAds) done = t0 >= 4 || t1 >= 4;
+      else done = (t0 >= 4 || t1 >= 4) && Math.abs(t0 - t1) >= 2;
+      if (done) { t0 = 0; t1 = 0; }
+    });
+    return out;
+  }
+
+  function newPressure21() {
+    return { bpConv: { w: 0, n: 0 }, bpSaved: { w: 0, n: 0 }, gp: { w: 0, n: 0 }, da: { w: 0, n: 0 }, tb: { w: 0, n: 0 }, tbAll: 0 };
+  }
+  // Pressure stats for the player at index pi. Break / game / deuce-ad / tiebreak points are team situations,
+  // so in doubles they count for the player's team.
+  function pressureFor21(entries, name) {
+    var pr = newPressure21(), used = [];
+    entries.forEach(function (e) {
+      var pi = playerIndex(e, name);
+      if (pi < 0) return;
+      used.push(e);
+      var my = teamOfIdx(pi, e.m.dbl);
+      pressurePoints21(e).forEach(function (rec) {
+        var myWon = (rec.serverWon ? rec.serverTeam : rec.returnTeam) === my;
+        if (rec.inTb) { pr.tbAll++; pr.tb.n++; if (myWon) pr.tb.w++; return; }
+        if (rec.bp && rec.returnTeam === my) { pr.bpConv.n++; if (myWon) pr.bpConv.w++; }
+        if (rec.bp && rec.serverTeam === my) { pr.bpSaved.n++; if (myWon) pr.bpSaved.w++; }
+        if (rec.gp && rec.serverTeam === my) { pr.gp.n++; if (myWon) pr.gp.w++; }
+        if (rec.deuceAd) { pr.da.n++; if (myWon) pr.da.w++; }
+      });
+    });
+    return { pr: pr, used: used };
+  }
+  function prCell21(x) { return x.n ? x.w + "/" + x.n + " (" + (100 * x.w / x.n).toFixed(0) + "%)" : "\u2014"; }
+  var PR_ROWS21 = [
+    ["bpConv", "Break Points Converted (on return)"],
+    ["bpSaved", "Break Points Saved (on serve)"],
+    ["gp", "Game Points Won (on serve)"],
+    ["da", "Deuce & Ad Points Won"],
+    ["tb", "Tiebreak Points Won"]
+  ];
+  function pressureColumns21(sel, comparing) {
+    var cols21 = [];
+    if (comparing) {
+      sel[0].m.players.forEach(function (n, i) {
+        cols21.push({ name: n, team: sel[0].m.dbl ? (i < 2 ? "Team 1" : "Team 2") : "", pr: pressureFor21(sel, n).pr, focus: n.toLowerCase() === player.toLowerCase() });
+      });
+    } else {
+      var r = pressureFor21(sel, player);
+      if (!r.used.length) return null;
+      cols21.push({ name: player, pr: r.pr, focus: false });
+    }
+    return cols21;
+  }
+  function pressureCard21(sel, comparing) {
+    var cols21 = pressureColumns21(sel, comparing);
+    if (!cols21) return "";
+    var anyTb = cols21.some(function (c) { return c.pr.tbAll > 0; });
+    var anyDbl = sel.some(function (e) { return e.m.dbl; });
+    var h = '<section class="card" id="pressureCard21"><h2>Pressure Points' + (comparing ? "" : " \u00b7 " + esc(player)) + '</h2><div class="tscroll"><table><thead><tr><th>Stat</th>' +
+      cols21.map(function (c) { return '<th class="' + (c.focus ? "focus" : "") + '">' + esc(c.name) + (c.team ? '<span class="team">' + esc(c.team) + '</span>' : "") + '</th>'; }).join("") +
+      '</tr></thead><tbody>';
+    PR_ROWS21.forEach(function (row) {
+      if (row[0] === "tb" && !anyTb) return;
+      h += '<tr data-pr="' + row[0] + '"><td>' + esc(row[1]) + '</td>' + cols21.map(function (c) { return '<td class="' + (c.focus ? "focus" : "") + '">' + esc(prCell21(c.pr[row[0]])) + '</td>'; }).join("") + '</tr>';
+    });
+    h += '</tbody></table></div><div class="foot">Each cell: won / played (win %). Break point = the returning ' + (anyDbl ? "team" : "player") + ' can win the game with this point. Game point = the serving ' + (anyDbl ? "team" : "player") +
+      ' can win the game with this point. Deuce &amp; Ad = points played at 40-40, Ad-40 or 40-Ad' + (sel.some(function (e) { return !e.m.ads; }) ? " (in No-Ad games, the deciding 40-40 point)" : "") + '. ' +
+      (anyDbl ? "In doubles, pressure points count for the player's team. " : "") + 'Let points are ignored.</div></section>';
+    return h;
+  }
+
+  // Chronological order: oldest first; matches without a date go last, in library order.
+  function chronoEntries21(list) {
+    return list.slice().sort(function (a, b) {
+      var ad = a.dateShow || "", bd = b.dateShow || "";
+      if (ad !== bd) { if (!ad) return 1; if (!bd) return -1; return ad < bd ? -1 : 1; }
+      return a.idx - b.idx;
+    });
+  }
+  function trendsData21(sel) {
+    var used = chronoEntries21(statsFor(sel, player).used);
+    return used.map(function (e) {
+      var st = newStats(); addMatchForPlayer(e, playerIndex(e, player), st);
+      return { e: e, date: fmtDate(e.dateShow), title: e.title, st: st,
+        first: st.srvPts ? 100 * st.firstIn / st.srvPts : null,
+        won: st.teamPts ? 100 * st.won / st.teamPts : null };
+    });
+  }
+  function trendsCard21(sel) {
+    var rows = trendsData21(sel);
+    if (rows.length < 2) return "";
+    var n = rows.length;
+    function shortTitle(t) { t = String(t || ""); return t.length > 16 ? t.slice(0, 15) + "\u2026" : t; }
+    function metric(label, kind) {
+      var max = 0;
+      rows.forEach(function (r) {
+        if (kind === "first" && r.first != null) max = 100;
+        if (kind === "won" && r.won != null) max = 100;
+        if (kind === "we") max = Math.max(max, r.st.winners, r.st.ue);
+        if (kind === "df") max = Math.max(max, r.st.dfs);
+      });
+      var h = '<div class="trend-metric21" data-trend="' + kind + '"><div class="trend-lbl21">' + esc(label) +
+        (kind === "we" ? ' <span class="trend-key21"><i class="w"></i>Winners <i class="e"></i>Unforced errors</span>' : "") + '</div><div class="trend-plot21" style="grid-template-columns:repeat(' + n + ',minmax(0,1fr))">';
+      rows.forEach(function (r) {
+        var val, bars, tip;
+        var base = r.date + " \u00b7 " + r.title + ": ";
+        if (kind === "first" || kind === "won") {
+          var v = kind === "first" ? r.first : r.won;
+          var nn = kind === "first" ? r.st.firstIn + "/" + r.st.srvPts : r.st.won + "/" + r.st.teamPts;
+          val = v == null ? "\u2014" : v.toFixed(1) + "%";
+          bars = '<i class="b ' + kind + '" style="height:' + (v == null ? 0 : Math.max(2, v)) + '%"></i>';
+          tip = base + label + " " + val + (v == null ? "" : " (" + nn + ")");
+        } else if (kind === "we") {
+          val = r.st.winners + " / " + r.st.ue;
+          bars = '<i class="b w" style="height:' + (max ? Math.max(r.st.winners ? 3 : 0, 100 * r.st.winners / max) : 0) + '%"></i>' +
+                 '<i class="b e" style="height:' + (max ? Math.max(r.st.ue ? 3 : 0, 100 * r.st.ue / max) : 0) + '%"></i>';
+          tip = base + r.st.winners + " winners / " + r.st.ue + " unforced errors";
+        } else {
+          val = String(r.st.dfs);
+          bars = '<i class="b df" style="height:' + (max ? Math.max(r.st.dfs ? 3 : 0, 100 * r.st.dfs / max) : 0) + '%"></i>';
+          tip = base + r.st.dfs + " double fault" + (r.st.dfs === 1 ? "" : "s");
+        }
+        h += '<div class="trend-col21" title="' + esc(tip) + '"><div class="trend-val21">' + esc(val) + '</div><div class="trend-bars21">' + bars + '</div>' +
+          '</div>';
+      });
+      return h + '</div></div>';
+    }
+    var key21 = '<div class="trend-keyrow21" data-trend-key style="grid-template-columns:repeat(' + n + ',minmax(0,1fr))">' + rows.map(function (r, i) {
+      return '<div class="trend-x21" title="' + esc(r.date + " \u00b7 " + r.title) + '"><span class="tn">#' + (i + 1) + '</span><span>' + esc(r.date.slice(0, 5)) + '</span><span class="tt">' + esc(shortTitle(r.title)) + '</span></div>';
+    }).join("") + '</div>';
+    return '<section class="card" id="trendsCard21"><h2>Multi-Match Trends \u00b7 ' + esc(player) + '</h2><div class="trend-grid21">' +
+      metric("1st Serve %", "first") + metric("Points Won %", "won") + metric("Winners vs Unforced Errors (W / UE)", "we") + metric("Double Faults", "df") +
+      '</div>' + key21 + '<div class="foot">Oldest match on the left (#1), newest on the right (' + n + ' matches with ' + esc(player) + '). The numbered row names each match: date and title. Hover a bar for details. ' +
+      (sel.some(function (e) { return e.m.dbl; }) ? "Points Won % counts the player's team in doubles. " : "") + '1st Serve % and Double Faults count only games the player served.</div></section>';
+  }
+
+  /* ---------- Export CSV ---------- */
+  function csvCell21(v) { v = v == null ? "" : String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function csvLine21(arr) { return arr.map(csvCell21).join(","); }
+  function plainFoot21(html) { var d = document.createElement("div"); d.innerHTML = html || ""; return (d.textContent || "").trim(); }
+  function buildStatsCsv21() {
+    var sel = selectedEntries();
+    if (!sel.length) return "";
+    var comparing = sel.length === 1 && compare;
+    var columns = [];
+    if (comparing) {
+      sel[0].m.players.forEach(function (nm, i) { var st = newStats(); addMatchForPlayer(sel[0], i, st); columns.push({ name: nm, st: st }); });
+    } else {
+      var r0 = statsFor(sel, player);
+      if (!r0.used.length) return "";
+      columns.push({ name: player, st: r0.st });
+    }
+    var used = comparing ? sel : statsFor(sel, player).used;
+    var lines = [];
+    lines.push(csvLine21(["TennisTracker Stats Report"]));
+    lines.push(csvLine21(["Player", comparing ? "All players (compared)" : player]));
+    lines.push(csvLine21(["Matches", used.length]));
+    chronoEntries21(used).forEach(function (e) { lines.push(csvLine21(["Match", fmtDate(e.dateShow), e.title, e.m.dbl ? "Doubles" : "Singles"])); });
+    lines.push("");
+    lines.push(csvLine21(["Summary"].concat(columns.map(function (c) { return c.name; }))));
+    function row(label, fn) { lines.push(csvLine21([label].concat(columns.map(function (c) { return fn(c.st); })))); }
+    function cpv(a, b) { return b ? a + "/" + b + " (" + (100 * a / b).toFixed(0) + "%)" : "\u2014"; }
+    row("Coded points", function (s) { return s.points; });
+    row("Points won (team)", function (s) { return cpv(s.won, s.teamPts); });
+    row("Serve points", function (s) { return s.srvPts; });
+    row("Serve points won", function (s) { return cpv(s.srvWon, s.srvPts); });
+    row("1st serve in", function (s) { return cpv(s.firstIn, s.srvPts); });
+    row("1st serve points won", function (s) { return cpv(s.srv1Won, s.srv1Pts); });
+    row("2nd serve attempts", function (s) { return s.secondAtt; });
+    row("2nd serve in", function (s) { return cpv(s.secondIn, s.secondAtt); });
+    row("2nd serve points won", function (s) { return cpv(s.srv2Won, s.srv2Pts); });
+    row("Aces", function (s) { return s.aces; });
+    row("Double faults", function (s) { return s.dfs; });
+    row("Return points", function (s) { return s.retPts; });
+    row("Return points won", function (s) { return cpv(s.retWon, s.retPts); });
+    row("Return points won vs 1st serve", function (s) { return cpv(s.ret1Won, s.ret1Faced); });
+    row("Return points won vs 2nd serve", function (s) { return cpv(s.ret2Won, s.ret2Faced); });
+    row("Winners (aces not included)", function (s) { return s.winners; });
+    row("Total errors (incl. double faults)", function (s) { return s.errors; });
+    row("Unforced errors", function (s) { return s.ue; });
+    row("Forced errors", function (s) { return s.fe; });
+    lines.push("");
+    var pc = pressureColumns21(sel, comparing) || [];
+    var anyTb = pc.some(function (c) { return c.pr.tbAll > 0; });
+    lines.push(csvLine21(["Pressure Points"].concat(pc.map(function (c) { return c.name; }))));
+    PR_ROWS21.forEach(function (rw) {
+      if (rw[0] === "tb" && !anyTb) return;
+      lines.push(csvLine21([rw[1]].concat(pc.map(function (c) { return prCell21(c.pr[rw[0]]); }))));
+    });
+    if (used.length >= 2 && !comparing) {
+      lines.push("");
+      lines.push(csvLine21(["Multi-Match Trends (oldest first)", "Match", "1st Serve %", "Points Won %", "Winners", "Unforced Errors", "Double Faults"]));
+      trendsData21(sel).forEach(function (t) {
+        lines.push(csvLine21([t.date, t.title, t.first == null ? "\u2014" : t.first.toFixed(1) + "%", t.won == null ? "\u2014" : t.won.toFixed(1) + "%", t.st.winners, t.st.ue, t.st.dfs]));
+      });
+    }
+    if (used.length >= 1) {
+      lines.push("");
+      lines.push(csvLine21(["Match by Match", "Match", "Format", "Points", "Win %", "1st Serve In %", "Serve Won %", "Return Won %", "Winners", "Errors"].concat(comparing ? ["Player"] : [])));
+      chronoEntries21(used).forEach(function (e) {
+        var names = comparing ? e.m.players : [player];
+        names.forEach(function (nm) {
+          var pi = playerIndex(e, nm); if (pi < 0) return;
+          var st = newStats(); addMatchForPlayer(e, pi, st);
+          var p1 = function (a, b) { return b ? (100 * a / b).toFixed(1) + "%" : "\u2014"; };
+          lines.push(csvLine21([fmtDate(e.dateShow), e.title, e.m.dbl ? "Doubles" : "Singles", st.points, p1(st.won, st.teamPts), p1(st.firstIn, st.srvPts), p1(st.srvWon, st.srvPts), p1(st.retWon, st.retPts), st.winners, st.errors].concat(comparing ? [nm] : [])));
+        });
+      });
+    }
+    return "\uFEFF" + lines.join("\r\n") + "\r\n";
+  }
+  function exportStatsCsv21() {
+    var text = buildStatsCsv21();
+    if (!text) return;
+    var sel = selectedEntries();
+    var who = ownerSlug(sel.length === 1 && compare ? "all-players" : player) || "player";
+    var what = sel.length === 1 ? (ownerSlug(sel[0].title) || "match") : sel.length + "-matches";
+    var blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "tennistracker-stats-" + who + "-" + what + ".csv";
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function printTitle21() {
+    var sel = selectedEntries();
+    var box = el("printTitle21");
+    if (!box) return;
+    if (!sel.length) { box.textContent = ""; return; }
+    var comparing = sel.length === 1 && compare;
+    box.innerHTML = "<b>TennisTracker Stats</b> \u00b7 " + esc(comparing ? "All players" : player) + " \u00b7 " +
+      (sel.length === 1 ? esc(fmtDate(sel[0].dateShow) + " \u00b7 " + sel[0].title) : sel.length + " matches");
+  }
+  function syncReportActions21() {
+    var box = el("reportActions21");
+    if (!box) return;
+    var ok = Boolean(library) && selectedEntries().length > 0 && view !== "deep";
+    if (ok && !(selectedEntries().length === 1 && compare)) ok = statsFor(selectedEntries(), player).used.length > 0;
+    box.classList.toggle("hidden", !ok);
+    printTitle21();
+  }
+
   function renderResults() {
     var out = el("results");
     var sel = selectedEntries();
@@ -1468,15 +1819,18 @@
       (comparing ? '<th style="text-align:left">Player</th>' : "") +
       '<th>Points</th><th>Win %</th><th>1st Serve In %</th><th>Serve Won %</th><th>Return Won %</th><th>Winners</th><th>Errors</th></tr></thead><tbody>' +
       (perRows || '<tr><td colspan="10" class="empty">Nothing to show.</td></tr>') + '</tbody></table></div><div class="foot">Click a match row to show only that match.</div></section>';
+    html += pressureCard21(sel, comparing); // v0.21
+    if (sel.length >= 2 && !comparing) html += trendsCard21(sel); // v0.21
     out.innerHTML = html;
   }
 
   function renderAll() {
-    if (!library) return;
+    if (!library) { syncReportActions21(); return; }
     renderMatchList();
     renderPlayerControls();
     renderResults();
     if (view === "deep") renderDeepDive();
+    syncReportActions21(); // v0.21
     savePrefs();
   }
   function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify({ player: player, compare: compare })); } catch (e) {} }
@@ -2112,6 +2466,7 @@
     el("deepDive").classList.toggle("hidden", view !== "deep");
     el("results").classList.toggle("hidden", view === "deep");
     if (library && view === "deep") renderDeepDive();
+    syncReportActions21(); // v0.21
   }
 
   /* ---------- Owner + saved views ---------- */
@@ -2489,6 +2844,8 @@
   });
   el("playerSelect").addEventListener("change", function () { player = this.value; renderAll(); });
   el("compareToggle").addEventListener("change", function () { compare = this.checked; renderAll(); });
+  el("btnExportCsv21").addEventListener("click", exportStatsCsv21); // v0.21
+  el("btnPrintReport21").addEventListener("click", function () { printTitle21(); window.print(); }); // v0.21
   el("results").addEventListener("click", function (ev) {
     var nmEl20 = ev.target.closest ? ev.target.closest("[data-nmjump20]") : null; // v0.20
     if (nmEl20) { ev.preventDefault(); ev.stopPropagation(); nmJump20(nmEl20.getAttribute("data-nmjump20")); return; }
