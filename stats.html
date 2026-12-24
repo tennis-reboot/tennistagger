@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.21
+  TennisTracker Stats v0.22
+  - v0.22: Deep Dive stays in sync with Builder v0.40. New Score situation buttons (pick one or more): Break point, Game point,
+      Deuce & Ad. A point shows if it is any of the picked situations. Uses the same score-before-point walk as the v0.21 Pressure Points
+      card (No-Ad deciding points are both a break point and a game point; Let points never move the score; tiebreak points are not
+      break / game points). Rally Length adds "7+ shots". Reset Filters clears both. Review Points / Build Reel sends the exact points.
   - v0.21: Pressure Points card on Overview (single match and several matches): Break Points Converted (on return), Break Points Saved (on serve),
       Game Points Won (on serve), Deuce & Ad Points Won, and Tiebreak Points Won (only when the chosen matches have tiebreak points).
       Each cell shows won/played (win %). Scores are walked with the Tagger scoreboard rules (No-Ad deciding points, tiebreaks); Let points are ignored.
@@ -469,7 +473,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.21</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.22</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -1846,18 +1850,20 @@
   var view = "overview";
   var ddShowAll = false;
   var DD_ROW_CAP = 200;
-  var DD_DEFAULTS = { matchType: "all", role: "all", serve: "all", returnQuality: "all", rallyLength: "all", outcome: "all",
+  var DD_DEFAULTS = { matchType: "all", role: "all", serve: "all", returnQuality: "all", rallyLength: "all", situations: [], outcome: "all",
     ending: "all", detail: "all", attribution: "all", shotTypes: [], missDirs: [], flags: [], shotTypeMode: "any", missDirMode: "any", search: "", noteSearch: "" }; // v0.19.1: noteSearch = Note contains
   // v0.15: Deep Dive state always starts from fresh arrays (never share the arrays inside DD_DEFAULTS)
-  function ddFresh() { var o = Object.assign({}, DD_DEFAULTS); o.shotTypes = []; o.missDirs = []; o.flags = []; return o; }
-  function ddCopy(d) { var o = Object.assign({}, d); o.shotTypes = (d.shotTypes || []).slice(); o.missDirs = (d.missDirs || []).slice(); o.flags = (d.flags || []).slice(); return o; }
+  function ddFresh() { var o = Object.assign({}, DD_DEFAULTS); o.shotTypes = []; o.missDirs = []; o.flags = []; o.situations = []; return o; }
+  function ddCopy(d) { var o = Object.assign({}, d); o.shotTypes = (d.shotTypes || []).slice(); o.missDirs = (d.missDirs || []).slice(); o.flags = (d.flags || []).slice(); o.situations = (d.situations || []).slice(); return o; }
+  // v0.22: Score situation (same choices' meaning as Builder v0.40, plus Deuce & Ad from the v0.21 Pressure Points card)
+  var DD_SITS = [["bp", "Break point"], ["gp", "Game point"], ["da", "Deuce & Ad"]];
   var dd = ddFresh();
   var DD_FIELDS = [
     ["matchType", "ddMatchType", "Match Type", [["all", "All"], ["doubles", "Doubles"], ["singles", "Singles"]]],
     ["role", "ddRole", "Player Role", [["all", "All"], ["s", "Server"], ["sp", "Server's partner"], ["rd", "Returner (deuce side)"], ["ra", "Returner (ad side)"], ["servingTeam", "Serving Team"], ["returningTeam", "Returning Team"]]],
     ["serve", "ddServe", "Serve", [["all", "All"], ["first", "1st Serve In"], ["second", "2nd Serve In"], ["ace", "Ace"], ["df", "Double Fault"]]],
     ["returnQuality", "ddRQ", "Return Quality", [["all", "All"], ["weak", "Weak"], ["avg", "Average"], ["good", "Good"]]],
-    ["rallyLength", "ddRally", "Rally Length", [["all", "All"], ["1-2", "1\u20132"], ["3-4", "3\u20134"], ["5-8", "5\u20138"], ["9+", "9+"]]],
+    ["rallyLength", "ddRally", "Rally Length", [["all", "All"], ["1-2", "1\u20132"], ["3-4", "3\u20134"], ["5-8", "5\u20138"], ["7+", "7+ shots"], ["9+", "9+"]]],
     ["outcome", "ddOutcome", "Point Outcome", [["all", "All"], ["won", "Won"], ["lost", "Lost"]]],
     ["detail", "ddDetail", "Ending detail", []],
     ["attribution", "ddAttr", "Who hit the last shot", [["all", "All"], ["player", "Player's Shot"], ["partner", "Partner's Shot"], ["opponent", "Opponent's Shot"]]]
@@ -1922,6 +1928,7 @@
       } else if (k === "detail" && typeof v === "string") { dd.detail = v; hadDetail = true; }
       else if (k === "shotType" && typeof v === "string") { if (DD_LEGACY_SHOT[v]) dd.shotTypes = [DD_LEGACY_SHOT[v]]; }
       else if (k === "missDirection" && typeof v === "string") { if (DD_LEGACY_MISS[v]) dd.missDirs = [DD_LEGACY_MISS[v]]; }
+      else if (k === "situations" && Array.isArray(v)) { dd.situations = DD_SITS.map(function (o) { return o[0]; }).filter(function (c) { return v.indexOf(c) >= 0; }); } // v0.22
       else if (k === "flags" && Array.isArray(v)) { dd.flags = DD_FLAGS.map(function (o) { return o[0]; }).filter(function (c) { return v.indexOf(c) >= 0; }); } // v0.19
       else if ((k === "shotTypes" || k === "missDirs") && Array.isArray(v)) {
         var f = DD_MULTI.filter(function (x) { return x[0] === k; })[0];
@@ -1984,6 +1991,9 @@
         '<div class="tog-row" id="ddFlags" role="group" aria-label="Flags (pick one or more)">' +
         DD_FLAGS.map(function (o) { return '<button type="button" class="tog" aria-pressed="false" data-multi="flags" data-val="' + o[0] + '" title="' +
           (o[0] === "let" ? "Show only Let points (replayed points, ignored in score and stats). Let points are hidden unless this is picked." : "Show only points with an Assist") + '">' + esc(o[1]) + '</button>'; }).join("") + '</div></div>' +
+      '<div class="f multi two" id="wrap_ddSits"><div class="lbl-row"><span class="lbl" title="Break point: the returning side can win the game with this point. Game point: the serving side can win the game with this point. A No-Ad deciding point is both. Deuce &amp; Ad: points played at 40-40, Ad-40 or 40-Ad (in No-Ad games, the deciding 40-40 point). Pick one or more; a point shows if it is any of the picked situations.">Score situation (pick one or more)</span></div>' +
+        '<div class="tog-row" id="ddSits" role="group" aria-label="Score situation (pick one or more)">' +
+        DD_SITS.map(function (o) { return '<button type="button" class="tog" aria-pressed="false" data-multi="situations" data-val="' + o[0] + '">' + esc(o[1]) + '</button>'; }).join("") + '</div></div>' +
       '<div class="f wide" id="wrap_ddSearch"><label class="lbl" for="ddSearch">Search (notes, code, or description)</label><input type="search" id="ddSearch" placeholder="e.g. volley, Ken floaty"></div>' +
       '<div class="f" id="wrap_ddNote"><label class="lbl" for="ddNote" title="Show only points whose note has these words (not case sensitive)">Note contains</label><input type="search" id="ddNote" placeholder="Search notes..." autocomplete="off"></div>';
     DD_FIELDS.forEach(function (f) {
@@ -2049,6 +2059,15 @@
       });
       el("wrap_ddFlags").classList.toggle("active", onF.length > 0);
     })();
+    (function () { // v0.22
+      var onS = dd.situations || [];
+      Array.prototype.forEach.call(el("ddSits").querySelectorAll("button.tog"), function (b) {
+        var isOn = onS.indexOf(b.getAttribute("data-val")) >= 0;
+        b.classList.toggle("on", isOn);
+        b.setAttribute("aria-pressed", isOn ? "true" : "false");
+      });
+      el("wrap_ddSits").classList.toggle("active", onS.length > 0);
+    })();
     DD_MULTI.forEach(function (f) {
       var on = dd[f[0]] || [];
       Array.prototype.forEach.call(el(f[1]).querySelectorAll("button.tog"), function (b) {
@@ -2107,6 +2126,8 @@
       var pi = playerIndex(e, player);
       if (pi < 0) return;
       var m = e.m, dbl = m.dbl, myTeam = teamOfIdx(pi, dbl);
+      var sitMap22 = {}; // v0.22: score before each point, from the v0.21 Pressure Points walk
+      pressurePoints21(e).forEach(function (pr) { sitMap22[pr.pt.pointIndex] = pr; });
       m.points.forEach(function (pt) {
         total++;
         var p = pt.p;
@@ -2143,6 +2164,8 @@
         }
         var rec = { e: e, pt: pt, pi: pi, dbl: dbl, role: role, won: won, attr: attr, h: h, fe: fe, ending: ending, len: len,
           rally: rally, serve: serve, shot: shot, miss: miss, rq: p.returnQual };
+        var ps22 = pt.isLet ? null : sitMap22[pt.pointIndex]; // v0.22
+        rec.sit = { bp: Boolean(ps22 && ps22.bp), gp: Boolean(ps22 && ps22.gp), da: Boolean(ps22 && ps22.deuceAd) };
         rec.summary = ddSummary(rec);
         var notes = str(pt.notes);
         rec.hay = (notes + " " + str(pt.code) + " " + rec.summary + " " + e.title).toLowerCase();
@@ -2203,7 +2226,9 @@
       else if (rec.serve !== dd.serve) return false;
     }
     if (dd.returnQuality !== "all" && rec.rq !== dd.returnQuality) return false;
-    if (dd.rallyLength !== "all" && rec.rally !== dd.rallyLength) return false;
+    if (dd.rallyLength === "7+") { if (!(rec.len >= 7)) return false; } // v0.22: same as Builder v0.40
+    else if (dd.rallyLength !== "all" && rec.rally !== dd.rallyLength) return false;
+    if ((dd.situations || []).length && !dd.situations.some(function (c) { return rec.sit && rec.sit[c]; })) return false; // v0.22: any picked situation
     if (dd.outcome === "won" && rec.won !== true) return false;
     if (dd.outcome === "lost" && rec.won !== false) return false;
     if (dd.ending === "errors") { if (rec.ending !== "ue" && rec.ending !== "fe" && rec.ending !== "df") return false; }
@@ -2725,6 +2750,7 @@
     else if (dd.ending === "errors") addPart("Errors");
     if (dd.shotTypes.length) addPart(dd.shotTypes.map(function (c) { return ddMultiLabel("shotTypes", c); }).join(dd.shotTypeMode === "all" ? " + " : " or "));
     if (dd.missDirs.length) addPart(dd.missDirs.map(function (c) { return ddMultiLabel("missDirs", c); }).join(dd.missDirMode === "all" ? " + " : " or "));
+    if ((dd.situations || []).length) addPart("Score situation: " + dd.situations.map(function (c) { var o = DD_SITS.filter(function (x) { return x[0] === c; })[0]; return o ? o[1] : c; }).join(" or ")); // v0.22
     if ((dd.flags || []).length) addPart("Flags: " + dd.flags.map(function (c) { return c === "let" ? "Let" : "Assist"; }).join(" + ")); // v0.19
     if (str(dd.search)) parts.push('"' + str(dd.search) + '"');
     if (str(dd.noteSearch).trim()) parts.push('Note: "' + str(dd.noteSearch).trim() + '"'); // v0.19.1
