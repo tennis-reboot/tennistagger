@@ -5,7 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.11.1
+  TennisTracker Library v0.12
+  - v0.12: Compact "TT" shorthand on sharing buttons ("Export for TT" on each match row and "Export for TT sharing:"
+    always visible in the toolbar with Checked matches (N)), plus optional built-in SwingVision (.xlsx / .csv) singles
+    merge right inside Export for Baseline (100% offline, zero external libraries). Exact-count singles rallies get
+    SwingVision mid-rally strokes, return sides, and serve speeds while keeping TennisTracker outcomes and scores;
+    mismatched rallies keep exact TennisTracker scores and winners with untyped shots for unbiased FH/BH stats.
+  - v0.11.1
   - v0.11.1: New Save As button next to Save Library. It saves the library under a new file name (suggested name
     <Owner>-tennistracker-library.json, e.g. Ken-N-tennistracker-library.json) and links TennisTracker to that new file, so
     Save Library writes to it from then on. Setting the Library owner now says "Default Save As name" instead of "Exported file name".
@@ -234,11 +240,18 @@
   .hpill.ok { background: #e6f4ea; color: #137333; border-color: #ceead6; }
   .hrow11 { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
   .hrow11 .hpill { font-size: 10.5px; padding: 0 6px; }
+  /* v0.12: optional SwingVision singles merge badges */
+  .sv-badges12 { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+  .sv-badge12 { display: inline-flex; align-items: center; gap: 4px; background: #e8f0fe; color: #174ea6; border: 1px solid #c6dafc; border-radius: 999px; padding: 1px 7px; font-size: 11px; font-weight: 600; max-width: 240px; }
+  .sv-badge12.warn { background: #fef0cd; color: #8a4b00; border-color: #f6d98a; }
+  .sv-badge12 .sv-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sv-badge12 button { background: none; border: none; color: inherit; cursor: pointer; font-size: 13px; line-height: 1; padding: 0 2px; font-weight: 700; min-height: 0; }
+  .sv-badge12 button:hover { opacity: 0.7; }
 </style>
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.11.2</small></div>
+  <div class="brand">TennisTracker <small>Library v0.12</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -307,9 +320,12 @@
       <span class="xlsx-export hidden" id="baselineExport11">Export for Baseline:
         <button type="button" id="btnBaselineLib11" title="Download every match in the library as one Baseline library backup. In Baseline, use Restore backup.">All matches</button>
         <button type="button" id="btnBaselineSel11" title="Check matches in the first column, then download only those as a Baseline library backup" disabled>Checked matches (0)</button>
+        <button type="button" id="btnSvAdd12" title="Optional: attach one or more SwingVision .xlsx or .csv files to enrich singles matches with mid-rally shots and serve speeds">+ Add SwingVision (.xlsx/.csv)</button>
+        <input type="file" id="svInput12" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" multiple class="hidden">
+        <span class="sv-badges12 hidden" id="svBadges12"></span>
       </span>
-      <span class="xlsx-export hidden" id="jsonExport">Export for TennisTracker sharing:
-        <button type="button" id="btnJsonSel" title="Download the checked matches as one TennisTracker .json file to share. The other person adds them with Import / Merge .json." disabled>Checked matches (0)</button>
+      <span class="xlsx-export hidden" id="jsonExport">Export for TT sharing:
+        <button type="button" id="btnJsonSel" title="Download the checked matches as one TT .json file to share. The other person adds them with Import / Merge .json." disabled>Checked matches (0)</button>
       </span>
     </div>
     <div class="health11 hidden" id="health11" aria-live="polite"></div>
@@ -1489,7 +1505,7 @@
     if (!xlsx19LooksLikeZip(buf)) return Promise.reject(new Error("not xlsx"));
     return xlsx19WorkbookToMatches(buf);
   }
-  root.TTXlsx = { build: xlsxBuildWorkbook, parse: xlsxParseWorkbook, sheetNames: xwSheetNames, looksLikeZip: xlsx19LooksLikeZip, MIME: XLSX19_MIME };
+  root.TTXlsx = { build: xlsxBuildWorkbook, parse: xlsxParseWorkbook, readWorkbook: xlsx19ReadWorkbook, sheetNames: xwSheetNames, looksLikeZip: xlsx19LooksLikeZip, MIME: XLSX19_MIME };
 
   root.TTXlsx.isSkipName = function (n) { return XLSX19_SKIP_NAME.test(String(n || "").trim()); };
 })(typeof window !== "undefined" ? window : globalThis);
@@ -2711,31 +2727,744 @@
     if (s.videoUrl !== undefined) o.videoUrl = s.videoUrl;
     return o;
   }
+
+  /* =====================================================================
+     v0.12: Optional SwingVision (.xlsx / .csv) singles merge for Baseline
+     - Pure JS, zero external libraries (uses TTXlsx.readWorkbook via
+       DecompressionStream("deflate-raw") + DOMParser, plus CSV fallback).
+     - Singles only: auto-pairs SV files to exported singles matches by
+       players, point count, and timeline. Doubles matches export pure TT.
+     - 100% TT outcomes, scores, serves, and rally lengths.
+     - Deterministic singles alternation for hitters (odd = server, even = returner).
+     - Zero FH/BH denominator bias: exact-count rallies (svLive === L) get SV
+       mid-rally strokes, return sides, and serve speeds; mismatched rallies
+       keep exact TT score and winner with all rally shots untyped (stroke: null,
+       kind: "unknown") and endingKind omitted/unknown.
+     ===================================================================== */
+  var sv12Files = []; // [{ id, name, shots, meta, isDoubles }]
+  var SV12_MPH_TO_KPH = 1.609344;
+
+  function sv12NormHeader(h) { return String(h == null ? "" : h).trim().toLowerCase().replace(/\s+/g, " "); }
+  function sv12IsServe(s) { return /serve/i.test(String(s && s.stroke || "")); }
+  function sv12IsFeed(s) { return /^feed$/i.test(String(s && s.stroke || "")); }
+  function sv12ParseClock(s) {
+    if (typeof s === "number") return isFinite(s) ? s : null;
+    if (s == null || s === "") return null;
+    var raw = String(s).trim();
+    if (!raw) return null;
+    if (/^-?\d+(?:\.\d+)?$/.test(raw)) { var num = Number(raw); return isFinite(num) ? num : null; }
+    var parts = raw.split(":");
+    var v = 0;
+    for (var i = 0; i < parts.length; i++) {
+      var n = Number(parts[i]);
+      if (!isFinite(n)) return null;
+      v = v * 60 + n;
+    }
+    return v;
+  }
+  function sv12ParseCsv(text) {
+    var rows = [], row = [], cur = "", q = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+        else cur += c;
+      } else if (c === '"') q = true;
+      else if (c === ",") { row.push(cur); cur = ""; }
+      else if (c === "\n" || c === "\r") {
+        if (c === "\r" && text[i + 1] === "\n") i++;
+        row.push(cur); rows.push(row); row = []; cur = "";
+      } else cur += c;
+    }
+    if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
+    return rows;
+  }
+  function sv12SheetToTable(sh) {
+    if (!sh || !sh.cells) return [];
+    var rowNums = Object.keys(sh.cells).map(Number).filter(function (n) { return n > 0; }).sort(function (a, b) { return a - b; });
+    if (!rowNums.length) return [];
+    var maxCol = 0;
+    for (var i = 0; i < rowNums.length; i++) {
+      var cols = Object.keys(sh.cells[rowNums[i]]).map(Number);
+      for (var j = 0; j < cols.length; j++) if (cols[j] > maxCol) maxCol = cols[j];
+    }
+    var out = [];
+    for (var ri = 0; ri < rowNums.length; ri++) {
+      var rObj = sh.cells[rowNums[ri]] || {};
+      var arr = new Array(maxCol);
+      for (var c = 1; c <= maxCol; c++) {
+        var cell = rObj[c];
+        if (!cell) { arr[c - 1] = null; continue; }
+        if (cell.type === "n" && cell.v !== null && isFinite(cell.v)) arr[c - 1] = cell.v;
+        else if (cell.type === "b") arr[c - 1] = cell.v;
+        else arr[c - 1] = cell.text !== "" ? cell.text : (cell.v !== null ? cell.v : null);
+      }
+      out.push(arr);
+    }
+    return out;
+  }
+  function sv12RowsToShots(table) {
+    var hi = -1;
+    for (var i = 0; i < Math.min(table.length, 30); i++) {
+      var hs0 = (table[i] || []).map(sv12NormHeader);
+      if (hs0.indexOf("stroke") >= 0 && (hs0.indexOf("video time") >= 0 || hs0.indexOf("timestamp") >= 0 || hs0.indexOf("player") >= 0)) { hi = i; break; }
+    }
+    if (hi < 0) throw new Error("No SwingVision shot table header found (needs a 'Stroke' column).");
+    var hs = (table[hi] || []).map(sv12NormHeader);
+    function col() {
+      for (var a = 0; a < arguments.length; a++) {
+        var j = hs.indexOf(arguments[a]);
+        if (j >= 0) return j;
+      }
+      return -1;
+    }
+    var speedCol = -1;
+    for (var sc = 0; sc < hs.length; sc++) if (hs[sc].indexOf("speed") === 0) { speedCol = sc; break; }
+    var C = {
+      player: col("player", "hitter"),
+      type: col("type", "shot type"),
+      stroke: col("stroke"),
+      spin: col("spin"),
+      point: col("point", "point id", "rally"),
+      result: col("result", "outcome"),
+      direction: col("direction", "placement"),
+      hitSide: col("hit side"),
+      time: col("video time", "timestamp", "time")
+    };
+    var speedIsMph = speedCol < 0 || !/kph|km/.test(hs[speedCol]);
+    var out = [];
+    for (var r = hi + 1; r < table.length; r++) {
+      var row = table[r] || [];
+      var hasAny = false;
+      for (var k = 0; k < row.length; k++) if (row[k] !== null && row[k] !== undefined && row[k] !== "") { hasAny = true; break; }
+      if (!hasAny) continue;
+      var t = sv12ParseClock(C.time >= 0 ? row[C.time] : null);
+      if (t === null) continue;
+      var sp = speedCol >= 0 ? row[speedCol] : null;
+      var speed = typeof sp === "number" ? (isFinite(sp) ? sp : null) : (sp != null && sp !== "" && isFinite(Number(sp)) ? Number(sp) : null);
+      out.push({
+        srcRow: r + 1,
+        player: C.player >= 0 && row[C.player] != null ? String(row[C.player]).trim() : null,
+        type: C.type >= 0 && row[C.type] != null ? String(row[C.type]).trim().toLowerCase() : "",
+        stroke: C.stroke >= 0 && row[C.stroke] != null ? String(row[C.stroke]).trim() : "",
+        spin: C.spin >= 0 && row[C.spin] != null ? String(row[C.spin]).trim().toLowerCase() : "",
+        speed: speed,
+        speedMph: speedIsMph,
+        point: C.point >= 0 && row[C.point] != null ? String(row[C.point]) : null,
+        result: C.result >= 0 && row[C.result] != null ? String(row[C.result]).trim().toLowerCase() : "",
+        direction: C.direction >= 0 && row[C.direction] != null ? String(row[C.direction]).trim() : null,
+        hitSide: C.hitSide >= 0 && row[C.hitSide] != null ? String(row[C.hitSide]).trim() : null,
+        t: t
+      });
+    }
+    return out;
+  }
+  async function sv12ParseFile(file) {
+    var name = String(file && file.name || "swingvision");
+    var isCsv = /\.csv$/i.test(name);
+    var meta = { file: name, host: null, guest: null, svPoints: null, pointsSheet: [], players: [], lastShot: null };
+    var shots = [];
+    if (isCsv) {
+      var text = await file.text();
+      shots = sv12RowsToShots(sv12ParseCsv(text.replace(/^\uFEFF/, "")));
+    } else {
+      var buf = await file.arrayBuffer();
+      if (!window.TTXlsx || !window.TTXlsx.looksLikeZip(buf)) throw new Error(name + " is not a valid SwingVision .xlsx file.");
+      var wb = await window.TTXlsx.readWorkbook(buf);
+      var sheets = (wb && wb.sheets) || [];
+      var byName = {};
+      sheets.forEach(function (sh) { byName[sv12NormHeader(sh.name)] = sh; });
+      var ordered = sheets.slice().sort(function (a, b) {
+        return sv12NormHeader(a.name) === "shots" ? -1 : sv12NormHeader(b.name) === "shots" ? 1 : 0;
+      });
+      var lastErr = null;
+      for (var i = 0; i < ordered.length; i++) {
+        try {
+          var cand = sv12RowsToShots(sv12SheetToTable(ordered[i]));
+          if (cand.length) { shots = cand; break; }
+        } catch (e) { lastErr = e; }
+      }
+      if (!shots.length) throw (lastErr || new Error("No SwingVision shots found in " + name + "."));
+      if (byName["settings"]) {
+        var st = sv12SheetToTable(byName["settings"]);
+        if (st.length > 1) {
+          var shH = st[0].map(sv12NormHeader);
+          var hiHost = shH.indexOf("host team"), hiGuest = shH.indexOf("guest team"), hiPts = shH.indexOf("points");
+          if (hiHost >= 0 && st[1][hiHost] != null) meta.host = String(st[1][hiHost]).trim();
+          if (hiGuest >= 0 && st[1][hiGuest] != null) meta.guest = String(st[1][hiGuest]).trim();
+          if (hiPts >= 0 && st[1][hiPts] != null) meta.svPoints = Number(st[1][hiPts]);
+        }
+      }
+      if (byName["points"]) {
+        var ps = sv12SheetToTable(byName["points"]);
+        if (ps.length > 1) {
+          var psH = ps[0].map(sv12NormHeader);
+          var cPt = psH.indexOf("point"), cSs = psH.indexOf("serve state"), cVt = psH.indexOf("video time"), cDur = psH.indexOf("duration");
+          for (var p = 1; p < ps.length; p++) {
+            if (cPt < 0 || ps[p][cPt] == null) continue;
+            meta.pointsSheet.push({
+              point: ps[p][cPt],
+              serveState: cSs >= 0 ? ps[p][cSs] : null,
+              videoTime: cVt >= 0 ? ps[p][cVt] : null,
+              duration: cDur >= 0 ? ps[p][cDur] : null
+            });
+          }
+        }
+      }
+    }
+    shots = shots.filter(function (s) { return !sv12IsFeed(s); }).sort(function (a, b) { return a.t - b.t || a.srcRow - b.srcRow; });
+    var pMap = {};
+    shots.forEach(function (s) { if (s.player) pMap[s.player] = true; });
+    meta.players = Object.keys(pMap);
+    meta.lastShot = shots.length ? shots[shots.length - 1].t : null;
+    var isDoubles = /\s*[\/&,]\s*/.test(meta.host || "") || /\s*[\/&,]\s*/.test(meta.guest || "") || meta.players.length > 2;
+    return { id: "sv_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7), name: name, shots: shots, meta: meta, isDoubles: isDoubles };
+  }
+
+  function sv12Stroke(s) {
+    var st = String(s && s.stroke || "").toLowerCase();
+    return /forehand/.test(st) ? "forehand" : /backhand/.test(st) ? "backhand" : null;
+  }
+  function sv12Kind(s) {
+    var st = String(s && s.stroke || "").toLowerCase();
+    var side = sv12Stroke(s);
+    if (/serve/.test(st)) return "serve";
+    if (/volley/.test(st)) return side ? side + "-volley" : "unknown";
+    if (/overhead|smash/.test(st)) return "overhead";
+    if (/approach/.test(st)) return "approach";
+    if (s.spin === "slice" || /slice/.test(st)) return "slice";
+    return side || "unknown";
+  }
+  function sv12NameTokens(s) {
+    return String(s || "").toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/).filter(function (x) { return x.length >= 2 || /^[a-z]$/.test(x); });
+  }
+  function sv12NameMatch(ttName, svName) {
+    var a = sv12NameTokens(ttName), b = sv12NameTokens(svName);
+    if (!a.length || !b.length) return 0;
+    var best = 0;
+    for (var i = 0; i < a.length; i++) for (var j = 0; j < b.length; j++) {
+      var x = a[i], y = b[j];
+      if (x === y) best = Math.max(best, 1);
+      else if (x.length >= 3 && y.length >= 3 && (y.indexOf(x) === 0 || x.indexOf(y) === 0)) best = Math.max(best, 0.9);
+      else if (x.length === 1 && y[0] === x) best = Math.max(best, 0.5);
+      else if (y.length === 1 && x[0] === y) best = Math.max(best, 0.5);
+    }
+    return best;
+  }
+  function sv12PairScore(entry, rev, svf) {
+    var m = payloadOf(entry) || {};
+    var ttPlayers = (m.players || []).filter(Boolean);
+    var svNames = [svf.meta.host, svf.meta.guest].concat(svf.meta.players || []).filter(Boolean);
+    var names = 0;
+    for (var i = 0; i < ttPlayers.length; i++) {
+      var best = 0;
+      for (var j = 0; j < svNames.length; j++) best = Math.max(best, sv12NameMatch(ttPlayers[i], svNames[j]));
+      names += best;
+    }
+    names = ttPlayers.length ? names / ttPlayers.length : 0;
+    var nPts = (rev.points || []).length;
+    var pts = svf.meta.pointsSheet.length ? (svf.meta.pointsSheet.length === nPts ? 1 : 0) : 0.3;
+    var lastTT = 0;
+    (rev.points || []).forEach(function (r) { if (typeof r.timestamp === "number" && r.timestamp > lastTT) lastTT = r.timestamp; });
+    var dur = svf.meta.lastShot && lastTT ? Math.max(0, 1 - Math.abs(svf.meta.lastShot - lastTT) / Math.max(lastTT, 1)) : 0;
+    var title = (String(titleOf(entry) || "") + " " + String(videoOf(entry) || "")).toLowerCase();
+    var titleHit = 0;
+    for (var k = 0; k < svNames.length; k++) {
+      var toks = sv12NameTokens(svNames[k]);
+      for (var t = 0; t < toks.length; t++) if (toks[t].length >= 3 && title.indexOf(toks[t]) >= 0) { titleHit = 0.5; break; }
+      if (titleHit) break;
+    }
+    return { score: Math.round((2 * names + pts + dur + titleHit) * 1000) / 1000, names: names, pointCount: pts, duration: dur, titleHit: titleHit };
+  }
+  function sv12GroupByPoint(shots) {
+    var groups = [];
+    for (var i = 0; i < shots.length; i++) {
+      var s = shots[i], g = groups[groups.length - 1];
+      if (g && g.id === s.point) g.shots.push(s);
+      else groups.push({ id: s.point, shots: [s] });
+    }
+    return groups;
+  }
+  function sv12SplitRallies(shots, splitServeAcrossPoints) {
+    if (splitServeAcrossPoints === undefined) splitServeAcrossPoints = true;
+    var out = [], cur = [], seen = false;
+    for (var i = 0; i < shots.length; i++) {
+      var s = shots[i], prev = cur[cur.length - 1];
+      var nextPointAfterServe = splitServeAcrossPoints && prev && sv12IsServe(prev) && s.point !== prev.point;
+      if (sv12IsServe(s) && (seen || nextPointAfterServe)) { out.push(cur); cur = []; seen = false; }
+      cur.push(s);
+      if (!sv12IsServe(s)) seen = true;
+    }
+    if (cur.length) out.push(cur);
+    return out;
+  }
+  function sv12LiveOfRally(r) {
+    var k = 0;
+    while (k < r.length && sv12IsServe(r[k])) k++;
+    var lead = r.slice(0, k);
+    if (!lead.length) return { live: r.slice(), leadFaults: [] };
+    return { live: r.slice(k - 1), leadFaults: lead.slice(0, -1) };
+  }
+  function sv12ChooseLive(shots, rv) {
+    var L = Math.max(1, rv.rallyLength || 1);
+    var rallies = sv12SplitRallies(shots, true);
+    if (!rallies.length) return { shots: [], live: [], liveCount: 0, rallies: 0, leadFaults: [] };
+    var cands = rallies.map(function (r, i) { var x = sv12LiveOfRally(r); return { i: i, r: r, live: x.live, leadFaults: x.leadFaults }; });
+    var pool = cands;
+    if (rv.serve === "second-in" || rv.serve === "double-fault") {
+      var two = cands.filter(function (c) { return c.leadFaults.length >= 1; });
+      if (two.length) pool = two;
+    }
+    var best = null;
+    for (var i = 0; i < pool.length; i++) {
+      var key = Math.abs(pool[i].live.length - L);
+      if (!best || key < best.key) best = { c: pool[i], key: key };
+    }
+    return { shots: shots, live: best.c.live, liveCount: best.c.live.length, rallies: rallies.length, leadFaults: best.c.leadFaults };
+  }
+  function sv12FindOffset(pts, sv) {
+    var starts = [];
+    for (var i = 0; i < sv.length; i++) if (i === 0 || sv[i - 1].point !== sv[i].point) starts.push(sv[i].t);
+    function evalDelta(d) {
+      var hit = 0, cost = 0;
+      for (var p = 0; p < pts.length; p++) {
+        if (pts[p].t == null) continue;
+        var target = pts[p].t + d, best = null;
+        for (var j = 0; j < starts.length; j++) {
+          var diff = starts[j] - target;
+          if (diff >= -2.5 && diff <= 5.0 && (best === null || Math.abs(diff - 0.7) < Math.abs(best - 0.7))) best = diff;
+        }
+        if (best !== null) { hit++; cost += Math.abs(best - 0.7); }
+      }
+      return { d: d, hit: hit, cost: Math.round(cost * 100) / 100 };
+    }
+    var best = null;
+    for (var d10 = -600; d10 <= 600; d10++) {
+      var r = evalDelta(d10 / 10);
+      if (!best || r.hit > best.hit || (r.hit === best.hit && (r.cost < best.cost || (r.cost === best.cost && Math.abs(r.d) < Math.abs(best.d))))) best = r;
+    }
+    return best || { d: 0, hit: 0, cost: 0 };
+  }
+  function sv12LiveGroups(groups, rv) {
+    if (!groups.length) return [];
+    if (rv.serve === "second-in" || rv.serve === "double-fault") return groups.length > 1 ? [groups[groups.length - 1]] : [groups[0]];
+    var L = rv.rallyLength || 0;
+    var start = 0;
+    while (start < groups.length - 1 && groups[start].shots.every(sv12IsServe)) start++;
+    var best = null;
+    for (var a = start; a < groups.length; a++) {
+      var cat = groups.slice(a), n = 0;
+      for (var i = 0; i < cat.length; i++) n += cat[i].shots.length;
+      var diff = Math.abs(n - L);
+      if (!best || diff < best.diff) best = { diff: diff, cat: cat };
+    }
+    return best ? best.cat : [];
+  }
+  function sv12AlignSeq(live, rv) {
+    var L = Math.max(1, rv.rallyLength || 1);
+    if (!live.length) return { assigned: [], liveCount: 0, droppedDup: 0, serveMissing: false };
+    var seq = live.slice(), droppedDup = 0;
+    if (seq.length > L) {
+      var dedup = [];
+      for (var i = 0; i < seq.length; i++) {
+        var s = seq[i], prev = dedup[dedup.length - 1];
+        if (prev && prev.player && s.player === prev.player && !sv12IsServe(s) && seq.length - droppedDup > L) { droppedDup++; continue; }
+        dedup.push(s);
+      }
+      seq = dedup;
+    }
+    var serveMissing = !sv12IsServe(seq[0]);
+    var assigned = [];
+    if (seq.length <= L) {
+      if (serveMissing && seq.length >= L - 1 && L >= 2) {
+        for (var j = 0; j < seq.length; j++) if (j + 2 <= L) assigned.push({ pos: j + 2, sv: seq[j] });
+      } else {
+        for (var k = 0; k < seq.length; k++) assigned.push({ pos: k + 1, sv: seq[k] });
+      }
+    } else {
+      var startPos = serveMissing ? 2 : 1;
+      for (var m = 0; m < seq.length; m++) { var pos = m + startPos; if (pos <= L) assigned.push({ pos: pos, sv: seq[m] }); }
+    }
+    return { assigned: assigned, liveCount: seq.length, droppedDup: droppedDup, serveMissing: serveMissing };
+  }
+
+  async function sv12MergeSingles(entry, rev, svf, stamp) {
+    var m = payloadOf(entry) || {};
+    var sv = svf.shots;
+    var reviews = rev.points || [];
+    var rows = Array.isArray(m.rows) ? m.rows : [];
+    var pts = [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (r && r.type === "point") {
+        var t = typeof r.tRaw === "number" ? r.tRaw : (typeof r.t === "number" ? r.t : sv12ParseClock(r.timestamp));
+        pts.push({ idx: i, t: t, code: r.code });
+      }
+    }
+    var used = {}, pairs = [];
+    for (var pi = 0; pi < pts.length; pi++) {
+      var p0 = pts[pi], jMatch = -1;
+      for (var k = 0; k < reviews.length; k++) {
+        if (!used[k] && typeof reviews[k].timestamp === "number" && p0.t != null && Math.abs(reviews[k].timestamp - p0.t) < 0.02) { jMatch = k; break; }
+      }
+      if (jMatch < 0 && reviews.length === pts.length) jMatch = pi;
+      if (jMatch >= 0 && !used[jMatch]) { used[jMatch] = true; pairs.push({ p: p0, rv: reviews[jMatch], ri: jMatch }); }
+    }
+    for (var rk = 0; rk < reviews.length; rk++) if (!used[rk]) pairs.push({ p: { t: reviews[rk].timestamp }, rv: reviews[rk], ri: rk });
+    var order = pairs.slice().sort(function (a, b) { return a.ri - b.ri; });
+    var n = order.length;
+
+    var s0Setup = rev.setup;
+    var roster = { player: s0Setup.player, opponent: s0Setup.opponent };
+    var hostName = roster.player, oppName = roster.opponent;
+    function otherOf(name) { return name === hostName ? oppName : hostName; }
+    function labelToTT(lab) {
+      if (!lab) return null;
+      var h = sv12NameMatch(hostName, lab), g = sv12NameMatch(oppName, lab);
+      return h === g ? null : (h > g ? hostName : oppName);
+    }
+
+    var align = sv12FindOffset(pts, sv);
+    var withTime = pts.filter(function (p) { return p.t != null; }).length;
+    var frac = align.hit / Math.max(1, withTime);
+    var ps = svf.meta.pointsSheet || [];
+    var useOrder = frac < 0.75 && ps.length === n;
+    var LEAD = 3.0;
+    var windows = [];
+
+    if (!useOrder) {
+      var delta = align.d;
+      var byTime = order.map(function (x, k) { return { x: x, k: k }; }).sort(function (a, b) { return (a.x.rv.timestamp || 0) - (b.x.rv.timestamp || 0); });
+      windows = new Array(n);
+      for (var bt = 0; bt < byTime.length; bt++) {
+        var q = byTime[bt];
+        var wStart = (q.x.rv.timestamp || 0) + delta - LEAD;
+        var wNext = bt + 1 < byTime.length ? (byTime[bt + 1].x.rv.timestamp || Infinity) + delta - LEAD : Infinity;
+        windows[q.k] = { shots: sv.filter(function (s) { return s.t >= wStart && s.t < wNext; }), svStart: wStart, shift: delta };
+      }
+      // Clock mode placeholder-timestamp fix (>= 2 consecutive TT points < 2.5 s apart)
+      var runs = [], curRun = byTime.length ? [byTime[0].k] : [];
+      for (var q2 = 1; q2 < byTime.length; q2++) {
+        var ta = order[byTime[q2 - 1].k].rv.timestamp || 0, tb = order[byTime[q2].k].rv.timestamp || 0;
+        if (tb - ta < 2.5) curRun.push(byTime[q2].k);
+        else { if (curRun.length >= 2) runs.push(curRun); curRun = [byTime[q2].k]; }
+      }
+      if (curRun.length >= 2) runs.push(curRun);
+      for (var ri2 = 0; ri2 < runs.length; ri2++) {
+        var rr = runs[ri2], span = [];
+        for (var u = 0; u < rr.length; u++) span = span.concat(windows[rr[u]].shots);
+        span.sort(function (a, b) { return a.t - b.t; });
+        var ralliesR = sv12SplitRallies(span, false);
+        var K = rr.length, R = ralliesR.length;
+        var D = [], B = [];
+        for (var a = 0; a <= K; a++) { D.push(new Array(R + 1).fill(Infinity)); B.push(new Array(R + 1).fill(null)); }
+        D[0][0] = 0;
+        for (var a2 = 0; a2 <= K; a2++) for (var b2 = 0; b2 <= R; b2++) {
+          var dv = D[a2][b2]; if (!isFinite(dv)) continue;
+          if (a2 < K && b2 < R) {
+            var rvC = order[rr[a2]].rv, rArr = ralliesR[b2];
+            var fSrv = rArr.find(sv12IsServe);
+            var svLab = fSrv ? labelToTT(fSrv.player) : null;
+            var cVal = Math.min(1, Math.abs(sv12ChooseLive(rArr, rvC).live.length - Math.max(1, rvC.rallyLength || 1)) * 0.25);
+            if (svLab && rvC.server && svLab !== rvC.server) cVal += 4;
+            if (dv + cVal < D[a2 + 1][b2 + 1]) { D[a2 + 1][b2 + 1] = dv + cVal; B[a2 + 1][b2 + 1] = "m"; }
+          }
+          if (a2 < K && dv + 2.5 < D[a2 + 1][b2]) { D[a2 + 1][b2] = dv + 2.5; B[a2 + 1][b2] = "t"; }
+          if (b2 < R && dv + 1.5 < D[a2][b2 + 1]) { D[a2][b2 + 1] = dv + 1.5; B[a2][b2 + 1] = "s"; }
+        }
+        var mp = new Array(K).fill(null), ca = K, cb = R;
+        while (ca > 0 || cb > 0) {
+          var step = B[ca][cb];
+          if (step === "m") { mp[ca - 1] = ralliesR[cb - 1]; ca--; cb--; }
+          else if (step === "t") ca--;
+          else cb--;
+        }
+        for (var u2 = 0; u2 < rr.length; u2++) windows[rr[u2]] = { shots: mp[u2] ? mp[u2].slice() : [], svStart: windows[rr[u2]].svStart, shift: windows[rr[u2]].shift };
+      }
+    } else {
+      var allRallies = sv12SplitRallies(sv, true).map(function (shs) {
+        var fS = shs.find(sv12IsServe);
+        return { shots: shs, server: fS ? labelToTT(fS.player) : null, start: shs[0].t };
+      });
+      var R2 = allRallies.length;
+      var D2 = [], B2 = [];
+      for (var k0 = 0; k0 <= n; k0++) { D2.push(new Array(R2 + 1).fill(Infinity)); B2.push(new Array(R2 + 1).fill(null)); }
+      D2[0][0] = 0;
+      for (var k1 = 0; k1 <= n; k1++) for (var j1 = 0; j1 <= R2; j1++) {
+        var d0 = D2[k1][j1]; if (!isFinite(d0)) continue;
+        if (k1 < n && j1 < R2) {
+          var rvO = order[k1].rv, L0 = Math.max(1, rvO.rallyLength || 1), rO = allRallies[j1];
+          var cost = 0;
+          if (rO.server && rvO.server && rO.server !== rvO.server) cost += 4;
+          cost += Math.min(1, Math.abs(sv12ChooseLive(rO.shots, rvO).live.length - L0) * 0.25);
+          var nServes = rO.shots.filter(sv12IsServe).length;
+          if ((rvO.serve === "second-in" || rvO.serve === "double-fault") && nServes < 2) cost += 0.5;
+          if (rvO.serve === "first-in" && nServes >= 2) cost += 0.25;
+          if (d0 + cost < D2[k1 + 1][j1 + 1]) { D2[k1 + 1][j1 + 1] = d0 + cost; B2[k1 + 1][j1 + 1] = "m"; }
+        }
+        if (k1 < n && d0 + 2.5 < D2[k1 + 1][j1]) { D2[k1 + 1][j1] = d0 + 2.5; B2[k1 + 1][j1] = "t"; }
+        if (j1 < R2 && d0 + 1.5 < D2[k1][j1 + 1]) { D2[k1][j1 + 1] = d0 + 1.5; B2[k1][j1 + 1] = "s"; }
+      }
+      var mapO = new Array(n).fill(null), ck = n, cj = R2;
+      while (ck > 0 || cj > 0) {
+        var bStep = B2[ck][cj];
+        if (bStep === "m") { mapO[ck - 1] = allRallies[cj - 1]; ck--; cj--; }
+        else if (bStep === "t") ck--;
+        else cj--;
+      }
+      for (var q3 = 0; q3 < n; q3++) {
+        var sh3 = mapO[q3] ? mapO[q3].shots : [];
+        var st3 = sh3.length ? sh3[0].t : null;
+        windows.push({ shots: sh3, svStart: st3, shift: st3 != null && order[q3].rv.timestamp != null ? st3 - order[q3].rv.timestamp : 0 });
+      }
+    }
+
+    var points = order.map(function (x, k) {
+      var W = windows[k], rv = x.rv;
+      var server = rv.server || null;
+      var returner = rv.returner || (server ? otherOf(server) : null);
+      var groups = sv12GroupByPoint(W.shots), live;
+      if (useOrder) live = sv12ChooseLive(W.shots, rv).live;
+      else live = sv12LiveGroups(groups, rv).reduce(function (acc, g) { return acc.concat(g.shots); }, []);
+      if (!useOrder && (rv.serve === "second-in" || rv.serve === "double-fault")) {
+        live = live.map(function (s, idx, arr) {
+          var prev = arr[idx - 1];
+          if (/overhead/i.test(s.stroke) && prev && sv12IsServe(prev) && s.t - prev.t >= 2.5 && s.t - prev.t <= 6.5 && s.player === prev.player) {
+            return Object.assign({}, s, { stroke: "Serve", relabelledFrom: s.stroke });
+          }
+          return s;
+        });
+        var rIdx = [];
+        for (var ii = 0; ii < live.length; ii++) if (live[ii].relabelledFrom) rIdx.push(ii);
+        if (rIdx.length && rv.serve === "second-in") live = live.slice(rIdx[rIdx.length - 1]);
+      }
+      return { p: x.p, rv: rv, ri: x.ri, W: W, server: server, returner: returner, live: live, al: sv12AlignSeq(live, rv) };
+    });
+
+    var outShots = [], outReviews = [], row = 0;
+    var summary = { totalPoints: points.length, serveOnly: 0, exactRallies: 0, mismatchedRallies: 0, serveSpeedAdded: 0, midEnriched: 0 };
+
+    function speedKph(s) { return s && typeof s.speed === "number" && s.speed > 0 ? Math.round(s.speed * (s.speedMph ? SV12_MPH_TO_KPH : 1) * 100) / 100 : null; }
+    function placement(s) { return s && s.direction && !/^-+$/.test(s.direction) ? s.direction : null; }
+
+    for (var pi2 = 0; pi2 < points.length; pi2++) {
+      var P = points[pi2], rv = P.rv;
+      var L = Math.max(1, rv.rallyLength || 1);
+      var isDF = rv.serve === "double-fault";
+      var al = P.al;
+      var shift = P.W.shift || 0;
+      var firstRow = row + 1;
+      var pointId = "tt" + (P.ri + 1);
+      var windowServes = P.W.shots.filter(sv12IsServe);
+
+      function ttTime(s) { return s ? Math.round((s.t - shift) * 100) / 100 : null; }
+      function mk(fields) {
+        row++;
+        return Object.assign({
+          row: row, player: null, team: null, timestamp: null, pointId: pointId, phase: "match",
+          kind: "unknown", stroke: null, outcome: "in", serveNumber: null, courtSide: null,
+          placement: null, speedKph: null, winner: null, winnerTeam: null
+        }, fields);
+      }
+      function svAt(pos) {
+        for (var q = 0; q < al.assigned.length; q++) if (al.assigned[q].pos === pos) return al.assigned[q].sv;
+        return null;
+      }
+
+      var stripEndingKind = false;
+      if (isDF || L === 1) {
+        summary.serveOnly++;
+        if (isDF) {
+          var sa = windowServes[0] || null, sb = windowServes.length > 1 ? windowServes[windowServes.length - 1] : null;
+          outShots.push(mk({ kind: "serve", player: P.server, outcome: "fault", serveNumber: 1, timestamp: sa ? ttTime(sa) : (rv.timestamp != null ? rv.timestamp : null), speedKph: speedKph(sa), placement: placement(sa) }));
+          outShots.push(mk({ kind: "serve", player: P.server, outcome: "double-fault", serveNumber: 2, timestamp: sb ? ttTime(sb) : null, speedKph: speedKph(sb), placement: placement(sb) }));
+          if (sa && sa.speed) summary.serveSpeedAdded++;
+          if (sb && sb.speed) summary.serveSpeedAdded++;
+        } else {
+          var live0 = P.live.find(sv12IsServe) || null;
+          if (rv.serve === "second-in") {
+            var fa = windowServes.filter(function (s) { return !live0 || s.t < live0.t; })[0] || null;
+            outShots.push(mk({ kind: "serve", player: P.server, outcome: "fault", serveNumber: 1, timestamp: fa ? ttTime(fa) : null, speedKph: speedKph(fa), placement: placement(fa) }));
+          }
+          outShots.push(mk({ kind: "serve", player: P.server, outcome: "ace", serveNumber: rv.serve === "second-in" ? 2 : 1, timestamp: live0 ? ttTime(live0) : (rv.timestamp != null ? rv.timestamp : null), speedKph: speedKph(live0), placement: placement(live0) }));
+          if (live0 && live0.speed) summary.serveSpeedAdded++;
+        }
+      } else {
+        var exactMatch = P.W.shots.length > 0 && al.liveCount === L;
+        if (exactMatch) summary.exactRallies++;
+        else { summary.mismatchedRallies++; stripEndingKind = true; }
+
+        if (rv.serve === "second-in") {
+          var liveFirst = P.live[0];
+          var faultCandidates = windowServes.filter(function (s) { return !liveFirst || s.t < liveFirst.t; });
+          var fPrev = faultCandidates.length ? faultCandidates[faultCandidates.length - 1] : null;
+          if (fPrev) outShots.push(mk({ kind: "serve", player: P.server, outcome: "fault", serveNumber: 1, timestamp: ttTime(fPrev), speedKph: speedKph(fPrev), placement: placement(fPrev) }));
+        }
+
+        for (var pos = 1; pos <= L; pos++) {
+          var isFinal = pos === L;
+          var player = (pos % 2 === 1) ? P.server : P.returner;
+          if (pos === 1 && P.server) player = P.server;
+          if (pos === 2 && P.returner) player = P.returner;
+          if (isFinal && rv.endingPlayer) player = rv.endingPlayer;
+
+          if (exactMatch) {
+            var s = svAt(pos);
+            var kind = "unknown", stroke = null, outcome = "in", serveNumber = null;
+            if (pos === 1) { kind = "serve"; serveNumber = rv.serve === "second-in" ? 2 : 1; }
+            else if (pos === 2) { kind = "return"; stroke = s ? sv12Stroke(s) : null; }
+            else { kind = s ? sv12Kind(s) : "unknown"; stroke = s ? sv12Stroke(s) : null; if (kind === "serve") kind = stroke || "unknown"; }
+            if (isFinal) {
+              if (rv.endingOutcome) { kind = rv.endingKind || (pos === 2 ? "return" : "unknown"); outcome = rv.endingOutcome; }
+              else outcome = "in";
+              if (kind !== "return") stroke = (rv.endingKind === "forehand" || rv.endingKind === "backhand") ? rv.endingKind : stroke;
+            }
+            if (pos > 1 && !isFinal && ((pos === 2 && stroke) || (pos > 2 && kind !== "unknown"))) summary.midEnriched++;
+            if (pos === 1 && s && s.speed) summary.serveSpeedAdded++;
+            outShots.push(mk({ kind: kind, stroke: stroke, outcome: outcome, serveNumber: serveNumber, player: player, timestamp: s ? ttTime(s) : (pos === 1 ? (rv.timestamp != null ? rv.timestamp : null) : null), speedKph: speedKph(s), placement: placement(s) }));
+          } else {
+            // Mismatched rally: keep exact score/winner/rallyLength, leave all rally shots untyped for unbiased FH/BH stats
+            if (pos === 1) {
+              var sSrv = P.live.find(sv12IsServe) || null;
+              if (sSrv && sSrv.speed) summary.serveSpeedAdded++;
+              outShots.push(mk({ kind: "serve", stroke: null, outcome: "in", serveNumber: rv.serve === "second-in" ? 2 : 1, player: player, timestamp: sSrv ? ttTime(sSrv) : (rv.timestamp != null ? rv.timestamp : null), speedKph: speedKph(sSrv), placement: placement(sSrv) }));
+            } else {
+              var outc = (isFinal && rv.endingOutcome) ? rv.endingOutcome : "in";
+              outShots.push(mk({ kind: "unknown", stroke: null, outcome: outc, serveNumber: null, player: player, timestamp: null, speedKph: null, placement: null }));
+            }
+          }
+        }
+      }
+
+      var lastRow = row;
+      var revCopy = {};
+      Object.keys(rv).forEach(function (k) { if (k !== "id") revCopy[k] = rv[k]; });
+      revCopy.id = "rows:" + firstRow + ":" + lastRow;
+      // Preserve Zod agreement for returnResult === "error" (endingKind must remain "return"); omit FH/BH/etc. endingKind on mismatched rallies
+      if (stripEndingKind && revCopy.endingKind && revCopy.returnResult !== "error") delete revCopy.endingKind;
+      outReviews.push({ ri: P.ri, review: revCopy });
+    }
+
+    var orderedReviews = outReviews.slice().sort(function (a, b) { return a.ri - b.ri; }).map(function (x) { return x.review; });
+    var enc = new TextEncoder();
+    var copyId = await bl11Sha256(enc.encode(JSON.stringify(outShots) + String(s0Setup.date || "")));
+    var copy = {
+      id: copyId,
+      importedAt: stamp,
+      date: s0Setup.date,
+      typeOverride: s0Setup.type,
+      opponent: [s0Setup.opponent, s0Setup.opponentPartner].filter(Boolean).join(" / ").slice(0, 100),
+      focus: "",
+      correction: {
+        recording: roster,
+        videoUrl: s0Setup.videoUrl !== undefined ? s0Setup.videoUrl : null,
+        startRow: 1,
+        endRow: row,
+        pointReviews: orderedReviews
+      },
+      shots: outShots,
+      normalizedCopyAliases: []
+    };
+    return { copy: copy, summary: summary, matchTitle: titleOf(entry) || entry.id, svName: svf.name };
+  }
+
+  function sv12RenderBadges() {
+    var box = el("svBadges12");
+    if (!box) return;
+    if (!sv12Files.length) { box.innerHTML = ""; show("svBadges12", false); return; }
+    show("svBadges12", true);
+    box.innerHTML = sv12Files.map(function (f) {
+      var cls = f.isDoubles ? "sv-badge12 warn" : "sv-badge12";
+      var tip = f.isDoubles
+        ? "SwingVision auto-merge currently applies to singles matches only (this file looks like doubles and will be skipped)."
+        : ("Attached SwingVision file (" + f.shots.length + " shots). Will auto-merge into matching singles match on Baseline export.");
+      return '<span class="' + cls + '" title="' + esc(tip) + '"><span class="sv-nm">' + esc(f.name) + '</span><button type="button" data-svrm="' + esc(f.id) + '" aria-label="Remove ' + esc(f.name) + '">&times;</button></span>';
+    }).join("");
+  }
+  async function sv12HandleFiles(fileList) {
+    if (!fileList || !fileList.length) return;
+    var added = 0, doublesNames = [], errors = [];
+    for (var i = 0; i < fileList.length; i++) {
+      var f = fileList[i];
+      try {
+        var parsed = await sv12ParseFile(f);
+        sv12Files = sv12Files.filter(function (x) { return x.name !== parsed.name; });
+        sv12Files.push(parsed);
+        added++;
+        if (parsed.isDoubles) doublesNames.push(parsed.name);
+      } catch (err) {
+        errors.push((f && f.name ? f.name + ": " : "") + (err && err.message || err));
+      }
+    }
+    sv12RenderBadges();
+    var parts = [];
+    if (added) parts.push("Attached " + added + " SwingVision " + (added === 1 ? "file" : "files") + " for Baseline export.");
+    if (doublesNames.length) parts.push("Note: SwingVision auto-merge currently applies to singles matches only (" + doublesNames.join(", ") + " looks like doubles and will be skipped).");
+    if (errors.length) parts.push("Could not read: " + errors.join("; "));
+    if (parts.length) msg(parts.join(" "), errors.length > 0 && !added);
+  }
+
   async function bl11LibraryBackup(list) {
     var enc = new TextEncoder();
     var out = { format: "baseline-library", version: 1, aliases: [], workbooks: [], matches: [] };
-    var rep = { exported: 0, skippedNoPoints: 0, skippedDuplicate: 0, points: 0, uncoded: 0, lets: 0 };
+    var rep = { exported: 0, skippedNoPoints: 0, skippedDuplicate: 0, points: 0, uncoded: 0, lets: 0, svMerged: [], svSkippedDoubles: 0 };
     var ids = {};
     var stamp = nowIso();
+    var revs = [];
     for (var i = 0; i < list.length; i++) {
       var rev = bl11Review(list[i]);
-      if (!rev.points.length) { rep.skippedNoPoints++; continue; } // nothing recorded yet
+      if (!rev.points.length) { rep.skippedNoPoints++; continue; }
       var bytes = enc.encode(JSON.stringify({ format: "baseline-recorded-match", version: 1, setup: bl11SetupOrdered(rev.setup) }));
       var id = await bl11Sha256(bytes);
       if (ids[id]) { rep.skippedDuplicate++; continue; }
       ids[id] = true;
-      var s = rev.setup;
-      var roster = { player: s.player, opponent: s.opponent };
-      if (s.partner !== undefined) roster.partner = s.partner;
-      if (s.opponentPartner !== undefined) roster.opponentPartner = s.opponentPartner;
-      out.workbooks.push({ id: id, filename: "Recorded by hand", importedAt: stamp, data: bl11B64(bytes), source: "manual" });
-      out.matches.push({
-        rawId: id, sheet: "Recorded match", date: s.date, typeOverride: s.type,
-        opponent: [s.opponent, s.opponentPartner].filter(Boolean).join(" / ").slice(0, 100), focus: "",
-        correction: { recording: roster, videoUrl: s.videoUrl !== undefined ? s.videoUrl : null, pointReviews: rev.points }
-      });
-      rep.exported++; rep.points += rev.points.length; rep.uncoded += rev.noCode; rep.lets += rev.skippedLets;
+      revs.push({ entry: list[i], rev: rev, bytes: bytes, id: id });
     }
+    // Auto-pair attached singles SwingVision files to singles matches
+    var singlesSv = sv12Files.filter(function (f) { return !f.isDoubles; });
+    rep.svSkippedDoubles = sv12Files.length - singlesSv.length;
+    var pairOf = {};
+    if (singlesSv.length) {
+      var cands = [];
+      for (var mi = 0; mi < revs.length; mi++) {
+        if (revs[mi].rev.setup.type !== "singles") continue;
+        for (var si = 0; si < singlesSv.length; si++) {
+          var sc = sv12PairScore(revs[mi].entry, revs[mi].rev, singlesSv[si]);
+          if (sc.names >= 0.75 || (sc.names >= 0.4 && (sc.pointCount >= 1 || sc.titleHit > 0))) {
+            cands.push({ mi: mi, si: si, score: sc.score });
+          }
+        }
+      }
+      cands.sort(function (a, b) { return b.score - a.score; });
+      var usedSv = {};
+      for (var ci = 0; ci < cands.length; ci++) {
+        var c = cands[ci];
+        if (pairOf[c.mi] !== undefined || usedSv[c.si]) continue;
+        pairOf[c.mi] = singlesSv[c.si];
+        usedSv[c.si] = true;
+      }
+    }
+    var normalizedCopies = [];
+    for (var j = 0; j < revs.length; j++) {
+      var item = revs[j], rev2 = item.rev, s = rev2.setup;
+      if (pairOf[j]) {
+        var merged = await sv12MergeSingles(item.entry, rev2, pairOf[j], stamp);
+        normalizedCopies.push(merged.copy);
+        rep.svMerged.push(merged);
+      } else {
+        var roster = { player: s.player, opponent: s.opponent };
+        if (s.partner !== undefined) roster.partner = s.partner;
+        if (s.opponentPartner !== undefined) roster.opponentPartner = s.opponentPartner;
+        out.workbooks.push({ id: item.id, filename: "Recorded by hand", importedAt: stamp, data: bl11B64(item.bytes), source: "manual" });
+        out.matches.push({
+          rawId: item.id, sheet: "Recorded match", date: s.date, typeOverride: s.type,
+          opponent: [s.opponent, s.opponentPartner].filter(Boolean).join(" / ").slice(0, 100), focus: "",
+          correction: { recording: roster, videoUrl: s.videoUrl !== undefined ? s.videoUrl : null, pointReviews: rev2.points }
+        });
+      }
+      rep.exported++; rep.points += rev2.points.length; rep.uncoded += rev2.noCode; rep.lets += rev2.skippedLets;
+    }
+    if (normalizedCopies.length) out.normalizedCopies = normalizedCopies;
     return { backup: out, rep: rep };
   }
   function bl11FileName() {
@@ -2766,9 +3495,21 @@
       if (!rep.exported) { msg("None of these matches has points yet, so there is nothing to export for Baseline.", true); return; }
       var name = bl11FileName();
       download(JSON.stringify(res.backup, null, 2), name);
-      var bits = ["Exported " + rep.exported + (rep.exported === 1 ? " match" : " matches") + " for Baseline (baseline-library v1) as " + name + "."];
-      if (x.scope === "checked") bits.push("Only the checked matches were exported.");
-      else if (x.scope === "shown") bits.push("Only the matches shown by the search and filters were exported.");
+      var bits;
+      if (rep.svMerged && rep.svMerged.length) {
+        var svDesc = rep.svMerged.map(function (m) {
+          var sm = m.summary;
+          var exactTotal = sm.exactRallies + sm.serveOnly;
+          return m.matchTitle + " (" + exactTotal + "/" + sm.totalPoints + " exact rallies enriched" +
+            (sm.mismatchedRallies ? ", " + sm.mismatchedRallies + " mismatched kept untyped for unbiased stats" : "") + ")";
+        }).join("; ");
+        bits = ["Baseline backup exported \u00b7 Merged " + svDesc + " \u00b7 Saved as " + name + "."];
+      } else {
+        bits = ["Exported " + rep.exported + (rep.exported === 1 ? " match" : " matches") + " for Baseline (baseline-library v1) as " + name + "."];
+        if (x.scope === "checked") bits.push("Only the checked matches were exported.");
+        else if (x.scope === "shown") bits.push("Only the matches shown by the search and filters were exported.");
+      }
+      if (rep.svSkippedDoubles) bits.push("SwingVision auto-merge applies to singles matches only (" + rep.svSkippedDoubles + " doubles SV " + (rep.svSkippedDoubles === 1 ? "file" : "files") + " skipped).");
       if (rep.skippedNoPoints) bits.push(rep.skippedNoPoints + (rep.skippedNoPoints === 1 ? " match" : " matches") + " with no points " + (rep.skippedNoPoints === 1 ? "was" : "were") + " left out.");
       if (rep.skippedDuplicate) bits.push(rep.skippedDuplicate + " identical " + (rep.skippedDuplicate === 1 ? "copy was" : "copies were") + " left out.");
       if (rep.uncoded) bits.push(rep.uncoded + (rep.uncoded === 1 ? " uncoded point" : " uncoded points") + " exported as unknown.");
@@ -2884,7 +3625,7 @@
         '<td class="c-fmt"><span class="tag' + (dbl ? "" : " s") + '">' + (dbl ? "Dbl" : "Sgl") + '</span><span class="pts">' + n + ' pt' + (n === 1 ? "" : "s") + '</span>' + (durOf(e) ? '<div class="vdur" title="Length of selected local video">' + esc(fmtDur(durOf(e))) + '</div>' : '') + '</td>' +
         '<td class="c-video"><div class="video-row"><input type="text" data-f="video" class="' + (vid ? "" : "blank") + '" value="' + esc(vid) + '" placeholder="No video file name"><button type="button" class="small" data-act="pick" title="Choose the video file; only its name is used">Pick file...</button></div>' + altPillsHtml(e, vid) + '</td>' +
         '<td class="c-yt"><input type="text" data-f="yt" value="' + esc(ytOf(e)) + '" placeholder="YouTube link or code"><div class="yt-hint hidden"></div></td>' +
-        '<td class="c-act">' + lk.actions + '<button type="button" class="small" data-act="tagger" title="Open this match in Tagger">Open in Tagger</button> <button type="button" class="small" data-act="xlsx" title="Download a Google Sheets-ready .xlsx file for this match (File → Import in Google Sheets)">Export .xlsx</button> <button type="button" class="small" data-act="json" title="Download this match as a .json file to share. The other person adds it with Import / Merge .json.">Export .json</button> <button type="button" class="small" data-act="dup" title="Make a copy of this match">Duplicate</button> <button type="button" class="small danger" data-act="del" title="Remove this match from the library">Delete</button></td>' +
+        '<td class="c-act">' + lk.actions + '<button type="button" class="small" data-act="tagger" title="Open this match in Tagger">Open in Tagger</button> <button type="button" class="small" data-act="xlsx" title="Download a Google Sheets-ready .xlsx file for this match (File → Import in Google Sheets)">Export .xlsx</button> <button type="button" class="small" data-act="json" title="Download this match as a TT .json file to share. The other person adds it with Import / Merge .json.">Export for TT</button> <button type="button" class="small" data-act="dup" title="Make a copy of this match">Duplicate</button> <button type="button" class="small danger" data-act="del" title="Remove this match from the library">Delete</button></td>' +
         '</tr>';
     }).join("") : '<tr><td colspan="7" class="empty">' + (LIB.matches.length ? "No matches to show." : "This library has no matches yet.") + '</td></tr>';
     var total = LIB.matches.length;
@@ -3215,6 +3956,15 @@
   });
   el("btnBaselineLib11").addEventListener("click", function () { bl11Export(false); this.blur(); });
   el("btnBaselineSel11").addEventListener("click", function () { bl11Export(true); this.blur(); });
+  el("btnSvAdd12").addEventListener("click", function () { el("svInput12").value = ""; el("svInput12").click(); this.blur(); });
+  el("svInput12").addEventListener("change", function () { sv12HandleFiles(this.files); this.value = ""; });
+  el("svBadges12").addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest("button[data-svrm]") : null;
+    if (!b) return;
+    var id = b.getAttribute("data-svrm");
+    sv12Files = sv12Files.filter(function (f) { return f.id !== id; });
+    sv12RenderBadges();
+  });
   el("ownerInput").addEventListener("change", function () {
     if (!LIB) { msg("No library is loaded yet.", true); return; }
     var v = String(el("ownerInput").value || "").trim();
@@ -3478,7 +4228,7 @@
     var k = n ? selectedEntries().length : 0;
     el("btnXlsxSel").textContent = "Checked matches (" + k + ")";
     el("btnXlsxSel").disabled = !k;
-    show("jsonExport", k > 0); // v0.10
+    show("jsonExport", n > 0); // v0.12: always visible when library has matches
     el("btnJsonSel").textContent = "Checked matches (" + k + ")";
     el("btnJsonSel").disabled = !k;
     var vis = n ? visible() : [];
