@@ -5,7 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.09
+  TennisTracker Library v0.10.1
+  - v0.10.1: Top bar tool links reordered to Tagger | Stats | Builder | Library | Help (Stats moved before Builder).
+  - v0.10: Player names and owner in the library file, sharing matches by .json, and safe switching between libraries.
+    (1) The library JSON now stores the saved player names as "players" (a list) next to "owner". Player names typed in any match
+    are added automatically (no duplicates, same spelling kept; placeholder names like "Player 1" are skipped), and an older library
+    file without "players" gets the list filled in from its matches when it is opened.
+    (2) The first time a brand-new library is saved as a file (Save Library with no linked file yet), a small "Whose library is this?"
+    box asks for a first name. It can be skipped by leaving it blank. The name becomes the Library owner and the first saved player name.
+    (3) NEW Import / Merge .json: adds every match from another library .json or from a single-match .json (for example one exported
+    with Export .json) to this library. Nothing already here is replaced or deleted. Matches already in this library (same match id,
+    or the same name, date and points) are skipped, and the status says e.g. "Merged 3 matches (1 duplicate skipped)."
+    Player names from the imported file are added to the saved player names. The Library owner is not changed.
+    (4) NEW Export .json on each match row, and NEW Export checked (.json) next to Export for Google Sheets (.xlsx): downloads the
+    match (or the checked matches) as a small library .json that a friend can add with Import / Merge .json.
+    (6) The top bar uses the Stats v0.18 style: blue bold "TennisTracker" with subtle version text, and a light-gray rounded pill
+    holding the tool links, with dark labels and a dark-blue rounded Library button.
+    (5) Switching libraries: Open Library File... (or dropping a library file) now opens that library on its own. If the library open
+    now is linked to a file with changes not yet saved to it, you are asked first, and you can save it before switching. The newly
+    opened library completely replaces the one open before, including its owner and saved player names, so two family members can
+    each keep their own library. The old file is never written to after switching; a library opened by drag and drop or in a browser
+    without file linking is no longer linked to the old file. Other open TennisTracker tabs are told about the switch over
+    BroadcastChannel "tt-sync" (and a small switch marker in browser storage) so they show the new library instead of mixing the two.
+    A single-match .json chosen with Open Library File... is still added to the current library, and is no longer linked as the library file.
   - v0.09: Linked tight cuts. A tight cut that belongs to a full-cut match can be linked to it: the tight cut is shown right under its
     full cut, joined by a blue side bar with a "Tight cut" label and a green "Linked · 1:1 verified" badge (amber "Link mismatch — not
     deduped" when it does not match), so Stats counts the pair once. New Link... button (modal that picks the full cut), Unlink, and
@@ -68,13 +90,13 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
   body { font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #202124; background: #f8f9fa; }
-  .app-bar { display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: #ffffff; border-bottom: 1px solid #dadce0; flex-wrap: wrap; }
-  .brand { font-weight: 700; font-size: 15px; white-space: nowrap; }
-  .brand small { font-weight: 600; color: #5f6368; margin-left: 4px; }
-  .tt-suite-nav { display: inline-flex; align-items: center; gap: 4px; background: #f1f3f4; border: 1px solid #dadce0; padding: 2px; border-radius: 999px; }
-  .tt-suite-nav a { color: #3c4043; text-decoration: none; font-size: 12px; font-weight: 600; padding: 3px 11px; border-radius: 999px; white-space: nowrap; }
-  .tt-suite-nav a:hover { background: #e8eaed; }
-  .tt-suite-nav a.active { background: #174ea6; color: #fff; }
+  .app-bar { display: flex; align-items: center; gap: 10px; padding: 5px 12px; min-height: 38px; line-height: normal; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #fff; border-bottom: 1px solid #dadce0; flex-wrap: wrap; } /* v0.10: same top bar as Stats v0.18 */
+  .brand { font-size: 15px; font-weight: 800; color: #174ea6; white-space: nowrap; } /* v0.10: same top bar as Tagger */
+  .brand small { font-weight: 600; color: #5f6368; font-size: 11px; margin-left: 4px; }
+  .tool-nav { display: flex; gap: 4px; padding: 2px; background: #f1f3f4; border: 1px solid #dadce0; border-radius: 999px; }
+  .tool-nav a { text-decoration: none; font-size: 12px; font-weight: 600; color: #3c4043; padding: 3px 11px; border-radius: 999px; white-space: nowrap; }
+  .tool-nav a:hover { background: #e8eaed; }
+  .tool-nav a.active { background: #174ea6; color: #fff; }
   .save-note { margin-left: auto; font-size: 12px; color: #5f6368; }
   .save-note.warn { color: #b06000; font-weight: 600; }
   .save-note.ok { color: #137333; }
@@ -183,8 +205,8 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.09</small></div>
-  <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
+  <div class="brand">TennisTracker <small>Library v0.10.1</small></div>
+  <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
 <main>
@@ -210,8 +232,10 @@
   <div class="card" id="toolbar">
     <div class="toolbar">
       <button type="button" id="btnLoadStorage" title="Read the library saved in this browser (the same one Tagger uses)">Load My Library</button>
-      <button type="button" id="btnOpenLink" title="Open your library JSON file and link it, so Save Library writes straight back to it">Open Library File&hellip;</button>
+      <button type="button" id="btnOpenLink" title="Open one of your library JSON files and link it, so Save Library writes straight back to it. The library in that file replaces the one shown now (nothing in the other library's file is changed).">Open Library File&hellip;</button>
       <input type="file" id="fileInput" accept=".json,application/json" class="hidden">
+      <button type="button" id="btnMergeJson" title="Add every match from another library .json or a single-match .json to this library. Matches already here are skipped; nothing here is replaced or deleted.">Import / Merge .json</button>
+      <input type="file" id="mergeInput" accept=".json,application/json" class="hidden">
       <span class="sep"></span>
       <label class="inline">Library owner <input type="text" id="ownerInput" placeholder="(none)" style="width:140px"></label>
       <span class="sep"></span>
@@ -239,6 +263,7 @@
         <button type="button" id="btnXlsxAll" title="Download every match in the library as one Excel workbook, one tab per match">All matches</button>
         <button type="button" id="btnXlsxSel" title="Check matches in the first column, then download only those" disabled>Checked matches (0)</button>
       </span>
+      <span class="xlsx-export hidden" id="jsonExport"><button type="button" id="btnJsonSel" title="Download the checked matches as one .json file to share. The other person adds them with Import / Merge .json." disabled>Export checked (.json) (0)</button></span>
     </div>
     <table class="lib">
       <thead><tr>
@@ -284,6 +309,18 @@
     <div class="modal-btns">
       <button type="button" id="btnLinkMmClose">Close</button>
       <button type="button" class="primary" id="btnLinkMmResolve">Resolve in Tagger &rarr;</button>
+    </div>
+  </div>
+</div>
+<div class="modal-bg hidden" id="ownerAskModal">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="ownerAskTitle">
+    <h2 id="ownerAskTitle">Whose library is this?</h2>
+    <div class="modal-text">Type your first name. It is saved in the library file as the Library owner and as the first saved player name, and Tagger fills it in as Player 1 on a new match. You can leave it blank and skip this.
+      <div style="margin-top:10px"><label class="inline">First name <input type="text" id="ownerAskInput" maxlength="60" autocomplete="off" spellcheck="false" style="width:180px"></label></div>
+    </div>
+    <div class="modal-btns">
+      <button type="button" id="btnOwnerAskSkip">Skip</button>
+      <button type="button" class="primary" id="btnOwnerAskSave">Save name</button>
     </div>
   </div>
 </div>
@@ -1725,15 +1762,124 @@
     var slug = ownerValue().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
     return slug ? slug + "-library.json" : "tennistracker-library.json";
   }
+
+  /* ---------- v0.10: saved player names (top-level "players") + owner in the library JSON ---------- */
+  var LIB_GEN_KEY = "tennisTrackerWebTagger.libraryGen"; // v0.10: switch marker shared by the TennisTracker tabs
+  var libChan10 = null;
+  try { if (typeof BroadcastChannel === "function") libChan10 = new BroadcastChannel("tt-sync"); } catch (x10) { libChan10 = null; }
+  function libGenRead() { try { return localStorage.getItem(LIB_GEN_KEY) || ""; } catch (e) { return ""; } }
+  var libGenSeen = libGenRead();
+  function libPlaceholderName(n) { return /^(player [1-4]|team [12],? player [12]|p[1-4]|opponent|partner)$/i.test(String(n || "").trim()); }
+  function libCleanName(n) { return typeof n === "string" ? n.replace(/\s+/g, " ").trim() : ""; }
+  function libNamesInEntry(e) {
+    var out = [], p = payloadOf(e) || {};
+    [p.players, e && e.state && typeof e.state === "object" ? e.state.players : null].forEach(function (arr) {
+      if (Array.isArray(arr)) arr.forEach(function (x) { out.push(x); });
+    });
+    return out;
+  }
+  // Adds names to lib.players: trimmed, no duplicates (capital letters ignored), the first spelling seen is kept
+  // (an all-lowercase spelling is upgraded when the same name shows up with capital letters). Placeholder names are skipped.
+  function libAddPlayers(lib, names) {
+    if (!lib) return 0;
+    if (!Array.isArray(lib.players)) lib.players = [];
+    var idx = {};
+    lib.players = lib.players.map(libCleanName).filter(function (n) { return n && !libPlaceholderName(n); });
+    lib.players.forEach(function (n, i) { var k = n.toLowerCase(); if (!(k in idx)) idx[k] = i; });
+    var added = 0;
+    (names || []).forEach(function (x) {
+      var n = libCleanName(x);
+      if (!n || libPlaceholderName(n)) return;
+      var k = n.toLowerCase();
+      if (k in idx) {
+        var cur = lib.players[idx[k]];
+        if (cur === cur.toLowerCase() && n !== n.toLowerCase()) lib.players[idx[k]] = n;
+        return;
+      }
+      idx[k] = lib.players.length; lib.players.push(n); added++;
+    });
+    return added;
+  }
+  // Makes sure the library has its saved player list: keeps names already saved, adds the owner and every name used in its matches.
+  function libEnsurePlayers(lib) {
+    if (!lib || typeof lib !== "object") return;
+    var had = Array.isArray(lib.players);
+    var before = had ? JSON.stringify(lib.players) : null;
+    if (!had) lib.players = [];
+    if (typeof lib.owner === "string" && lib.owner.trim()) libAddPlayers(lib, [lib.owner]);
+    var names = [];
+    (Array.isArray(lib.matches) ? lib.matches : []).forEach(function (e) { if (e && typeof e === "object") names = names.concat(libNamesInEntry(e)); });
+    libAddPlayers(lib, names);
+    lib._playersFilled = !had || JSON.stringify(lib.players) !== before;
+  }
+
+  /* ---------- v0.10: first-time owner question ---------- */
+  var ownerAskDone = null;
+  function askOwnerName() {
+    return new Promise(function (resolve) {
+      ownerAskDone = resolve;
+      el("ownerAskInput").value = ownerValue();
+      showModal("ownerAskModal", true);
+      setTimeout(function () { try { el("ownerAskInput").focus(); } catch (x) {} }, 0);
+    });
+  }
+  function ownerAskFinish(save) {
+    var fn = ownerAskDone; ownerAskDone = null;
+    showModal("ownerAskModal", false);
+    var v = libCleanName(el("ownerAskInput").value).slice(0, 60);
+    if (save && v && LIB) { LIB.owner = v; libAddPlayers(LIB, [v]); el("ownerInput").value = v; changed(); }
+    if (fn) fn(save && v ? v : "");
+  }
+  el("btnOwnerAskSave").addEventListener("click", function () { ownerAskFinish(true); });
+  el("btnOwnerAskSkip").addEventListener("click", function () { ownerAskFinish(false); });
+  el("ownerAskInput").addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") { ev.preventDefault(); ownerAskFinish(true); }
+    else if (ev.key === "Escape") { ev.preventDefault(); ownerAskFinish(false); }
+  });
+  // Ask only when a brand-new library (no linked file yet, no owner yet) is saved as a file for the first time.
+  function maybeAskOwner() {
+    if (!LIB || fileHandle || ownerValue()) return Promise.resolve("");
+    return askOwnerName();
+  }
+
+  /* ---------- v0.10: switching libraries ---------- */
+  function libSwitchMark() {
+    libGenSeen = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    try { localStorage.setItem(LIB_GEN_KEY, libGenSeen); } catch (e) {}
+    try { if (libChan10) libChan10.postMessage({ type: "library-switched", gen: libGenSeen, from: "library", ts: Date.now() }); } catch (e2) {}
+  }
+  // Before opening a different library: warn when the current one has changes not saved to its linked file.
+  function confirmSwitchAway(newName) {
+    if (!LIB) return Promise.resolve(true);
+    if (fileHandle && fileDirty) {
+      if (!confirm('The library open now has changes that are not saved to "' + fileName + '".\n\nOK = save them to "' + fileName + '" first, then open ' + newName + '.\nCancel = stay here (nothing changes).')) return Promise.resolve(false);
+      var h = fileHandle, text = libText();
+      return ensurePerm(h, "readwrite").then(function (ok) {
+        if (!ok) throw new Error("Permission to save to that file was not given.");
+        return h.createWritable();
+      }).then(function (w) { return w.write(text).then(function () { return w.close(); }); })
+        .then(function () { fileDirty = false; return true; })
+        .catch(function (err) { msg("Could not save to " + fileName + ", so the other library was not opened. " + (err && err.message ? err.message : ""), true); return false; });
+    }
+    if (!fileHandle && LIB.matches.length) {
+      return Promise.resolve(confirm("Open " + newName + " instead of the library open now?\n\nThe library open now is only saved in this browser. If you want to keep it as a file, click Cancel and use Save Library or Download Backup first."));
+    }
+    return Promise.resolve(true);
+  }
+  function libUnlinkFile() {
+    if (!fileHandle) return;
+    rememberHandle(null);
+  }
   function libText() {
     if (LIB && !LIB.schema) LIB.schema = LIB_SCHEMA;
-    if (LIB) LIB.updatedAt = nowIso();
+    if (LIB) { LIB.updatedAt = nowIso(); libEnsurePlayers(LIB); } // v0.10
     return JSON.stringify(LIB, null, 2);
   }
 
   /* ---------- browser storage ---------- */
   function writeStore() {
     if (!LIB) return;
+    libEnsurePlayers(LIB); // v0.10
     var text = JSON.stringify(LIB);
     try { localStorage.setItem(LIB_KEY, text); lastWritten = text; } catch (e) { msg("Could not save in this browser's storage. " + (e && e.message ? e.message : ""), true); }
   }
@@ -1748,7 +1894,9 @@
     if (!isLibrary(o)) throw new Error("not a library");
     LIB = o;
     ensureIds();
+    libEnsurePlayers(LIB); // v0.10: fill in the saved player names
     if (linkCheck) runImportLinkCheck(); // v0.09: strict 1:1 check of every linked tight cut
+    if (LIB._playersFilled) { delete LIB._playersFilled; writeStore(); }
     el("ownerInput").value = ownerValue();
     renderTable();
     renderStatus();
@@ -1772,7 +1920,33 @@
       msg("Another TennisTracker tab changed the library. Finish typing here, then click Load My Library to see the latest.", true);
       return;
     }
-    try { var o = JSON.parse(ev.newValue); if (!isLibrary(o)) return; lastWritten = ev.newValue; adoptDoc(o); msg("The library was updated in another TennisTracker tab, so the latest version is shown."); } catch (e) {}
+    try { var o = JSON.parse(ev.newValue); if (!isLibrary(o)) return; lastWritten = ev.newValue; adoptDoc(o); libFollowSwitchFromOtherTab(); msg("The library was updated in another TennisTracker tab, so the latest version is shown."); } catch (e) {}
+  });
+  /* v0.10: another tab opened a different library. Show it here too and use that tab's linked file (never the old one). */
+  function libFollowSwitchFromOtherTab() {
+    var g = libGenRead();
+    if (g === libGenSeen) return false;
+    libGenSeen = g;
+    sel = {};
+    fileDirty = false;
+    fileHandle = null; fileName = ""; renderStatus(); // drop the old file at once
+    setTimeout(function () {
+      idb("readonly", function (st) { return st.get("libraryFile"); }).then(function (h) {
+        fileHandle = h || null; fileName = h && h.name ? h.name : "";
+        renderStatus();
+      });
+    }, 400);
+    var t = readStore();
+    try { var o = JSON.parse(t); if (isLibrary(o)) { lastWritten = t; adoptDoc(o); renderTable(); } } catch (e) {}
+    msg("Another TennisTracker tab opened a different library, so it is shown here too.");
+    return true;
+  }
+  window.addEventListener("storage", function (ev) {
+    if (ev && ev.key === LIB_GEN_KEY) libFollowSwitchFromOtherTab();
+  });
+  if (libChan10) libChan10.addEventListener("message", function (ev) {
+    var d = ev && ev.data;
+    if (d && d.type === "library-switched" && d.from !== "library") setTimeout(libFollowSwitchFromOtherTab, 50);
   });
 
   /* ---------- linked file (Chrome / Edge) ---------- */
@@ -1810,15 +1984,25 @@
       return h.requestPermission({ mode: mode }).then(function (q) { return q === "granted"; });
     });
   }
-  function loadText(text, name, fromLinked) {
+  // Opens a library file (replaces the library open now) or adds a single-match JSON to the current library.
+  // handle: the file handle when opened with Open Library File... in Chrome / Edge, else null.
+  function loadText(text, name, fromLinked, handle) {
     var o;
     try { o = JSON.parse(text); } catch (e) { msg(name + " is not a JSON file that can be read.", true); return; }
     if (isLibrary(o)) {
+      confirmSwitchAway(name).then(function (go) {
+      if (!go) { msg("Stayed with the library open now. Nothing was changed."); return; }
+      var oldName = fileHandle ? fileName : "";
       adoptDoc(o, null, true);
+      sel = {};
+      if (handle) rememberHandle(handle); else libUnlinkFile(); // v0.10: never keep the old library's file linked
+      libSwitchMark();
       writeStore();
       fileDirty = false;
       renderStatus();
-      msg("Loaded " + name + " (" + LIB.matches.length + (LIB.matches.length === 1 ? " match)." : " matches).") + (fromLinked ? " Save Library now writes straight back to " + name + "." : ""));
+      var linkNote = handle ? " Save Library now writes straight back to " + name + "." : (oldName ? " This page is no longer linked to " + oldName + ". Use Open Library File\u2026 and pick " + name + " to link it." : "");
+      msg("Opened " + name + " (" + LIB.matches.length + (LIB.matches.length === 1 ? " match)." : " matches).") + linkNote);
+      });
       return;
     }
     if (o && Array.isArray(o.rows)) {
@@ -1832,7 +2016,7 @@
       ensureIds();
       changed();
       renderTable();
-      msg("Added the match from " + name + " to the library.");
+      msg("Added the match from " + name + " to the library." + (handle && fileHandle !== handle ? " The linked library file was not changed." : ""));
       return;
     }
     msg(name + " is not a TennisTracker library or Match JSON file.", true);
@@ -1846,7 +2030,7 @@
         return ensurePerm(h, "read").then(function (ok) {
           if (!ok) throw new Error("Permission to open that file was not given.");
           return h.getFile();
-        }).then(function (f) { return f.text().then(function (t) { loadText(t, f.name, true); rememberHandle(h); fileDirty = false; renderStatus(); }); });
+        }).then(function (f) { return f.text().then(function (t) { loadText(t, f.name, true, h); }); });
       })
       .catch(function (err) { if (err && err.name === "AbortError") return; msg("That file could not be opened. " + (err && err.message ? err.message : ""), true); });
   }
@@ -1863,6 +2047,7 @@
       return;
     }
     if (typeof window.showSaveFilePicker === "function") {
+      maybeAskOwner().then(function () { // v0.10
       window.showSaveFilePicker({ id: "tennistracker-library", suggestedName: ownerFileName(), types: [{ description: "JSON file", accept: { "application/json": [".json"] } }] })
         .then(function (h) {
           rememberHandle(h);
@@ -1871,9 +2056,10 @@
         })
         .then(function () { writeStore(); fileDirty = false; renderStatus(); msg("Saved the library to " + fileName + ". Next time, Save Library writes straight back to this file."); })
         .catch(function (err) { if (err && err.name === "AbortError") return; msg("Could not save the library file.", true); });
+      });
       return;
     }
-    exportJson();
+    maybeAskOwner().then(function () { exportJson(); }); // v0.10
   }
   function download(text, name) {
     var blob = new Blob([text], { type: "application/json" });
@@ -1891,6 +2077,91 @@
     msg("Downloaded " + n + ".");
   }
 
+
+  /* ---------- v0.10: Import / Merge .json and Export .json ---------- */
+  function libEntryFromSingle(o) {
+    var vn = baseName(o.videoFile || o.localName || "");
+    return { id: uid(), title: str(o.matchNickname) || (vn ? vn.replace(/\.[^.]+$/, "") : "Imported match"), titleAuto: !str(o.matchNickname),
+      matchDate: extractExplicitDateFromText(vn) || extractExplicitDateFromText(o.matchNickname || ""), createdAt: nowIso(), updatedAt: nowIso(),
+      videoFiles: vn ? [vn] : [], videoFolder: str(o.videoFolder), match: o };
+  }
+  // Duplicate check: same match id, or the same name + date + players + every row (codes, notes, times).
+  function libFingerprint(e) {
+    var p = payloadOf(e) || {};
+    var rows = (Array.isArray(p.rows) ? p.rows : []).map(function (r) {
+      if (!r || typeof r !== "object") return "";
+      if (r.type === "point") return "p|" + normCode(r.code).toLowerCase() + "|" + String(r.notes || "").trim() + "|" + String(r.timestamp || "") + "|" + (r.tRaw != null ? r.tRaw : "");
+      return String(r.type || "") + "|" + String(r.label || "");
+    });
+    var title = String(titleOf(e) || p.matchNickname || "").trim().toLowerCase();
+    return JSON.stringify([title, dateOf(e), p.matchType === "singles" ? "s" : "d", (Array.isArray(p.players) ? p.players : []).map(function (x) { return libCleanName(x).toLowerCase(); }), rows]);
+  }
+  function mergeJsonText(text, name) {
+    var o;
+    try { o = JSON.parse(text); } catch (e) { msg(name + " is not a JSON file that can be read.", true); return; }
+    var incoming = [], extraNames = [];
+    if (isLibrary(o)) {
+      incoming = o.matches.filter(function (e) { return e && typeof e === "object"; }).map(clone);
+      if (Array.isArray(o.players)) extraNames = extraNames.concat(o.players);
+      if (typeof o.owner === "string") extraNames.push(o.owner);
+    } else if (o && Array.isArray(o.rows)) {
+      incoming = [libEntryFromSingle(o)];
+    } else if (o && o.match && typeof o.match === "object" && Array.isArray(o.match.rows)) {
+      incoming = [clone(o)]; // one saved library match
+    } else {
+      msg(name + " is not a TennisTracker library or match .json file.", true); return;
+    }
+    if (!LIB) LIB = { schema: LIB_SCHEMA, app: "TennisTracker", updatedAt: nowIso(), latestMatchId: "", matches: [] };
+    ensureIds();
+    var ids = {}, prints = {};
+    LIB.matches.forEach(function (e) { if (e && typeof e === "object") { ids[e.id] = true; prints[libFingerprint(e)] = true; } });
+    var added = 0, skipped = 0, idMap = {};
+    incoming.forEach(function (e) {
+      var m = e.match && typeof e.match === "object" ? e : null;
+      if (!m && !Array.isArray(e.rows)) return;
+      extraNames = extraNames.concat(libNamesInEntry(e));
+      var fp = libFingerprint(e);
+      if ((typeof e.id === "string" && e.id && ids[e.id]) || prints[fp]) { skipped++; if (e.id) idMap[e.id] = null; return; }
+      if (typeof e.id !== "string" || !e.id) e.id = uid();
+      ids[e.id] = true; prints[fp] = true;
+      LIB.matches.push(e); added++;
+    });
+    ensureIds();
+    var namesAdded = libAddPlayers(LIB, extraNames);
+    if (added) { runImportLinkCheck(); changed(); }
+    else { changed(); }
+    renderTable();
+    var what = added + (added === 1 ? " match" : " matches");
+    var dup = skipped ? " (" + skipped + (skipped === 1 ? " duplicate" : " duplicates") + " skipped)" : "";
+    msg((added ? "Merged " + what + dup : "Nothing new to merge" + (skipped ? ": " + skipped + (skipped === 1 ? " duplicate" : " duplicates") + " skipped" : "")) +
+      " from " + name + ". Library now has " + LIB.matches.length + (LIB.matches.length === 1 ? " match." : " matches.") +
+      (namesAdded ? " Added " + namesAdded + " player name" + (namesAdded === 1 ? "" : "s") + " to the saved player names." : ""));
+  }
+  function jsonFileName(title) {
+    return (String(title || "Match").replace(/[<>:"\/\\|?*\u0000-\u001F]/g, "").trim() || "Match") + ".json";
+  }
+  function shareDoc(list) {
+    var out = { schema: LIB_SCHEMA, app: "TennisTracker", updatedAt: nowIso(), latestMatchId: list.length ? list[0].id : "", matches: list.map(clone) };
+    var names = [];
+    list.forEach(function (e) { names = names.concat(libNamesInEntry(e)); });
+    out.players = [];
+    libAddPlayers(out, names);
+    return out;
+  }
+  function exportMatchJson(e) {
+    var title = titleOf(e) || "Match";
+    var name = jsonFileName(title);
+    download(JSON.stringify(shareDoc([e]), null, 2), name);
+    msg("Downloaded " + name + ". Share it, and the other person can add it with Import / Merge .json in Library.");
+  }
+  function exportCheckedJson() {
+    var list = selectedEntries();
+    if (!list.length) { msg("Check at least one match in the first column first.", true); return; }
+    var slug = ownerValue().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    var name = (slug ? slug + "-" : "") + "matches-" + list.length + ".json";
+    download(JSON.stringify(shareDoc(list), null, 2), name);
+    msg("Downloaded " + name + " with " + list.length + (list.length === 1 ? " match" : " matches") + ". Share it, and the other person can add them with Import / Merge .json in Library.");
+  }
   /* ---------- status ---------- */
   function renderStatus() {
     var n = el("saveNote");
@@ -1929,7 +2200,7 @@
         '<td class="c-fmt"><span class="tag' + (dbl ? "" : " s") + '">' + (dbl ? "Dbl" : "Sgl") + '</span><span class="pts">' + n + ' pt' + (n === 1 ? "" : "s") + '</span>' + (durOf(e) ? '<div class="vdur" title="Length of selected local video">' + esc(fmtDur(durOf(e))) + '</div>' : '') + '</td>' +
         '<td class="c-video"><div class="video-row"><input type="text" data-f="video" class="' + (vid ? "" : "blank") + '" value="' + esc(vid) + '" placeholder="No video file name"><button type="button" class="small" data-act="pick" title="Choose the video file; only its name is used">Pick file...</button></div>' + altPillsHtml(e, vid) + '</td>' +
         '<td class="c-yt"><input type="text" data-f="yt" value="' + esc(ytOf(e)) + '" placeholder="YouTube link or code"><div class="yt-hint hidden"></div></td>' +
-        '<td class="c-act">' + lk.actions + '<button type="button" class="small" data-act="tagger" title="Open this match in Tagger">Open in Tagger</button> <button type="button" class="small" data-act="xlsx" title="Download a Google Sheets-ready .xlsx file for this match (File → Import in Google Sheets)">Export .xlsx</button> <button type="button" class="small" data-act="dup" title="Make a copy of this match">Duplicate</button> <button type="button" class="small danger" data-act="del" title="Remove this match from the library">Delete</button></td>' +
+        '<td class="c-act">' + lk.actions + '<button type="button" class="small" data-act="tagger" title="Open this match in Tagger">Open in Tagger</button> <button type="button" class="small" data-act="xlsx" title="Download a Google Sheets-ready .xlsx file for this match (File → Import in Google Sheets)">Export .xlsx</button> <button type="button" class="small" data-act="json" title="Download this match as a .json file to share. The other person adds it with Import / Merge .json.">Export .json</button> <button type="button" class="small" data-act="dup" title="Make a copy of this match">Duplicate</button> <button type="button" class="small danger" data-act="del" title="Remove this match from the library">Delete</button></td>' +
         '</tr>';
     }).join("") : '<tr><td colspan="7" class="empty">' + (LIB.matches.length ? "No matches to show." : "This library has no matches yet.") + '</td></tr>';
     var total = LIB.matches.length;
@@ -2132,6 +2403,7 @@
     }
     else if (linkRowAction(act, e)) { /* v0.09 */ }
     else if (act === "xlsx") exportMatchXlsx(e); // v0.07
+    else if (act === "json") exportMatchJson(e); // v0.10
     else if (act === "tagger") openInTagger(e);
   });
   el("videoPick").addEventListener("change", function () {
@@ -2229,6 +2501,7 @@
     if (!LIB) { msg("No library is loaded yet.", true); return; }
     var v = String(el("ownerInput").value || "").trim();
     if (v) LIB.owner = v; else delete LIB.owner;
+    if (v) libAddPlayers(LIB, [v]); // v0.10
     changed();
     msg(v ? "Library owner set to " + v + ". Exported file name: " + ownerFileName() + "." : "Library owner cleared.");
   });
@@ -2442,6 +2715,13 @@
   });
   el("btnSave").addEventListener("click", saveLibrary);
   el("btnExport").addEventListener("click", exportJson);
+  el("btnMergeJson").addEventListener("click", function () { el("mergeInput").click(); });
+  el("mergeInput").addEventListener("change", function () {
+    var f = el("mergeInput").files && el("mergeInput").files[0];
+    el("mergeInput").value = "";
+    if (f) f.text().then(function (t) { mergeJsonText(t, f.name); });
+  });
+  el("btnJsonSel").addEventListener("click", exportCheckedJson);
   var dragDepth = 0;
   window.addEventListener("dragenter", function (ev) { ev.preventDefault(); dragDepth++; document.body.classList.add("dragover"); });
   window.addEventListener("dragover", function (ev) { ev.preventDefault(); });
@@ -2479,6 +2759,9 @@
     var k = n ? selectedEntries().length : 0;
     el("btnXlsxSel").textContent = "Checked matches (" + k + ")";
     el("btnXlsxSel").disabled = !k;
+    show("jsonExport", k > 0); // v0.10
+    el("btnJsonSel").textContent = "Export checked (.json) (" + k + ")";
+    el("btnJsonSel").disabled = !k;
     var vis = n ? visible() : [];
     el("selAll").checked = vis.length > 0 && vis.every(function (e) { return sel[e.id]; });
   }
