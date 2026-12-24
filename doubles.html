@@ -1,0 +1,1959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TT - Doubles Tools</title>
+<!--
+  TennisTracker Doubles Tools  v0.01
+  v0.01: Initial release. Shot-by-shot mid-rally player attribution for doubles matches.
+      Reads and writes shared TennisTracker Library / Tagger storage (shotHitters aligned with shotTimes),
+      syncs live over BroadcastChannel("tt-sync") with Tagger and Library, and launches from Tagger's
+      Polish view (hidden from the main 5-tab top bar). Keyboard-first workflow: M (Me), P (Partner),
+      1-4 (all four players), S/Tab (Skip), U/Backspace (Clear), [/] or Up/Down (Prev/Next),
+      Space/K/Z (Play/Pause), R (Replay shot), Left/Right (nudge video), Ctrl+Z (Undo).
+  Single self-contained page for tennis-reboot.github.io (GitHub Pages). Zero external dependencies.
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 13px;
+    color: #202124;
+    background: #f1f3f4;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  button, select { font-family: inherit; }
+  .hidden { display: none !important; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+  /* ---------- 38px app bar ---------- */
+  .app-bar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 12px;
+    min-height: 38px;
+    background: #fff;
+    border-bottom: 1px solid #dadce0;
+  }
+  .brand { font-size: 15px; font-weight: 800; color: #174ea6; white-space: nowrap; }
+  .brand small { font-weight: 600; color: #5f6368; font-size: 11px; margin-left: 4px; }
+  .back-btn {
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid #dadce0;
+    border-radius: 6px;
+    background: #f8f9fa;
+    color: #174ea6;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .back-btn:hover { background: #e8f0fe; border-color: #aecbfa; }
+  .match-sel-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .match-sel-wrap label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: #5f6368;
+    white-space: nowrap;
+  }
+  .match-sel {
+    height: 26px;
+    max-width: 280px;
+    padding: 0 8px;
+    border: 1px solid #bdc1c6;
+    border-radius: 6px;
+    background: #fff;
+    color: #202124;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .btn-small {
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid #dadce0;
+    border-radius: 6px;
+    background: #fff;
+    color: #3c4043;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    position: relative;
+  }
+  .btn-small:hover:not(:disabled) { background: #f1f3f4; }
+  .btn-small:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-small.primary { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+  .btn-small.primary:hover:not(:disabled) { background: #1765cc; }
+  .save-status {
+    margin-left: auto;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #137333;
+    background: #e6f4ea;
+    border: 1px solid #ceead6;
+    border-radius: 999px;
+    padding: 2px 10px;
+    white-space: nowrap;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .save-status.muted {
+    color: #5f6368;
+    background: #f8f9fa;
+    border-color: #dadce0;
+  }
+
+  /* ---------- square corner keycap badges (kbcap66 style) ---------- */
+  .kbcorner66 { position: relative; padding-right: 22px; }
+  .kbcap66 {
+    position: absolute;
+    top: 2px;
+    right: 3px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 14px;
+    height: 14px;
+    box-sizing: border-box;
+    padding: 0 3px;
+    font-family: inherit;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 1;
+    border: 1px solid #dadce0;
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: #f8f9fa;
+    color: #5f6368;
+    pointer-events: none;
+  }
+  .kbcap66.second { right: 20px; }
+  .kbcorner66.dual { padding-right: 40px; }
+
+  /* ---------- main two-column layout ---------- */
+  .main {
+    flex: 1 1 auto;
+    display: flex;
+    min-height: 0;
+  }
+  .left {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 10px 10px 12px;
+    gap: 8px;
+    overflow: hidden;
+  }
+  .right {
+    flex: 0 0 380px;
+    min-width: 330px;
+    max-width: 430px;
+    display: flex;
+    flex-direction: column;
+    background: #f8f9fa;
+    border-left: 1px solid #dadce0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  @media (max-width: 960px) {
+    body { overflow: auto; }
+    .main { flex-direction: column; }
+    .right { flex: 0 0 auto; max-width: none; width: 100%; border-left: 0; border-top: 1px solid #dadce0; }
+  }
+
+  /* ---------- video stage ---------- */
+  .stage {
+    flex: 1 1 auto;
+    min-height: 220px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0b0b0c;
+    border-radius: 10px;
+    position: relative;
+    overflow: hidden;
+    border: 2px solid transparent;
+  }
+  .stage.drag-over { border-color: #1a73e8; background: #101828; }
+  .stage video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    background: #000;
+  }
+  .stage-empty {
+    text-align: center;
+    color: #bdc1c6;
+    padding: 20px;
+    max-width: 440px;
+  }
+  .stage-empty h3 { margin: 0 0 6px; font-size: 15px; color: #fff; font-weight: 700; }
+  .stage-empty p { margin: 0 0 12px; font-size: 12.5px; line-height: 1.45; color: #9aa0a6; }
+  .stage-hint {
+    font-size: 11.5px;
+    color: #8ab4f8;
+    background: rgba(138, 180, 248, 0.12);
+    border: 1px solid rgba(138, 180, 248, 0.3);
+    border-radius: 6px;
+    padding: 5px 9px;
+    margin: 0 auto 12px;
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .vid-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: rgba(11, 11, 12, 0.78);
+    color: #e8eaed;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 6px;
+    padding: 4px 9px;
+    font-size: 12px;
+    font-weight: 600;
+    pointer-events: none;
+  }
+  .vid-badge .sub { color: #8ab4f8; margin-left: 6px; font-weight: 700; }
+
+  /* ---------- compact transport bar ---------- */
+  .transport {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    background: #fff;
+    border: 1px solid #dadce0;
+    border-radius: 8px;
+    padding: 6px 10px;
+  }
+  .transport .time-readout {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: #202124;
+    min-width: 96px;
+  }
+  .transport .sep { width: 1px; height: 18px; background: #dadce0; margin: 0 2px; }
+  .preroll-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #5f6368;
+    margin-left: auto;
+  }
+  .seg-inline {
+    display: inline-flex;
+    border: 1px solid #bdc1c6;
+    border-radius: 6px;
+    overflow: hidden;
+    height: 24px;
+    background: #fff;
+  }
+  .seg-inline button {
+    border: 0;
+    background: #fff;
+    color: #3c4043;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 0 8px;
+    cursor: pointer;
+  }
+  .seg-inline button + button { border-left: 1px solid #dadce0; }
+  .seg-inline button.on { background: #174ea6; color: #fff; }
+  .auto-play-lbl {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #3c4043;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  /* ---------- point summary + rally progress strip ---------- */
+  .point-card {
+    flex: 0 0 auto;
+    background: #fff;
+    border: 1px solid #dadce0;
+    border-radius: 8px;
+    padding: 9px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .pt-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .pt-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #202124;
+  }
+  .pt-score {
+    font-size: 12px;
+    font-weight: 600;
+    color: #174ea6;
+    background: #e8f0fe;
+    border-radius: 999px;
+    padding: 2px 9px;
+  }
+  .pt-plain {
+    font-size: 12.5px;
+    color: #3c4043;
+    line-height: 1.4;
+  }
+  .pt-note {
+    font-size: 11.5px;
+    color: #5f6368;
+    font-style: italic;
+  }
+  .rally-strip {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding-top: 2px;
+  }
+  .rseg {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 26px;
+    padding: 0 9px;
+    border-radius: 6px;
+    border: 1px solid #dadce0;
+    background: #f8f9fa;
+    color: #3c4043;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.1s, border-color 0.1s;
+  }
+  .rseg:hover { background: #eef1f4; }
+  .rseg.fixed { background: #f1f3f4; color: #5f6368; border-style: dashed; }
+  .rseg.marked { background: #e6f4ea; border-color: #81c995; color: #137333; }
+  .rseg.unmarked { background: #fef7e0; border-color: #f9ab00; color: #b06000; }
+  .rseg.active {
+    background: #174ea6;
+    border-color: #174ea6;
+    color: #fff;
+    box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.25);
+  }
+  .rseg .ts {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10.5px;
+    opacity: 0.8;
+  }
+  .rarrow { color: #9aa0a6; font-size: 11px; user-select: none; }
+
+  /* ---------- right attribution panel ---------- */
+  .panel-card {
+    background: #fff;
+    border: 1px solid #dadce0;
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .prog-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .prog-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; color: #5f6368; }
+  .prog-count { font-size: 12.5px; font-weight: 700; color: #202124; }
+  .prog-bar {
+    width: 100%;
+    height: 7px;
+    background: #e8eaed;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .prog-fill {
+    height: 100%;
+    width: 0%;
+    background: #1a73e8;
+    transition: width 0.15s ease;
+  }
+  .filter-seg {
+    display: flex;
+    border: 1px solid #bdc1c6;
+    border-radius: 7px;
+    overflow: hidden;
+    background: #fff;
+  }
+  .filter-seg button {
+    flex: 1;
+    border: 0;
+    background: #fff;
+    color: #3c4043;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 6px 4px;
+    cursor: pointer;
+    line-height: 1.2;
+  }
+  .filter-seg button + button { border-left: 1px solid #dadce0; }
+  .filter-seg button:hover { background: #f1f3f4; }
+  .filter-seg button.on { background: #174ea6; color: #fff; }
+
+  .turn-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 700;
+    background: #f1f3f4;
+    color: #3c4043;
+    border: 1px solid #dadce0;
+  }
+  .turn-banner.my-team { background: #e8f0fe; color: #174ea6; border-color: #aecbfa; }
+  .turn-banner.opp-team { background: #fef7e0; color: #b06000; border-color: #fde293; }
+  .turn-banner .shot-meta { font-size: 11.5px; font-weight: 600; opacity: 0.9; }
+
+  .team-box {
+    border: 1.5px solid #dadce0;
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: border-color 0.12s, background 0.12s, opacity 0.12s;
+  }
+  .team-box.active-turn {
+    border-color: #1a73e8;
+    background: #f4f8ff;
+    box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.12);
+  }
+  .team-box.opp.active-turn {
+    border-color: #f9ab00;
+    background: #fffdf5;
+    box-shadow: 0 0 0 2px rgba(249, 171, 0, 0.14);
+  }
+  .team-box.off-turn { opacity: 0.72; }
+  .team-lbl {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: #5f6368;
+  }
+  .team-lbl .turn-pill {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #1a73e8;
+    color: #fff;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .team-box.opp .team-lbl .turn-pill { background: #e37400; }
+
+  .player-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .pbtn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    min-height: 52px;
+    padding: 7px 38px 7px 10px;
+    border: 1.5px solid #bdc1c6;
+    border-radius: 8px;
+    background: #fff;
+    color: #202124;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.1s, border-color 0.1s, transform 0.05s;
+  }
+  .pbtn:hover:not(:disabled) { background: #f1f3f4; border-color: #80868b; }
+  .pbtn:active:not(:disabled) { transform: translateY(1px); }
+  .pbtn.selected {
+    background: #e6f4ea;
+    border-color: #1e8e3e;
+    color: #137333;
+  }
+  .pbtn .pname {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pbtn .prole {
+    font-size: 11px;
+    color: #5f6368;
+    margin-top: 2px;
+  }
+  .pbtn.selected .prole { color: #137333; }
+  .pbtn .kbcap66 { top: 4px; right: 4px; }
+  .pbtn .kbcap66.second { right: 22px; background: #e8f0fe; border-color: #aecbfa; color: #174ea6; }
+
+  .act-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .nav-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+  }
+  .act-btn {
+    position: relative;
+    height: 32px;
+    padding: 0 24px 0 10px;
+    border: 1px solid #dadce0;
+    border-radius: 6px;
+    background: #fff;
+    color: #3c4043;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+  }
+  .act-btn:hover:not(:disabled) { background: #f1f3f4; }
+  .act-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .empty-panel {
+    background: #fff;
+    border: 1px solid #dadce0;
+    border-radius: 8px;
+    padding: 18px 14px;
+    text-align: center;
+    color: #5f6368;
+    line-height: 1.5;
+  }
+  .empty-panel b { color: #202124; }
+
+  .shortcuts-box {
+    background: #fff;
+    border: 1px solid #dadce0;
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 11.5px;
+    color: #5f6368;
+    line-height: 1.55;
+  }
+  .shortcuts-box summary {
+    font-weight: 700;
+    color: #3c4043;
+    cursor: pointer;
+    user-select: none;
+  }
+  .shortcuts-box kbd {
+    display: inline-block;
+    padding: 0 4px;
+    font-size: 10.5px;
+    font-weight: 700;
+    border: 1px solid #dadce0;
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: #f8f9fa;
+    color: #3c4043;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #202124;
+    color: #fff;
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    z-index: 999;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="app-bar">
+  <div class="brand">TennisTracker <small>Doubles Tools v0.01</small></div>
+  <button type="button" class="back-btn" id="btnBackTagger" title="Return to the Tagger tab without reloading it">&larr; Back to Tagger</button>
+  <div class="match-sel-wrap">
+    <label for="matchSelect">Doubles match</label>
+    <select id="matchSelect" class="match-sel"></select>
+  </div>
+  <button type="button" class="btn-small" id="btnOpenVideo" title="Open the local video file for this match">Open Video&hellip;</button>
+  <input type="file" id="videoInput" accept="video/*" class="hidden">
+  <div class="save-status muted" id="saveStatus">Ready</div>
+</div>
+
+<div class="main">
+  <div class="left">
+    <div class="stage" id="videoStage">
+      <video id="localVideo" class="hidden" playsinline preload="auto"></video>
+      <div class="vid-badge hidden" id="vidBadge"></div>
+      <div class="stage-empty" id="stageEmpty">
+        <h3>Shot-by-Shot Doubles Attribution</h3>
+        <p>Load the match video to auto-jump straight to each rally shot's contact timestamp, or review and tag hitters right away without video.</p>
+        <div class="stage-hint hidden" id="videoHint"></div><br>
+        <button type="button" class="btn-small primary" id="btnOpenVideoStage">Open Local Video&hellip;</button>
+      </div>
+    </div>
+
+    <div class="transport">
+      <button type="button" class="btn-small kbcorner66" id="btnPlayPause" title="Play or pause video">Play <kbd class="kbcap66">K</kbd></button>
+      <button type="button" class="btn-small kbcorner66" id="btnReplayShot" title="Jump back to this shot and play">Replay <kbd class="kbcap66">R</kbd></button>
+      <button type="button" class="btn-small kbcorner66" id="btnNudgeBack" title="Step back 0.5s (Shift for 0.1s)">&minus;0.5s <kbd class="kbcap66">&larr;</kbd></button>
+      <button type="button" class="btn-small kbcorner66" id="btnNudgeFwd" title="Step forward 0.5s (Shift for 0.1s)">+0.5s <kbd class="kbcap66">&rarr;</kbd></button>
+      <span class="sep"></span>
+      <span class="time-readout" id="timeReadout">0:00.0</span>
+      <label class="auto-play-lbl" title="Briefly play when jumping to a shot instead of pausing on the frame">
+        <input type="checkbox" id="chkAutoPlay"> Auto-play on jump
+      </label>
+      <div class="preroll-wrap">
+        <span>Pre-roll</span>
+        <div class="seg-inline" id="preRollSeg">
+          <button type="button" data-pre="0.3" class="on">&minus;0.3s</button>
+          <button type="button" data-pre="0.5">&minus;0.5s</button>
+          <button type="button" data-pre="0">0s</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="point-card" id="pointCard">
+      <div class="pt-head">
+        <div class="pt-title" id="ptTitle">No doubles match loaded</div>
+        <div class="pt-score hidden" id="ptScore"></div>
+      </div>
+      <div class="pt-plain" id="ptPlain">Open a doubles match from Tagger or pick one from the dropdown above.</div>
+      <div class="pt-note hidden" id="ptNote"></div>
+      <div class="rally-strip" id="rallyStrip"></div>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="panel-card">
+      <div class="prog-head">
+        <span class="prog-title">Rally Attribution Progress</span>
+        <span class="prog-count" id="progCount">0 / 0 unmarked</span>
+      </div>
+      <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+      <div class="filter-seg" id="filterSeg" role="group" aria-label="Filter rally shots">
+        <button type="button" data-filter="unmarked" class="on">Unmarked only</button>
+        <button type="button" data-filter="all">All rally shots</button>
+        <button type="button" data-filter="myteam">My team's shots</button>
+      </div>
+    </div>
+
+    <div class="empty-panel hidden" id="emptyPanel"></div>
+
+    <div class="panel-card" id="attrPanel">
+      <div class="turn-banner" id="turnBanner">
+        <span id="turnLabel">Select a shot</span>
+        <span class="shot-meta" id="shotMeta"></span>
+      </div>
+
+      <div class="team-box" id="myTeamBox">
+        <div class="team-lbl">
+          <span>Your team</span>
+          <span class="turn-pill hidden" id="myTurnPill">Hitting this ball</span>
+        </div>
+        <div class="player-grid" id="myTeamGrid"></div>
+      </div>
+
+      <div class="team-box opp" id="oppTeamBox">
+        <div class="team-lbl">
+          <span>Opponents</span>
+          <span class="turn-pill hidden" id="oppTurnPill">Hitting this ball</span>
+        </div>
+        <div class="player-grid" id="oppTeamGrid"></div>
+      </div>
+
+      <div class="act-row">
+        <button type="button" class="act-btn kbcorner66" id="btnSkip" title="Leave unmarked and move to the next shot (S or Tab)">Skip shot <kbd class="kbcap66">S</kbd></button>
+        <button type="button" class="act-btn kbcorner66" id="btnClear" title="Clear hitter mark on this shot (U or Backspace)">Clear mark <kbd class="kbcap66">U</kbd></button>
+      </div>
+
+      <div class="nav-row">
+        <button type="button" class="act-btn kbcorner66" id="btnPrev" title="Previous shot ([ or Up arrow)">&larr; Prev <kbd class="kbcap66">[</kbd></button>
+        <button type="button" class="act-btn kbcorner66" id="btnNext" title="Next shot (] or Down arrow)">Next &rarr; <kbd class="kbcap66">]</kbd></button>
+        <button type="button" class="act-btn" id="btnUndo" title="Undo last hitter change (Ctrl+Z)" disabled>Undo</button>
+      </div>
+    </div>
+
+    <details class="shortcuts-box">
+      <summary>Keyboard shortcuts</summary>
+      <div style="margin-top:5px;">
+        Attribute &amp; auto-advance: <kbd>M</kbd> Me, <kbd>P</kbd> Partner, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> any player.<br>
+        Step through shots: <kbd>S</kbd> or <kbd>Tab</kbd> Skip, <kbd>U</kbd> or <kbd>Backspace</kbd> Clear mark, <kbd>[</kbd>/<kbd>]</kbd> or <kbd>&uarr;</kbd>/<kbd>&darr;</kbd> Prev / Next, <kbd>Ctrl+Z</kbd> Undo.<br>
+        Video: <kbd>Space</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> Play/Pause, <kbd>R</kbd> Replay shot, <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> nudge 0.5s (<kbd>Shift</kbd> + arrow = 0.1s).
+      </div>
+    </details>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var LIB_KEY = "tennisTrackerWebTagger.libraryV1";
+  var STORE_KEY = "tennisTrackerWebTagger.v1";
+  var HANDOFF_KEY = "tennisTracker.doublesMatchId";
+  var HIT_ROLES = ["t1p1", "t1p2", "t2p1", "t2p2"];
+  var SHOT_LABELS = {
+    f: "forehand", b: "backhand", a: "approach", v: "volley",
+    h: "half volley", o: "overhead", l: "lob", d: "dropshot"
+  };
+  var MISS_LABELS = { n: "net", w: "wide", g: "long", c: "change of direction" };
+
+  function el(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  var toastTimer = null;
+  function showToast(msg) {
+    var t = el("toast");
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); }, 1800);
+  }
+
+  /* =====================================================================
+     TT-SYNC pseudo-tab named-window switcher (matches Tagger v0.76.2)
+     ===================================================================== */
+  var MY_TOOL = "doubles";
+  var TOOLS = {
+    tagger: { name: "tt-tagger", url: "./index.html", label: "Tagger" },
+    builder: { name: "tt-builder", url: "./builder.html", label: "Builder" },
+    stats: { name: "tt-stats", url: "./stats.html", label: "Stats" },
+    library: { name: "tt-library", url: "./library.html", label: "Library" },
+    help: { name: "tt-help", url: "./help.html", label: "Help" },
+    doubles: { name: "tt-doubles", url: "./doubles.html", label: "Doubles Tools" }
+  };
+  function canonTool(t) { return t === "webtagger" ? "tagger" : (t === "reelbuilder" ? "builder" : t); }
+  try { window.name = TOOLS[MY_TOOL].name; } catch (_) {}
+
+  var syncChan = null;
+  var peerAlive = {};
+  var peerRefs = {};
+  var focusWait = {};
+  function postSync(msg) {
+    if (syncChan) { try { syncChan.postMessage(msg); } catch (_) {} }
+  }
+  function announceSelf() { postSync({ type: "tool-here", tool: MY_TOOL }); }
+  function heardPeer(t) {
+    t = canonTool(t);
+    if (t && TOOLS[t] && t !== MY_TOOL) peerAlive[t] = Date.now();
+  }
+  if (typeof BroadcastChannel === "function") {
+    try {
+      syncChan = new BroadcastChannel("tt-sync");
+      syncChan.onmessage = function (ev) {
+        var d = ev && ev.data;
+        if (!d || typeof d !== "object") return;
+        if (d.type === "ping") { announceSelf(); return; }
+        if (d.type === "tool-here") { heardPeer(d.tool); return; }
+        if (d.type === "webtagger-here") { heardPeer("tagger"); return; }
+        if (d.type === "tool-bye") {
+          var bt = canonTool(d.tool);
+          if (bt && bt !== MY_TOOL) { delete peerAlive[bt]; delete peerRefs[bt]; }
+          return;
+        }
+        if (d.type === "focus-tool" && canonTool(d.tool) === MY_TOOL) {
+          try { window.focus(); } catch (_) {}
+          postSync({ type: "focus-tool-ack", tool: MY_TOOL, requestId: d.requestId, ok: true });
+          reloadFromStorage(true);
+          return;
+        }
+        if (d.type === "focus-tool-ack" && focusWait[d.requestId]) {
+          var fn = focusWait[d.requestId];
+          delete focusWait[d.requestId];
+          heardPeer(d.tool);
+          fn(d);
+          return;
+        }
+        if (d.type === "library-switched") {
+          setTimeout(function () { reloadFromStorage(false); }, 60);
+        }
+      };
+      announceSelf();
+      postSync({ type: "ping" });
+    } catch (_) { syncChan = null; }
+  }
+  window.addEventListener("pagehide", function () { postSync({ type: "tool-bye", tool: MY_TOOL }); });
+  window.addEventListener("focus", function () { announceSelf(); postSync({ type: "ping" }); });
+
+  function switchBackToTagger() {
+    var T = TOOLS.tagger;
+    var alive = Boolean(syncChan && peerAlive.tagger);
+    if (!alive) {
+      var w0 = null;
+      try { w0 = window.open(T.url, T.name); } catch (_) { w0 = null; }
+      if (!w0) { window.location.href = T.url; return; }
+      peerRefs.tagger = w0;
+      try { w0.focus(); } catch (_) {}
+      return;
+    }
+    var reqId = "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    var ref = peerRefs.tagger;
+    if (!ref || ref.closed) { try { ref = window.open("", T.name); } catch (_) { ref = null; } }
+    peerRefs.tagger = ref;
+    var done = false;
+    focusWait[reqId] = function () {
+      if (done) return;
+      done = true;
+      try { if (ref) ref.focus(); } catch (_) {}
+    };
+    postSync({ type: "focus-tool", tool: "tagger", requestId: reqId });
+    try { if (ref) ref.focus(); } catch (_) {}
+    setTimeout(function () {
+      if (done) return;
+      done = true;
+      delete focusWait[reqId];
+      try {
+        if (ref && (!ref.location || ref.location.href === "about:blank")) ref.location.href = T.url;
+        else if (!ref || ref.closed) window.open(T.url, T.name);
+      } catch (_) {}
+    }, 380);
+  }
+
+  /* =====================================================================
+     Point code parsing & shotSlots (exact match with Tagger v0.76.2)
+     ===================================================================== */
+  function splitCode(raw) {
+    var s = String(raw || "").trim();
+    var dashIdx = s.indexOf("-");
+    if (dashIdx < 0) return { core: s.replace(/\s+/g, ""), flags: [] };
+    var core = s.slice(0, dashIdx).replace(/\s+/g, "");
+    var tail = s.slice(dashIdx).trim();
+    var flags = [];
+    var re = /-[A-Za-z0-9]+/g;
+    var m;
+    while ((m = re.exec(tail)) !== null) flags.push(m[0].toLowerCase());
+    return { core: core, flags: flags };
+  }
+
+  function parseCoreParts(core) {
+    var idx = -1;
+    for (var i = 0; i < core.length; i++) {
+      var ch = core[i];
+      if (ch === "x" || ch === "S" || ch === "R") { idx = i; break; }
+    }
+    if (idx < 0) return { prefix: core, outcome: "", desc: "" };
+    return { prefix: core.slice(0, idx), outcome: core[idx], desc: core.slice(idx + 1) };
+  }
+
+  function shotSlots(code) {
+    var core = splitCode(code).core;
+    if (!core) return [];
+    var lc = core.toLowerCase();
+    if (/^(?:df|123d?|12d)$/.test(lc)) return ["f1", "s2"];
+    if (/^(?:1a|2a)$/.test(lc)) return ["srv"];
+    if (lc === "12a") return ["f1", "s2"];
+    var parts = parseCoreParts(core);
+    var pre = parts.prefix, slots = [], rest = pre;
+    var second = /^12/.test(pre) || /^2/.test(pre);
+    if (second) rest = /^12/.test(pre) ? pre.slice(2) : pre.slice(1);
+    else if (/^1/.test(pre)) rest = pre.slice(1);
+    var rally = [];
+    for (var i = 0; i < rest.length; i++) if (/[rs]/i.test(rest[i])) rally.push("r");
+    if (second) {
+      if (!rally.length && !parts.outcome) return ["f1"];
+      slots.push("f1", "s2");
+    } else {
+      slots.push("srv");
+    }
+    return slots.concat(rally, parts.outcome ? ["e"] : []);
+  }
+
+  function isLetPoint(p) {
+    if (!p) return false;
+    if (p.let === true) return true;
+    var sp = splitCode(p.code);
+    return sp.flags.indexOf("-let") >= 0;
+  }
+
+  function normShotHitters(a) {
+    if (!Array.isArray(a)) return null;
+    var out = [], known = 0;
+    for (var i = 0; i < a.length; i++) {
+      var v = typeof a[i] === "string" ? a[i].toLowerCase().trim() : null;
+      if (v && HIT_ROLES.indexOf(v) >= 0) { out.push(v); known++; }
+      else out.push(null);
+    }
+    while (out.length && out[out.length - 1] == null) out.pop();
+    return known ? out : null;
+  }
+
+  function setRowShotHitters(row, arr) {
+    var norm = normShotHitters(arr);
+    if (norm) row.shotHitters = norm;
+    else delete row.shotHitters;
+  }
+
+  function hitNameKey(s) {
+    return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  }
+
+  function resolveOwnerRole(players, ownerRaw) {
+    var owner = hitNameKey(ownerRaw);
+    if (owner) {
+      var of = owner.split(" ")[0], full = [], first = [];
+      for (var i = 0; i < 4; i++) {
+        var nm = hitNameKey(players[i]);
+        if (!nm) continue;
+        if (nm === owner) full.push(i);
+        if (nm.split(" ")[0] === of) first.push(i);
+      }
+      var pick = full.length === 1 ? full[0] : (full.length === 0 && first.length === 1 ? first[0] : -1);
+      if (pick >= 0) return HIT_ROLES[pick];
+    }
+    return "t1p1";
+  }
+
+  function partnerOf(role) {
+    if (role === "t1p1") return "t1p2";
+    if (role === "t1p2") return "t1p1";
+    if (role === "t2p1") return "t2p2";
+    return "t2p1";
+  }
+
+  function teamOfRole(role) {
+    return (role === "t1p1" || role === "t1p2") ? 1 : 2;
+  }
+
+  function roleIndex(role) {
+    return HIT_ROLES.indexOf(role);
+  }
+
+  function playerNameForRole(players, role) {
+    var idx = roleIndex(role);
+    var nm = idx >= 0 && players[idx] ? String(players[idx]).trim() : "";
+    if (nm) return nm;
+    var fallback = ["Team 1 P1", "Team 1 P2", "Team 2 P1", "Team 2 P2"];
+    return idx >= 0 ? fallback[idx] : "?";
+  }
+
+  function fmtTime(sec) {
+    if (sec == null || !isFinite(sec)) return "--:--";
+    var s = Math.max(0, Number(sec));
+    var m = Math.floor(s / 60);
+    var r = s - m * 60;
+    return m + ":" + (r < 10 ? "0" : "") + r.toFixed(1);
+  }
+
+  function parseTimestampSec(ts) {
+    if (typeof ts === "number" && isFinite(ts)) return ts;
+    var m = /^(\d+):(\d+(?:\.\d+)?)$/.exec(String(ts || "").trim());
+    if (!m) return null;
+    return Number(m[1]) * 60 + Number(m[2]);
+  }
+
+  /* Plain-English point description — NEVER raw point codes */
+  function plainPointSummary(p, players, roles) {
+    var sp = splitCode(p.code);
+    var core = sp.core;
+    if (!core) return "Point not coded yet";
+    var lc = core.toLowerCase();
+    var srvIdx = Array.isArray(roles) ? roles.indexOf("s") : -1;
+    var srvName = srvIdx >= 0 ? playerNameForRole(players, HIT_ROLES[srvIdx]) : "Server";
+
+    if (/^(?:df|123d?|12d)$/.test(lc)) return "Double fault by " + srvName;
+    if (/^(?:1a|2a)$/.test(lc)) return "1st serve ace by " + srvName;
+    if (lc === "12a") return "2nd serve ace by " + srvName;
+
+    var parts = parseCoreParts(core);
+    var second = /^12/.test(parts.prefix) || /^2/.test(parts.prefix);
+    var serveTxt = second ? "2nd serve" : "1st serve";
+    var rest = /^12/.test(parts.prefix) ? parts.prefix.slice(2) : (/^[12]/.test(parts.prefix) ? parts.prefix.slice(1) : parts.prefix);
+    var rCount = 0;
+    for (var i = 0; i < rest.length; i++) if (/[rs]/i.test(rest[i])) rCount++;
+    var rallyTxt = rCount === 0 ? "Return shot" : (rCount + "-shot rally");
+
+    var hitterFlag = "";
+    for (var f = 0; f < sp.flags.length; f++) {
+      var fl = sp.flags[f].slice(1);
+      if (HIT_ROLES.indexOf(fl) >= 0) { hitterFlag = fl; break; }
+    }
+    var hitterName = hitterFlag ? playerNameForRole(players, hitterFlag) : "";
+
+    var desc = (parts.desc || "").toLowerCase();
+    var shotWords = [];
+    var missWords = [];
+    for (var j = 0; j < desc.length; j++) {
+      var ch = desc[j];
+      if (SHOT_LABELS[ch] && shotWords.indexOf(SHOT_LABELS[ch]) < 0) shotWords.push(SHOT_LABELS[ch]);
+      if (MISS_LABELS[ch] && missWords.indexOf(MISS_LABELS[ch]) < 0) missWords.push(MISS_LABELS[ch]);
+    }
+    var shotDesc = shotWords.join(" ");
+    var missDesc = missWords.length ? " (" + missWords.join(", ") + ")" : "";
+
+    var endTxt = "";
+    if (parts.outcome === "x") {
+      endTxt = (hitterName ? hitterName + " " : "") + (shotDesc ? shotDesc + " " : "") + "error" + missDesc;
+    } else if (parts.outcome === "S") {
+      endTxt = (hitterName ? hitterName + " " : "") + (shotDesc ? shotDesc + " " : "") + "winner (serving team)";
+    } else if (parts.outcome === "R") {
+      endTxt = (hitterName ? hitterName + " " : "") + (shotDesc ? shotDesc + " " : "") + "winner (receiving team)";
+    } else {
+      endTxt = "Point in progress";
+    }
+    return serveTxt + " · " + rallyTxt + " · " + endTxt.charAt(0).toUpperCase() + endTxt.slice(1);
+  }
+
+  /* =====================================================================
+     Application state
+     ===================================================================== */
+  var state = {
+    lib: null,
+    doublesMatches: [], // { id, title, source: "lib"|"store", entry, players, rows, videoFiles }
+    currentMatchId: "",
+    ownerName: "",
+    filter: "unmarked", // "unmarked" | "all" | "myteam"
+    preRoll: 0.3,
+    autoPlay: false,
+    allShots: [],       // every mid-rally shot in current match
+    filteredShots: [],  // shots visible under current filter
+    curKey: "",         // "pointIndex:slotIdx"
+    undoStack: [],      // { pointIndex, rowIdx, slotIdx, prevRole, nextRole }
+    videoUrl: "",
+    videoName: ""
+  };
+
+  function getMatchRows(entry) {
+    if (entry && entry.state && Array.isArray(entry.state.rows) && entry.state.rows.length) {
+      return entry.state.rows;
+    }
+    if (entry && entry.match && Array.isArray(entry.match.rows)) {
+      return entry.match.rows;
+    }
+    return [];
+  }
+
+  function getMatchType(entry) {
+    if (entry && entry.state && entry.state.matchType) return entry.state.matchType;
+    if (entry && entry.match && entry.match.matchType) return entry.match.matchType;
+    return "";
+  }
+
+  function getMatchPlayers(entry) {
+    var p = (entry && entry.state && Array.isArray(entry.state.players) && entry.state.players.length >= 4)
+      ? entry.state.players
+      : (entry && entry.match && Array.isArray(entry.match.players) ? entry.match.players : []);
+    return [p[0] || "Team 1 P1", p[1] || "Team 1 P2", p[2] || "Team 2 P1", p[3] || "Team 2 P2"];
+  }
+
+  function loadDoublesMatches() {
+    var lib = null;
+    try {
+      var raw = localStorage.getItem(LIB_KEY);
+      if (raw) lib = JSON.parse(raw);
+    } catch (_) { lib = null; }
+    state.lib = lib && Array.isArray(lib.matches) ? lib : null;
+    state.ownerName = (state.lib && typeof state.lib.owner === "string") ? state.lib.owner : "";
+
+    var list = [];
+    if (state.lib) {
+      var sorted = state.lib.matches.slice().sort(function (a, b) {
+        return String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
+      });
+      for (var i = 0; i < sorted.length; i++) {
+        var e = sorted[i];
+        if (!e || getMatchType(e) !== "doubles") continue;
+        list.push({
+          id: e.id,
+          title: e.title || (e.match && e.match.matchNickname) || "Untitled doubles match",
+          source: "lib",
+          entry: e,
+          players: getMatchPlayers(e),
+          rows: getMatchRows(e),
+          videoFiles: Array.isArray(e.videoFiles) ? e.videoFiles : []
+        });
+      }
+    }
+
+    // Fallback: if no Library doubles matches found, check active Tagger STORE_KEY
+    if (!list.length) {
+      try {
+        var sRaw = localStorage.getItem(STORE_KEY);
+        if (sRaw) {
+          var sm = JSON.parse(sRaw);
+          if (sm && sm.matchType === "doubles" && Array.isArray(sm.rows)) {
+            list.push({
+              id: "__store__",
+              title: sm.matchNickname || "Active Tagger Doubles Match",
+              source: "store",
+              entry: sm,
+              players: getMatchPlayers({ state: sm }),
+              rows: sm.rows,
+              videoFiles: sm.localName ? [sm.localName] : []
+            });
+          }
+        }
+      } catch (_) {}
+    }
+
+    state.doublesMatches = list;
+  }
+
+  function currentMatch() {
+    for (var i = 0; i < state.doublesMatches.length; i++) {
+      if (state.doublesMatches[i].id === state.currentMatchId) return state.doublesMatches[i];
+    }
+    return state.doublesMatches[0] || null;
+  }
+
+  /* Build flat list of all mid-rally shots in the selected doubles match */
+  function rebuildShotIndex() {
+    var m = currentMatch();
+    state.allShots = [];
+    if (!m) { state.filteredShots = []; return; }
+
+    var setNum = 0;
+    var gameNum = 0;
+    var curSet = "Set 1";
+    var curGame = "Game 1";
+    var curRoles = ["s", "sp", "rd", "ra"];
+    var pointIndex = -1;
+
+    for (var rIdx = 0; rIdx < m.rows.length; rIdx++) {
+      var row = m.rows[rIdx];
+      if (!row) continue;
+      if (row.type === "set") {
+        setNum++;
+        gameNum = 0;
+        curSet = row.label || ("Set " + setNum);
+        continue;
+      }
+      if (row.type === "game") {
+        gameNum++;
+        curGame = row.label || (row.tb ? ("Tiebreak (" + row.tb + ")") : ("Game " + gameNum));
+        if (Array.isArray(row.roles) && row.roles.length >= 4) curRoles = row.roles.slice(0, 4);
+        continue;
+      }
+      if (row.type !== "point") continue;
+      pointIndex++;
+      if (isLetPoint(row)) continue;
+
+      var slots = shotSlots(row.code);
+      if (!slots.length) continue;
+
+      var srvIdx = curRoles.indexOf("s");
+      var srvTeam = srvIdx >= 0 ? (srvIdx < 2 ? 1 : 2) : null;
+
+      var tStart = typeof row.tRaw === "number" ? row.tRaw : (typeof row.t === "number" ? row.t : parseTimestampSec(row.timestamp));
+      var tEnd = typeof row.endTimeRaw === "number" ? row.endTimeRaw : (typeof row.endTime === "number" ? row.endTime : (tStart != null ? tStart + 6 : null));
+      var stArr = Array.isArray(row.shotTimes) ? row.shotTimes : [];
+      var shArr = Array.isArray(row.shotHitters) ? row.shotHitters : [];
+
+      var rallyK = 0;
+      for (var sIdx = 0; sIdx < slots.length; sIdx++) {
+        if (slots[sIdx] !== "r") continue;
+        var hitTeam = srvTeam != null ? ((rallyK % 2 === 0) ? (3 - srvTeam) : srvTeam) : null;
+        var exactT = (typeof stArr[sIdx] === "number" && isFinite(stArr[sIdx])) ? stArr[sIdx] : null;
+        var estT = null;
+        if (exactT == null && tStart != null && tEnd != null && tEnd > tStart) {
+          estT = tStart + ((sIdx + 0.5) / Math.max(slots.length, 1)) * (tEnd - tStart);
+        }
+        var existing = (typeof shArr[sIdx] === "string" && HIT_ROLES.indexOf(shArr[sIdx]) >= 0) ? shArr[sIdx] : null;
+
+        state.allShots.push({
+          key: pointIndex + ":" + sIdx,
+          pointIndex: pointIndex,
+          pointNum: pointIndex + 1,
+          rowIdx: rIdx,
+          rowId: row.id || null,
+          slotIdx: sIdx,
+          rallyNum: rallyK + 1, // 1 = return, 2 = 3rd ball, ...
+          slots: slots,
+          setLabel: curSet,
+          gameLabel: curGame,
+          roles: curRoles.slice(),
+          srvTeam: srvTeam,
+          hitTeam: hitTeam,
+          shotTime: exactT != null ? exactT : estT,
+          isExactTime: exactT != null,
+          hitter: existing
+        });
+        rallyK++;
+      }
+    }
+
+    applyFilter();
+  }
+
+  function applyFilter() {
+    var m = currentMatch();
+    var myTeam = m ? teamOfRole(resolveOwnerRole(m.players, state.ownerName)) : 1;
+    state.filteredShots = state.allShots.filter(function (s) {
+      if (state.filter === "unmarked") return s.hitter == null;
+      if (state.filter === "myteam") return s.hitTeam === myTeam;
+      return true;
+    });
+  }
+
+  function currentShotIndex() {
+    for (var i = 0; i < state.filteredShots.length; i++) {
+      if (state.filteredShots[i].key === state.curKey) return i;
+    }
+    return -1;
+  }
+
+  function currentShot() {
+    var idx = currentShotIndex();
+    if (idx >= 0) return state.filteredShots[idx];
+    if (state.filteredShots.length) {
+      state.curKey = state.filteredShots[0].key;
+      return state.filteredShots[0];
+    }
+    return null;
+  }
+
+  /* =====================================================================
+     Persistence & live BroadcastChannel sync
+     ===================================================================== */
+  function persistShotHitter(shot, role) {
+    var m = currentMatch();
+    if (!m) return;
+
+    var row = m.rows[shot.rowIdx];
+    if (!row) return;
+
+    var arr = Array.isArray(row.shotHitters) ? row.shotHitters.slice() : [];
+    while (arr.length <= shot.slotIdx) arr.push(null);
+    arr[shot.slotIdx] = role;
+    setRowShotHitters(row, arr);
+
+    var finalArr = Array.isArray(row.shotHitters) ? row.shotHitters.slice() : null;
+    var nowIso = new Date().toISOString();
+
+    if (m.source === "lib" && state.lib) {
+      var e = m.entry;
+      // Keep both e.match.rows and e.state.rows in sync
+      if (e.match && Array.isArray(e.match.rows) && e.match.rows[shot.rowIdx] && e.match.rows[shot.rowIdx].type === "point") {
+        setRowShotHitters(e.match.rows[shot.rowIdx], arr);
+      }
+      if (e.state && Array.isArray(e.state.rows) && e.state.rows[shot.rowIdx] && e.state.rows[shot.rowIdx].type === "point") {
+        setRowShotHitters(e.state.rows[shot.rowIdx], arr);
+      }
+      e.updatedAt = nowIso;
+      state.lib.updatedAt = nowIso;
+      try { localStorage.setItem(LIB_KEY, JSON.stringify(state.lib)); } catch (_) {}
+
+      // Also sync active STORE_KEY if it holds this same match
+      try {
+        var sRaw = localStorage.getItem(STORE_KEY);
+        if (sRaw) {
+          var sm = JSON.parse(sRaw);
+          if (sm && Array.isArray(sm.rows)) {
+            var targetRow = null;
+            if (shot.rowId) {
+              for (var k = 0; k < sm.rows.length; k++) {
+                if (sm.rows[k] && sm.rows[k].id === shot.rowId) { targetRow = sm.rows[k]; break; }
+              }
+            }
+            if (!targetRow && state.lib.latestMatchId === e.id && sm.rows[shot.rowIdx] && sm.rows[shot.rowIdx].type === "point") {
+              targetRow = sm.rows[shot.rowIdx];
+            }
+            if (targetRow) {
+              setRowShotHitters(targetRow, arr);
+              localStorage.setItem(STORE_KEY, JSON.stringify(sm));
+            }
+          }
+        }
+      } catch (_) {}
+
+      postSync({
+        type: "doubles-shot-hitters",
+        matchId: e.id,
+        pointIndex: shot.pointIndex,
+        rowId: shot.rowId,
+        shotHitters: finalArr,
+        updatedAt: nowIso
+      });
+    } else if (m.source === "store") {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(m.entry)); } catch (_) {}
+      postSync({
+        type: "doubles-shot-hitters",
+        matchId: "",
+        pointIndex: shot.pointIndex,
+        rowId: shot.rowId,
+        shotHitters: finalArr,
+        updatedAt: nowIso
+      });
+    }
+
+    shot.hitter = role;
+    var status = el("saveStatus");
+    if (status) {
+      status.textContent = "Saved to Library";
+      status.classList.remove("muted");
+    }
+  }
+
+  /* =====================================================================
+     Video control
+     ===================================================================== */
+  var videoEl = el("localVideo");
+
+  function videoLoaded() {
+    return Boolean(state.videoUrl && videoEl && !videoEl.classList.contains("hidden"));
+  }
+
+  function seekToShot(shot, forcePlay) {
+    if (!shot || shot.shotTime == null || !videoLoaded()) return;
+    var t = Math.max(0, shot.shotTime - state.preRoll);
+    try {
+      videoEl.currentTime = t;
+      if (forcePlay || state.autoPlay) {
+        videoEl.play().catch(function () {});
+      } else {
+        videoEl.pause();
+      }
+    } catch (_) {}
+    updateTimeReadout();
+  }
+
+  function updateTimeReadout() {
+    var r = el("timeReadout");
+    if (!r) return;
+    if (videoLoaded()) {
+      r.textContent = fmtTime(videoEl.currentTime);
+    } else {
+      var s = currentShot();
+      r.textContent = s && s.shotTime != null ? (fmtTime(s.shotTime) + (s.isExactTime ? "" : " est")) : "0:00.0";
+    }
+    var pb = el("btnPlayPause");
+    if (pb) {
+      var playing = videoLoaded() && !videoEl.paused;
+      pb.innerHTML = (playing ? "Pause" : "Play") + ' <kbd class="kbcap66">K</kbd>';
+    }
+  }
+
+  function loadVideoFile(file) {
+    if (!file) return;
+    if (state.videoUrl) { try { URL.revokeObjectURL(state.videoUrl); } catch (_) {} }
+    state.videoUrl = URL.createObjectURL(file);
+    state.videoName = file.name || "Local video";
+    videoEl.src = state.videoUrl;
+    videoEl.classList.remove("hidden");
+    el("stageEmpty").classList.add("hidden");
+    el("vidBadge").classList.remove("hidden");
+    videoEl.onloadedmetadata = function () {
+      var s = currentShot();
+      if (s) seekToShot(s, false);
+      updateTimeReadout();
+    };
+    showToast("Loaded video: " + state.videoName);
+  }
+
+  videoEl.addEventListener("timeupdate", updateTimeReadout);
+  videoEl.addEventListener("play", updateTimeReadout);
+  videoEl.addEventListener("pause", updateTimeReadout);
+
+  /* =====================================================================
+     Actions: attribute, skip, clear, navigate, undo
+     ===================================================================== */
+  function advanceAfterCurrent(prevIdxInFiltered) {
+    applyFilter();
+    if (!state.filteredShots.length) {
+      state.curKey = "";
+      renderAll();
+      return;
+    }
+    var nextIdx = state.filter === "unmarked"
+      ? Math.min(prevIdxInFiltered, state.filteredShots.length - 1)
+      : Math.min(prevIdxInFiltered + 1, state.filteredShots.length - 1);
+    state.curKey = state.filteredShots[nextIdx].key;
+    renderAll();
+    seekToShot(currentShot(), false);
+  }
+
+  function assignRole(role) {
+    var shot = currentShot();
+    if (!shot) return;
+    var prevIdx = currentShotIndex();
+    var prevRole = shot.hitter;
+    state.undoStack.push({
+      key: shot.key,
+      pointIndex: shot.pointIndex,
+      rowIdx: shot.rowIdx,
+      slotIdx: shot.slotIdx,
+      prevRole: prevRole,
+      nextRole: role
+    });
+    if (state.undoStack.length > 200) state.undoStack.shift();
+    persistShotHitter(shot, role);
+    advanceAfterCurrent(prevIdx);
+  }
+
+  function clearCurrentMark() {
+    var shot = currentShot();
+    if (!shot) return;
+    if (shot.hitter == null) { showToast("Already unmarked"); return; }
+    state.undoStack.push({
+      key: shot.key,
+      pointIndex: shot.pointIndex,
+      rowIdx: shot.rowIdx,
+      slotIdx: shot.slotIdx,
+      prevRole: shot.hitter,
+      nextRole: null
+    });
+    persistShotHitter(shot, null);
+    applyFilter();
+    renderAll();
+  }
+
+  function skipCurrentShot() {
+    var shot = currentShot();
+    if (!shot) return;
+    var idx = currentShotIndex();
+    if (shot.hitter != null) {
+      state.undoStack.push({
+        key: shot.key,
+        pointIndex: shot.pointIndex,
+        rowIdx: shot.rowIdx,
+        slotIdx: shot.slotIdx,
+        prevRole: shot.hitter,
+        nextRole: null
+      });
+      persistShotHitter(shot, null);
+    }
+    applyFilter();
+    if (!state.filteredShots.length) { renderAll(); return; }
+    var nextIdx = Math.min(idx + 1, state.filteredShots.length - 1);
+    state.curKey = state.filteredShots[nextIdx].key;
+    renderAll();
+    seekToShot(currentShot(), false);
+  }
+
+  function stepShot(delta) {
+    if (!state.filteredShots.length) return;
+    var idx = currentShotIndex();
+    if (idx < 0) idx = 0;
+    var nextIdx = Math.max(0, Math.min(state.filteredShots.length - 1, idx + delta));
+    state.curKey = state.filteredShots[nextIdx].key;
+    renderAll();
+    seekToShot(currentShot(), false);
+  }
+
+  function jumpToKey(key) {
+    // If key isn't in current filter, switch filter to "all" so user can inspect it
+    var inFiltered = state.filteredShots.some(function (s) { return s.key === key; });
+    if (!inFiltered) {
+      state.filter = "all";
+      applyFilter();
+    }
+    state.curKey = key;
+    renderAll();
+    seekToShot(currentShot(), false);
+  }
+
+  function undoLast() {
+    if (!state.undoStack.length) return;
+    var u = state.undoStack.pop();
+    var target = null;
+    for (var i = 0; i < state.allShots.length; i++) {
+      if (state.allShots[i].key === u.key) { target = state.allShots[i]; break; }
+    }
+    if (!target) return;
+    persistShotHitter(target, u.prevRole);
+    applyFilter();
+    if (!state.filteredShots.some(function (s) { return s.key === u.key; })) {
+      state.filter = "all";
+      applyFilter();
+    }
+    state.curKey = u.key;
+    renderAll();
+    seekToShot(target, false);
+    showToast("Undid last mark");
+  }
+
+  /* =====================================================================
+     Rendering
+     ===================================================================== */
+  function renderMatchPicker() {
+    var sel = el("matchSelect");
+    if (!sel) return;
+    if (!state.doublesMatches.length) {
+      sel.innerHTML = '<option value="">No doubles matches in Library</option>';
+      sel.disabled = true;
+      return;
+    }
+    sel.disabled = false;
+    sel.innerHTML = state.doublesMatches.map(function (m) {
+      var selected = m.id === state.currentMatchId ? " selected" : "";
+      return '<option value="' + esc(m.id) + '"' + selected + '>' + esc(m.title) + '</option>';
+    }).join("");
+  }
+
+  function renderVideoHint() {
+    var m = currentMatch();
+    var hint = el("videoHint");
+    if (!hint) return;
+    if (m && m.videoFiles && m.videoFiles.length) {
+      hint.textContent = "Linked video: " + m.videoFiles[0];
+      hint.classList.remove("hidden");
+    } else {
+      hint.classList.add("hidden");
+    }
+  }
+
+  function renderProgressAndFilter() {
+    var total = state.allShots.length;
+    var unmarked = state.allShots.filter(function (s) { return s.hitter == null; }).length;
+    var marked = total - unmarked;
+    el("progCount").textContent = unmarked + " / " + total + " unmarked";
+    el("progFill").style.width = (total > 0 ? Math.round((marked / total) * 100) : 0) + "%";
+
+    var btns = el("filterSeg").querySelectorAll("button[data-filter]");
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle("on", btns[i].getAttribute("data-filter") === state.filter);
+    }
+  }
+
+  function renderPointAndStrip(m, shot) {
+    var ptTitle = el("ptTitle");
+    var ptScore = el("ptScore");
+    var ptPlain = el("ptPlain");
+    var ptNote = el("ptNote");
+    var strip = el("rallyStrip");
+    var vBadge = el("vidBadge");
+
+    if (!m || !shot) {
+      ptTitle.textContent = m ? m.title : "No doubles match loaded";
+      ptScore.classList.add("hidden");
+      ptPlain.textContent = m
+        ? (state.allShots.length
+            ? "All shots in this filter are complete. Switch to All rally shots to review."
+            : "This doubles match has no mid-rally shots to attribute yet.")
+        : "Open a doubles match from Tagger or save one to your Library.";
+      ptNote.classList.add("hidden");
+      strip.innerHTML = "";
+      if (vBadge) vBadge.classList.add("hidden");
+      return;
+    }
+
+    var row = m.rows[shot.rowIdx];
+    var srvIdx = shot.roles.indexOf("s");
+    var srvName = srvIdx >= 0 ? playerNameForRole(m.players, HIT_ROLES[srvIdx]) : "Unknown";
+
+    ptTitle.textContent = "Point #" + shot.pointNum + " · " + shot.setLabel + ", " + shot.gameLabel;
+    ptScore.textContent = "Server: " + srvName;
+    ptScore.classList.remove("hidden");
+    ptPlain.textContent = plainPointSummary(row, m.players, shot.roles);
+
+    if (row.notes && String(row.notes).trim()) {
+      ptNote.textContent = "Note: " + String(row.notes).trim();
+      ptNote.classList.remove("hidden");
+    } else {
+      ptNote.classList.add("hidden");
+    }
+
+    if (vBadge && videoLoaded()) {
+      vBadge.innerHTML = "Pt #" + shot.pointNum + " &middot; Rally ball #" + shot.rallyNum +
+        '<span class="sub">' + fmtTime(shot.shotTime) + (shot.isExactTime ? "" : " est") + "</span>";
+      vBadge.classList.remove("hidden");
+    }
+
+    // Build clickable rally progress strip
+    var slots = shot.slots;
+    var stArr = Array.isArray(row.shotTimes) ? row.shotTimes : [];
+    var shArr = Array.isArray(row.shotHitters) ? row.shotHitters : [];
+    var sp = splitCode(row.code);
+    var endFlag = "";
+    for (var f = 0; f < sp.flags.length; f++) {
+      var fl = sp.flags[f].slice(1);
+      if (HIT_ROLES.indexOf(fl) >= 0) { endFlag = fl; break; }
+    }
+
+    var html = [];
+    var rNum = 0;
+    for (var i = 0; i < slots.length; i++) {
+      if (i > 0) html.push('<span class="rarrow">&rsaquo;</span>');
+      var kind = slots[i];
+      var tVal = (typeof stArr[i] === "number" && isFinite(stArr[i])) ? stArr[i] : null;
+      var tsHtml = tVal != null ? ' <span class="ts">' + fmtTime(tVal) + '</span>' : "";
+      if (kind === "srv" || kind === "f1" || kind === "s2") {
+        var lbl = kind === "f1" ? "1st fault" : (kind === "s2" ? "2nd srv" : "Srv");
+        html.push('<button type="button" class="rseg fixed" data-seek-slot="' + i + '" title="Jump to ' + lbl + '">' + lbl + ': ' + esc(srvName) + tsHtml + '</button>');
+      } else if (kind === "r") {
+        rNum++;
+        var hRole = (typeof shArr[i] === "string" && HIT_ROLES.indexOf(shArr[i]) >= 0) ? shArr[i] : null;
+        var hName = hRole ? playerNameForRole(m.players, hRole) : "?";
+        var isCur = (i === shot.slotIdx);
+        var cls = "rseg " + (isCur ? "active" : (hRole ? "marked" : "unmarked"));
+        html.push('<button type="button" class="' + cls + '" data-jump-key="' + shot.pointIndex + ':' + i + '" title="Jump to rally shot R' + rNum + '">R' + rNum + ': ' + esc(hName) + tsHtml + '</button>');
+      } else if (kind === "e") {
+        var eName = endFlag ? playerNameForRole(m.players, endFlag) : "End";
+        html.push('<button type="button" class="rseg fixed" data-seek-slot="' + i + '" title="Jump to final shot">Final: ' + esc(eName) + tsHtml + '</button>');
+      }
+    }
+    strip.innerHTML = html.join("");
+  }
+
+  function renderAttributionPanel(m, shot) {
+    var empty = el("emptyPanel");
+    var panel = el("attrPanel");
+
+    if (!m) {
+      panel.classList.add("hidden");
+      empty.classList.remove("hidden");
+      empty.innerHTML = "<b>No doubles matches found.</b><br>Open a doubles match in Tagger and click <b>Doubles Tools</b> from Polish.";
+      return;
+    }
+    if (!shot) {
+      panel.classList.add("hidden");
+      empty.classList.remove("hidden");
+      if (state.filter === "unmarked" && state.allShots.length > 0) {
+        empty.innerHTML = "<b>All " + state.allShots.length + " rally shots are attributed!</b><br>Switch to <b>All rally shots</b> above to review or edit any shot.";
+      } else {
+        empty.innerHTML = "<b>No shots match this filter.</b><br>Try switching the filter above.";
+      }
+      return;
+    }
+
+    empty.classList.add("hidden");
+    panel.classList.remove("hidden");
+
+    var meRole = resolveOwnerRole(m.players, state.ownerName);
+    var partnerRole = partnerOf(meRole);
+    var myTeam = teamOfRole(meRole);
+    var oppTeam = 3 - myTeam;
+    var oppRoles = oppTeam === 1 ? ["t1p1", "t1p2"] : ["t2p1", "t2p2"];
+
+    var isMyTurn = (shot.hitTeam === myTeam);
+    var isOppTurn = (shot.hitTeam === oppTeam);
+
+    var banner = el("turnBanner");
+    banner.className = "turn-banner" + (isMyTurn ? " my-team" : (isOppTurn ? " opp-team" : ""));
+    el("turnLabel").textContent = isMyTurn
+      ? "Your team's shot (R" + shot.rallyNum + ")"
+      : (isOppTurn ? "Opponents' shot (R" + shot.rallyNum + ")" : "Rally shot R" + shot.rallyNum);
+    var idx = currentShotIndex();
+    el("shotMeta").textContent = (idx + 1) + " of " + state.filteredShots.length +
+      (shot.shotTime != null ? " · " + fmtTime(shot.shotTime) + (shot.isExactTime ? "" : " est") : "");
+
+    var myBox = el("myTeamBox");
+    var oppBox = el("oppTeamBox");
+    myBox.classList.toggle("active-turn", isMyTurn);
+    myBox.classList.toggle("off-turn", isOppTurn);
+    el("myTurnPill").classList.toggle("hidden", !isMyTurn);
+
+    oppBox.classList.toggle("active-turn", isOppTurn);
+    oppBox.classList.toggle("off-turn", isMyTurn);
+    el("oppTurnPill").classList.toggle("hidden", !isOppTurn);
+
+    function numKeyForRole(r) { return String(roleIndex(r) + 1); }
+
+    function makePlayerBtn(role, subLabel, letterKey) {
+      var nm = playerNameForRole(m.players, role);
+      var sel = shot.hitter === role ? " selected" : "";
+      var numKey = numKeyForRole(role);
+      var badges = letterKey
+        ? '<kbd class="kbcap66 second">' + letterKey + '</kbd><kbd class="kbcap66">' + numKey + '</kbd>'
+        : '<kbd class="kbcap66">' + numKey + '</kbd>';
+      return '<button type="button" class="pbtn' + sel + '" data-role="' + role + '">' +
+        '<span class="pname">' + esc(nm) + '</span>' +
+        '<span class="prole">' + esc(subLabel) + '</span>' +
+        badges + '</button>';
+    }
+
+    el("myTeamGrid").innerHTML =
+      makePlayerBtn(meRole, "Me", "M") +
+      makePlayerBtn(partnerRole, "Partner", "P");
+
+    el("oppTeamGrid").innerHTML =
+      makePlayerBtn(oppRoles[0], "Opponent", "") +
+      makePlayerBtn(oppRoles[1], "Opponent", "");
+
+    el("btnPrev").disabled = (idx <= 0);
+    el("btnNext").disabled = (idx < 0 || idx >= state.filteredShots.length - 1);
+    el("btnUndo").disabled = (state.undoStack.length === 0);
+  }
+
+  function renderAll() {
+    var m = currentMatch();
+    var shot = currentShot();
+    renderMatchPicker();
+    renderVideoHint();
+    renderProgressAndFilter();
+    renderPointAndStrip(m, shot);
+    renderAttributionPanel(m, shot);
+    updateTimeReadout();
+  }
+
+  function reloadFromStorage(checkHandoff) {
+    loadDoublesMatches();
+    var handoffId = "";
+    if (checkHandoff) {
+      try {
+        handoffId = localStorage.getItem(HANDOFF_KEY) || "";
+        if (handoffId) localStorage.removeItem(HANDOFF_KEY);
+      } catch (_) {}
+    }
+    if (handoffId && state.doublesMatches.some(function (m) { return m.id === handoffId; })) {
+      state.currentMatchId = handoffId;
+    } else if (!state.currentMatchId || !state.doublesMatches.some(function (m) { return m.id === state.currentMatchId; })) {
+      var latestId = state.lib && state.lib.latestMatchId;
+      var hasLatest = latestId && state.doublesMatches.some(function (m) { return m.id === latestId; });
+      state.currentMatchId = hasLatest ? latestId : (state.doublesMatches[0] ? state.doublesMatches[0].id : "");
+    }
+    rebuildShotIndex();
+    renderAll();
+  }
+
+  /* =====================================================================
+     Event wiring
+     ===================================================================== */
+  el("btnBackTagger").addEventListener("click", switchBackToTagger);
+
+  el("matchSelect").addEventListener("change", function () {
+    state.currentMatchId = this.value;
+    state.curKey = "";
+    state.undoStack = [];
+    rebuildShotIndex();
+    renderAll();
+    seekToShot(currentShot(), false);
+  });
+
+  function openPicker() { el("videoInput").click(); }
+  el("btnOpenVideo").addEventListener("click", openPicker);
+  el("btnOpenVideoStage").addEventListener("click", openPicker);
+  el("videoInput").addEventListener("change", function () {
+    if (this.files && this.files[0]) loadVideoFile(this.files[0]);
+    this.value = "";
+  });
+
+  var stage = el("videoStage");
+  stage.addEventListener("dragover", function (ev) { ev.preventDefault(); stage.classList.add("drag-over"); });
+  stage.addEventListener("dragleave", function () { stage.classList.remove("drag-over"); });
+  stage.addEventListener("drop", function (ev) {
+    ev.preventDefault();
+    stage.classList.remove("drag-over");
+    if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0]) {
+      loadVideoFile(ev.dataTransfer.files[0]);
+    }
+  });
+
+  el("btnPlayPause").addEventListener("click", function () {
+    if (!videoLoaded()) return;
+    if (videoEl.paused) videoEl.play().catch(function () {}); else videoEl.pause();
+  });
+  el("btnReplayShot").addEventListener("click", function () {
+    seekToShot(currentShot(), true);
+  });
+  el("btnNudgeBack").addEventListener("click", function (ev) {
+    if (!videoLoaded()) return;
+    videoEl.currentTime = Math.max(0, videoEl.currentTime - (ev.shiftKey ? 0.1 : 0.5));
+    updateTimeReadout();
+  });
+  el("btnNudgeFwd").addEventListener("click", function (ev) {
+    if (!videoLoaded()) return;
+    videoEl.currentTime = videoEl.currentTime + (ev.shiftKey ? 0.1 : 0.5);
+    updateTimeReadout();
+  });
+
+  el("chkAutoPlay").addEventListener("change", function () {
+    state.autoPlay = this.checked;
+  });
+
+  el("preRollSeg").addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest("button[data-pre]") : null;
+    if (!b) return;
+    state.preRoll = Number(b.getAttribute("data-pre")) || 0;
+    var all = el("preRollSeg").querySelectorAll("button[data-pre]");
+    for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i] === b);
+    seekToShot(currentShot(), false);
+  });
+
+  el("filterSeg").addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest("button[data-filter]") : null;
+    if (!b) return;
+    state.filter = b.getAttribute("data-filter");
+    applyFilter();
+    if (!state.filteredShots.some(function (s) { return s.key === state.curKey; })) {
+      state.curKey = state.filteredShots[0] ? state.filteredShots[0].key : "";
+    }
+    renderAll();
+    seekToShot(currentShot(), false);
+  });
+
+  el("rallyStrip").addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+    if (!b) return;
+    var jk = b.getAttribute("data-jump-key");
+    if (jk) { jumpToKey(jk); return; }
+    var ss = b.getAttribute("data-seek-slot");
+    if (ss != null && videoLoaded()) {
+      var m = currentMatch();
+      var s = currentShot();
+      if (m && s) {
+        var row = m.rows[s.rowIdx];
+        var st = Array.isArray(row.shotTimes) ? row.shotTimes[Number(ss)] : null;
+        if (typeof st === "number" && isFinite(st)) {
+          videoEl.currentTime = Math.max(0, st - state.preRoll);
+          updateTimeReadout();
+        }
+      }
+    }
+  });
+
+  function onPlayerGridClick(ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest("button[data-role]") : null;
+    if (!b) return;
+    b.blur();
+    assignRole(b.getAttribute("data-role"));
+  }
+  el("myTeamGrid").addEventListener("click", onPlayerGridClick);
+  el("oppTeamGrid").addEventListener("click", onPlayerGridClick);
+
+  el("btnSkip").addEventListener("click", function () { this.blur(); skipCurrentShot(); });
+  el("btnClear").addEventListener("click", function () { this.blur(); clearCurrentMark(); });
+  el("btnPrev").addEventListener("click", function () { this.blur(); stepShot(-1); });
+  el("btnNext").addEventListener("click", function () { this.blur(); stepShot(1); });
+  el("btnUndo").addEventListener("click", function () { this.blur(); undoLast(); });
+
+  /* Keyboard-first handler */
+  document.addEventListener("keydown", function (ev) {
+    var tag = ev.target && ev.target.tagName ? ev.target.tagName.toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === "z") {
+      ev.preventDefault();
+      undoLast();
+      return;
+    }
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+
+    var k = ev.key;
+    var lk = k.toLowerCase();
+    var m = currentMatch();
+
+    if (lk === "m" && m) {
+      ev.preventDefault();
+      assignRole(resolveOwnerRole(m.players, state.ownerName));
+      return;
+    }
+    if (lk === "p" && m) {
+      ev.preventDefault();
+      assignRole(partnerOf(resolveOwnerRole(m.players, state.ownerName)));
+      return;
+    }
+    if (k === "1" || k === "2" || k === "3" || k === "4") {
+      ev.preventDefault();
+      assignRole(HIT_ROLES[Number(k) - 1]);
+      return;
+    }
+    if (lk === "s" || k === "Tab") {
+      ev.preventDefault();
+      skipCurrentShot();
+      return;
+    }
+    if (lk === "u" || k === "Backspace") {
+      ev.preventDefault();
+      clearCurrentMark();
+      return;
+    }
+    if (k === "[" || k === "ArrowUp") {
+      ev.preventDefault();
+      stepShot(-1);
+      return;
+    }
+    if (k === "]" || k === "ArrowDown") {
+      ev.preventDefault();
+      stepShot(1);
+      return;
+    }
+    if (k === " " || lk === "k" || lk === "z") {
+      ev.preventDefault();
+      if (videoLoaded()) {
+        if (videoEl.paused) videoEl.play().catch(function () {}); else videoEl.pause();
+      }
+      return;
+    }
+    if (lk === "r") {
+      ev.preventDefault();
+      seekToShot(currentShot(), true);
+      return;
+    }
+    if (k === "ArrowLeft") {
+      ev.preventDefault();
+      if (videoLoaded()) {
+        videoEl.currentTime = Math.max(0, videoEl.currentTime - (ev.shiftKey ? 0.1 : 0.5));
+        updateTimeReadout();
+      }
+      return;
+    }
+    if (k === "ArrowRight") {
+      ev.preventDefault();
+      if (videoLoaded()) {
+        videoEl.currentTime = videoEl.currentTime + (ev.shiftKey ? 0.1 : 0.5);
+        updateTimeReadout();
+      }
+      return;
+    }
+  });
+
+  window.addEventListener("storage", function (ev) {
+    if (ev && (ev.key === LIB_KEY || ev.key === STORE_KEY)) {
+      reloadFromStorage(false);
+    }
+  });
+
+  // Boot
+  reloadFromStorage(true);
+})();
+</script>
+</body>
+</html>

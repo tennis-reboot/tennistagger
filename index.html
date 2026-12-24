@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.76.1
+  TennisTracker Tagger  v0.76.2
+  v0.76.2: Doubles-only Doubles Tools button in Polish (opens doubles.html via tt-sync named window tt-doubles; hidden in singles and not in the 5-tab top bar).
+      Live tt-sync listener for shotHitters updates coming back from Doubles Tools without dropping the loaded video.
   v0.76.1: My shot / Partner shot corner M / P badges centered vertically. S stamps Start (1st serve) on an empty point and on a finished point, and stays
       Srv Winner during an unfinished rally; T keeps its behavior (Start, or 2nd serve when 2nd-serve tagging is armed). Tag Start shows live badges:
       S T when both stamp Start, T only while S is Srv Winner, and drops T (Tag 2nd serve shows T) while T is armed for the 2nd serve.
@@ -1547,7 +1549,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.76.1</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.76.2</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1885,6 +1887,8 @@
           <div class="aud-row aud-linkrow" id="audLinkRow51"><span class="lbl" title="Link a tight-cut match to its full-length original so Stats counts them once">Tight cuts:</span>
           <button type="button" class="btn-small" id="btnLinkCompare51" title="Pick an original match and its tight-cut match, check that every point matches 1:1, then link them (or fix the few points that differ)">Link / Compare&hellip;</button>
           <span class="hidden" id="linkPicker51"><label class="lbl">Original <select id="linkParentSel51"></select></label> <label class="lbl">Tight Cut <select id="linkChildSel51"></select></label> <button type="button" class="btn-small" id="btnLinkCheck51" title="Check the two matches point by point">Check &amp; Link</button></span></div>
+          <div class="aud-row hidden" id="audDoublesRow762"><span class="lbl" title="Open shot-by-shot mid-rally player attribution for this doubles match">Doubles:</span>
+          <button type="button" class="btn-small" id="btnDoublesTools762" title="Open Doubles Tools to attribute mid-rally shots by player (syncs live with Tagger)">Doubles Tools</button></div>
         </div>
         <div class="rapid-bar hidden" id="rapidBar"></div>
         <div class="rapid-act hidden" id="rapidAct52"></div>
@@ -10561,6 +10565,8 @@
     }
     el("audFilterSeg").innerHTML = h;
     // v0.52: only the controls for the active mode show under Show
+    var drow762 = el("audDoublesRow762");
+    if (drow762) drow762.classList.toggle("hidden", !dbl);
     var trow = el("audTeamRow52");
     if (trow) trow.classList.toggle("hidden", !(dbl && hitterOn));
     var th = "";
@@ -11542,6 +11548,77 @@
     return true;
   }
 
+  /* v0.76.2: apply live shotHitters updates from Doubles Tools without dropping the loaded video */
+  function applyDoublesShotHitters762(d) {
+    if (!d || typeof d !== "object") return;
+    var norm = typeof normShotHitters76 === "function" ? normShotHitters76(d.shotHitters) : null;
+    var sameOpen = (!d.matchId || d.matchId === libCurId);
+    if (sameOpen && M && Array.isArray(M.rows)) {
+      var p = null;
+      if (d.rowId) {
+        for (var i = 0; i < M.rows.length; i++) if (M.rows[i] && M.rows[i].id === d.rowId) { p = M.rows[i]; break; }
+      }
+      if (!p && typeof d.pointIndex === "number" && d.pointIndex >= 0) {
+        var pts = pointRows();
+        if (d.pointIndex < pts.length) p = pts[d.pointIndex];
+      }
+      if (p) {
+        if (typeof hitSet76 === "function") hitSet76(p, norm);
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(M)); } catch (_) {}
+        var curE = typeof libEntry === "function" ? libEntry(libCurId) : null;
+        if (curE) {
+          try { curE.match = JSON.parse(exportJson()); } catch (_) {}
+          try { curE.state = JSON.parse(JSON.stringify(M)); } catch (_) {}
+          if (d.updatedAt) curE.updatedAt = d.updatedAt;
+        }
+        try {
+          var fresh = lib16ReadStore();
+          if (fresh) { lib16LastSeen = fresh; lib16LastWritten = fresh; lib16LastSig = lib16Sig(fresh); }
+        } catch (_) {}
+        try { renderPointsList(); refreshEntryHeader(); } catch (_) {}
+      }
+      return;
+    }
+    if (d.matchId && typeof libEntry === "function") {
+      var oe = libEntry(d.matchId);
+      if (oe) {
+        var applyToRows = function (rows) {
+          if (!Array.isArray(rows)) return;
+          var ptIdx = -1;
+          for (var j = 0; j < rows.length; j++) {
+            var r = rows[j];
+            if (!r || r.type !== "point") continue;
+            ptIdx++;
+            if ((d.rowId && r.id === d.rowId) || ptIdx === d.pointIndex) {
+              if (typeof hitSet76 === "function") hitSet76(r, norm);
+              break;
+            }
+          }
+        };
+        if (oe.match) applyToRows(oe.match.rows);
+        if (oe.state) applyToRows(oe.state.rows);
+        if (d.updatedAt) oe.updatedAt = d.updatedAt;
+        try {
+          var fresh2 = lib16ReadStore();
+          if (fresh2) { lib16LastSeen = fresh2; lib16LastWritten = fresh2; lib16LastSig = lib16Sig(fresh2); }
+        } catch (_) {}
+      }
+    }
+  }
+  if (el("btnDoublesTools762")) {
+    el("btnDoublesTools762").addEventListener("click", function () {
+      if (M.matchType !== "doubles") return;
+      try { if (typeof saveActivePoint === "function") saveActivePoint(); } catch (_) {}
+      try { if (typeof save === "function") save(); } catch (_) {}
+      try { if (typeof libSyncCurrent === "function") libSyncCurrent(); } catch (_) {}
+      try { localStorage.setItem("tennisTracker.doublesMatchId", libCurId || ""); } catch (_) {}
+      if (window.TTTabs && typeof window.TTTabs.switchTo === "function") {
+        window.TTTabs.switchTo("doubles");
+      } else {
+        window.open("./doubles.html", "tt-doubles");
+      }
+    });
+  }
   var ttSync16 = null;
   if (typeof BroadcastChannel === "function") {
     try {
@@ -11553,6 +11630,7 @@
         if (d.type === "retag-jump") { try { v25ConsumeRetag(d); } catch (e25) {} return; } // v0.25
         if (d.type === "open-link-resolve") { try { t51OnChannel(d); } catch (e51) {} return; } // v0.51
         if (d.type === "library-switched" && d.from !== "tagger") { setTimeout(function () { try { libFollowSwitch64(); } catch (e64) {} }, 50); return; } // v0.64
+        if (d.type === "doubles-shot-hitters") { try { applyDoublesShotHitters762(d); } catch (e762) {} return; } // v0.76.2
         if (d.type !== "open-match") return;
         var ok = false;
         try { ok = openMatchAndPointFromExternal(d.matchId, d.matchTitle, d.pointIndex); } catch (e) { ok = false; }
@@ -11812,7 +11890,8 @@
       builder: { name: "tt-builder", url: "./builder.html", label: "Builder" },
       stats: { name: "tt-stats", url: "./stats.html", label: "Stats" },
       library: { name: "tt-library", url: "./library.html", label: "Library" },
-      help: { name: "tt-help", url: "./help.html", label: "Help" }
+      help: { name: "tt-help", url: "./help.html", label: "Help" },
+      doubles: { name: "tt-doubles", url: "./doubles.html", label: "Doubles Tools" }
     };
     // Older pages used the names webtagger / reelbuilder; treat those as Tagger / Builder.
     function canonTool(t) { return t === "webtagger" ? "tagger" : (t === "reelbuilder" ? "builder" : t); }
@@ -11908,6 +11987,7 @@
       if (file === "stats.html") return "stats";
       if (file === "library.html") return "library";
       if (file === "help.html") return "help";
+      if (file === "doubles.html") return "doubles";
       return "";
     }
 
