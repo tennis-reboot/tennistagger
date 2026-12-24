@@ -5,7 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.71
+  TennisTracker Tagger  v0.73
+  v0.73: Generate > Tight-Cut Video card: new "MP4 in Browser" zero-install output type (WebCodecs H.264 + AAC passthrough,
+      streaming MP4 demuxer via File.slice() + direct-to-disk streaming via showSaveFilePicker with Blob fallback).
+      Great / Good / Quick quality presets, all up to 1080p60 (12 / 7.5 / 4 Mbps variable bitrate; never upscales), live estimated output size,
+      optional "Burn in scoreboard overlay" (plain-English summary, zero raw point codes), progress bar, Cancel, and Wake Lock.
+  v0.72:  v0.72: Generate > Tight-Cut Video card: new Output type choice (FFmpeg / LosslessCut CSV / DaVinci / Premiere (.edl) / Final Cut Pro (.fcpxml)), remembered in this browser.
+      Only the fields, notes and download buttons for the chosen output type are shown. Preview Tight-Cut, seconds before / after each point,
+      Skip missed 1st serves and Cut space between 1st & 2nd serve stay visible for every output type.
+      DaVinci Resolve EDL: downloads a CMX 3600 .edl of the same tight-cut clips as the FFmpeg script (same padding, serve-gap cuts, skipped
+      missed 1st serves and Let filtering). Frame rate can be 29.97 / 30 / 59.94 / 60 / 24 fps or a custom number; 29.97 and 59.94 use drop-frame
+      timecode (semicolons). Timeline start timecode defaults to 01:00:00:00 and can be changed. Each clip names its source video on a
+      "* FROM CLIP NAME:" line so DaVinci Resolve can relink it from the Media Pool, and has a plain-English point comment (no raw codes).
+      LosslessCut CSV: downloads the same clips as Start,End,Name in seconds.
+      Output type also has Final Cut Pro (.fcpxml): a valid FCPXML 1.10 timeline of the same clips, with the Frame rate choice
+      (shared with the EDL export). Frame rate shows only for DaVinci / Premiere (.edl) and Final Cut Pro (.fcpxml);
+      Timeline start timecode shows only for the EDL export.
   v0.71: Philip McMahon's feedback.
       Replay Point (and Replay serves, and the jump when a video is reopened) now goes to the point's exact Start, including the fraction of a second
       (for example 10.97s from a DaVinci EDL). Before, it went to the whole second below, which could land in the previous clip on tight cuts.
@@ -1407,12 +1422,44 @@
   .gen-preview70 { margin: 2px 0 8px; }
   .exp-step .gen-preview70 .btn.primary, .gen-preview70 #btnPreviewTight { width: auto; flex: 0 0 auto; padding: 0 12px; }
   .gen-preview70 #trimPreviewStatus { flex: 0 1 auto; min-width: max-content; overflow: visible; text-overflow: clip; }
+  /* v0.72: output type */
+  .outtype72 { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:8px 0 6px; font-size:12px; }
+  .outtype72 .ot-lbl { font-weight:600; }
+  .outtype72 .ot-seg { display:inline-flex; border:1px solid #bdc1c6; border-radius:6px; overflow:hidden; }
+  .outtype72 .ot-seg button { border:0; border-right:1px solid #bdc1c6; background:#fff; padding:5px 10px; cursor:pointer; font-size:12px; color:#202124; }
+  .outtype72 .ot-seg button:last-child { border-right:0; }
+  .outtype72 .ot-seg button.on { background:#1a73e8; color:#fff; font-weight:600; }
+  .edl-fields72 { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:4px 0 6px; }
+  .edl-fields72 label { display:flex; flex-direction:column; font-size:11px; font-weight:600; color:#5f6368; gap:2px; }
+  .edl-fields72 select, .edl-fields72 input { height:28px; padding:2px 6px; border:1px solid #bdc1c6; border-radius:6px; font-size:12px; }
+  .edl-fields72 input { width:110px; }
+  .edl-note72 { font-size:12px; color:#3c4043; margin:2px 0 6px; }
+
+  /* v0.73 / v0.39: MP4 in Browser controls */
+  .mp4-box { margin: 4px 0 6px; }
+  .mp4-preset-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:4px 0 6px; font-size:12px; }
+  .mp4-preset-row .mp4-lbl { font-weight:600; color:#202124; }
+  .mp4-seg { display:inline-flex; border:1px solid #bdc1c6; border-radius:6px; overflow:hidden; }
+  .mp4-seg button { border:0; border-right:1px solid #bdc1c6; background:#fff; padding:4px 11px; cursor:pointer; font-size:12px; color:#202124; }
+  .mp4-seg button:last-child { border-right:0; }
+  .mp4-seg button.on { background:#1a73e8; color:#fff; font-weight:600; }
+  .mp4-fps-row select { height:26px; padding:2px 6px; border:1px solid #bdc1c6; border-radius:6px; font-size:12px; background:#fff; }
+  .mp4-est { font-size:12px; color:#3c4043; margin:2px 0 6px; }
+  .mp4-warn-box { font-size:12px; color:#7c2d12; background:#fff7ed; border:1px solid #fed7aa; border-radius:6px; padding:7px 9px; margin:6px 0; }
+  .mp4-missing-list { display:flex; flex-direction:column; gap:5px; margin:6px 0; }
+  .mp4-missing-item { display:flex; align-items:center; justify-content:space-between; gap:8px; background:#fff; border:1px solid #fed7aa; border-radius:5px; padding:4px 8px; font-size:12px; }
+  .mp4-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:6px 0 4px; }
+  .mp4-prog-wrap { margin:6px 0 4px; }
+  .mp4-prog-bar { width:100%; height:8px; background:#e8eaed; border-radius:999px; overflow:hidden; }
+  .mp4-prog-fill { height:100%; width:0%; background:#1a73e8; transition:width 0.12s linear; }
+  .mp4-prog-txt { font-size:11px; color:#3c4043; margin-top:3px; font-variant-numeric:tabular-nums; }
+
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.71</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.73</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1849,17 +1896,19 @@
       <div class="pane hidden" id="paneGenerate">
         <!-- v0.40: Tight-Cut Video (FFmpeg) card moved here from the bottom of the Trim tab -->
         <div class="card exp-step" id="ffCard">
-          <h3>Tight-Cut Video (FFmpeg)</h3>
+          <h3>Tight-Cut Video</h3>
           <!-- v0.70: Preview Tight-Cut moved here from the old Trim tab -->
           <div class="trim-top-row gen-preview70" id="genPreviewRow70">
             <button type="button" class="btn primary" id="btnPreviewTight" title="Play the match the way the tight-cut video will look: dead time between points, and serve gaps when serve-gap cutting is on, are skipped">&#9654; Preview Tight-Cut</button>
             <span class="trim-status-pill" id="trimPreviewStatus">0 clips</span>
             <button type="button" id="btnTrimHelp" title="Tight-cut preview shortcuts and what the video countdowns mean" aria-label="Tight-cut preview help">?</button>
           </div>
-          <p>Makes a PowerShell script that cuts your raw video down to just the points, using each point's start and end. After the script makes the trimmed video, load it here and the timestamps are recalculated to match.</p>
+          <p id="ffIntro72">Makes a PowerShell script that cuts your raw video down to just the points, using each point's start and end. After the script makes the trimmed video, load it here and the timestamps are recalculated to match.</p>
           <div class="ff-grid">
             <label>Seconds before each point<input type="number" id="ffLead" min="0" step="0.5" value="1.5"></label>
             <label>Seconds after each point<input type="number" id="ffTail" min="0" step="0.5" value="0.5"></label>
+          </div>
+          <div class="ff-grid" id="ffOnlyGrid72">
             <label class="ff-full">Video folder path (optional, saved in browser)<input type="text" id="ffFolderPath" placeholder="e.g. D:\Tennis\Raw" autocomplete="off" spellcheck="false"></label>
             <label>Video file name<input type="text" id="ffInputName" autocomplete="off" spellcheck="false"></label>
             <label>Trimmed video file name<input type="text" id="ffOutputName" autocomplete="off" spellcheck="false"></label>
@@ -1870,10 +1919,74 @@
           <div class="skip1st-note" id="skip1stNote"></div>
           <label class="trim-opt sub" id="cutBetweenWrapGen59" style="margin:2px 0 2px;" title="When checked, Preview Tight-Cut and FFmpeg Export cut out the dead time between a 1st-serve fault and the 2nd serve (saved per match in the JSON). The same checkbox is also in Polish > Serve gaps. Skip missed 1st serves, when on, replaces this for those points."><input type="checkbox" id="chkCutBetweenServesGen59" checked> Cut space between 1st &amp; 2nd serve</label>
           <div class="skip1st-note" id="ffLinkNote51"></div>
+          <!-- v0.72: Output type -->
+          <div class="outtype72" id="outTypeRow72"><span class="ot-lbl">Output type:</span><span class="ot-seg" id="outTypeSeg72" role="group" aria-label="Output type"><button type="button" data-out="mp4" aria-pressed="false">MP4 in Browser</button><button type="button" data-out="ffmpeg" class="on" aria-pressed="true">FFmpeg</button><button type="button" data-out="llc" aria-pressed="false">LosslessCut CSV</button><button type="button" data-out="edl" aria-pressed="false">DaVinci / Premiere (.edl)</button><button type="button" data-out="fcp" aria-pressed="false">Final Cut Pro (.fcpxml)</button></span></div>
+          <!-- v0.73: MP4 in Browser -->
+          <div id="mp4Box73" class="mp4-box hidden">
+            <div id="mp4Unsupported73" class="mp4-warn-box hidden">Your browser does not support in-browser MP4 encoding (WebCodecs). Open TennisTracker in Chrome or Edge desktop, or switch Output type to <b>FFmpeg</b> or <b>LosslessCut CSV</b>.</div>
+            <div id="mp4Controls73">
+              <div class="mp4-preset-row">
+                <span class="mp4-lbl">Quality:</span>
+                <span class="mp4-seg" id="mp4PresetSeg73" role="group" aria-label="MP4 quality preset">
+                  <button type="button" data-preset="great" aria-pressed="false" title="Sharpest: up to 1080p 60fps, 12 Mbps variable bitrate (never upscales source)">Great</button>
+                  <button type="button" data-preset="good" class="on" aria-pressed="true" title="Balanced: up to 1080p 60fps, 7.5 Mbps variable bitrate (never upscales source)">Good</button>
+                  <button type="button" data-preset="quick" aria-pressed="false" title="Smallest & fastest: up to 1080p 60fps, 4 Mbps variable bitrate (never upscales source)">Quick</button>
+                </span>
+              </div>
+              <div class="mp4-preset-row mp4-fps-row">
+                <label class="mp4-lbl" for="mp4MaxFps73">Max frame rate:</label>
+                <select id="mp4MaxFps73" title="Caps the exported frame rate. A lower-fps source is never raised (a 30fps video stays 30fps).">
+                  <option value="60" selected>60 fps</option>
+                  <option value="30">30 fps</option>
+                  <option value="source">Match source</option>
+                </select>
+              </div>
+              <div class="mp4-est" id="mp4Est73"></div>
+              <label class="trim-opt sub" style="margin:2px 0 6px;" title="Draws a broadcast-style TennisTracker scoreboard (player names, score, server dot, and plain-English point summary) onto the bottom-left of the exported video."><input type="checkbox" id="chkMp4Scoreboard73"> Burn in scoreboard overlay</label>
+              <div id="mp4NoVideo73" class="mp4-warn-box hidden">
+                <div>Load your local match video first to export an MP4 in the browser.</div>
+                <button type="button" class="btn" id="btnMp4LoadVideo73" style="margin-top:5px;">Load Local Video</button>
+              </div>
+              <div class="mp4-actions">
+                <button type="button" class="btn primary" id="btnMp4Export73">Export MP4</button>
+                <button type="button" class="btn hidden" id="btnMp4Cancel73">Cancel</button>
+              </div>
+              <div id="mp4ProgWrap73" class="mp4-prog-wrap hidden">
+                <div class="mp4-prog-bar"><div class="mp4-prog-fill" id="mp4ProgFill73"></div></div>
+                <div class="mp4-prog-txt" id="mp4ProgTxt73"></div>
+              </div>
+              <div class="exp-msg" id="mp4Msg73"></div>
+            </div>
+          </div>
+          <div id="ffOnlyBox72">
           <label class="trim-opt sub" id="wmWrapExport" style="margin:2px 0 6px;" title="When checked, the PowerShell ffmpeg script burns a subtle bottom-left &quot;TennisTracker&quot; watermark into the trimmed video. The video is re-encoded (libx264) instead of the fast final stream-copy, so it takes a little longer. LosslessCut .llc files ignore it."><input type="checkbox" id="chkSubtleWatermark"> Subtle watermark</label><br>
           <button type="button" class="btn primary" id="btnExportFfmpeg">Export FFmpeg Script</button>
-          <button type="button" class="btn" id="btnSaveLinkedTight" title="Save (or update) a separate library match called &quot;&lt;Match Name&gt; -tight&quot; with every tag copied and the timestamps moved to the tight-cut video. Export FFmpeg Script does this too. This match is not changed.">Save / Update Linked -tight Entry</button>
           <button type="button" class="btn" id="btnCopyPsCmd" title="Copy a PowerShell command that runs the downloaded .ps1 script from your Downloads folder">Copy PowerShell Command</button>
+          </div>
+          <!-- v0.72: LosslessCut CSV -->
+          <div id="llcBox72" class="hidden">
+          <div class="edl-note72">Downloads the tight-cut clips as a CSV (Start, End, Name in seconds). In LosslessCut, open your video, then open this CSV to load the cuts.</div>
+          <button type="button" class="btn primary" id="btnLlcExport72">Download LosslessCut CSV</button>
+          <div class="exp-msg" id="llcMsg72"></div>
+          </div>
+          <!-- v0.72: DaVinci Resolve EDL -->
+          <div id="fpsBox72" class="edl-fields72 hidden">
+            <label>Frame rate<select id="edlFpsSel72" title="Frame rate of your source video"><option value="29.97">29.97 fps (Drop-Frame)</option><option value="30" selected>30 fps</option><option value="59.94">59.94 fps (Drop-Frame)</option><option value="60">60 fps</option><option value="24">24 fps</option><option value="custom">Custom...</option></select></label>
+            <label id="edlFpsCustomWrap72" class="hidden">Custom frame rate<input type="number" id="edlFpsCustom72" min="1" max="240" step="0.001" placeholder="e.g. 25"></label>
+            <label id="edlStartWrap72">Timeline start timecode<input type="text" id="edlStart72" value="01:00:00:00" placeholder="01:00:00:00" autocomplete="off" spellcheck="false" title="Where the first clip starts on the DaVinci Resolve timeline. DaVinci Resolve timelines start at 01:00:00:00 by default."></label>
+          </div>
+          <div id="edlBox72" class="hidden">
+          <div class="edl-note72">In DaVinci Resolve: put your video in the Media Pool, then File &rarr; Import &rarr; Timeline&hellip; and pick this .edl.</div>
+          <button type="button" class="btn primary" id="btnEdlExport72" title="Downloads the tight-cut clips as a DaVinci Resolve timeline (.edl, CMX 3600), with the same cuts as the FFmpeg script">Download DaVinci / Premiere .edl</button>
+          <div class="exp-msg" id="edlMsg72"></div>
+          </div>
+          <!-- v0.72: Final Cut Pro FCPXML -->
+          <div id="fcpBox72" class="hidden">
+          <div class="edl-note72">In Final Cut Pro: File &rarr; Import &rarr; XML&hellip; and relink to your video file(s).</div>
+          <button type="button" class="btn primary" id="btnFcpExport72" title="Downloads the tight-cut clips as a Final Cut Pro timeline (.fcpxml, version 1.10), with the same cuts as the FFmpeg script">Download Final Cut Pro .fcpxml</button>
+          <div class="exp-msg" id="fcpMsg72"></div>
+          </div>
+          <button type="button" class="btn" id="btnSaveLinkedTight" title="Save (or update) a separate library match called &quot;&lt;Match Name&gt; -tight&quot; with every tag copied and the timestamps moved to the tight-cut video. Export FFmpeg Script does this too. This match is not changed.">Save / Update Linked -tight Entry</button>
           <div class="exp-msg" id="ffCardMsg"></div>
           <div class="ff-toggle-box hidden" id="ffToggleBox"><span id="ffToggleText"></span><button type="button" class="btn" id="btnFfToggle">Switch back to original</button></div>
         </div>
@@ -2750,6 +2863,7 @@
     if (VP.localUrl && keptLocalUrls().indexOf(VP.localUrl) < 0) { try { URL.revokeObjectURL(VP.localUrl); } catch (e) {} if (v23Snap && v23Snap.localUrl === VP.localUrl) v23Snap.revoked = true; }
     destroyYt();
     VP.localUrl = URL.createObjectURL(file);
+    VP.localFile = file;
     VP.localFileName = file.name || "";
     VP.mode = "local";
     pendingLocalAutoSeek = true;
@@ -2769,12 +2883,14 @@
     }
     if (M.originalTimeline && M.trimmedActive && !VP.trimmedVideo) VP.trimmedVideo = { mode: "local", youtubeId: "", localUrl: VP.localUrl, localFileName: VP.localFileName };
     save();
+    try { if (typeof renderMp4Ui73 === "function") renderMp4Ui73(); } catch (eM73) {}
     try { lib21AutoDateFromVideo(file.name || ""); } catch (eDate21) {} // v0.21
     showStage();
   }
   function loadYouTube(id) {
     if (VP.mode === "local") { try { localVideo.pause(); } catch (e) {} }
     VP.mode = "yt";
+    VP.localFile = null;
     M.youtubeId = id;
     save();
     showStage();
@@ -6030,7 +6146,7 @@
     }
     if (!ffOutputTouched) el("ffOutputName").value = tightOutputName(el("ffInputName").value);
     var card = el("ffToggleBox");
-    card.classList.toggle("hidden", !M.originalTimeline);
+    card.classList.toggle("hidden", !M.originalTimeline || outTypeGet72() !== "ffmpeg"); // v0.72: only for FFmpeg output
     if (M.originalTimeline) {
       el("ffToggleText").textContent = M.trimmedActive ? "Trimmed timestamps active." : "Original timestamps active.";
       el("btnFfToggle").textContent = M.trimmedActive ? "Switch back to original" : "Re-apply trimmed";
@@ -6042,7 +6158,7 @@
     t51RenderLinkNote(); // v0.51
     var ti = tightInputs();
     var pts = pointRows();
-    if (!pts.length) { el("ffSummary").textContent = "No points yet."; syncSkip1stNote46(null); el("btnExportFfmpeg").disabled = true; el("ffMissing").classList.add("hidden"); return; }
+    if (!pts.length) { el("ffSummary").textContent = "No points yet."; syncSkip1stNote46(null); el("btnExportFfmpeg").disabled = true; el("ffMissing").classList.add("hidden"); if (typeof renderMp4Ui73 === "function") renderMp4Ui73(null); return; }
     var plan;
     if (M.trimmedActive && M.originalTimeline) {
       // Show the plan as it was made from the original timeline.
@@ -6059,6 +6175,7 @@
     miss.classList.toggle("hidden", !plan.missingEndCount);
     miss.textContent = plan.missingEndCount ? (plan.missingEndCount + (plan.missingEndCount === 1 ? " point had" : " points had") + " no recorded end time (using fallback)") : "";
     syncSkip1stNote46(plan);
+    if (typeof renderMp4Ui73 === "function") renderMp4Ui73(plan);
   }
   /* v0.46: Generate tab "Skip missed 1st serves" checkbox + plain-English note. */
   function syncSkip1stUi46() { if (el("chkSkipMissed1st")) el("chkSkipMissed1st").checked = M.skipMissedFirstServes === true; syncServeGapOpts621(); }
@@ -14793,6 +14910,1818 @@
   (function () {
     var b = el("btnBaseline69");
     if (b) b.addEventListener("click", function () { try { bl69Export(); } catch (e) { var m = el("blMsg69"); if (m) { m.textContent = "Could not export: " + (e && e.message || e); m.className = "exp-msg err"; } } this.blur(); });
+  })();
+
+
+  /* =====================================================================
+     v0.72: Output type (FFmpeg / LosslessCut CSV / DaVinci Resolve EDL) + DaVinci Resolve .edl export
+     ===================================================================== */
+  var OUTTYPE_KEY72 = "tennisTrackerWebTagger.outputTypeV72";
+  var EDL_FPS_KEY72 = "tennisTrackerWebTagger.edlFpsV72";
+  var EDL_START_KEY72 = "tennisTrackerWebTagger.edlStartTcV72";
+  var EDL_PRESETS72 = ["29.97", "30", "59.94", "60", "24"];
+  var outType72 = "ffmpeg";
+  function outTypeGet72() { try { var v = localStorage.getItem(OUTTYPE_KEY72); if (v === "mp4" || v === "ffmpeg" || v === "llc" || v === "edl" || v === "fcp") return v; } catch (e) {} return (typeof ttMp4Supported === "function" && ttMp4Supported()) ? "mp4" : "ffmpeg"; }
+  function edlPad72(n) { return (n < 10 ? "0" : "") + n; }
+  function edlNominal72(fps) {
+    if (Math.abs(fps - 29.97) < 0.02) return 30;
+    if (Math.abs(fps - 59.94) < 0.02) return 60;
+    return Math.max(1, Math.round(fps));
+  }
+  function edlIsDrop72(fps) { return Math.abs(fps - 29.97) < 0.02 || Math.abs(fps - 59.94) < 0.02; }
+  function edlFramesToTc72(fr, fps) {
+    var nom = edlNominal72(fps), drop = edlIsDrop72(fps), sep = drop ? ";" : ":";
+    fr = Math.max(0, Math.round(fr));
+    if (drop) {
+      var d = nom === 60 ? 4 : 2;
+      var per10 = nom * 600 - 9 * d, perMin = nom * 60 - d;
+      var tens = Math.floor(fr / per10), rem = fr % per10;
+      fr += 9 * d * tens + (rem >= d ? d * Math.floor((rem - d) / perMin) : 0);
+    }
+    var f = fr % nom, s = Math.floor(fr / nom);
+    return edlPad72(Math.floor(s / 3600) % 24) + ":" + edlPad72(Math.floor(s / 60) % 60) + ":" + edlPad72(s % 60) + sep + edlPad72(f);
+  }
+  function edlTcToFrames72(str, fps) {
+    var m = String(str || "").trim().match(/^(\d{1,2}):(\d{2}):(\d{2})(?:[:;.](\d{1,3}))?$/);
+    if (!m) return null;
+    var h = +m[1], mi = +m[2], s = +m[3], f = +(m[4] || 0), nom = edlNominal72(fps);
+    if (mi > 59 || s > 59 || f >= nom) return null;
+    var fr = nom * 3600 * h + nom * 60 * mi + nom * s + f;
+    if (edlIsDrop72(fps)) { var d = nom === 60 ? 4 : 2; var tm = 60 * h + mi; fr -= d * (tm - Math.floor(tm / 10)); }
+    return fr;
+  }
+  function edlFpsSetting72() {
+    var v = "30";
+    try { v = localStorage.getItem(EDL_FPS_KEY72) || "30"; } catch (e) {}
+    var n = parseFloat(v);
+    return (isFinite(n) && n >= 1 && n <= 240) ? n : 30;
+  }
+  function edlStartSetting72() { try { return localStorage.getItem(EDL_START_KEY72) || "01:00:00:00"; } catch (e) { return "01:00:00:00"; } }
+  function edlFpsFromUi72() {
+    var sel = el("edlFpsSel72");
+    if (!sel) return edlFpsSetting72();
+    var v = sel.value === "custom" ? parseFloat(el("edlFpsCustom72").value) : parseFloat(sel.value);
+    return (isFinite(v) && v >= 1 && v <= 240) ? v : null;
+  }
+  function edlSyncFpsUi72() {
+    var fps = edlFpsSetting72(), sel = el("edlFpsSel72"), cus = el("edlFpsCustom72");
+    if (!sel) return;
+    var key = String(fps);
+    if (EDL_PRESETS72.indexOf(key) >= 0) { sel.value = key; cus.parentNode.classList.add("hidden"); }
+    else { sel.value = "custom"; cus.value = key; cus.parentNode.classList.remove("hidden"); }
+  }
+  function edlSaveFps72() {
+    var fps = edlFpsFromUi72();
+    var cus = el("edlFpsCustom72");
+    cus.parentNode.classList.toggle("hidden", el("edlFpsSel72").value !== "custom");
+    if (fps == null) { edlMsg72("Frame rate must be a number from 1 to 240.", true); return; }
+    try { localStorage.setItem(EDL_FPS_KEY72, String(fps)); } catch (e) {}
+    edlMsg72("", false);
+  }
+  function edlMsg72(t, err) { var m = el("edlMsg72"); if (!m) return; m.textContent = t || ""; m.className = "exp-msg" + (err ? " err" : ""); }
+  function applyOutType72() {
+    outType72 = outTypeGet72();
+    Array.prototype.forEach.call(document.querySelectorAll("#outTypeSeg72 button"), function (b) {
+      var on = b.getAttribute("data-out") === outType72;
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    var show = function (id, yes) { var n = el(id); if (n) n.classList.toggle("hidden", !yes); };
+    show("ffOnlyGrid72", outType72 === "ffmpeg");
+    show("ffIntro72", outType72 === "ffmpeg");
+    show("mp4Box73", outType72 === "mp4");
+    show("ffOnlyBox72", outType72 === "ffmpeg");
+    if (outType72 === "mp4" && typeof renderMp4Ui73 === "function") renderMp4Ui73();
+    show("llcBox72", outType72 === "llc");
+    show("edlBox72", outType72 === "edl");
+    show("fpsBox72", outType72 === "edl" || outType72 === "fcp");
+    show("edlStartWrap72", outType72 === "edl");
+    show("fcpBox72", outType72 === "fcp");
+    show("ffToggleBox", outType72 === "ffmpeg" && Boolean(M.originalTimeline));
+  }
+  function edlCleanText72(s) { return String(s == null ? "" : s).replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim(); }
+  function edlTitle72() {
+    return edlCleanText72(M.matchNickname) || edlCleanText72((libCurId && libEntry(libCurId)) ? libEntry(libCurId).title : "") || "TennisTracker match";
+  }
+  function edlSourceName72() {
+    var typed = cleanFileName(el("ffInputName") ? el("ffInputName").value : "");
+    var local = cleanFileName(VP.localFileName || M.localName || "");
+    var name = local || typed;
+    if (!name || name.toLowerCase() === "match.mp4") {
+      var t = cleanFileName(edlTitle72()).replace(/[^\x20-\x7E]/g, "").trim();
+      name = (t || "match") + ".mp4";
+      if (local) name = local;
+    }
+    return name;
+  }
+  function edlPointComment72(pid, no) {
+    var info = null;
+    try { info = infoForRow(pid); } catch (e) { info = null; }
+    var row = null;
+    for (var i = 0; i < M.rows.length; i++) if (M.rows[i].id === pid) row = M.rows[i];
+    var bits = ["Point " + no];
+    if (info && info.scoreBefore) bits.push(String(info.scoreBefore));
+    var s = bits.join(" \u00b7 ");
+    var eng = "";
+    if (info && row) { try { eng = engOutside632(info, row.code); } catch (e2) { eng = ""; } }
+    if (eng && eng !== "(no code)") s += " \u2014 " + eng;
+    return edlCleanText72(s);
+  }
+  /* Build CMX 3600 text from a list of clips [{start, end, file, comment}] */
+  function buildEdlText72(title, clips, fps, startFrames) {
+    var L = [];
+    L.push("TITLE: " + (edlCleanText72(title).replace(/[^\x20-\x7E]/g, "") || "TennisTracker"));
+    L.push("FCM: " + (edlIsDrop72(fps) ? "DROP FRAME" : "NON-DROP FRAME"));
+    L.push("");
+    var rec = startFrames, n = 0;
+    clips.forEach(function (c) {
+      var a = Math.max(0, Math.round(c.start * fps));
+      var b = Math.max(0, Math.round(c.end * fps));
+      if (b <= a) b = a + 1; // never a 0-frame cut
+      n++;
+      var num = String(n); while (num.length < 3) num = "0" + num;
+      var len = b - a;
+      L.push(num + "  AX       AA/V  C        " + edlFramesToTc72(a, fps) + " " + edlFramesToTc72(b, fps) + " " + edlFramesToTc72(rec, fps) + " " + edlFramesToTc72(rec + len, fps));
+      L.push("* FROM CLIP NAME: " + c.file);
+      if (c.comment) L.push("* COMMENT: " + c.comment);
+      rec += len;
+    });
+    return L.join("\r\n") + "\r\n";
+  }
+  function edlTaggerClips72(plan) {
+    var pts = pointRows(), file = edlSourceName72();
+    return plan.clips.map(function (c) {
+      var parts = (c.pointIds || []).map(function (pid) {
+        var no = (c.pointNos || [])[(c.pointIds || []).indexOf(pid)];
+        var idx = -1; for (var i = 0; i < pts.length; i++) if (pts[i].id === pid) idx = i;
+        return edlPointComment72(pid, no || (idx + 1));
+      });
+      var info = null;
+      if ((c.pointIds || []).length === 1) (plan.pointInfo || []).forEach(function (q) { if (q.id === c.pointIds[0]) info = q; });
+      var extra = "";
+      if (info && info.split) {
+        if (c.cEnd <= info.fault + plan.tailSec + 0.0015) extra = " (1st serve only)";
+        else if (c.cStart >= info.t2 - plan.leadSec - 0.0015) extra = " (from 2nd serve)";
+      } else if (info && info.skip1st) extra = " (from 2nd serve)";
+      return { start: c.cStart, end: c.cEnd, file: file, comment: parts.join(" | ") + extra };
+    });
+  }
+  function edlTaggerPlan72() {
+    saveActivePoint();
+    if (M.trimmedActive && M.originalTimeline) { return { err: "Trimmed timestamps are active. Switch back to original before exporting." }; }
+    if (!pointRows().length) return { err: "No points yet." };
+    var ti = tightInputs();
+    var plan = computeTightCutPlan(ti.lead, ti.tail);
+    if (!plan.clips.length) return { err: "No clips to export." };
+    return { plan: plan };
+  }
+  function edlDownload72(text, name) {
+    var blob = new Blob([text], { type: "text/plain" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 500);
+  }
+  function edlFileStem72() {
+    var src = edlSourceName72();
+    return (src.replace(/\.[^.\\\/]+$/, "") || "match") + "-tight";
+  }
+  (function () {
+    if (!el("outTypeSeg72")) return;
+    Array.prototype.forEach.call(document.querySelectorAll("#outTypeSeg72 button"), function (b) {
+      b.addEventListener("click", function () {
+        try { localStorage.setItem(OUTTYPE_KEY72, b.getAttribute("data-out")); } catch (e) {}
+        applyOutType72();
+        b.blur();
+      });
+    });
+    edlSyncFpsUi72();
+    el("edlStart72").value = edlStartSetting72();
+    el("edlFpsSel72").addEventListener("change", function () { if (this.value === "custom" && !el("edlFpsCustom72").value) el("edlFpsCustom72").value = String(edlFpsSetting72()); edlSaveFps72(); });
+    el("edlFpsCustom72").addEventListener("input", edlSaveFps72);
+    el("edlStart72").addEventListener("change", function () {
+      var fps = edlFpsFromUi72() || 30;
+      var v = this.value.trim();
+      if (edlTcToFrames72(v, fps) == null) { edlMsg72("Timeline start must look like HH:MM:SS:FF, for example 01:00:00:00.", true); this.value = edlStartSetting72(); return; }
+      try { localStorage.setItem(EDL_START_KEY72, v); } catch (e) {}
+      edlMsg72("", false);
+    });
+    el("btnEdlExport72").addEventListener("click", function () {
+      this.blur();
+      var r = edlTaggerPlan72();
+      if (r.err) { edlMsg72(r.err, true); return; }
+      var fps = edlFpsFromUi72();
+      if (fps == null) { edlMsg72("Frame rate must be a number from 1 to 240.", true); return; }
+      var startStr = el("edlStart72").value.trim() || "01:00:00:00";
+      var startF = edlTcToFrames72(startStr, fps);
+      if (startF == null) { edlMsg72("Timeline start must look like HH:MM:SS:FF, for example 01:00:00:00.", true); return; }
+      var title = edlTitle72() + " - tight cut";
+      var clips = edlTaggerClips72(r.plan);
+      var name = edlFileStem72() + ".edl";
+      edlDownload72(buildEdlText72(title, clips, fps, startF), name);
+      edlMsg72("Downloaded " + name + " (" + clips.length + (clips.length === 1 ? " clip" : " clips") + ", " + fps + " fps" + (edlIsDrop72(fps) ? " drop-frame" : "") + ", timeline starts at " + edlFramesToTc72(startF, fps) + ").", false);
+    });
+    el("btnLlcExport72").addEventListener("click", function () {
+      this.blur();
+      var r = edlTaggerPlan72();
+      var m = el("llcMsg72");
+      if (r.err) { m.textContent = r.err; m.className = "exp-msg err"; return; }
+      var lines = ["Start,End,Name"];
+      edlTaggerClips72(r.plan).forEach(function (c, i) { lines.push(c.start.toFixed(3) + "," + c.end.toFixed(3) + ",\"Clip " + (i + 1) + "\""); });
+      var name = edlFileStem72() + "-losslesscut.csv";
+      edlDownload72(lines.join("\r\n") + "\r\n", name);
+      m.textContent = "Downloaded " + name + " (" + r.plan.clips.length + (r.plan.clips.length === 1 ? " clip)." : " clips).");
+      m.className = "exp-msg";
+    });
+    applyOutType72();
+  })();
+
+
+  function xmlEsc72(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;"); }
+  function fcpFrameDur72(fps) {
+    if (Math.abs(fps - 29.97) < 0.02) return { n: 1001, d: 30000 };
+    if (Math.abs(fps - 59.94) < 0.02) return { n: 1001, d: 60000 };
+    if (Math.abs(fps - 23.976) < 0.02) return { n: 1001, d: 24000 };
+    if (Math.abs(fps - Math.round(fps)) < 0.0005) return { n: 100, d: 100 * Math.round(fps) };
+    return { n: 1000, d: Math.round(fps * 1000) };
+  }
+  function fcpTime72(frames, fd) { return frames <= 0 ? "0s" : (frames * fd.n) + "/" + fd.d + "s"; }
+  /* clips: [{start, end, file, comment}], files: [{name, durSec}] distinct source videos */
+  function buildFcpxml72(title, clips, files, fps) {
+    var fd = fcpFrameDur72(fps);
+    var X = [];
+    X.push('<?xml version="1.0" encoding="UTF-8"?>');
+    X.push('<!DOCTYPE fcpxml>');
+    X.push('<fcpxml version="1.10">');
+    X.push('  <resources>');
+    X.push('    <format id="r1" frameDuration="' + fd.n + '/' + fd.d + 's" width="1920" height="1080"/>');
+    var refOf = {};
+    files.forEach(function (f, i) {
+      var id = "r" + (i + 2);
+      refOf[f.name.toLowerCase()] = id;
+      var durF = Math.max(1, Math.ceil((f.durSec || 0) * fps - 1e-6));
+      X.push('    <asset id="' + id + '" name="' + xmlEsc72(f.name) + '" hasVideo="1" hasAudio="1" format="r1" start="0s" duration="' + fcpTime72(durF, fd) + '">');
+      X.push('      <media-rep kind="original-media" src="file:///' + xmlEsc72(encodeURIComponent(f.name)) + '"/>');
+      X.push('    </asset>');
+    });
+    X.push('  </resources>');
+    X.push('  <library>');
+    X.push('    <event name="TennisTracker">');
+    X.push('      <project name="' + xmlEsc72(title) + '">');
+    X.push('        <sequence format="r1" tcStart="0s" tcFormat="' + (edlIsDrop72(fps) ? "DF" : "NDF") + '">');
+    X.push('          <spine>');
+    var off = 0;
+    clips.forEach(function (c) {
+      var a = Math.max(0, Math.round(c.start * fps));
+      var b = Math.max(0, Math.round(c.end * fps));
+      if (b <= a) b = a + 1;
+      var len = b - a;
+      var ref = refOf[String(c.file).toLowerCase()] || "r2";
+      X.push('            <asset-clip ref="' + ref + '" offset="' + fcpTime72(off, fd) + '" name="' + xmlEsc72(c.comment || "Clip") + '" start="' + fcpTime72(a, fd) + '" duration="' + fcpTime72(len, fd) + '" format="r1"/>');
+      off += len;
+    });
+    X.push('          </spine>');
+    X.push('        </sequence>');
+    X.push('      </project>');
+    X.push('    </event>');
+    X.push('  </library>');
+    X.push('</fcpxml>');
+    return X.join("\n") + "\n";
+  }
+
+  (function () {
+    if (!el("btnFcpExport72")) return;
+    el("btnFcpExport72").addEventListener("click", function () {
+      this.blur();
+      var msg = function (t, err) { var m = el("fcpMsg72"); m.textContent = t; m.className = "exp-msg" + (err ? " err" : ""); };
+      var r = edlTaggerPlan72();
+      if (r.err) { msg(r.err, true); return; }
+      var fps = edlFpsFromUi72();
+      if (fps == null) { msg("Frame rate must be a number from 1 to 240.", true); return; }
+      var clips = edlTaggerClips72(r.plan);
+      var file = edlSourceName72();
+      var dur = 0;
+      try { dur = playerDuration() || 0; } catch (e) { dur = 0; }
+      if (isNum(M.originalDurationSec) && M.originalDurationSec > dur) dur = M.originalDurationSec;
+      clips.forEach(function (c) { if (c.end > dur) dur = c.end; });
+      var name = edlFileStem72() + ".fcpxml";
+      edlDownload72(buildFcpxml72(edlTitle72() + " - tight cut", clips, [{ name: file, durSec: dur }], fps), name);
+      msg("Downloaded " + name + " (" + clips.length + (clips.length === 1 ? " clip" : " clips") + ", " + fps + " fps).", false);
+    });
+  })();
+
+
+  /* =====================================================================
+   TennisTracker Browser MP4 Exporter (zero-install, self-contained)
+   - Streaming MP4/MOV demuxer via File.slice() (handles >4 GB co64 / largesize)
+   - Hardware-first WebCodecs H.264 video decode/encode + AAC audio passthrough
+   - Direct-to-disk streaming via showSaveFilePicker with Blob fallback
+   - Strict VideoFrame / Canvas / Buffer / WakeLock cleanup on done, error, or cancel
+   ===================================================================== */
+function ttMp4GetPreset(k) {
+  var map = {
+    great: { key: "great", label: "Great", maxW: 1920, maxH: 1080, maxFps: 60, bitrate: 12000000, desc: "Sharpest \u00b7 up to 1080p 60fps" },
+    good:  { key: "good",  label: "Good",  maxW: 1920, maxH: 1080, maxFps: 60, bitrate: 7500000,  desc: "Balanced \u00b7 up to 1080p 60fps" },
+    quick: { key: "quick", label: "Quick", maxW: 1920, maxH: 1080, maxFps: 60, bitrate: 4000000,  desc: "Smallest & fastest \u00b7 up to 1080p 60fps" }
+  };
+  return map[k] || map.good;
+}
+
+function ttMp4Supported() {
+  return typeof VideoEncoder !== "undefined" && typeof VideoDecoder !== "undefined" && typeof VideoFrame !== "undefined" && typeof EncodedVideoChunk !== "undefined";
+}
+
+function ttMp4SpecText(presetKey, maxFps) {
+  var lead = ttMp4GetPreset(presetKey).desc.split(" \u00b7 ")[0];
+  if (maxFps === "source") return lead + " \u00b7 up to 1080p \u00b7 Match source fps";
+  return lead + " \u00b7 up to 1080p " + (String(maxFps) === "30" ? "30" : "60") + "fps";
+}
+
+function ttMp4EstimateBytes(totalSec, presetKey) {
+  var p = ttMp4GetPreset(presetKey);
+  var bps = p.bitrate + 128000; // video + ~128 kbps audio
+  return Math.max(0, (totalSec || 0) * bps / 8);
+}
+
+function ttMp4FormatSize(bytes) {
+  if (!bytes || bytes <= 0) return "0 MB";
+  var mb = bytes / (1024 * 1024);
+  if (mb >= 1024) return (mb / 1024).toFixed(2) + " GB";
+  if (mb >= 10) return Math.round(mb) + " MB";
+  return Math.max(0.1, mb).toFixed(1) + " MB";
+}
+
+function ttMp4FormatTime(sec) {
+  sec = Math.max(0, Math.round(sec || 0));
+  var m = Math.floor(sec / 60), s = sec % 60;
+  if (m >= 60) {
+    var h = Math.floor(m / 60); m = m % 60;
+    return h + ":" + (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+  }
+  return m + ":" + (s < 10 ? "0" : "") + s;
+}
+
+var TTBrowserMp4Exporter = (function () {
+  function readU32(dv, off) { return dv.getUint32(off, false); }
+  function readI32(dv, off) { return dv.getInt32(off, false); }
+  function readU64(dv, off) {
+    var hi = dv.getUint32(off, false);
+    var lo = dv.getUint32(off + 4, false);
+    return hi * 4294967296 + lo;
+  }
+  function fourCC(dv, off) {
+    return String.fromCharCode(dv.getUint8(off), dv.getUint8(off + 1), dv.getUint8(off + 2), dv.getUint8(off + 3));
+  }
+  function hex2(n) { return (n < 16 ? "0" : "") + (n & 255).toString(16); }
+
+  function parseRotation(dv, off) {
+    // 3x3 fixed-point matrix at tkhd+40 (v0) or tkhd+52 (v1): a, b, u, c, d, v, x, y, w
+    var a = dv.getInt32(off, false) / 65536;
+    var b = dv.getInt32(off + 4, false) / 65536;
+    var deg = Math.round(Math.atan2(b, a) * 180 / Math.PI);
+    deg = ((deg % 360) + 360) % 360;
+    if (deg >= 45 && deg < 135) return 90;
+    if (deg >= 135 && deg < 225) return 180;
+    if (deg >= 225 && deg < 315) return 270;
+    return 0;
+  }
+
+  function buildHevcCodecString(hvcC) {
+    if (!hvcC || hvcC.length < 13) return "hvc1.1.6.L93.B0";
+    var profileSpace = (hvcC[1] >> 6) & 0x03;
+    var tierFlag = (hvcC[1] >> 5) & 0x01;
+    var profileIdc = hvcC[1] & 0x1f;
+    var compat = (hvcC[2] << 24 | hvcC[3] << 16 | hvcC[4] << 8 | hvcC[5]) >>> 0;
+    // Reverse bits of compat per ISO/IEC 14496-15
+    var rev = 0;
+    for (var i = 0; i < 32; i++) { rev = ((rev << 1) | ((compat >>> i) & 1)) >>> 0; }
+    var levelIdc = hvcC[12];
+    var spaceStr = ["", "A", "B", "C"][profileSpace] || "";
+    var str = "hvc1." + spaceStr + profileIdc + "." + rev.toString(16).toUpperCase() + "." + (tierFlag ? "H" : "L") + levelIdc;
+    // Constraint indicator flags (6 bytes at 6..11), omit trailing zeros
+    var cBytes = [];
+    for (var j = 6; j < 12; j++) cBytes.push(hvcC[j]);
+    while (cBytes.length > 1 && cBytes[cBytes.length - 1] === 0) cBytes.pop();
+    for (var k = 0; k < cBytes.length; k++) str += "." + cBytes[k].toString(16).toUpperCase();
+    return str;
+  }
+
+  function parseEsdsInfo(esdsPayload) {
+    // Locate AudioSpecificConfig (tag 0x05) inside esds payload (after 4-byte version/flags)
+    var info = { sampleRate: 0, channels: 0 };
+    if (!esdsPayload || esdsPayload.length < 10) return info;
+    var freqTable = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
+    for (var i = 4; i < esdsPayload.length - 3; i++) {
+      if (esdsPayload[i] === 0x05) {
+        var idx = i + 1;
+        var len = 0;
+        for (var k = 0; k < 4 && idx < esdsPayload.length; k++) {
+          var b = esdsPayload[idx++];
+          len = (len << 7) | (b & 0x7f);
+          if (!(b & 0x80)) break;
+        }
+        if (len >= 2 && idx + 1 < esdsPayload.length) {
+          var b0 = esdsPayload[idx], b1 = esdsPayload[idx + 1];
+          var freqIdx = ((b0 & 0x07) << 1) | ((b1 & 0x80) >> 7);
+          var ch = (b1 >> 3) & 0x0f;
+          if (freqIdx < freqTable.length) info.sampleRate = freqTable[freqIdx];
+          if (ch > 0 && ch <= 8) info.channels = ch;
+          return info;
+        }
+      }
+    }
+    return info;
+  }
+
+  function findChildBoxes(buf, start, end) {
+    var dv = new DataView(buf);
+    var out = [];
+    var pos = start;
+    while (pos + 8 <= end) {
+      var size = readU32(dv, pos);
+      var type = fourCC(dv, pos + 4);
+      var hdr = 8;
+      if (size === 1) {
+        if (pos + 16 > end) break;
+        size = readU64(dv, pos + 8);
+        hdr = 16;
+      } else if (size === 0) {
+        size = end - pos;
+      }
+      if (size < hdr || pos + size > end) break;
+      out.push({ type: type, start: pos, dataStart: pos + hdr, end: pos + size });
+      pos += size;
+    }
+    return out;
+  }
+
+  function findFirst(boxes, type) {
+    for (var i = 0; i < boxes.length; i++) if (boxes[i].type === type) return boxes[i];
+    return null;
+  }
+
+  async function demuxMp4(file) {
+    var fileSize = file.size;
+    var pos = 0;
+    var moovRange = null;
+    while (pos + 8 <= fileSize) {
+      var hdrLen = Math.min(16, fileSize - pos);
+      var hdrBuf = await file.slice(pos, pos + hdrLen).arrayBuffer();
+      var dv = new DataView(hdrBuf);
+      var size = readU32(dv, 0);
+      var type = fourCC(dv, 4);
+      var hdr = 8;
+      if (size === 1) {
+        if (hdrLen < 16) break;
+        size = readU64(dv, 8);
+        hdr = 16;
+      } else if (size === 0) {
+        size = fileSize - pos;
+      }
+      if (size < hdr || pos + size > fileSize) break;
+      if (type === "moov") {
+        moovRange = { start: pos + hdr, end: pos + size };
+        break;
+      }
+      pos += size;
+    }
+    if (!moovRange) throw new Error("Could not find MP4 metadata (moov box) in " + (file.name || "video") + ". Only MP4/MOV files are supported.");
+
+    var moovBuf = await file.slice(moovRange.start, moovRange.end).arrayBuffer();
+    var moovDv = new DataView(moovBuf);
+    var moovBytes = new Uint8Array(moovBuf);
+    var moovBoxes = findChildBoxes(moovBuf, 0, moovBuf.byteLength);
+
+    var mvhdBox = findFirst(moovBoxes, "mvhd");
+    var mvhdTimescale = 1000;
+    if (mvhdBox) {
+      var mvVer = moovDv.getUint8(mvhdBox.dataStart);
+      mvhdTimescale = mvVer === 1 ? readU32(moovDv, mvhdBox.dataStart + 20) : readU32(moovDv, mvhdBox.dataStart + 12);
+    }
+
+    var videoTrack = null;
+    var audioTrack = null;
+
+    for (var ti = 0; ti < moovBoxes.length; ti++) {
+      if (moovBoxes[ti].type !== "trak") continue;
+      var trakChildren = findChildBoxes(moovBuf, moovBoxes[ti].dataStart, moovBoxes[ti].end);
+      var tkhd = findFirst(trakChildren, "tkhd");
+      var edts = findFirst(trakChildren, "edts");
+      var mdia = findFirst(trakChildren, "mdia");
+      if (!mdia) continue;
+
+      var rotation = 0;
+      if (tkhd) {
+        var tv = moovDv.getUint8(tkhd.dataStart);
+        var matOff = tkhd.dataStart + (tv === 1 ? 52 : 40);
+        if (matOff + 36 <= tkhd.end) rotation = parseRotation(moovDv, matOff);
+      }
+
+      var mdiaChildren = findChildBoxes(moovBuf, mdia.dataStart, mdia.end);
+      var mdhd = findFirst(mdiaChildren, "mdhd");
+      var hdlr = findFirst(mdiaChildren, "hdlr");
+      var minf = findFirst(mdiaChildren, "minf");
+      if (!mdhd || !hdlr || !minf) continue;
+
+      var handlerType = fourCC(moovDv, hdlr.dataStart + 8);
+      if (handlerType !== "vide" && handlerType !== "soun") continue;
+      if (handlerType === "vide" && videoTrack) continue;
+      if (handlerType === "soun" && audioTrack) continue;
+
+      var mdVer = moovDv.getUint8(mdhd.dataStart);
+      var timescale = mdVer === 1 ? readU32(moovDv, mdhd.dataStart + 20) : readU32(moovDv, mdhd.dataStart + 12);
+      if (!timescale) timescale = 1000;
+
+      // Parse edit list (elst) for media start offset / delay
+      var editOffsetSec = 0;
+      if (edts) {
+        var elst = findFirst(findChildBoxes(moovBuf, edts.dataStart, edts.end), "elst");
+        if (elst && elst.dataStart + 8 <= elst.end) {
+          var ev = moovDv.getUint8(elst.dataStart);
+          var eCount = readU32(moovDv, elst.dataStart + 4);
+          var ep = elst.dataStart + 8;
+          var delaySec = 0;
+          for (var ei = 0; ei < eCount; ei++) {
+            var segDur, medTime;
+            if (ev === 1) {
+              if (ep + 20 > elst.end) break;
+              segDur = readU64(moovDv, ep);
+              var mHi = moovDv.getInt32(ep + 8, false), mLo = moovDv.getUint32(ep + 12, false);
+              medTime = mHi * 4294967296 + mLo;
+              ep += 20;
+            } else {
+              if (ep + 12 > elst.end) break;
+              segDur = readU32(moovDv, ep);
+              medTime = readI32(moovDv, ep + 4);
+              ep += 12;
+            }
+            if (medTime === -1) {
+              delaySec += segDur / mvhdTimescale;
+            } else {
+              editOffsetSec = delaySec - (medTime / timescale);
+              break;
+            }
+          }
+        }
+      }
+
+      var minfChildren = findChildBoxes(moovBuf, minf.dataStart, minf.end);
+      var stbl = findFirst(minfChildren, "stbl");
+      if (!stbl) continue;
+      var stblChildren = findChildBoxes(moovBuf, stbl.dataStart, stbl.end);
+      var stsd = findFirst(stblChildren, "stsd");
+      var stts = findFirst(stblChildren, "stts");
+      var ctts = findFirst(stblChildren, "ctts");
+      var stss = findFirst(stblChildren, "stss");
+      var stsc = findFirst(stblChildren, "stsc");
+      var stsz = findFirst(stblChildren, "stsz");
+      var stco = findFirst(stblChildren, "stco");
+      var co64 = findFirst(stblChildren, "co64");
+      if (!stsd || !stts || !stsc || !stsz || (!stco && !co64)) continue;
+
+      // Parse stsd first entry
+      var entryStart = stsd.dataStart + 8;
+      if (entryStart + 8 > stsd.end) continue;
+      var entrySize = readU32(moovDv, entryStart);
+      var sampleFmt = fourCC(moovDv, entryStart + 4);
+      var entryEnd = Math.min(stsd.end, entryStart + entrySize);
+
+      var trackMeta = {
+        handler: handlerType,
+        timescale: timescale,
+        rotation: rotation,
+        sampleFmt: sampleFmt
+      };
+
+      if (handlerType === "vide") {
+        if (entryStart + 86 > entryEnd) continue;
+        trackMeta.width = moovDv.getUint16(entryStart + 32, false);
+        trackMeta.height = moovDv.getUint16(entryStart + 34, false);
+        var vKids = findChildBoxes(moovBuf, entryStart + 86, entryEnd);
+        if (sampleFmt === "avc1" || sampleFmt === "avc3") {
+          var avcC = findFirst(vKids, "avcC");
+          if (!avcC) continue;
+          var desc = moovBytes.slice(avcC.dataStart, avcC.end);
+          trackMeta.description = desc;
+          trackMeta.codec = "avc1." + hex2(desc[1]) + hex2(desc[2]) + hex2(desc[3]);
+        } else if (sampleFmt === "hvc1" || sampleFmt === "hev1") {
+          var hvcC = findFirst(vKids, "hvcC");
+          if (!hvcC) continue;
+          var hDesc = moovBytes.slice(hvcC.dataStart, hvcC.end);
+          trackMeta.description = hDesc;
+          trackMeta.codec = buildHevcCodecString(hDesc);
+        } else if (sampleFmt === "vp09") {
+          var vpcC = findFirst(vKids, "vpcC");
+          trackMeta.description = vpcC ? moovBytes.slice(vpcC.dataStart, vpcC.end) : undefined;
+          trackMeta.codec = "vp09.00.10.08";
+        } else if (sampleFmt === "av01") {
+          var av1C = findFirst(vKids, "av1C");
+          trackMeta.description = av1C ? moovBytes.slice(av1C.dataStart, av1C.end) : undefined;
+          trackMeta.codec = "av01.0.04M.08";
+        } else {
+          continue;
+        }
+      } else {
+        if (sampleFmt !== "mp4a") continue;
+        if (entryStart + 36 > entryEnd) continue;
+        trackMeta.channels = moovDv.getUint16(entryStart + 24, false) || 2;
+        trackMeta.sampleRate = readU32(moovDv, entryStart + 32) >>> 16;
+        // QuickTime SoundSampleEntry v1/v2 can have extra header bytes before esds
+        var sVer = moovDv.getUint16(entryStart + 16, false);
+        var sChildOff = entryStart + 36 + (sVer === 1 ? 16 : sVer === 2 ? 36 : 0);
+        var aKids = findChildBoxes(moovBuf, sChildOff, entryEnd);
+        var esds = findFirst(aKids, "esds");
+        if (!esds) {
+          var wave = findFirst(aKids, "wave");
+          if (wave) esds = findFirst(findChildBoxes(moovBuf, wave.dataStart, wave.end), "esds");
+        }
+        if (!esds) continue;
+        trackMeta.esdsPayload = moovBytes.slice(esds.dataStart, esds.end);
+        var esInfo = parseEsdsInfo(trackMeta.esdsPayload);
+        if (esInfo.sampleRate) trackMeta.sampleRate = esInfo.sampleRate;
+        if (esInfo.channels) trackMeta.channels = esInfo.channels;
+      }
+
+      // Sample count & sizes (stsz)
+      var uniformSize = readU32(moovDv, stsz.dataStart + 4);
+      var sampleCount = readU32(moovDv, stsz.dataStart + 8);
+      if (sampleCount <= 0) continue;
+
+      var sizes = new Uint32Array(sampleCount);
+      if (uniformSize > 0) {
+        sizes.fill(uniformSize);
+      } else {
+        var szOff = stsz.dataStart + 12;
+        for (var si = 0; si < sampleCount; si++) sizes[si] = readU32(moovDv, szOff + si * 4);
+      }
+
+      // Chunk offsets (stco / co64)
+      var chunkCount = readU32(moovDv, (co64 || stco).dataStart + 4);
+      var chunkOffsets = new Float64Array(chunkCount);
+      if (co64) {
+        var cOff64 = co64.dataStart + 8;
+        for (var ci = 0; ci < chunkCount; ci++) chunkOffsets[ci] = readU64(moovDv, cOff64 + ci * 8);
+      } else {
+        var cOff32 = stco.dataStart + 8;
+        for (var ci2 = 0; ci2 < chunkCount; ci2++) chunkOffsets[ci2] = readU32(moovDv, cOff32 + ci2 * 4);
+      }
+
+      // Sample-to-chunk -> per-sample byte offset
+      var stscCount = readU32(moovDv, stsc.dataStart + 4);
+      var offsets = new Float64Array(sampleCount);
+      var sIdx = 0;
+      for (var ri = 0; ri < stscCount && sIdx < sampleCount; ri++) {
+        var rOff = stsc.dataStart + 8 + ri * 12;
+        var firstChunk = readU32(moovDv, rOff);
+        var perChunk = readU32(moovDv, rOff + 4);
+        var nextFirst = (ri + 1 < stscCount) ? readU32(moovDv, rOff + 12) : (chunkCount + 1);
+        for (var ch = firstChunk; ch < nextFirst && ch <= chunkCount && sIdx < sampleCount; ch++) {
+          var bytePos = chunkOffsets[ch - 1];
+          for (var k = 0; k < perChunk && sIdx < sampleCount; k++) {
+            offsets[sIdx] = bytePos;
+            bytePos += sizes[sIdx];
+            sIdx++;
+          }
+        }
+      }
+
+      // Decoding timestamps & durations (stts)
+      var dts = new Float64Array(sampleCount);
+      var durs = new Float64Array(sampleCount);
+      var sttsCount = readU32(moovDv, stts.dataStart + 4);
+      var curDts = 0;
+      var tIdx = 0;
+      for (var di = 0; di < sttsCount && tIdx < sampleCount; di++) {
+        var dOff = stts.dataStart + 8 + di * 8;
+        var cnt = readU32(moovDv, dOff);
+        var delta = readU32(moovDv, dOff + 4);
+        for (var k2 = 0; k2 < cnt && tIdx < sampleCount; k2++) {
+          dts[tIdx] = curDts / timescale;
+          durs[tIdx] = delta / timescale;
+          curDts += delta;
+          tIdx++;
+        }
+      }
+
+      // Presentation timestamps (ctts + edit list offset)
+      var pts = new Float64Array(sampleCount);
+      for (var pi = 0; pi < sampleCount; pi++) pts[pi] = dts[pi] + editOffsetSec;
+      if (ctts) {
+        var cVer = moovDv.getUint8(ctts.dataStart);
+        var cCount = readU32(moovDv, ctts.dataStart + 4);
+        var pIdx = 0;
+        for (var cti = 0; cti < cCount && pIdx < sampleCount; cti++) {
+          var ctOff = ctts.dataStart + 8 + cti * 8;
+          var cCnt = readU32(moovDv, ctOff);
+          var cDelta = cVer === 1 ? readI32(moovDv, ctOff + 4) : readU32(moovDv, ctOff + 4);
+          var cSec = cDelta / timescale;
+          for (var k3 = 0; k3 < cCnt && pIdx < sampleCount; k3++) {
+            pts[pIdx] = dts[pIdx] + cSec + editOffsetSec;
+            pIdx++;
+          }
+        }
+      }
+
+      // Keyframe flags (stss)
+      var isKey = new Uint8Array(sampleCount);
+      if (stss) {
+        var kCount = readU32(moovDv, stss.dataStart + 4);
+        for (var ki = 0; ki < kCount; ki++) {
+          var kNum = readU32(moovDv, stss.dataStart + 8 + ki * 4);
+          if (kNum >= 1 && kNum <= sampleCount) isKey[kNum - 1] = 1;
+        }
+      } else {
+        isKey.fill(1);
+      }
+
+      trackMeta.count = sampleCount;
+      trackMeta.offsets = offsets;
+      trackMeta.sizes = sizes;
+      trackMeta.dts = dts;
+      trackMeta.pts = pts;
+      trackMeta.durs = durs;
+      trackMeta.isKey = isKey;
+      trackMeta.durationSec = curDts / timescale;
+      if (handlerType === "vide") {
+        trackMeta.fps = trackMeta.durationSec > 0 ? (sampleCount / trackMeta.durationSec) : 30;
+        videoTrack = trackMeta;
+      } else {
+        audioTrack = trackMeta;
+      }
+    }
+
+    // Release moov buffer immediately
+    moovBuf = null; moovDv = null; moovBytes = null; moovBoxes = null;
+
+    if (!videoTrack) throw new Error("No supported H.264/HEVC/VP9/AV1 video track found in " + (file.name || "video") + ".");
+    return { video: videoTrack, audio: audioTrack };
+  }
+
+  function releaseDemuxed(demux) {
+    if (!demux) return;
+    ["video", "audio"].forEach(function (k) {
+      var t = demux[k];
+      if (!t) return;
+      t.offsets = null; t.sizes = null; t.dts = null; t.pts = null; t.durs = null; t.isKey = null;
+      t.description = null; t.esdsPayload = null;
+    });
+    demux.video = null; demux.audio = null;
+  }
+
+  /* ---- Standard MP4 Muxer (streaming to disk OR in-memory chunks) ---- */
+  function u32Bytes(v) { return new Uint8Array([(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255]); }
+  function u16Bytes(v) { return new Uint8Array([(v >>> 8) & 255, v & 255]); }
+  function strBytes(s) { var a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i) & 255; return a; }
+  function u64Bytes(n) {
+    var hi = Math.floor(n / 4294967296);
+    var lo = n - hi * 4294967296;
+    return new Uint8Array([(hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255, (lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255]);
+  }
+  function concatU8(parts) {
+    var total = 0;
+    for (var i = 0; i < parts.length; i++) total += parts[i].length;
+    var out = new Uint8Array(total);
+    var pos = 0;
+    for (var j = 0; j < parts.length; j++) { out.set(parts[j], pos); pos += parts[j].length; }
+    return out;
+  }
+  function makeBox(type, parts) {
+    var body = Array.isArray(parts) ? concatU8(parts) : parts;
+    return concatU8([u32Bytes(8 + body.length), strBytes(type), body]);
+  }
+  function makeFullBox(type, version, flags, parts) {
+    var vf = new Uint8Array([version & 255, (flags >>> 16) & 255, (flags >>> 8) & 255, flags & 255]);
+    var arr = Array.isArray(parts) ? [vf].concat(parts) : [vf, parts];
+    return makeBox(type, arr);
+  }
+
+  function createMp4Muxer(opts) {
+    var writable = opts.writable || null; // FileSystemWritableFileStream or null
+    var width = opts.width, height = opts.height;
+    var videoTimescale = 90000;
+    var audioInfo = opts.audioInfo || null; // { sampleRate, channels, esdsPayload }
+    var avcC = null;
+
+    var memChunks = writable ? null : [];
+    var writeBuf = [];
+    var writeBufBytes = 0;
+    var WRITE_FLUSH_BYTES = 512 * 1024;
+
+    var byteOffset = 0;
+    var mdatStart = 0;
+    var mdatHeaderChunkIdx = -1;
+
+    var vOffsets = [], vSizes = [], vDurs = [], vKeys = [];
+    var aOffsets = [], aSizes = [], aDurs = [];
+
+    async function flushWriteBuf() {
+      if (!writable || !writeBuf.length) return;
+      var merged = concatU8(writeBuf);
+      writeBuf = []; writeBufBytes = 0;
+      await writable.write(merged);
+    }
+
+    async function emitBytes(u8) {
+      if (writable) {
+        writeBuf.push(u8);
+        writeBufBytes += u8.length;
+        if (writeBufBytes >= WRITE_FLUSH_BYTES) await flushWriteBuf();
+      } else {
+        memChunks.push(u8);
+      }
+      byteOffset += u8.length;
+    }
+
+    async function start() {
+      var ftyp = makeBox("ftyp", [strBytes("isom"), u32Bytes(512), strBytes("isom"), strBytes("iso2"), strBytes("avc1"), strBytes("mp41")]);
+      await emitBytes(ftyp);
+      mdatStart = byteOffset;
+      var mdatHdr = concatU8([u32Bytes(1), strBytes("mdat"), u64Bytes(16)]);
+      if (!writable) mdatHeaderChunkIdx = memChunks.length;
+      await emitBytes(mdatHdr);
+    }
+
+    async function addVideoSample(dataU8, durTicks, isKey, descriptionU8) {
+      if (descriptionU8 && !avcC) avcC = new Uint8Array(descriptionU8);
+      vOffsets.push(byteOffset);
+      vSizes.push(dataU8.length);
+      vDurs.push(Math.max(1, Math.round(durTicks)));
+      if (isKey) vKeys.push(vOffsets.length); // 1-based
+      await emitBytes(dataU8);
+    }
+
+    async function addAudioSample(dataU8, durTicks) {
+      aOffsets.push(byteOffset);
+      aSizes.push(dataU8.length);
+      aDurs.push(Math.max(1, Math.round(durTicks)));
+      await emitBytes(dataU8);
+    }
+
+    function buildStts(durs) {
+      var runs = [];
+      for (var i = 0; i < durs.length; i++) {
+        var d = durs[i];
+        if (runs.length && runs[runs.length - 1][1] === d) runs[runs.length - 1][0]++;
+        else runs.push([1, d]);
+      }
+      var buf = new Uint8Array(4 + runs.length * 8);
+      var dv = new DataView(buf.buffer);
+      dv.setUint32(0, runs.length, false);
+      for (var j = 0; j < runs.length; j++) {
+        dv.setUint32(4 + j * 8, runs[j][0], false);
+        dv.setUint32(8 + j * 8, runs[j][1], false);
+      }
+      return makeFullBox("stts", 0, 0, buf);
+    }
+
+    function buildStscSingle() {
+      var buf = new Uint8Array(16);
+      var dv = new DataView(buf.buffer);
+      dv.setUint32(0, 1, false);
+      dv.setUint32(4, 1, false);
+      dv.setUint32(8, 1, false);
+      dv.setUint32(12, 1, false);
+      return makeFullBox("stsc", 0, 0, buf);
+    }
+
+    function buildStsz(sizes) {
+      var buf = new Uint8Array(8 + sizes.length * 4);
+      var dv = new DataView(buf.buffer);
+      dv.setUint32(0, 0, false);
+      dv.setUint32(4, sizes.length, false);
+      for (var i = 0; i < sizes.length; i++) dv.setUint32(8 + i * 4, sizes[i], false);
+      return makeFullBox("stsz", 0, 0, buf);
+    }
+
+    function buildCo64(offsets) {
+      var buf = new Uint8Array(4 + offsets.length * 8);
+      var dv = new DataView(buf.buffer);
+      dv.setUint32(0, offsets.length, false);
+      for (var i = 0; i < offsets.length; i++) {
+        var n = offsets[i];
+        var hi = Math.floor(n / 4294967296);
+        var lo = n - hi * 4294967296;
+        dv.setUint32(4 + i * 8, hi, false);
+        dv.setUint32(8 + i * 8, lo, false);
+      }
+      return makeFullBox("co64", 0, 0, buf);
+    }
+
+    function buildStss(keys) {
+      var buf = new Uint8Array(4 + keys.length * 4);
+      var dv = new DataView(buf.buffer);
+      dv.setUint32(0, keys.length, false);
+      for (var i = 0; i < keys.length; i++) dv.setUint32(4 + i * 4, keys[i], false);
+      return makeFullBox("stss", 0, 0, buf);
+    }
+
+    function identityMatrix() {
+      return concatU8([
+        u32Bytes(0x00010000), u32Bytes(0), u32Bytes(0),
+        u32Bytes(0), u32Bytes(0x00010000), u32Bytes(0),
+        u32Bytes(0), u32Bytes(0), u32Bytes(0x40000000)
+      ]);
+    }
+
+    function buildDinf() {
+      var urlBox = makeFullBox("url ", 0, 1, new Uint8Array(0));
+      var dref = makeFullBox("dref", 0, 0, [u32Bytes(1), urlBox]);
+      return makeBox("dinf", dref);
+    }
+
+    function buildMoov() {
+      var vTotalDur = 0;
+      for (var i = 0; i < vDurs.length; i++) vTotalDur += vDurs[i];
+      var aTotalDur = 0;
+      for (var j = 0; j < aDurs.length; j++) aTotalDur += aDurs[j];
+      var mvhdDur = vTotalDur;
+
+      var mvhd = makeFullBox("mvhd", 0, 0, [
+        u32Bytes(0), u32Bytes(0),
+        u32Bytes(videoTimescale), u32Bytes(Math.min(0xffffffff, mvhdDur)),
+        u32Bytes(0x00010000), u16Bytes(0x0100), new Uint8Array(10),
+        identityMatrix(), new Uint8Array(24),
+        u32Bytes(aOffsets.length && audioInfo ? 3 : 2)
+      ]);
+
+      // Video track
+      var vTkhd = makeFullBox("tkhd", 0, 3, [
+        u32Bytes(0), u32Bytes(0),
+        u32Bytes(1), u32Bytes(0), u32Bytes(Math.min(0xffffffff, vTotalDur)),
+        new Uint8Array(8), u16Bytes(0), u16Bytes(0), u16Bytes(0), u16Bytes(0),
+        identityMatrix(), u32Bytes(width << 16), u32Bytes(height << 16)
+      ]);
+      var vMdhd = makeFullBox("mdhd", 0, 0, [
+        u32Bytes(0), u32Bytes(0), u32Bytes(videoTimescale), u32Bytes(Math.min(0xffffffff, vTotalDur)),
+        u16Bytes(0x55c4), u16Bytes(0)
+      ]);
+      var vHdlr = makeFullBox("hdlr", 0, 0, [u32Bytes(0), strBytes("vide"), new Uint8Array(12), strBytes("VideoHandler\0")]);
+      var vmhd = makeFullBox("vmhd", 0, 1, new Uint8Array(8));
+      var avcCBox = makeBox("avcC", avcC || new Uint8Array(0));
+      var avc1 = makeBox("avc1", [
+        new Uint8Array(6), u16Bytes(1),
+        new Uint8Array(16), u16Bytes(width), u16Bytes(height),
+        u32Bytes(0x00480000), u32Bytes(0x00480000), u32Bytes(0), u16Bytes(1),
+        new Uint8Array(32), u16Bytes(0x0018), u16Bytes(0xffff),
+        avcCBox
+      ]);
+      var vStsd = makeFullBox("stsd", 0, 0, [u32Bytes(1), avc1]);
+      var vStbl = makeBox("stbl", [
+        vStsd, buildStts(vDurs), buildStss(vKeys), buildStscSingle(), buildStsz(vSizes), buildCo64(vOffsets)
+      ]);
+      var vTrak = makeBox("trak", [vTkhd, makeBox("mdia", [vMdhd, vHdlr, makeBox("minf", [vmhd, buildDinf(), vStbl])])]);
+
+      var tracks = [mvhd, vTrak];
+
+      if (aOffsets.length && audioInfo && audioInfo.esdsPayload) {
+        var aRate = audioInfo.sampleRate || 48000;
+        var aMvhdDur = Math.round(aTotalDur * videoTimescale / aRate);
+        var aTkhd = makeFullBox("tkhd", 0, 3, [
+          u32Bytes(0), u32Bytes(0),
+          u32Bytes(2), u32Bytes(0), u32Bytes(Math.min(0xffffffff, aMvhdDur)),
+          new Uint8Array(8), u16Bytes(0), u16Bytes(0), u16Bytes(0x0100), u16Bytes(0),
+          identityMatrix(), u32Bytes(0), u32Bytes(0)
+        ]);
+        var aMdhd = makeFullBox("mdhd", 0, 0, [
+          u32Bytes(0), u32Bytes(0), u32Bytes(aRate), u32Bytes(Math.min(0xffffffff, aTotalDur)),
+          u16Bytes(0x55c4), u16Bytes(0)
+        ]);
+        var aHdlr = makeFullBox("hdlr", 0, 0, [u32Bytes(0), strBytes("soun"), new Uint8Array(12), strBytes("SoundHandler\0")]);
+        var smhd = makeFullBox("smhd", 0, 0, new Uint8Array(4));
+        var esdsBox = makeBox("esds", audioInfo.esdsPayload);
+        var mp4a = makeBox("mp4a", [
+          new Uint8Array(6), u16Bytes(1),
+          new Uint8Array(8), u16Bytes(audioInfo.channels || 2), u16Bytes(16),
+          u16Bytes(0), u16Bytes(0), u32Bytes((aRate & 0xffff) << 16),
+          esdsBox
+        ]);
+        var aStsd = makeFullBox("stsd", 0, 0, [u32Bytes(1), mp4a]);
+        var aStbl = makeBox("stbl", [
+          aStsd, buildStts(aDurs), buildStscSingle(), buildStsz(aSizes), buildCo64(aOffsets)
+        ]);
+        var aTrak = makeBox("trak", [aTkhd, makeBox("mdia", [aMdhd, aHdlr, makeBox("minf", [smhd, buildDinf(), aStbl])])]);
+        tracks.push(aTrak);
+      }
+
+      return makeBox("moov", tracks);
+    }
+
+    async function finalize() {
+      var mdatSize = byteOffset - mdatStart;
+      var moov = buildMoov();
+      await emitBytes(moov);
+      await flushWriteBuf();
+      var blob = null;
+      if (writable) {
+        await writable.seek(mdatStart + 8);
+        await writable.write(u64Bytes(mdatSize));
+        await writable.close();
+        writable = null;
+      } else {
+        var patched = concatU8([u32Bytes(1), strBytes("mdat"), u64Bytes(mdatSize)]);
+        memChunks[mdatHeaderChunkIdx] = patched;
+        blob = new Blob(memChunks, { type: "video/mp4" });
+      }
+      dispose();
+      return { blob: blob, bytes: byteOffset };
+    }
+
+    async function abort() {
+      if (writable) {
+        try { await writable.abort(); } catch (e) { try { await writable.close(); } catch (e2) {} }
+        writable = null;
+      }
+      dispose();
+    }
+
+    function dispose() {
+      memChunks = null; writeBuf = null; avcC = null;
+      vOffsets = null; vSizes = null; vDurs = null; vKeys = null;
+      aOffsets = null; aSizes = null; aDurs = null;
+    }
+
+    return { start: start, addVideoSample: addVideoSample, addAudioSample: addAudioSample, finalize: finalize, abort: abort, dispose: dispose };
+  }
+
+  /* ---- Target geometry (never upscales resolution or fps) ---- */
+  function computeTargetDims(srcW, srcH, rotation, preset) {
+    var effW = (rotation === 90 || rotation === 270) ? srcH : srcW;
+    var effH = (rotation === 90 || rotation === 270) ? srcW : srcH;
+    var portrait = effH > effW;
+    var maxW = portrait ? preset.maxH : preset.maxW;
+    var maxH = portrait ? preset.maxW : preset.maxH;
+    var scale = Math.min(1, maxW / effW, maxH / effH);
+    var outW = Math.max(2, Math.floor((effW * scale) / 2) * 2);
+    var outH = Math.max(2, Math.floor((effH * scale) / 2) * 2);
+    return { outW: outW, outH: outH, effW: effW, effH: effH };
+  }
+
+  /* ---- Broadcast-style bottom-left Scoreboard Overlay (zero raw point codes!) ---- */
+  function roundRectPath(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function drawScoreboardOverlay(ctx, outW, outH, sb) {
+    if (!sb) return;
+    var unit = Math.max(12, Math.round(outH * 0.026));
+    var padX = Math.round(unit * 0.72);
+    var padY = Math.round(unit * 0.45);
+    var rowH = Math.round(unit * 1.48);
+    var gap = Math.round(unit * 0.25);
+    var margin = Math.round(outH * 0.032);
+    var fontMain = "600 " + unit + "px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    var fontSub = "500 " + Math.round(unit * 0.84) + "px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    var fontScore = "700 " + unit + "px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+
+    var t1 = String(sb.team1 || "Player 1").slice(0, 34);
+    var t2 = String(sb.team2 || "Player 2").slice(0, 34);
+    var hasTeams = Boolean(sb.team1 || sb.team2);
+    var summary = String(sb.summary || "").trim();
+    if (summary.length > 76) summary = summary.slice(0, 73) + "...";
+
+    ctx.save();
+    ctx.textBaseline = "middle";
+
+    if (hasTeams) {
+      ctx.font = fontMain;
+      var nameW = Math.min(Math.round(outW * 0.36), Math.max(ctx.measureText(t1).width, ctx.measureText(t2).width) + unit * 1.6);
+      var setsW = (sb.sets && sb.sets.length) ? (sb.sets.length * Math.round(unit * 1.5)) : 0;
+      var gameW = Math.round(unit * 2.1);
+      var ptW = Math.round(unit * 2.6);
+      var cardW = Math.max(Math.round(outW * 0.28), Math.round(padX * 2 + nameW + setsW + gameW + ptW));
+      if (summary) {
+        ctx.font = fontSub;
+        var sumNeed = ctx.measureText(summary).width + padX * 2;
+        cardW = Math.min(Math.round(outW * 0.62), Math.max(cardW, Math.round(sumNeed)));
+      }
+      var sumH = summary ? Math.round(unit * 1.38) : 0;
+      var cardH = padY * 2 + rowH * 2 + (summary ? gap + sumH : 0);
+      var x = margin;
+      var y = outH - margin - cardH;
+
+      // Translucent broadcast slate box
+      roundRectPath(ctx, x, y, cardW, cardH, Math.round(unit * 0.42));
+      ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, Math.round(unit * 0.08));
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+      ctx.stroke();
+
+      // Subtle divider between team rows
+      ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+      ctx.fillRect(x + padX, y + padY + rowH, cardW - padX * 2, 1);
+
+      var rows = [
+        { name: t1, serving: sb.serverTeam === 1, sets: sb.sets1 || [], games: sb.games1 != null ? String(sb.games1) : "", pts: sb.pts1 != null ? String(sb.pts1) : "" },
+        { name: t2, serving: sb.serverTeam === 2, sets: sb.sets2 || [], games: sb.games2 != null ? String(sb.games2) : "", pts: sb.pts2 != null ? String(sb.pts2) : "" }
+      ];
+
+      for (var r = 0; r < 2; r++) {
+        var ry = y + padY + r * rowH + rowH / 2;
+        var row = rows[r];
+        // Active server dot
+        if (row.serving) {
+          ctx.beginPath();
+          ctx.arc(x + padX + unit * 0.35, ry, unit * 0.24, 0, Math.PI * 2);
+          ctx.fillStyle = "#facc15";
+          ctx.fill();
+        }
+        ctx.font = fontMain;
+        ctx.fillStyle = "#f8fafc";
+        ctx.textAlign = "left";
+        ctx.fillText(row.name, x + padX + unit * 0.95, ry, nameW - unit * 0.95);
+
+        // Previous sets (if any)
+        var colX = x + cardW - padX - ptW - gameW;
+        if (row.sets.length) {
+          ctx.font = fontScore;
+          ctx.fillStyle = "#cbd5e1";
+          ctx.textAlign = "center";
+          for (var si = 0; si < row.sets.length; si++) {
+            var sx = colX - (row.sets.length - si) * Math.round(unit * 1.45) + Math.round(unit * 0.72);
+            ctx.fillText(String(row.sets[si]), sx, ry);
+          }
+        }
+        // Current set games
+        if (row.games !== "") {
+          ctx.font = fontScore;
+          ctx.fillStyle = "#e2e8f0";
+          ctx.textAlign = "center";
+          ctx.fillText(row.games, colX + gameW / 2, ry);
+        }
+        // Point score pill
+        if (row.pts !== "") {
+          var px = x + cardW - padX - ptW;
+          roundRectPath(ctx, px + 2, ry - rowH * 0.38, ptW - 4, rowH * 0.76, Math.round(unit * 0.2));
+          ctx.fillStyle = "rgba(37, 99, 235, 0.88)";
+          ctx.fill();
+          ctx.font = fontScore;
+          ctx.fillStyle = "#ffffff";
+          ctx.textAlign = "center";
+          ctx.fillText(row.pts, px + ptW / 2, ry);
+        }
+      }
+
+      if (summary) {
+        var sy = y + padY + rowH * 2 + gap;
+        ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+        ctx.fillRect(x + padX, sy - Math.round(gap * 0.4), cardW - padX * 2, 1);
+        ctx.font = fontSub;
+        ctx.fillStyle = "#cbd5e1";
+        ctx.textAlign = "left";
+        ctx.fillText(summary, x + padX, sy + sumH / 2, cardW - padX * 2);
+      }
+    } else if (summary) {
+      ctx.font = fontMain;
+      var sw = Math.min(Math.round(outW * 0.7), Math.round(ctx.measureText(summary).width + padX * 2));
+      var sh = Math.round(unit * 1.9);
+      var sx2 = margin, sy2 = outH - margin - sh;
+      roundRectPath(ctx, sx2, sy2, sw, sh, Math.round(unit * 0.35));
+      ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
+      ctx.fill();
+      ctx.fillStyle = "#f8fafc";
+      ctx.textAlign = "left";
+      ctx.fillText(summary, sx2 + padX, sy2 + sh / 2, sw - padX * 2);
+    }
+
+    ctx.restore();
+  }
+
+  /* ---- Probe H.264 encoder config: hardware first, software fallback ---- */
+  async function probeEncoderConfig(width, height, fps, bitrate) {
+    // Above 60 fps (Match source on 120 fps video), try H.264 High Level 5.1 / 5.0 first.
+    var codecs = (fps > 60.5 ? ["avc1.640033", "avc1.640032"] : []).concat(["avc1.64002a", "avc1.4d002a", "avc1.42002a", "avc1.42001f", "avc1.4d001f"]);
+    var accels = ["prefer-hardware", "no-preference", "prefer-software"];
+    // Try variable bitrate first; only if a driver rejects "variable" fall back to the default bitrate mode.
+    var modes = ["variable", null];
+    for (var mi = 0; mi < modes.length; mi++) {
+      for (var ai = 0; ai < accels.length; ai++) {
+        for (var ci = 0; ci < codecs.length; ci++) {
+          var cfg = {
+            codec: codecs[ci],
+            width: width,
+            height: height,
+            bitrate: bitrate,
+            framerate: Math.max(1, Math.min(240, Math.round(fps))),
+            avc: { format: "avc" },
+            hardwareAcceleration: accels[ai]
+          };
+          if (modes[mi]) cfg.bitrateMode = modes[mi];
+          try {
+            var sup = await VideoEncoder.isConfigSupported(cfg);
+            if (sup && sup.supported) {
+              var out = sup.config || cfg;
+              if (modes[mi] && !out.bitrateMode) { out = Object.assign({}, out, { bitrateMode: modes[mi] }); }
+              return out;
+            }
+          } catch (e) {}
+        }
+      }
+    }
+    throw new Error("This browser does not support H.264 MP4 encoding via WebCodecs.");
+  }
+
+  function drawFrameRotatedFit(ctx, frame, rotation, outW, outH) {
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, outW, outH);
+    var srcW = frame.displayWidth || frame.codedWidth;
+    var srcH = frame.displayHeight || frame.codedHeight;
+    var effW = (rotation === 90 || rotation === 270) ? srcH : srcW;
+    var effH = (rotation === 90 || rotation === 270) ? srcW : srcH;
+    var scale = Math.min(outW / effW, outH / effH);
+    var drawW = srcW * scale;
+    var drawH = srcH * scale;
+    ctx.save();
+    ctx.translate(outW / 2, outH / 2);
+    if (rotation) ctx.rotate((rotation * Math.PI) / 180);
+    ctx.drawImage(frame, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
+  }
+
+  function findStartSampleIndex(videoTrack, segStart) {
+    var pts = videoTrack.pts, isKey = videoTrack.isKey, n = videoTrack.count;
+    // Find first sample with pts >= segStart, then walk back to the nearest keyframe
+    var lo = 0, hi = n - 1, idx = n - 1;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      if (pts[mid] >= segStart - 0.001) { idx = mid; hi = mid - 1; }
+      else lo = mid + 1;
+    }
+    // Walk back slightly for B-frame reordering safety
+    var k = Math.max(0, idx - 2);
+    while (k > 0 && !isKey[k]) k--;
+    return k;
+  }
+
+  /* ---- Main Export Function ----
+     opts: {
+       segments: [{ file, start, end, scoreboard? }],
+       presetKey: "great" | "good" | "quick",
+       burnScoreboard: boolean,
+       suggestedName: string,
+       onProgress: function({ clipIndex, clipCount, pct, elapsedSec, etaSec, status }),
+       isCancelled: function() -> boolean,
+       forceBlobFallback?: boolean
+     }
+  */
+  async function exportMp4(opts) {
+    if (!ttMp4Supported()) {
+      throw new Error("MP4 in Browser requires WebCodecs (supported in Chrome, Edge, and recent Safari). Use FFmpeg or LosslessCut CSV in this browser.");
+    }
+    var segments = (opts && opts.segments) || [];
+    if (!segments.length) throw new Error("No clips to export.");
+    var preset = ttMp4GetPreset(opts.presetKey);
+    // v0.73/v0.39: Max frame rate override: "60" (default), "30", or "source" (keep source fps, e.g. 120).
+    var fpsCap = opts.maxFps === "source" ? 1000 : (String(opts.maxFps) === "30" ? 30 : preset.maxFps);
+    var burnScoreboard = Boolean(opts.burnScoreboard);
+    var suggestedName = String(opts.suggestedName || "TennisTracker-export.mp4").replace(/[\\/:*?"<>|]+/g, "_");
+    if (!/\.mp4$/i.test(suggestedName)) suggestedName += ".mp4";
+    var isCancelled = typeof opts.isCancelled === "function" ? opts.isCancelled : function () { return false; };
+    var onProgress = typeof opts.onProgress === "function" ? opts.onProgress : function () {};
+
+    // 1. Open save file picker FIRST (must stay inside user gesture!)
+    var writable = null;
+    if (!opts.forceBlobFallback && typeof window.showSaveFilePicker === "function") {
+      try {
+        var handle = await window.showSaveFilePicker({
+          suggestedName: suggestedName,
+          types: [{ description: "MP4 Video", accept: { "video/mp4": [".mp4"] } }]
+        });
+        writable = await handle.createWritable();
+      } catch (e) {
+        if (e && (e.name === "AbortError" || e.name === "NotAllowedError")) {
+          if (e.name === "AbortError") return { cancelled: true, userAbortedDialog: true };
+        }
+        writable = null;
+      }
+    }
+
+    var wakeLock = null;
+    var demuxMap = new Map(); // File -> demuxed
+    var muxer = null;
+    var encoder = null;
+    var decoder = null;
+    var canvas = null;
+    var ctx = null;
+    var warnings = [];
+    var t0 = performance.now();
+
+    try {
+      try {
+        if (navigator.wakeLock && typeof navigator.wakeLock.request === "function") {
+          wakeLock = await navigator.wakeLock.request("screen");
+        }
+      } catch (eWl) {}
+
+      onProgress({ clipIndex: 0, clipCount: segments.length, pct: 0, elapsedSec: 0, etaSec: null, status: "Reading video metadata..." });
+
+      // 2. Demux each unique input File once (reads only moov, never mdat)
+      var maxOutW = 0, maxOutH = 0, maxOutFps = 0;
+      var primaryAudioInfo = null;
+      for (var si = 0; si < segments.length; si++) {
+        if (isCancelled()) throw new Error("__CANCELLED__");
+        var f = segments[si].file;
+        if (!f) throw new Error("Missing local video file for clip " + (si + 1) + ".");
+        if (!demuxMap.has(f)) {
+          var dm = await demuxMp4(f);
+          demuxMap.set(f, dm);
+          var dims = computeTargetDims(dm.video.width, dm.video.height, dm.video.rotation, preset);
+          if (dims.outW * dims.outH > maxOutW * maxOutH) { maxOutW = dims.outW; maxOutH = dims.outH; }
+          var cappedFps = Math.min(dm.video.fps || 30, fpsCap);
+          if (cappedFps > maxOutFps) maxOutFps = cappedFps;
+          if (!primaryAudioInfo && dm.audio && dm.audio.esdsPayload) {
+            primaryAudioInfo = { sampleRate: dm.audio.sampleRate, channels: dm.audio.channels, esdsPayload: dm.audio.esdsPayload };
+          }
+        }
+      }
+      if (!maxOutW || !maxOutH) { maxOutW = 1280; maxOutH = 720; }
+      var targetFps = Math.max(1, Math.min(fpsCap, maxOutFps || 30));
+
+      // 3. Configure VideoEncoder (hardware first, software fallback)
+      var encConfig = await probeEncoderConfig(maxOutW, maxOutH, targetFps, preset.bitrate);
+
+      // Setup offscreen/DOM canvas
+      canvas = document.createElement("canvas");
+      canvas.width = maxOutW;
+      canvas.height = maxOutH;
+      ctx = canvas.getContext("2d", { alpha: false });
+
+      muxer = createMp4Muxer({ writable: writable, width: maxOutW, height: maxOutH, audioInfo: primaryAudioInfo });
+      writable = null; // owned by muxer now
+      await muxer.start();
+
+      // Track encoder output queue
+      var encError = null;
+      var muxChain = Promise.resolve();
+      var prevVideoTsUs = -1;
+      var pendingVideoSample = null;
+      var encodedFrameCount = 0;
+
+      encoder = new VideoEncoder({
+        output: function (chunk, meta) {
+          var buf = new Uint8Array(chunk.byteLength);
+          chunk.copyTo(buf);
+          var desc = (meta && meta.decoderConfig && meta.decoderConfig.description) ? new Uint8Array(meta.decoderConfig.description) : null;
+          var isKey = chunk.type === "key";
+          var tsUs = chunk.timestamp;
+          var durUs = chunk.duration || Math.round(1000000 / targetFps);
+          encodedFrameCount++;
+          muxChain = muxChain.then(function () {
+            if (pendingVideoSample) {
+              var deltaUs = Math.max(1000, tsUs - pendingVideoSample.tsUs);
+              var ticks = Math.max(1, Math.round(deltaUs * 90000 / 1000000));
+              var p = pendingVideoSample;
+              pendingVideoSample = { buf: buf, tsUs: tsUs, durUs: durUs, isKey: isKey, desc: desc };
+              return muxer.addVideoSample(p.buf, ticks, p.isKey, p.desc);
+            } else {
+              pendingVideoSample = { buf: buf, tsUs: tsUs, durUs: durUs, isKey: isKey, desc: desc };
+            }
+          });
+        },
+        error: function (e) { encError = e || new Error("VideoEncoder error"); }
+      });
+      encoder.configure(encConfig);
+
+      // Total kept duration for progress bar
+      var totalDurSec = 0;
+      for (var di = 0; di < segments.length; di++) totalDurSec += Math.max(0.05, segments[di].end - segments[di].start);
+      var doneDurSec = 0;
+      var outTimeUs = 0;
+      var outAudioSamplesWritten = 0;
+
+      // 4. Process each cut segment sequentially
+      for (var ci = 0; ci < segments.length; ci++) {
+        if (isCancelled()) throw new Error("__CANCELLED__");
+        if (encError) throw encError;
+
+        var seg = segments[ci];
+        var dm2 = demuxMap.get(seg.file);
+        var vt = dm2.video;
+        var at = dm2.audio;
+        var segStart = Math.max(0, seg.start);
+        var segEnd = Math.max(segStart + 0.05, seg.end);
+        var segDur = segEnd - segStart;
+        var segFps = Math.min(vt.fps || 30, fpsCap);
+        var thinActive = (vt.fps || 30) > (fpsCap + 0.5); // near-cap sources (59.94, 29.97...) pass every frame through untouched
+        var stepSec = 1 / segFps;
+        var nextEmitRel = 0;
+        var segOutStartUs = outTimeUs;
+        var segFrameCount = 0;
+        var lastKeyOutUs = -1e12;
+        var segMaxRelSec = 0;
+
+        var decError = null;
+        var decConfig = { codec: vt.codec, codedWidth: vt.width, codedHeight: vt.height };
+        if (vt.description) decConfig.description = vt.description;
+
+        decoder = new VideoDecoder({
+          output: function (frame) {
+            try {
+              if (isCancelled() || encError || decError) return;
+              var fSec = (frame.timestamp || 0) / 1000000;
+              if (fSec < segStart - 0.002 || fSec > segEnd + 0.002) return;
+              var rel = Math.max(0, fSec - segStart);
+              if (thinActive) {
+                if (rel + stepSec * 0.25 < nextEmitRel) return;
+                nextEmitRel = rel + stepSec;
+              }
+              drawFrameRotatedFit(ctx, frame, vt.rotation, maxOutW, maxOutH);
+              if (burnScoreboard && seg.scoreboard) {
+                drawScoreboardOverlay(ctx, maxOutW, maxOutH, seg.scoreboard);
+              }
+              var frameOutUs = segOutStartUs + Math.round(rel * 1000000);
+              if (frameOutUs <= prevVideoTsUs) frameOutUs = prevVideoTsUs + Math.round(1000000 / Math.max(1, segFps));
+              prevVideoTsUs = frameOutUs;
+              var durUs = Math.round(1000000 / Math.max(1, segFps));
+              var needKey = (segFrameCount === 0) || ((frameOutUs - lastKeyOutUs) >= 2000000);
+              if (needKey) lastKeyOutUs = frameOutUs;
+
+              var outFrame = new VideoFrame(canvas, { timestamp: frameOutUs, duration: durUs });
+              try {
+                encoder.encode(outFrame, { keyFrame: needKey });
+              } finally {
+                outFrame.close();
+              }
+              segFrameCount++;
+              if (rel > segMaxRelSec) segMaxRelSec = rel;
+            } finally {
+              frame.close();
+            }
+          },
+          error: function (e) { decError = e || new Error("VideoDecoder error"); }
+        });
+        decoder.configure(decConfig);
+
+        var startSample = findStartSampleIndex(vt, segStart);
+        var lastProgressMs = 0;
+
+        for (var k = startSample; k < vt.count; k++) {
+          if (isCancelled()) throw new Error("__CANCELLED__");
+          if (decError) throw decError;
+          if (encError) throw encError;
+
+          // Stop feeding once well past segEnd (allow small B-frame margin)
+          if (vt.pts[k] > segEnd + 0.35 && vt.dts[k] > segEnd + 0.15) break;
+
+          // Tight backpressure: keep decodeQueueSize <= 4 and encodeQueueSize <= 4
+          while ((decoder.decodeQueueSize >= 4 || encoder.encodeQueueSize >= 4) && !isCancelled() && !decError && !encError) {
+            await new Promise(function (r) { setTimeout(r, 4); });
+          }
+          if (isCancelled()) throw new Error("__CANCELLED__");
+          if (decError) throw decError;
+          if (encError) throw encError;
+
+          var chunkBuf = await seg.file.slice(vt.offsets[k], vt.offsets[k] + vt.sizes[k]).arrayBuffer();
+          var chunk = new EncodedVideoChunk({
+            type: vt.isKey[k] ? "key" : "delta",
+            timestamp: Math.round(vt.pts[k] * 1000000),
+            duration: Math.round(Math.max(0.001, vt.durs[k]) * 1000000),
+            data: chunkBuf
+          });
+          decoder.decode(chunk);
+
+          var nowMs = performance.now();
+          if (nowMs - lastProgressMs > 120) {
+            lastProgressMs = nowMs;
+            var curDone = doneDurSec + Math.min(segDur, Math.max(0, vt.pts[k] - segStart));
+            var pct = Math.min(99, Math.round((curDone / totalDurSec) * 100));
+            var elapsed = (nowMs - t0) / 1000;
+            var eta = curDone > 0.2 ? Math.max(0, (elapsed / curDone) * (totalDurSec - curDone)) : null;
+            onProgress({ clipIndex: ci + 1, clipCount: segments.length, pct: pct, elapsedSec: elapsed, etaSec: eta, status: "Encoding clip " + (ci + 1) + " of " + segments.length + "..." });
+          }
+        }
+
+        if (!isCancelled() && !decError && !encError) {
+          await decoder.flush();
+        }
+        if (decoder.state !== "closed") decoder.close();
+        decoder = null;
+        if (decError) throw decError;
+        if (encError) throw encError;
+
+        // Advance timeline accurately to actual segment duration
+        var actualSegDurSec = segFrameCount > 0 ? Math.max(0.04, Math.min(segDur + 0.05, segMaxRelSec + (1 / Math.max(1, segFps)))) : segDur;
+        outTimeUs = segOutStartUs + Math.round(actualSegDurSec * 1000000);
+
+        // Passthrough AAC audio packets for this segment
+        if (primaryAudioInfo && at && at.count > 0) {
+          if (at.sampleRate === primaryAudioInfo.sampleRate && at.channels === primaryAudioInfo.channels) {
+            await muxChain;
+            var aRate = primaryAudioInfo.sampleRate;
+            // Binary search first audio sample >= segStart
+            var alo = 0, ahi = at.count - 1, aIdx = at.count;
+            while (alo <= ahi) {
+              var amid = (alo + ahi) >> 1;
+              if (at.pts[amid] >= segStart - 0.015) { aIdx = amid; ahi = amid - 1; }
+              else alo = amid + 1;
+            }
+            var targetAudioEndTicks = Math.round((outTimeUs / 1000000) * aRate);
+            for (var ai = aIdx; ai < at.count; ai++) {
+              if (isCancelled()) throw new Error("__CANCELLED__");
+              if (at.pts[ai] > segEnd + 0.015) break;
+              var aTicks = Math.max(1, Math.round(at.durs[ai] * aRate));
+              if (outAudioSamplesWritten + aTicks > targetAudioEndTicks + Math.round(aRate * 0.05)) break;
+              var aBuf = new Uint8Array(await seg.file.slice(at.offsets[ai], at.offsets[ai] + at.sizes[ai]).arrayBuffer());
+              await muxer.addAudioSample(aBuf, aTicks);
+              outAudioSamplesWritten += aTicks;
+            }
+          } else {
+            warnings.push("Clip " + (ci + 1) + " audio format (" + at.sampleRate + " Hz, " + at.channels + "ch) differs from first clip; audio skipped for that clip.");
+          }
+        }
+
+        doneDurSec += segDur;
+        var el2 = (performance.now() - t0) / 1000;
+        var pct2 = Math.min(99, Math.round((doneDurSec / totalDurSec) * 100));
+        onProgress({ clipIndex: ci + 1, clipCount: segments.length, pct: pct2, elapsedSec: el2, etaSec: doneDurSec > 0.2 ? Math.max(0, (el2 / doneDurSec) * (totalDurSec - doneDurSec)) : null, status: "Encoding clip " + (ci + 1) + " of " + segments.length + "..." });
+      }
+
+      if (isCancelled()) throw new Error("__CANCELLED__");
+      onProgress({ clipIndex: segments.length, clipCount: segments.length, pct: 99, elapsedSec: (performance.now() - t0) / 1000, etaSec: 0, status: "Finalizing MP4..." });
+
+      await encoder.flush();
+      await muxChain;
+      if (pendingVideoSample) {
+        var lastTicks = Math.max(1, Math.round(pendingVideoSample.durUs * 90000 / 1000000));
+        await muxer.addVideoSample(pendingVideoSample.buf, lastTicks, pendingVideoSample.isKey, pendingVideoSample.desc);
+        pendingVideoSample = null;
+      }
+      if (encoder.state !== "closed") encoder.close();
+      encoder = null;
+
+      var result = await muxer.finalize();
+      muxer = null;
+
+      // Blob fallback download
+      if (result.blob) {
+        var url = URL.createObjectURL(result.blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = suggestedName;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () {
+          try { URL.revokeObjectURL(url); } catch (e) {}
+          try { document.body.removeChild(a); } catch (e2) {}
+        }, 4000);
+      }
+
+      onProgress({ clipIndex: segments.length, clipCount: segments.length, pct: 100, elapsedSec: (performance.now() - t0) / 1000, etaSec: 0, status: "Done" });
+      return { cancelled: false, bytes: result.bytes, width: maxOutW, height: maxOutH, fps: targetFps, frames: encodedFrameCount, warnings: warnings, fileName: suggestedName };
+    } catch (err) {
+      if (muxer) {
+        try { await muxer.abort(); } catch (eAb) {}
+        muxer = null;
+      }
+      if (writable) {
+        try { await writable.abort(); } catch (eW) { try { await writable.close(); } catch (eW2) {} }
+        writable = null;
+      }
+      if (err && err.message === "__CANCELLED__") {
+        return { cancelled: true };
+      }
+      throw err;
+    } finally {
+      if (decoder) {
+        try { if (decoder.state !== "closed") decoder.close(); } catch (eD) {}
+        decoder = null;
+      }
+      if (encoder) {
+        try { if (encoder.state !== "closed") encoder.close(); } catch (eE) {}
+        encoder = null;
+      }
+      if (canvas) {
+        try { canvas.width = 0; canvas.height = 0; } catch (eC) {}
+        ctx = null;
+        canvas = null;
+      }
+      if (demuxMap) {
+        demuxMap.forEach(function (dm) { releaseDemuxed(dm); });
+        demuxMap.clear();
+      }
+      if (wakeLock) {
+        try { await wakeLock.release(); } catch (eWl2) {}
+        wakeLock = null;
+      }
+    }
+  }
+
+  return {
+    exportMp4: exportMp4,
+    demuxMp4: demuxMp4,
+    computeTargetDims: computeTargetDims
+  };
+})();
+
+
+  /* =====================================================================
+     v0.73: MP4 in Browser UI & export wiring (Tagger)
+     ===================================================================== */
+  var MP4_PRESET_KEY73 = "tennisTrackerWebTagger.mp4PresetV73";
+  var MP4_SB_KEY73 = "tennisTrackerWebTagger.mp4ScoreboardV73";
+  var mp4Exporting73 = false;
+  var mp4CancelFlag73 = false;
+
+  var MP4_MAXFPS_KEY73 = "tennisTrackerWebTagger.mp4MaxFpsV73";
+  function mp4MaxFpsGet73() {
+    try { var m = localStorage.getItem(MP4_MAXFPS_KEY73); if (m === "60" || m === "30" || m === "source") return m; } catch (e) {}
+    return "60";
+  }
+  function mp4PresetGet73() {
+    try { var v = localStorage.getItem(MP4_PRESET_KEY73); if (v === "great" || v === "good" || v === "quick") return v; } catch (e) {}
+    return "good";
+  }
+  function mp4ScoreboardGet73() {
+    try { return localStorage.getItem(MP4_SB_KEY73) === "1"; } catch (e) { return false; }
+  }
+  function mp4Msg73(t, err) {
+    var m = el("mp4Msg73"); if (!m) return;
+    m.textContent = t || "";
+    m.className = "exp-msg" + (err ? " err" : "");
+  }
+
+  function taggerScoreboardForClip73(c) {
+    var pid = (c.pointIds && c.pointIds.length) ? c.pointIds[0] : null;
+    var info = null, row = null;
+    if (pid) {
+      try { info = infoForRow(pid); } catch (e) { info = null; }
+      for (var i = 0; i < M.rows.length; i++) if (M.rows[i].id === pid) { row = M.rows[i]; break; }
+    }
+    var dbl = M.matchType === "doubles";
+    var pl = Array.isArray(M.players) ? M.players : [];
+    var team1 = dbl ? ((pl[0] || "Team 1 P1") + " / " + (pl[1] || "Team 1 P2")) : (pl[0] || "Player 1");
+    var team2 = dbl ? ((pl[2] || "Team 2 P1") + " / " + (pl[3] || "Team 2 P2")) : (pl[1] || "Player 2");
+    var serverTeam = 0;
+    if (row && Array.isArray(row.roles)) {
+      var sIdx = row.roles.indexOf("s");
+      if (sIdx >= 0) serverTeam = sIdx < (dbl ? 2 : 1) ? 1 : 2;
+    }
+    var games1 = "", games2 = "", pts1 = "", pts2 = "";
+    if (info && info.scoreBefore) {
+      var parts = String(info.scoreBefore).split(", ");
+      if (parts[0] && parts[0].indexOf("-") >= 0) {
+        var gp = parts[0].split("-");
+        games1 = gp[0].trim(); games2 = gp[1].trim();
+      }
+      if (parts[1] && parts[1].indexOf("-") >= 0) {
+        var pp = parts[1].split("-");
+        pts1 = pp[0].trim(); pts2 = pp[1].trim();
+      } else if (parts[1]) {
+        pts1 = parts[1].trim();
+      }
+    }
+    var sumBits = [];
+    var pno = (c.pointNos && c.pointNos[0]) || (info && info.pointNo);
+    if (pno) sumBits.push("Point " + pno);
+    var eng = "";
+    if (info && row) {
+      try { eng = engOutside632(info, row.code); } catch (e2) { eng = ""; }
+    }
+    if (eng && eng !== "(no code)") sumBits.push(eng);
+    if (row && row.note && String(row.note).trim()) sumBits.push(String(row.note).trim());
+    return {
+      team1: team1, team2: team2, serverTeam: serverTeam,
+      sets1: [], sets2: [], games1: games1, games2: games2, pts1: pts1, pts2: pts2,
+      summary: sumBits.join(" \u00b7 ")
+    };
+  }
+
+  function renderMp4Ui73(planOpt) {
+    if (!el("mp4Box73")) return;
+    var sup = ttMp4Supported();
+    el("mp4Unsupported73").classList.toggle("hidden", sup);
+    el("mp4Controls73").classList.toggle("hidden", !sup);
+    if (!sup) return;
+
+    var pk = mp4PresetGet73();
+    var preset = ttMp4GetPreset(pk);
+    Array.prototype.forEach.call(document.querySelectorAll("#mp4PresetSeg73 button"), function (b) {
+      var on = b.getAttribute("data-preset") === pk;
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    if (el("chkMp4Scoreboard73")) el("chkMp4Scoreboard73").checked = mp4ScoreboardGet73();
+
+    var plan = planOpt;
+    if (plan === undefined) {
+      var pts = pointRows();
+      if (pts.length) {
+        var ti = tightInputs();
+        plan = computeTightCutPlan(ti.lead, ti.tail);
+      } else plan = null;
+    }
+    var keptSec = plan ? (plan.totalKeptSec || 0) : 0;
+    var estStr = keptSec > 0 ? ("Estimated output: ~" + ttMp4FormatSize(ttMp4EstimateBytes(keptSec, pk)) + " \u00b7 ") : "";
+    el("mp4Est73").textContent = estStr + ttMp4SpecText(pk, mp4MaxFpsGet73());
+    if (el("mp4MaxFps73")) el("mp4MaxFps73").value = mp4MaxFpsGet73();
+
+    var hasLocalFile = Boolean(VP.localFile);
+    el("mp4NoVideo73").classList.toggle("hidden", hasLocalFile);
+    var hasClips = Boolean(plan && plan.clips && plan.clips.length);
+    el("btnMp4Export73").disabled = mp4Exporting73 || !hasLocalFile || !hasClips;
+    el("btnMp4Cancel73").classList.toggle("hidden", !mp4Exporting73);
+  }
+
+  (function () {
+    if (!el("mp4Box73")) return;
+    Array.prototype.forEach.call(document.querySelectorAll("#mp4PresetSeg73 button"), function (b) {
+      b.addEventListener("click", function () {
+        try { localStorage.setItem(MP4_PRESET_KEY73, b.getAttribute("data-preset")); } catch (e) {}
+        renderMp4Ui73();
+        b.blur();
+      });
+    });
+    if (el("chkMp4Scoreboard73")) {
+      el("chkMp4Scoreboard73").addEventListener("change", function () {
+        try { localStorage.setItem(MP4_SB_KEY73, this.checked ? "1" : "0"); } catch (e) {}
+        this.blur();
+      });
+    }
+    if (el("mp4MaxFps73")) {
+      el("mp4MaxFps73").addEventListener("change", function () {
+        try { localStorage.setItem(MP4_MAXFPS_KEY73, this.value); } catch (e) {}
+        renderMp4Ui73();
+        this.blur();
+      });
+    }
+    if (el("btnMp4LoadVideo73")) {
+      el("btnMp4LoadVideo73").addEventListener("click", function () {
+        if (el("localFile")) el("localFile").click();
+      });
+    }
+    if (el("btnMp4Cancel73")) {
+      el("btnMp4Cancel73").addEventListener("click", function () {
+        mp4CancelFlag73 = true;
+        mp4Msg73("Cancelling export...", false);
+      });
+    }
+    if (el("btnMp4Export73")) {
+      el("btnMp4Export73").addEventListener("click", async function () {
+        if (mp4Exporting73) return;
+        mp4Msg73("", false);
+        if (!VP.localFile) { mp4Msg73("Load your local match video first.", true); return; }
+        var r = edlTaggerPlan72();
+        if (r.err) { mp4Msg73(r.err, true); return; }
+        var burn = Boolean(el("chkMp4Scoreboard73") && el("chkMp4Scoreboard73").checked);
+        var pk = mp4PresetGet73();
+        var segments = r.plan.clips.map(function (c) {
+          return {
+            file: VP.localFile,
+            start: c.cStart,
+            end: c.cEnd,
+            scoreboard: burn ? taggerScoreboardForClip73(c) : null
+          };
+        });
+        var outName = edlFileStem72() + ".mp4";
+        mp4Exporting73 = true;
+        mp4CancelFlag73 = false;
+        renderMp4Ui73(r.plan);
+        el("mp4ProgWrap73").classList.remove("hidden");
+        el("mp4ProgFill73").style.width = "0%";
+        el("mp4ProgTxt73").textContent = "Starting export...";
+        try {
+          var res = await TTBrowserMp4Exporter.exportMp4({
+            segments: segments,
+            presetKey: pk,
+            maxFps: mp4MaxFpsGet73(),
+            burnScoreboard: burn,
+            suggestedName: outName,
+            isCancelled: function () { return mp4CancelFlag73; },
+            onProgress: function (p) {
+              el("mp4ProgFill73").style.width = (p.pct || 0) + "%";
+              var etaTxt = (p.etaSec != null && isFinite(p.etaSec)) ? (" / ~" + ttMp4FormatTime(p.etaSec) + " left") : "";
+              el("mp4ProgTxt73").textContent = "Clip " + p.clipIndex + " / " + p.clipCount + " \u00b7 " + (p.pct || 0) + "% \u00b7 " + ttMp4FormatTime(p.elapsedSec) + " elapsed" + etaTxt;
+            }
+          });
+          if (res.cancelled) {
+            mp4Msg73(res.userAbortedDialog ? "" : "Export cancelled.", false);
+          } else {
+            var warnTxt = (res.warnings && res.warnings.length) ? (" Note: " + res.warnings[0]) : "";
+            mp4Msg73("Saved " + res.fileName + " (" + ttMp4FormatSize(res.bytes) + ", " + res.width + "\u00d7" + res.height + " @ " + Math.round(res.fps) + " fps)." + warnTxt, false);
+          }
+        } catch (err) {
+          mp4Msg73("Export failed: " + (err && err.message ? err.message : String(err)), true);
+        } finally {
+          mp4Exporting73 = false;
+          mp4CancelFlag73 = false;
+          el("mp4ProgWrap73").classList.add("hidden");
+          renderMp4Ui73();
+        }
+      });
+    }
+    applyOutType72();
+    renderMp4Ui73();
   })();
 
 })();
