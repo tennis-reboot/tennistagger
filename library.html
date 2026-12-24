@@ -5,7 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.10.2
+  TennisTracker Library v0.11
+  - v0.11: Quick search and filters, Library health, and Export for Baseline.
+    (1) The search box above the match list also finds player names. New Video filter (All / Video Linked / Missing Video) next to
+    the Format filter (now All / Singles / Doubles). While a search or filter is on, "Showing X of Y matches" and a Clear button appear.
+    The search and filter row is hidden while the library has no matches.
+    (2) Library health: a small line above the match list counts only things worth fixing ("2 missing video", "1 possible duplicate",
+    "47 uncoded points"), or says "All matches look healthy". Match rows show small labels when they apply: "No video" (no video file
+    name and no YouTube link), "X uncoded", and "Possible duplicate" (2 or more matches with the same date, same player names and the
+    same number of points; a tight cut linked to its full cut is not counted as a duplicate of it).
+    (3) NEW Export for Baseline: downloads the library as a Baseline library backup (baseline-library v1) that Baseline restores with
+    Restore backup. It exports the checked matches if any are checked, otherwise the matches shown by the search and filters, otherwise
+    every match. Each match is written the same way Tagger v0.74.2 Export for Baseline writes it (same recording nonce and point ids),
+    so exporting the same match again from Tagger merges in Baseline. The file name starts with the Library owner when one is set,
+    e.g. Ken-N-baseline-library-YYYY-MM-DD.json.
   - v0.10.2: Pick file... on a match with 0 points and a generic name (blank, "match", "YYYY-MM-DD Match") names the match from the file name (- and _ become spaces).
     DATE column widened so a full YYYY-MM-DD date always fits. Save Library / Download Backup suggest <Owner>-tennistracker-library.json.
   - v0.10.1: Top bar tool links reordered to Tagger | Stats | Builder | Library | Help (Stats moved before Builder).
@@ -204,11 +217,23 @@
   .lk-ban-h { font-weight: 700; color: #b06000; margin-bottom: 6px; }
   .lk-ban-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 4px 0; border-top: 1px solid #f6e3b0; }
   .lk-ban-btns { margin-top: 4px; white-space: nowrap; }
+  /* v0.11: search / filters, library health, Export for Baseline */
+  .filters .grp { display: inline-flex; align-items: center; gap: 5px; }
+  .filters .grp > .gl { font-size: 11.5px; color: #5f6368; font-weight: 600; }
+  .showing11 { font-size: 12px; color: #3c4043; font-weight: 600; }
+  .health11 { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: -2px 0 8px; font-size: 12px; color: #5f6368; }
+  .health11 .hl { font-weight: 700; color: #3c4043; }
+  .hpill { display: inline-block; font-size: 11px; font-weight: 700; line-height: 16px; padding: 0 7px; border-radius: 999px; white-space: nowrap; border: 1px solid transparent; }
+  .hpill.warn { background: #fef0cd; color: #8a4b00; border-color: #f6d98a; }
+  .hpill.dup { background: #fce8e6; color: #a50e0e; border-color: #f5c2be; }
+  .hpill.ok { background: #e6f4ea; color: #137333; border-color: #ceead6; }
+  .hrow11 { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+  .hrow11 .hpill { font-size: 10.5px; padding: 0 6px; }
 </style>
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.10.2</small></div>
+  <div class="brand">TennisTracker <small>Library v0.11</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -254,20 +279,31 @@
 
   <div class="card" id="tableCard">
     <div class="filters">
-      <input type="search" id="search" placeholder="Search title, video file or date" style="width:260px">
-      <span class="seg" id="fmtSeg">
+      <input type="search" id="search" placeholder="Search match name, player or date" aria-label="Search match name, player or date" style="width:260px">
+      <span class="grp"><span class="gl">Format</span><span class="seg" id="fmtSeg" role="group" aria-label="Format">
         <button type="button" data-fmt="all" class="on">All</button>
-        <button type="button" data-fmt="doubles">Doubles</button>
         <button type="button" data-fmt="singles">Singles</button>
-      </span>
+        <button type="button" data-fmt="doubles">Doubles</button>
+      </span></span>
+      <span class="grp"><span class="gl">Video</span><span class="seg" id="vidSeg11" role="group" aria-label="Video">
+        <button type="button" data-vid="all" class="on">All</button>
+        <button type="button" data-vid="linked">Video Linked</button>
+        <button type="button" data-vid="missing">Missing Video</button>
+      </span></span>
+      <span class="showing11 hidden" id="showing11"></span>
+      <button type="button" class="small hidden" id="btnClearFilters11" title="Clear the search and filters">Clear</button>
       <button type="button" id="btnFillDates" title="Look at each match's video file name and title, and fill in the date wherever it is blank">Fill dates from video names</button>
       <span class="hint" id="countNote"></span>
       <span class="xlsx-export hidden" id="xlsxExport">Export for Google Sheets (.xlsx):
         <button type="button" id="btnXlsxAll" title="Download every match in the library as one Excel workbook, one tab per match">All matches</button>
         <button type="button" id="btnXlsxSel" title="Check matches in the first column, then download only those" disabled>Checked matches (0)</button>
       </span>
+      <span class="xlsx-export hidden" id="baselineExport11" title="Download matches as a Baseline library backup (baseline-library v1). Checked matches are exported if any are checked, otherwise the matches shown, otherwise every match. In Baseline, use Restore backup.">Export for Baseline:
+        <button type="button" id="btnBaselineLib11">All matches</button>
+      </span>
       <span class="xlsx-export hidden" id="jsonExport"><button type="button" id="btnJsonSel" title="Download the checked matches as one .json file to share. The other person adds them with Import / Merge .json." disabled>Export checked (.json) (0)</button></span>
     </div>
+    <div class="health11 hidden" id="health11" aria-live="polite"></div>
     <table class="lib">
       <thead><tr>
         <th class="c-sel"><input type="checkbox" id="selAll" title="Check or uncheck every match shown"></th><th>Match name</th><th class="c-date">Date</th><th>Type &amp; Points</th><th>Video file</th><th>YouTube link</th><th>Actions</th>
@@ -1506,6 +1542,7 @@
   var fileHandle = null, fileName = "";
   var fileDirty = false;     // changes not yet written to the linked file
   var fmtFilter = "all";
+  var vidFilter11 = "all"; // v0.11
   var videoPickId = "";
   var altPickId = "";
 
@@ -2186,6 +2223,518 @@
     download(JSON.stringify(shareDoc(list), null, 2), name);
     msg("Downloaded " + name + " with " + list.length + (list.length === 1 ? " match" : " matches") + ". Share it, and the other person can add them with Import / Merge .json in Library.");
   }
+  /* =====================================================================
+     v0.11: Export for Baseline (whole library, shown matches, or checked matches) as a
+     "baseline-library" v1 backup. Each TennisTracker match becomes one Baseline recorded match
+     (workbook bytes = {"format":"baseline-recorded-match","version":1,"setup":...}, source "manual",
+     workbook id = SHA-256 of those bytes) whose point reviews are the same points Tagger v0.74.2
+     writes with Export for Baseline (same nonce and added:<uuid> point ids), so a match exported
+     here and later from Tagger merges in Baseline instead of duplicating.
+     ===================================================================== */
+  function bl11Norm(s) { return String(s || "").trim().normalize("NFKC").replace(/\s+/g, " ").toLowerCase(); }
+  function bl11Hash32(str, seed) {
+    var h = (0x811c9dc5 ^ seed) >>> 0;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; h ^= h >>> 15;
+    return (h >>> 0).toString(16).padStart(8, "0");
+  }
+  function bl11Uuid(key) {
+    var hex = bl11Hash32(key, 0) + bl11Hash32(key, 0x9e3779b9) + bl11Hash32(key, 0x7f4a7c15) + bl11Hash32(key, 0x2545f491);
+    var variant = "89ab"[parseInt(hex.charAt(16), 16) & 3];
+    return hex.slice(0, 8) + "-" + hex.slice(8, 12) + "-4" + hex.slice(13, 16) + "-" + variant + hex.slice(17, 20) + "-" + hex.slice(20, 32);
+  }
+  function bl11IsNum(x) { return typeof x === "number" && isFinite(x); }
+  function bl11ParseTime(text) {
+    var t = String(text == null ? "" : text).trim(), m;
+    if (!t) return null;
+    if ((m = t.match(/^(\d+):(\d{1,2}):(\d{1,2})(?:\.\d+)?$/))) return (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]);
+    if ((m = t.match(/^(\d+):(\d{1,2})(?:\.\d+)?$/))) return (+m[1]) * 60 + (+m[2]);
+    if ((m = t.match(/^(\d+)(?:\.\d+)?$/))) return +m[1];
+    return null;
+  }
+  var BL11_DEFAULT_NAMES = { doubles: ["Team 1, Player 1", "Team 1, Player 2", "Team 2, Player 1", "Team 2, Player 2"], singles: ["Player 1", "Player 2"] };
+  var BL11_SLOT_FLAGS = ["-t1p1", "-t1p2", "-t2p1", "-t2p2"];
+  /* Builds the match exactly as Tagger v0.74.2 holds it after opening this Library entry
+     (libLoadEntry: the saved Tagger state when there is one, otherwise the match rows). */
+  function bl11MatchModel(e) {
+    var M = { matchType: "doubles", players: ["", "", "", ""], youtubeId: "", ads: true, rows: [], trimmedActive: false, originalTimeline: null, trimmedVideoInfo: null, matchNickname: "" };
+    var p = payloadOf(e) || {};
+    if (e.state && typeof e.state === "object" && Array.isArray(e.state.rows)) {
+      var o = e.state;
+      M.matchNickname = typeof o.matchNickname === "string" ? o.matchNickname : "";
+      M.matchType = o.matchType === "singles" ? "singles" : "doubles";
+      if (Array.isArray(o.players)) for (var i = 0; i < 4; i++) M.players[i] = String(o.players[i] || "");
+      if (typeof o.youtubeId === "string") M.youtubeId = o.youtubeId;
+      if (typeof o.localName === "string") M.localName = o.localName;
+      if (o.originalTimeline && typeof o.originalTimeline === "object" && o.originalTimeline.points) M.originalTimeline = o.originalTimeline;
+      if (o.trimmedVideoInfo && typeof o.trimmedVideoInfo === "object") M.trimmedVideoInfo = o.trimmedVideoInfo;
+      M.trimmedActive = Boolean(o.trimmedActive && M.originalTimeline);
+      if (typeof o.ads === "boolean") M.ads = o.ads;
+      else { var s1 = o.rows.filter(function (r) { return r && r.type === "set"; })[0]; M.ads = s1 ? s1.ads !== false : true; }
+      M.rows = o.rows.filter(function (r) { return r && (r.type === "set" || r.type === "game" || r.type === "tb" || r.type === "point"); }).map(function (r, k) {
+        var row = { id: String(r.id || ("noid" + k)), type: r.type };
+        if (r.type === "game" || r.type === "tb") {
+          row.roles = Array.isArray(r.roles) ? r.roles.slice(0, 4).map(function (x) { return String(x || ""); }) : [];
+          while (row.roles.length < 4) row.roles.push("");
+          if (r.type === "tb") row.tb = r.tb === "TB10" ? "TB10" : "TB7";
+        }
+        if (r.type === "point") {
+          row.t = Math.max(0, Math.floor(Number(r.t) || 0));
+          row.code = String(r.code || "");
+          row.notes = String(r.notes || "");
+          if (typeof r.tRaw === "number" && isFinite(r.tRaw)) row.tRaw = r.tRaw;
+        }
+        return row;
+      });
+      // Tagger fills video fields from the match when the state does not have them.
+      if (typeof p.youtubeId === "string" && typeof o.youtubeId !== "string") M.youtubeId = p.youtubeId;
+    } else {
+      var q = p;
+      M.matchNickname = String(q.matchNickname || "").replace(/[*?:\/\\\[\]]/g, "").trim().slice(0, 100);
+      M.matchType = q.matchType === "singles" ? "singles" : "doubles";
+      if (Array.isArray(q.players)) for (var j = 0; j < 4; j++) M.players[j] = String(q.players[j] || "");
+      M.youtubeId = typeof q.youtubeId === "string" ? q.youtubeId : "";
+      if (q.originalTimeline && typeof q.originalTimeline === "object" && q.originalTimeline.points) M.originalTimeline = q.originalTimeline;
+      if (q.trimmedVideoInfo && typeof q.trimmedVideoInfo === "object") M.trimmedVideoInfo = q.trimmedVideoInfo;
+      M.trimmedActive = Boolean(q.trimmedActive && M.originalTimeline);
+      var rows0 = Array.isArray(q.rows) ? q.rows : [];
+      if (typeof q.ads === "boolean") M.ads = q.ads;
+      else { var s2 = rows0.filter(function (r) { return r && r.type === "set"; })[0]; M.ads = s2 ? s2.ads !== false : true; }
+      M.rows = rows0.filter(function (r) { return r && typeof r === "object"; }).map(function (r, k) {
+        var t = String(r.type || "");
+        if (t === "set") return { id: String(r.id || ("noid" + k)), type: "set" };
+        if (t === "game" || t === "tiebreak" || t === "tb") {
+          var roles = Array.isArray(r.roles) ? r.roles.slice(0, 4).map(function (x) { return String(x || ""); }) : [];
+          while (roles.length < 4) roles.push("");
+          var g = { id: String(r.id || ("noid" + k)), type: t === "game" ? "game" : "tb", roles: roles };
+          if (g.type === "tb") g.tb = /10/.test(String(r.label || r.tb || "")) ? "TB10" : "TB7";
+          return g;
+        }
+        if (t !== "point") return null;
+        var lp = { id: String(r.id || ("noid" + k)), type: "point", t: bl11ParseTime(r.timestamp) || 0, code: String(r.code || ""), notes: String(r.notes || "") };
+        ["tRaw"].forEach(function (kk) { if (typeof r[kk] === "number" && isFinite(r[kk])) lp[kk] = r[kk]; });
+        return lp;
+      }).filter(Boolean);
+    }
+    return M;
+  }
+  /* ---- Tagger v0.74.2 point-code helpers (same rules) ---- */
+  function bl11SplitCode(raw) {
+    var s = String(raw || "").trim();
+    var dashIdx = s.indexOf("-");
+    if (dashIdx < 0) return { core: s.replace(/\s+/g, ""), flags: [] };
+    var core = s.slice(0, dashIdx).replace(/\s+/g, ""), tail = s.slice(dashIdx).trim(), flags = [], re = /-[A-Za-z0-9]+/g, m;
+    while ((m = re.exec(tail)) !== null) flags.push(m[0].toLowerCase());
+    return { core: core, flags: flags };
+  }
+  function bl11CoreParts(core) {
+    var idx = -1;
+    for (var i = 0; i < core.length; i++) { var ch = core[i]; if (ch === "x" || ch === "S" || ch === "R") { idx = i; break; } }
+    if (idx < 0) return { prefix: core, outcome: "", desc: "" };
+    return { prefix: core.slice(0, idx), outcome: core[idx], desc: core.slice(idx + 1) };
+  }
+  function bl11Ending(core) {
+    var c = String(core || "").trim();
+    if (!c) return { hasEnding: false, shotCount: 0, hitSide: "", isServe: false, isReturn: false };
+    if (/^(?:df|123d?|12d)$/i.test(c)) return { hasEnding: true, shotCount: 1, hitSide: "server", isServe: true, isReturn: false };
+    if (/^(?:1|2|12)a$/i.test(c)) return { hasEnding: true, shotCount: 1, hitSide: "server", isServe: true, isReturn: false };
+    var parts = bl11CoreParts(c);
+    if (!parts.outcome) return { hasEnding: false, shotCount: 0, hitSide: "", isServe: false, isReturn: false };
+    var rest = "";
+    if (parts.prefix.indexOf("12") === 0) rest = parts.prefix.slice(2);
+    else if (parts.prefix[0] === "1" || parts.prefix[0] === "2") rest = parts.prefix.slice(1);
+    else return { hasEnding: false, shotCount: 0, hitSide: "", isServe: false, isReturn: false };
+    var rallyCount = 0;
+    for (var i = 0; i < rest.length; i++) if (rest[i] === "r" || rest[i] === "s") rallyCount++;
+    var shotCount = 2 + rallyCount, hitSide = "";
+    if (parts.outcome === "S") hitSide = "server";
+    else if (parts.outcome === "R") hitSide = "return";
+    else hitSide = (rallyCount % 2 === 0) ? "return" : "server";
+    return { hasEnding: true, shotCount: shotCount, hitSide: hitSide, isServe: false, isReturn: shotCount === 2 && hitSide === "return" };
+  }
+  function bl11ExplicitSlot(flags) {
+    var found = "";
+    for (var i = 0; i < (flags || []).length; i++) if (BL11_SLOT_FLAGS.indexOf(flags[i]) >= 0) found = flags[i].slice(1);
+    return found;
+  }
+  function bl11NotesPlayers(notes, players) {
+    var text = String(notes || "").trim().toLowerCase();
+    if (!text || !players || !players.length) return [];
+    var padded = " " + text.replace(/[^a-z0-9]+/g, " ") + " ", hits = [];
+    for (var i = 0; i < players.length; i++) {
+      var pp = players[i];
+      var nm = String((pp && (pp.rawName !== undefined ? pp.rawName : pp.name)) || "").trim().toLowerCase();
+      if (!nm) continue;
+      var norm = nm.replace(/[^a-z0-9]+/g, " ").trim();
+      if (norm && padded.indexOf(" " + norm + " ") >= 0) hits.push(pp);
+    }
+    return hits;
+  }
+  function bl11TeamOf(i) { return i < 2 ? 1 : 2; }
+  function bl11Partner(i) { return i < 2 ? (1 - i) : (5 - i); }
+  function bl11GameScoreText(a, b, noAd) {
+    var names = ["0", "15", "30", "40"];
+    if (a >= 3 && b >= 3) { if (a === b) return "40-40"; if (noAd) return "40-40"; return a > b ? "Ad-40" : "40-Ad"; }
+    return (names[Math.min(a, 3)] || "40") + "-" + (names[Math.min(b, 3)] || "40");
+  }
+  function bl11WinnerTeam(code, roles, dbl) {
+    var c = bl11SplitCode(code).core;
+    if (!c) return 0;
+    var serverWon = null;
+    if (/^(?:df|123d?|12d)$/i.test(c)) serverWon = false;
+    else if (/^(?:1|2|12)a$/i.test(c)) serverWon = true;
+    else {
+      var end = bl11Ending(c);
+      if (!end.hasEnding) return 0;
+      var parts = bl11CoreParts(c);
+      serverWon = parts.outcome === "x" ? end.hitSide !== "server" : end.hitSide === "server";
+    }
+    var s = roles.indexOf("s");
+    if (s < 0) return 0;
+    var serverTeam = bl11TeamOf(s);
+    return serverWon ? serverTeam : (serverTeam === 1 ? 2 : 1);
+  }
+  /* Tagger analyze(): per-row roles, court, score before, Let flag. */
+  function bl11Analyze(M) {
+    var dbl = M.matchType !== "singles", out = [];
+    var setNo = 0, gameNo = 0, ads = true, marker = null, markerRoles = [], inTb = false, ptInSection = 0;
+    var g1 = 0, g2 = 0, p1 = 0, p2 = 0, tbFirstServer = -1, tbOrder = [], nPts = 0;
+    function serveOrder(roles) {
+      var s = roles.indexOf("s"), sp = roles.indexOf("sp"), rd = roles.indexOf("rd"), ra = roles.indexOf("ra");
+      if (!dbl) { if (s < 0) return []; return [s, 1 - s]; }
+      if (s < 0 || sp < 0 || rd < 0 || ra < 0) return [];
+      return [s, rd, sp, ra];
+    }
+    function lastReturnSides(teamIdxs) {
+      for (var i = M.rows.length - 1; i >= 0; i--) {
+        var r = M.rows[i];
+        if ((r.type === "game" || r.type === "tb") && r.roles) {
+          var rd = r.roles.indexOf("rd"), ra = r.roles.indexOf("ra");
+          if (teamIdxs.indexOf(rd) >= 0 && teamIdxs.indexOf(ra) >= 0) return { rd: rd, ra: ra };
+        }
+      }
+      return null;
+    }
+    function tbRoles(order, firstServer, n, startRoles) {
+      var start = order.indexOf(firstServer);
+      var k = n === 1 ? 0 : Math.floor((n - 2) / 2) + 1;
+      var srv = order[(start + k) % 4];
+      var roles = ["", "", "", ""];
+      roles[srv] = "s";
+      roles[bl11Partner(srv)] = "sp";
+      var opp = [0, 1, 2, 3].filter(function (i) { return bl11TeamOf(i) !== bl11TeamOf(srv); });
+      var rdIdx = -1, raIdx = -1;
+      opp.forEach(function (i) { if (startRoles[i] === "rd") rdIdx = i; if (startRoles[i] === "ra") raIdx = i; });
+      if (rdIdx < 0 || raIdx < 0) { var prev = lastReturnSides(opp); rdIdx = prev ? prev.rd : opp[0]; raIdx = prev ? prev.ra : opp[1]; }
+      roles[rdIdx] = "rd";
+      roles[raIdx] = "ra";
+      return roles;
+    }
+    function tbSingles(firstServer, n) {
+      var k = n === 1 ? 0 : Math.floor((n - 2) / 2) + 1;
+      var srv = (firstServer + k) % 2;
+      var roles = ["", "", "", ""];
+      roles[srv] = "s";
+      return roles;
+    }
+    for (var i = 0; i < M.rows.length; i++) {
+      var r = M.rows[i];
+      var info = { row: r };
+      if (r.type === "set") {
+        setNo++; gameNo = 0; ads = M.ads !== false; marker = null; inTb = false; ptInSection = 0; g1 = 0; g2 = 0; p1 = 0; p2 = 0;
+      } else if (r.type === "game" || r.type === "tb") {
+        if (setNo === 0) setNo = 1;
+        if (r.type === "game") gameNo++;
+        marker = r; inTb = r.type === "tb"; ptInSection = 0; p1 = 0; p2 = 0;
+        markerRoles = (r.roles || []).slice();
+        tbFirstServer = markerRoles.indexOf("s");
+        tbOrder = serveOrder(markerRoles);
+      } else {
+        nPts++;
+        var roles = markerRoles.slice();
+        if (inTb && dbl && tbFirstServer >= 0 && tbOrder.length === 4) roles = tbRoles(tbOrder, tbFirstServer, ptInSection + 1, markerRoles);
+        if (inTb && !dbl && tbFirstServer >= 0) roles = tbSingles(tbFirstServer, ptInSection + 1);
+        var court = (ptInSection % 2 === 0) ? "deuce" : "ad";
+        var noAdDeciding = dbl && !ads && !inTb && marker && marker.type === "game" && p1 === 3 && p2 === 3;
+        if (noAdDeciding) {
+          var fl = bl11SplitCode(r.code).flags;
+          if (fl.indexOf("-ad") >= 0) court = "ad";
+          else if (fl.indexOf("-deuce") >= 0) court = "deuce";
+        }
+        info.sectionLabel = marker ? (marker.type === "tb" ? (marker.tb || "TB7") : ("Game " + gameNo)) : "(no game)";
+        info.roles = roles;
+        info.court = court;
+        info.isNoAdDeciding = Boolean(noAdDeciding);
+        info.scoreBefore = g1 + "-" + g2 + ", " + (inTb ? (p1 + "-" + p2) : bl11GameScoreText(p1, p2, !ads));
+        var isLet = bl11SplitCode(r.code).flags.indexOf("-let") >= 0;
+        info.isLet = isLet;
+        var w = isLet ? 0 : bl11WinnerTeam(r.code, roles, dbl);
+        if (!isLet) ptInSection++;
+        if (w === 1) p1++; else if (w === 2) p2++;
+        if (marker && !isLet) {
+          var done = false;
+          if (inTb) { var need = (marker.tb === "TB10") ? 10 : 7; done = (p1 >= need || p2 >= need) && Math.abs(p1 - p2) >= 2; }
+          else if (!ads) done = p1 >= 4 || p2 >= 4;
+          else done = (p1 >= 4 || p2 >= 4) && Math.abs(p1 - p2) >= 2;
+          if (done) { if (p1 > p2) g1++; else g2++; p1 = 0; p2 = 0; }
+        }
+      }
+      out.push(info);
+    }
+    return out;
+  }
+  function bl11StartOf(p) { return bl11IsNum(p.tRaw) ? p.tRaw : (bl11IsNum(p.t) ? p.t : null); }
+  function bl11MatchKey(e, M) {
+    if (typeof e.id === "string" && e.id) return "lib:" + e.id;
+    var pts = M.rows.filter(function (r) { return r.type === "point"; });
+    var firstT = pts.length ? bl11StartOf(pts[0]) : null;
+    return "match:" + JSON.stringify([String(M.matchNickname || "").trim(), M.matchType, (M.players || []).map(function (x) { return String(x || "").trim(); }), String(M.youtubeId || ""), String(M.localName || ""), "", pts.length, bl11IsNum(firstT) ? Math.round(firstT) : null]);
+  }
+  /* One Library entry -> the same "baseline-extension-review" JSON Tagger v0.74.2 exports for it. */
+  function bl11Review(e) {
+    var M = bl11MatchModel(e);
+    var dbl = M.matchType !== "singles", n = dbl ? 4 : 2;
+    function playerName(i) { return String(M.players[i] || "").trim() || BL11_DEFAULT_NAMES[dbl ? "doubles" : "singles"][i] || ("P" + (i + 1)); }
+    var owner = bl11Norm(ownerValue()), you = { idx: 0, owner: false };
+    if (owner) {
+      var first = owner.split(" ")[0], found = false;
+      for (var pass = 0; pass < 2 && !found; pass++) {
+        for (var i0 = 0; i0 < n; i0++) {
+          var raw = bl11Norm(M.players[i0]);
+          if (!raw) continue;
+          if (pass === 0 && raw === owner) { you = { idx: i0, owner: true }; found = true; break; }
+          if (pass === 1 && (raw.split(" ")[0] === first || owner.split(" ").indexOf(raw) >= 0)) { you = { idx: i0, owner: true }; found = true; break; }
+        }
+      }
+    }
+    var names = [];
+    for (var i1 = 0; i1 < n; i1++) names.push(playerName(i1).slice(0, 100));
+    var seen = {};
+    for (var j = 0; j < n; j++) {
+      var kk = bl11Norm(names[j]);
+      if (seen[kk]) { var t = 2; while (seen[bl11Norm(names[j] + " " + t)]) t++; names[j] = names[j] + " " + t; }
+      seen[bl11Norm(names[j])] = true;
+    }
+    var youTeam = bl11TeamOf(you.idx);
+    var date = /^\d{4}-\d{2}-\d{2}$/.test(String(e.matchDate || "")) ? e.matchDate : "";
+    if (!date) { var d0 = new Date(); date = d0.getFullYear() + "-" + String(d0.getMonth() + 1).padStart(2, "0") + "-" + String(d0.getDate()).padStart(2, "0"); }
+    var matchKey = bl11MatchKey(e, M);
+    var setup = { nonce: bl11Uuid("baseline-nonce|" + matchKey), date: date, type: dbl ? "doubles" : "singles", player: names[you.idx], opponent: "" };
+    if (!dbl) setup.opponent = names[1 - you.idx];
+    else {
+      var mate = bl11Partner(you.idx);
+      var opp = [0, 1, 2, 3].filter(function (i) { return bl11TeamOf(i) !== youTeam; });
+      setup.partner = names[mate];
+      setup.opponent = names[opp[0]];
+      setup.opponentPartner = names[opp[1]];
+    }
+    var yt = extractYouTubeId(M.youtubeId) || String(M.youtubeId || "").trim();
+    var useOrigTimes = false, dropVideo = false;
+    if (M.trimmedActive && M.originalTimeline) {
+      var ot = M.originalTimeline, tvi = M.trimmedVideoInfo || null;
+      var origYt = String(ot.youtubeId || "").trim();
+      var trimYt = tvi && tvi.mode === "yt" ? String(tvi.youtubeId || "").trim() : "";
+      var hasOrigPts = Boolean(ot.points && typeof ot.points === "object" && M.rows.some(function (pr) { return pr.type === "point" && ot.points[pr.id]; }));
+      if (trimYt && yt === trimYt && yt !== origYt) { /* linked video is the trimmed YouTube upload */ }
+      else if (hasOrigPts && (!origYt || yt === origYt || ot.sourceMode !== "yt")) useOrigTimes = true;
+      else if (/^[A-Za-z0-9_-]{11}$/.test(yt)) { dropVideo = true; }
+    }
+    if (!dropVideo && /^[A-Za-z0-9_-]{11}$/.test(yt)) setup.videoUrl = "https://www.youtube.com/watch?v=" + yt;
+    function returnerIdx(info, flags) {
+      var roles = info.roles || [], s = roles.indexOf("s");
+      if (!dbl) return s >= 0 ? 1 - s : -1;
+      var court = info.court;
+      if (info.isNoAdDeciding) {
+        if (flags.indexOf("-ad") >= 0) court = "ad";
+        else if (flags.indexOf("-deuce") >= 0) court = "deuce";
+      }
+      return roles.indexOf(court === "ad" ? "ra" : "rd");
+    }
+    function hitterIdx(info, flags, end) {
+      var roles = info.roles || [];
+      var slot = bl11ExplicitSlot(flags);
+      if (slot && { t1p1: 0, t1p2: 1, t2p1: 2, t2p2: 3 }[slot] != null) { var si = { t1p1: 0, t1p2: 1, t2p1: 2, t2p2: 3 }[slot]; if (dbl || si < 2) return si; }
+      if (end.isServe || end.shotCount === 1) return roles.indexOf("s");
+      if (end.isReturn) return returnerIdx(info, flags);
+      if (!dbl) { var s = roles.indexOf("s"); if (s < 0) return -1; return end.hitSide === "server" ? s : 1 - s; }
+      var cands = [];
+      for (var i = 0; i < roles.length && i < 4; i++) {
+        var rr = String(roles[i] || "").toLowerCase();
+        if (end.hitSide === "server" && (rr === "s" || rr === "sp")) cands.push(i);
+        if (end.hitSide === "return" && (rr === "rd" || rr === "ra")) cands.push(i);
+      }
+      var pool = cands.map(function (i) { return { idx: i, name: playerName(i), rawName: String(M.players[i] || "").trim() }; });
+      var hits = bl11NotesPlayers(info.row.notes, pool);
+      if (hits.length === 1) return hits[0].idx;
+      if (cands.length === 1) return cands[0];
+      return -1;
+    }
+    function kind(desc, isReturn) {
+      if (isReturn) return "return";
+      var d = String(desc || "").toLowerCase();
+      var fh = d.indexOf("f") >= 0, bh = d.indexOf("b") >= 0;
+      if (d.indexOf("o") >= 0) return "overhead";
+      if (d.indexOf("v") >= 0 || d.indexOf("h") >= 0) return bh && !fh ? "backhand-volley" : "forehand-volley";
+      if (d.indexOf("a") >= 0) return "approach";
+      if (fh) return "forehand";
+      if (bh) return "backhand";
+      return "unknown";
+    }
+    var a = bl11Analyze(M);
+    var points = [], skippedLets = 0, noCode = 0;
+    for (var i = 0; i < a.length; i++) {
+      var info = a[i], row = info.row;
+      if (!row || row.type !== "point") continue;
+      if (info.isLet) { skippedLets++; continue; }
+      var sp = bl11SplitCode(row.code), core = sp.core, flags = sp.flags;
+      var p = { id: "added:" + bl11Uuid("baseline-point|" + matchKey + "|" + String(row.id || ("idx" + i))) };
+      var roles = info.roles || [];
+      var sIdx = roles.indexOf("s");
+      if (sIdx >= 0) p.server = names[sIdx];
+      var rIdx = returnerIdx(info, flags);
+      var end = bl11Ending(core);
+      var parts = bl11CoreParts(core);
+      var w = bl11WinnerTeam(row.code, roles, dbl);
+      p.result = w ? (w === youTeam ? "won" : "lost") : "unknown";
+      var second = core.indexOf("12") === 0 || core[0] === "2";
+      var isDf = /^(?:df|123d?|12d)$/i.test(core);
+      var isAce = /^(?:1|2|12)a$/i.test(core);
+      if (!core) noCode++;
+      if (isDf) {
+        p.serve = "double-fault";
+        p.returnResult = "no-attempt";
+        p.rallyLength = 1;
+      } else if (/^[12]/.test(core)) {
+        p.serve = second ? "second-in" : "first-in";
+        if (rIdx >= 0) p.returner = names[rIdx];
+        if (isAce) {
+          p.returnResult = "no-attempt";
+          p.rallyLength = 1;
+          if (sIdx >= 0) { p.endingPlayer = names[sIdx]; p.endingOutcome = "winner"; }
+        } else if (end.hasEnding) {
+          p.rallyLength = end.shotCount;
+          if (end.isReturn) {
+            p.returnResult = parts.outcome === "x" ? "error" : "in";
+            if (rIdx >= 0) { p.endingPlayer = names[rIdx]; p.endingKind = "return"; p.endingOutcome = parts.outcome === "x" ? "error" : "winner"; }
+          } else {
+            var rest = core.indexOf("12") === 0 ? core.slice(2) : core.slice(1);
+            if (end.shotCount >= 3 || /^[rs]/i.test(rest)) p.returnResult = "in";
+            var h = hitterIdx(info, flags, end);
+            if (h >= 0) { p.endingPlayer = names[h]; p.endingKind = kind(parts.desc, false); p.endingOutcome = parts.outcome === "x" ? "error" : "winner"; }
+          }
+        } else {
+          var rest2 = core.indexOf("12") === 0 ? core.slice(2) : core.slice(1);
+          if (/^[rs]/i.test(rest2)) p.returnResult = "in";
+        }
+      }
+      var st = bl11StartOf(row);
+      if (useOrigTimes) {
+        var oe = M.originalTimeline.points[row.id];
+        st = oe ? (bl11IsNum(oe.tRaw) ? oe.tRaw : (bl11IsNum(oe.t) ? oe.t : null)) : null;
+      }
+      if (bl11IsNum(st) && st >= 0 && st <= 864e3) p.timestamp = Math.round(st * 100) / 100;
+      var noteBits = [];
+      if (info.scoreBefore) noteBits.push("Score before: " + info.scoreBefore + (info.sectionLabel && info.sectionLabel !== "(no game)" ? " (" + info.sectionLabel + ")" : ""));
+      var nt = String(row.notes || "").trim();
+      if (nt) noteBits.push(nt);
+      var note = noteBits.join(" \u00b7 ").slice(0, 500).trim();
+      if (note) p.notes = note;
+      points.push(p);
+    }
+    return { setup: setup, points: points, skippedLets: skippedLets, noCode: noCode };
+  }
+  function bl11B64(bytes) {
+    var s = "";
+    for (var i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+    return btoa(s);
+  }
+  async function bl11Sha256(bytes) {
+    var h = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(h), function (v) { return v.toString(16).padStart(2, "0"); }).join("");
+  }
+  /* Setup keys in Baseline's own order (recordedMatchSchema), so the workbook bytes match what Baseline writes. */
+  function bl11SetupOrdered(s) {
+    var o = { player: s.player, opponent: s.opponent };
+    if (s.partner !== undefined) o.partner = s.partner;
+    if (s.opponentPartner !== undefined) o.opponentPartner = s.opponentPartner;
+    o.nonce = s.nonce; o.date = s.date; o.type = s.type;
+    if (s.videoUrl !== undefined) o.videoUrl = s.videoUrl;
+    return o;
+  }
+  async function bl11LibraryBackup(list) {
+    var enc = new TextEncoder();
+    var out = { format: "baseline-library", version: 1, aliases: [], workbooks: [], matches: [] };
+    var rep = { exported: 0, skippedNoPoints: 0, skippedDuplicate: 0, points: 0, uncoded: 0, lets: 0 };
+    var ids = {};
+    var stamp = nowIso();
+    for (var i = 0; i < list.length; i++) {
+      var rev = bl11Review(list[i]);
+      if (!rev.points.length) { rep.skippedNoPoints++; continue; } // nothing recorded yet
+      var bytes = enc.encode(JSON.stringify({ format: "baseline-recorded-match", version: 1, setup: bl11SetupOrdered(rev.setup) }));
+      var id = await bl11Sha256(bytes);
+      if (ids[id]) { rep.skippedDuplicate++; continue; }
+      ids[id] = true;
+      var s = rev.setup;
+      var roster = { player: s.player, opponent: s.opponent };
+      if (s.partner !== undefined) roster.partner = s.partner;
+      if (s.opponentPartner !== undefined) roster.opponentPartner = s.opponentPartner;
+      out.workbooks.push({ id: id, filename: "Recorded by hand", importedAt: stamp, data: bl11B64(bytes), source: "manual" });
+      out.matches.push({
+        rawId: id, sheet: "Recorded match", date: s.date, typeOverride: s.type,
+        opponent: [s.opponent, s.opponentPartner].filter(Boolean).join(" / ").slice(0, 100), focus: "",
+        correction: { recording: roster, videoUrl: s.videoUrl !== undefined ? s.videoUrl : null, pointReviews: rev.points }
+      });
+      rep.exported++; rep.points += rev.points.length; rep.uncoded += rev.noCode; rep.lets += rev.skippedLets;
+    }
+    return { backup: out, rep: rep };
+  }
+  function bl11FileName() {
+    var slug = String(ownerValue() || "").replace(/[\\/:*?"<>|]+/g, " ").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
+    var d = new Date();
+    var day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    return (slug ? slug + "-" : "") + "baseline-library-" + day + ".json";
+  }
+  /* Checked matches if any are checked; otherwise the matches shown (search / filters); otherwise all. */
+  function bl11ExportList() {
+    var checked = selectedEntries();
+    if (checked.length) return { list: checked, scope: "checked" };
+    return { list: visible(), scope: filterActive() ? "shown" : "all" };
+  }
+  function bl11UpdateButton() {
+    var b = el("btnBaselineLib11");
+    if (!b) return;
+    var n = LIB && Array.isArray(LIB.matches) ? LIB.matches.length : 0;
+    show("baselineExport11", n > 0);
+    if (!n) return;
+    var x = bl11ExportList();
+    b.textContent = x.scope === "checked" ? ("Checked matches (" + x.list.length + ")") : (x.scope === "shown" ? ("Shown matches (" + x.list.length + ")") : ("All matches (" + x.list.length + ")"));
+    b.disabled = !x.list.length;
+  }
+  async function bl11Export() {
+    if (!LIB) { msg("There is no library to export yet.", true); return; }
+    var x = bl11ExportList();
+    if (!x.list.length) { msg("No matches to export for Baseline.", true); return; }
+    if (!(window.crypto && crypto.subtle && crypto.subtle.digest)) { msg("Export for Baseline needs a browser with SHA-256 support (Chrome or Edge).", true); return; }
+    try {
+      var res = await bl11LibraryBackup(x.list);
+      var rep = res.rep;
+      if (!rep.exported) { msg("None of these matches has points yet, so there is nothing to export for Baseline.", true); return; }
+      var name = bl11FileName();
+      download(JSON.stringify(res.backup, null, 2), name);
+      var bits = ["Exported " + rep.exported + (rep.exported === 1 ? " match" : " matches") + " for Baseline (baseline-library v1) as " + name + "."];
+      if (x.scope === "checked") bits.push("Only the checked matches were exported.");
+      else if (x.scope === "shown") bits.push("Only the matches shown by the search and filters were exported.");
+      if (rep.skippedNoPoints) bits.push(rep.skippedNoPoints + (rep.skippedNoPoints === 1 ? " match" : " matches") + " with no points " + (rep.skippedNoPoints === 1 ? "was" : "were") + " left out.");
+      if (rep.skippedDuplicate) bits.push(rep.skippedDuplicate + " identical " + (rep.skippedDuplicate === 1 ? "copy was" : "copies were") + " left out.");
+      if (rep.uncoded) bits.push(rep.uncoded + (rep.uncoded === 1 ? " uncoded point" : " uncoded points") + " exported as unknown.");
+      if (rep.lets) bits.push(rep.lets + (rep.lets === 1 ? " Let point was" : " Let points were") + " left out.");
+      bits.push("In Baseline, use Restore backup under Library backup.");
+      msg(bits.join(" "));
+    } catch (err) {
+      msg("Could not export for Baseline: " + (err && err.message || err), true);
+    }
+  }
+
   /* ---------- status ---------- */
   function renderStatus() {
     var n = el("saveNote");
@@ -2200,26 +2749,91 @@
   }
 
   /* ---------- table ---------- */
+  /* v0.11: a match has a video when a local video file name or a YouTube link / code is saved. */
+  function hasVideo11(e) { return Boolean(videoOf(e)) || Boolean(extractYouTubeId(ytOf(e))); }
+  function playerNames11(e) {
+    var out = [];
+    libNamesInEntry(e).forEach(function (x) { var n = libCleanName(x); if (n && out.indexOf(n) < 0) out.push(n); });
+    return out;
+  }
+  function filterActive() { return Boolean(el("search").value.trim()) || fmtFilter !== "all" || vidFilter11 !== "all"; }
   function visible() {
     var q = el("search").value.trim().toLowerCase();
     return orderRows(sortedMatches(), function (e) {
       if (fmtFilter === "doubles" && !isDoubles(e)) return false;
       if (fmtFilter === "singles" && isDoubles(e)) return false;
+      if (vidFilter11 === "linked" && !hasVideo11(e)) return false;
+      if (vidFilter11 === "missing" && hasVideo11(e)) return false;
       if (!q) return true;
-      return (titleOf(e) + " " + allVideoNames(e).join(" ") + " " + dateOf(e) + " " + ytOf(e)).toLowerCase().indexOf(q) >= 0;
+      var d = dateOf(e);
+      return (titleOf(e) + " " + allVideoNames(e).join(" ") + " " + d + " " + fmtDate(d) + " " + ytOf(e) + " " + playerNames11(e).join(" ")).toLowerCase().indexOf(q) >= 0;
     });
+  }
+  /* ---------- v0.11: library health ---------- */
+  function pointRows11(e) {
+    var src = e && e.state && typeof e.state === "object" && Array.isArray(e.state.rows) ? e.state : (payloadOf(e) || {});
+    return (Array.isArray(src.rows) ? src.rows : []).filter(function (r) { return r && typeof r === "object" && r.type === "point"; });
+  }
+  function uncodedCount11(e) { return pointRows11(e).filter(function (r) { return !String(r.code == null ? "" : r.code).trim(); }).length; }
+  function dupKey11(e) {
+    var names = playerNames11(e).map(function (n) { return n.normalize("NFKC").toLowerCase(); }).sort();
+    return JSON.stringify([dateOf(e), names, pointRows11(e).length]);
+  }
+  /* Returns { byId: {id: {noVideo, uncoded, dup}}, missing, uncodedMatches, uncodedPoints, dups } for the whole library. */
+  function health11() {
+    var all = LIB && Array.isArray(LIB.matches) ? LIB.matches.filter(function (e) { return e && typeof e === "object"; }) : [];
+    var groups = {};
+    all.forEach(function (e) { var k = dupKey11(e); (groups[k] = groups[k] || []).push(e); });
+    var dupIds = {};
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k];
+      if (g.length < 2) return;
+      // A tight cut linked to its full cut is the same match on purpose: ignore that pairing.
+      var flagged = g.filter(function (e) {
+        return g.some(function (o) { return o !== e && o.linkedParentId !== e.id && e.linkedParentId !== o.id; });
+      });
+      if (flagged.length >= 2) flagged.forEach(function (e) { dupIds[e.id] = true; });
+    });
+    var res = { byId: {}, missing: 0, uncodedMatches: 0, uncodedPoints: 0, dups: 0 };
+    all.forEach(function (e) {
+      var h = { noVideo: !hasVideo11(e), uncoded: uncodedCount11(e), dup: Boolean(dupIds[e.id]) };
+      res.byId[e.id] = h;
+      if (h.noVideo) res.missing++;
+      if (h.uncoded) { res.uncodedMatches++; res.uncodedPoints += h.uncoded; }
+      if (h.dup) res.dups++;
+    });
+    return res;
+  }
+  function renderHealth11(h, total) {
+    var box = el("health11");
+    show("health11", total > 0);
+    if (!total) { box.innerHTML = ""; return; }
+    var pills = [];
+    if (h.missing) pills.push('<span class="hpill warn">' + h.missing + ' missing video</span>');
+    if (h.dups) pills.push('<span class="hpill dup">' + h.dups + ' possible duplicate' + (h.dups === 1 ? "" : "s") + '</span>');
+    if (h.uncodedPoints) pills.push('<span class="hpill warn">' + h.uncodedPoints + ' uncoded point' + (h.uncodedPoints === 1 ? "" : "s") + '</span>');
+    box.innerHTML = '<span class="hl">Library health:</span> ' + (pills.length ? pills.join(" ") + " " : '<span class="hpill ok">All matches look healthy</span>');
+  }
+  function healthPillsHtml11(h) {
+    if (!h) return "";
+    var p = [];
+    if (h.noVideo) p.push('<span class="hpill warn" title="No video file name and no YouTube link saved for this match">No video</span>');
+    if (h.uncoded) p.push('<span class="hpill warn" title="Points with no point code yet">' + h.uncoded + ' uncoded</span>');
+    if (h.dup) p.push('<span class="hpill dup" title="Another match has the same date, the same player names and the same number of points">Possible duplicate</span>');
+    return p.length ? '<div class="hrow11">' + p.join("") + '</div>' : "";
   }
   function renderTable() {
     var body = el("rows");
     if (!LIB) return;
     var list = visible();
+    var health = health11(); // v0.11
     body.innerHTML = list.length ? list.map(function (e) {
       var id = esc(e.id), vid = videoOf(e), d = dateOf(e), dbl = isDoubles(e), n = codedCount(e);
       var dBad = d && !/^\d{4}-\d{2}-\d{2}$/.test(d);
       var lk = linkInfo(e);
       return '<tr data-id="' + id + '"' + lk.rowAttr + '>' +
         '<td class="c-sel"><input type="checkbox" data-sel="1"' + (sel[e.id] ? ' checked' : '') + ' title="Check to include this match in a partial export"></td>' +
-        '<td class="c-title">' + lk.titlePre + '<input type="text" data-f="title"' + lk.ro + ' value="' + esc(titleOf(e)) + '" placeholder="Match title">' + lk.titlePost + '</td>' +
+        '<td class="c-title">' + lk.titlePre + '<input type="text" data-f="title"' + lk.ro + ' value="' + esc(titleOf(e)) + '" placeholder="Match title">' + lk.titlePost + healthPillsHtml11(health.byId[e.id]) + '</td>' +
         '<td class="c-date"><input type="text" data-f="date"' + lk.ro + ' class="' + (!d ? "blank" : (dBad ? "bad" : "")) + '" value="' + esc(fmtDate(d)) + '" placeholder="YYYY-MM-DD" title="Type YYYY-MM-DD or MM-DD-YYYY. Leave empty for no date."></td>' +
         '<td class="c-fmt"><span class="tag' + (dbl ? "" : " s") + '">' + (dbl ? "Dbl" : "Sgl") + '</span><span class="pts">' + n + ' pt' + (n === 1 ? "" : "s") + '</span>' + (durOf(e) ? '<div class="vdur" title="Length of selected local video">' + esc(fmtDur(durOf(e))) + '</div>' : '') + '</td>' +
         '<td class="c-video"><div class="video-row"><input type="text" data-f="video" class="' + (vid ? "" : "blank") + '" value="' + esc(vid) + '" placeholder="No video file name"><button type="button" class="small" data-act="pick" title="Choose the video file; only its name is used">Pick file...</button></div>' + altPillsHtml(e, vid) + '</td>' +
@@ -2229,7 +2843,17 @@
     }).join("") : '<tr><td colspan="7" class="empty">' + (LIB.matches.length ? "No matches to show." : "This library has no matches yet.") + '</td></tr>';
     var total = LIB.matches.length;
     updateExportUi();
-    el("countNote").textContent = total + (total === 1 ? " match" : " matches") + (list.length !== total ? " \u00b7 " + list.length + " shown" : "") + " \u00b7 newest first";
+    el("countNote").textContent = total + (total === 1 ? " match" : " matches") + " \u00b7 newest first";
+    // v0.11: search / filter row only when there are matches; "Showing X of Y" + Clear only while a search or filter is on
+    var filtersEl = document.querySelector("#tableCard .filters");
+    if (filtersEl) filtersEl.classList.toggle("hidden", total === 0);
+    var active = filterActive();
+    el("showing11").textContent = active ? ("Showing " + list.length + " of " + total + (total === 1 ? " match" : " matches")) : "";
+    show("showing11", active && total > 0);
+    show("btnClearFilters11", active && total > 0);
+    Array.prototype.forEach.call(document.querySelectorAll("#vidSeg11 button"), function (b) { b.classList.toggle("on", b.getAttribute("data-vid") === vidFilter11); });
+    renderHealth11(health, total);
+    bl11UpdateButton();
     Array.prototype.forEach.call(document.querySelectorAll("#fmtSeg button"), function (b) { b.classList.toggle("on", b.getAttribute("data-fmt") === fmtFilter); });
   }
 
@@ -2531,6 +3155,19 @@
     fmtFilter = b.getAttribute("data-fmt");
     renderTable();
   });
+  el("vidSeg11").addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest("button[data-vid]");
+    if (!b) return;
+    vidFilter11 = b.getAttribute("data-vid");
+    renderTable();
+  });
+  el("btnClearFilters11").addEventListener("click", function () {
+    el("search").value = "";
+    fmtFilter = "all";
+    vidFilter11 = "all";
+    renderTable();
+  });
+  el("btnBaselineLib11").addEventListener("click", function () { bl11Export(); this.blur(); });
   el("ownerInput").addEventListener("change", function () {
     if (!LIB) { msg("No library is loaded yet.", true); return; }
     var v = String(el("ownerInput").value || "").trim();
@@ -2899,6 +3536,7 @@
     if (!id) return;
     if (t.checked) sel[id] = true; else delete sel[id];
     updateExportUi();
+    bl11UpdateButton(); // v0.11
   });
   el("selAll").addEventListener("change", function () {
     var on = el("selAll").checked;
