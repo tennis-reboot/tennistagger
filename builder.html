@@ -5,7 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.40
+  TennisTracker Builder v0.41
+  - v0.41: Shot-by-shot trimming. Reads the optional shotTimes list (seconds in the video, one per time the ball is hit) that Tagger
+      saves on each point (also from the match's saved Tagger state when the match data has none). Clip scope: a small choice in
+      "3. Point overlay and export" (Full point / Last 3 shots / Last 2 shots / Final shot), shown only when at least one clip in the
+      reel has usable shot times. With Last 3 / Last 2 / Final shot, clips with usable shot times start a short lead-in before that
+      shot and keep their normal end (with Seconds after). The lead-in is Seconds before point when that is above 0, otherwise 0.8s,
+      and never starts earlier than the clip's normal start. Clips without usable shot times, and clips with their own trim, keep
+      their times exactly as before. Shot times count as usable only when they are finite, inside the point (1.5s before its start to
+      1.5s after its end), and no two are closer than 0.15s (so times from pressing Space several times while paused are ignored);
+      at least 2 are needed (1 for Final shot). A small note says how many clips a Last-N scope applies to when some clips in the
+      reel have no usable shot times. Nothing new is shown for older data without shot times.
+      Trim panel: clips with usable shot times get Shot and Shot arrow buttons on the Start offset and End offset rows that move
+      that edge to the previous / next shot (start: 0.8s before the shot, or Seconds before point when above 0; end: 0.6s after the
+      shot, or Seconds after point when above 0), plus a small "Start: Shot 4 of 7" / "End: after Shot 7 of 7" label.
+      Clip scope and shot stepping both go through clipBounds, so MP4 in Browser, FFmpeg, LosslessCut CSV, EDL, FCPXML, the reel
+      preview and YouTube chapters all use the same trimmed times.
   - v0.40: (1) Reel Presets: a compact row above the filters in "2. Find points by category" with Match Highlights, Aces & Winners,
       Break Points, Unforced Errors and Long Rallies (7+). Each preset sets the real filter controls (you see what it picked and can
       change anything right away). Clicking the active preset again, or Clear Filters, resets it. The Player and Player role you picked
@@ -614,6 +629,14 @@
   .preset-row40 .btn.small.on { background: #174ea6; border-color: #174ea6; color: #fff; font-weight: 700; }
   .preset-row40 .preset-hint40 { font-size: 11.5px; color: #5f6368; }
   .combine-row40 { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 12px; }
+  /* v0.41: Clip scope + shot-by-shot trim stepping */
+  .scope-row41 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 6px; }
+  .scope-row41 .lbl { font-size: 12.5px; font-weight: 700; color: #3c4043; }
+  .scope-row41 select { font-size: 12.5px; padding: 3px 6px; }
+  .scope-row41 .scope-note41 { font-size: 11.5px; color: #5f6368; }
+  .trimdrawer .shotpair41 { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .trimdrawer .tbtn.shotstep41 { min-width: 58px; text-align: center; padding-left: 6px; padding-right: 6px; }
+  .trimdrawer .shotlab41 { font-size: 11px; color: #5f6368; white-space: nowrap; margin-left: 4px; }
   /* v0.40: YouTube chapters */
   .yt-box40 { margin: 4px 0 8px; padding: 6px 8px; border: 1px solid #d2e3fc; border-radius: 8px; background: #f8fbff; }
   .yt-row40 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -627,7 +650,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.40</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.41</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html" class="active">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -886,6 +909,17 @@
         </div>
         <label class="chk" id="skipLbl" style="margin-top:2px" title="For clips where a 2nd-serve time was tagged in Tagger, start the clip at the 2nd serve and cut out the missed 1st serve before it. Clips without a 2nd-serve time are not changed."><input type="checkbox" id="skipMissed"> <b>Skip missed 1st serves (start at 2nd serve)</b></label>
         <div class="note" id="skipHint" style="margin:2px 0 6px 20px"></div>
+        <!-- v0.41: Clip scope (shown only when a clip in the reel has usable shot times) -->
+        <div class="scope-row41 hidden" id="scopeRow41">
+          <label class="lbl" for="clipScope41" title="Full point: every clip keeps its normal start and end. Last 3 shots / Last 2 shots / Final shot: clips that have shot times start shortly before that shot and keep their normal end.">Clip scope</label>
+          <select id="clipScope41" title="Full point: every clip keeps its normal start and end. Last 3 shots / Last 2 shots / Final shot: clips that have shot times start shortly before that shot and keep their normal end.">
+            <option value="full" selected>Full point</option>
+            <option value="3">Last 3 shots</option>
+            <option value="2">Last 2 shots</option>
+            <option value="1">Final shot</option>
+          </select>
+          <span class="scope-note41" id="scopeNote41"></span>
+        </div>
         <!-- v0.38: Output type -->
         <div class="outtype38" id="outTypeRow38"><span class="ot-lbl">Output type:</span><span class="ot-seg" id="outTypeSeg38" role="group" aria-label="Output type"><button type="button" data-out="mp4" aria-pressed="false">MP4 in Browser</button><button type="button" data-out="ffmpeg" class="on" aria-pressed="true">FFmpeg</button><button type="button" data-out="llc" aria-pressed="false">LosslessCut CSV</button><button type="button" data-out="edl" aria-pressed="false">DaVinci / Premiere (.edl)</button><button type="button" data-out="fcp" aria-pressed="false">Final Cut Pro (.fcpxml)</button></span></div>
         <!-- v0.39: MP4 in Browser -->
@@ -1457,6 +1491,8 @@
         var c = {};
         for (var k in r) c[k] = r[k];
         ["t", "tRaw", "endTime", "endTimeRaw", "faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (f) { delete c[f]; });
+        if (Array.isArray(snap.shotTimes)) c.shotTimes = snap.shotTimes.slice(); // v0.41: original-video shot times when saved there
+        else if (Array.isArray(snap.shotTimesRaw)) c.shotTimes = snap.shotTimesRaw.slice();
         ["t", "tRaw", "endTime", "endTimeRaw", "faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (f) { if (isNum(snap[f])) c[f] = snap[f]; });
         return c;
       });
@@ -1534,6 +1570,7 @@
           hasStartField: start != null,
           fault: isNum(r.faultTimeRaw) ? r.faultTimeRaw : (isNum(r.faultTime) ? r.faultTime : null),
           t2: isNum(r.secondServeStartRaw) ? r.secondServeStartRaw : (isNum(r.secondServeStart) ? r.secondServeStart : null),
+          shotTimes: Array.isArray(r.shotTimes) ? r.shotTimes.slice() : null, // v0.41
           roles: roles,
           court: court,
           noAdDeciding: Boolean(noAdDeciding),
@@ -2064,6 +2101,64 @@
     var inc = includedPoints(), n = inc.filter(hasSecondServeTime).length;
     hint.textContent = n === 0 ? "No included clips have a 2nd-serve time yet" : (n + " of " + inc.length + " included " + (inc.length === 1 ? "clip has" : "clips have") + " a 2nd-serve time");
   }
+  /* v0.41: shot-by-shot trimming ------------------------------------------------ */
+  var SHOT_MIN_GAP41 = 0.15, SHOT_LEAD41 = 0.8, SHOT_OUT41 = 0.6, SHOT_WINDOW41 = 1.5;
+  var clipScope41 = "full"; // "full" | "3" | "2" | "1"
+  // v0.41: Tagger state fallback - when a library match's own rows have no shotTimes, copy them from the saved Tagger state rows (by id, else by row position).
+  function attachStateShotTimes41(m, stateRows) {
+    if (!m || !Array.isArray(m.points) || !Array.isArray(stateRows)) return;
+    if (m.points.some(function (p) { return Array.isArray(p.shotTimes); })) return;
+    var byId = {}, byIdx = {};
+    stateRows.forEach(function (r, i) {
+      if (!r || typeof r !== "object" || !Array.isArray(r.shotTimes)) return;
+      if (r.id) byId[String(r.id)] = r.shotTimes;
+      byIdx[i] = r.shotTimes;
+    });
+    m.points.forEach(function (p) {
+      var st = (p.id && byId[p.id]) || byIdx[p.rowIdx];
+      if (Array.isArray(st)) p.shotTimes = st.slice();
+    });
+  }
+  // v0.41: clean, sorted, usable shot times for a point, or null. minN = 2 by default, 1 for Final shot.
+  function usableShotTimes(p, minN) {
+    if (!p || !Array.isArray(p.shotTimes) || !isNum(p.start) || !isNum(p.end)) return null;
+    var arr = [];
+    for (var i = 0; i < p.shotTimes.length; i++) {
+      var v = p.shotTimes[i];
+      if (v === null || v === undefined) continue; // skip unstamped 2nd-serve slots from Tagger v0.75
+      if (typeof v === "string" && v.trim() !== "") v = Number(v);
+      if (typeof v !== "number" || !isFinite(v)) return null; // junk in the list: do not guess
+      arr.push(v);
+    }
+    if (!arr.length) return null;
+    arr.sort(function (a, b) { return a - b; });
+    for (var j = 1; j < arr.length; j++) if (arr[j] - arr[j - 1] < SHOT_MIN_GAP41) return null; // clustered (paused and pressed Space several times)
+    for (var k = 0; k < arr.length; k++) if (arr[k] < p.start - SHOT_WINDOW41 || arr[k] > p.end + SHOT_WINDOW41) return null; // outside this point
+    return arr.length >= (minN || 2) ? arr : null;
+  }
+  function shotLead41() { var l = leadVal(); return l > 0 ? l : SHOT_LEAD41; }
+  function shotOut41() { var t = tailVal(); return t > 0 ? t : SHOT_OUT41; }
+  function scopeN41() { return clipScope41 === "3" ? 3 : (clipScope41 === "2" ? 2 : (clipScope41 === "1" ? 1 : 0)); }
+  // Full-point bounds (Seconds before / after, Skip missed 1st serves) - exactly the v0.40 non-custom result.
+  function fullBounds41(p) {
+    var lead = leadVal(), tail = tailVal();
+    var s = Math.max(0, round3(p.start - lead));
+    var eff = getPointEffectiveStart(p), skip = eff !== p.start;
+    if (skip) s = Math.max(s, Math.max(0, round3(eff - lead)));
+    var e = round3(p.end + tail);
+    return { start: s, end: e, dur: round3(e - s), skip: skip };
+  }
+  // Start that the Last-N scope would give this clip, or null when the scope does not apply to it.
+  function scopeStart41(p, base) {
+    var n = scopeN41();
+    if (!n || !p) return null;
+    var shots = usableShotTimes(p, n === 1 ? 1 : 2);
+    if (!shots) return null;
+    var st = Math.max(0, round3(shots[Math.max(0, shots.length - n)] - shotLead41()));
+    st = Math.max(st, base.start); // never earlier than the clip's normal start
+    if (st > base.end - 0.25) return null;
+    return st;
+  }
   function clipBounds(p) {
     var t = included.indexOf(p.key) >= 0 ? trimOf(p.key) : null;
     if (t) {
@@ -2071,12 +2166,30 @@
       var te = Math.max(round3(ts + 0.25), round3(p.end + t.e));
       return { start: ts, end: te, dur: round3(te - ts), custom: true };
     }
-    var lead = leadVal(), tail = tailVal();
-    var s = Math.max(0, round3(p.start - lead));
-    var eff = getPointEffectiveStart(p), skip = eff !== p.start; // v0.32: start at the 2nd serve (padding around it, never earlier than the normal start)
-    if (skip) s = Math.max(s, Math.max(0, round3(eff - lead)));
-    var e = round3(p.end + tail);
-    return { start: s, end: e, dur: round3(e - s), skip: skip };
+    var fb = fullBounds41(p);
+    var ss = scopeStart41(p, fb); // v0.41: Last N shots / Final shot
+    if (ss != null && ss > fb.start) return { start: ss, end: fb.end, dur: round3(fb.end - ss), skip: fb.skip, scope: true };
+    return fb;
+  }
+  // v0.41: show the Clip scope choice only when a clip in the reel has usable shot times; otherwise keep Full point.
+  function updateScopeUi41() {
+    var row = el("scopeRow41");
+    if (!row) return;
+    var inc = includedPoints();
+    var withShots = inc.filter(function (p) { return Boolean(usableShotTimes(p, 1)); }).length;
+    row.classList.toggle("hidden", withShots === 0);
+    if (withShots === 0 && clipScope41 !== "full") { clipScope41 = "full"; }
+    var sel = el("clipScope41");
+    if (sel.value !== clipScope41) sel.value = clipScope41;
+    var note = el("scopeNote41"), n = scopeN41();
+    if (!n) { note.textContent = ""; return; }
+    var usableN = inc.filter(function (p) { return Boolean(usableShotTimes(p, n === 1 ? 1 : 2)); }).length; // clips the scope applies to (even if their start does not move)
+    var applied = usableN;
+    var custom = inc.filter(function (p) { return included.indexOf(p.key) >= 0 && trimOf(p.key) && usableShotTimes(p, n === 1 ? 1 : 2); }).length;
+    if (usableN === inc.length && !custom) { note.textContent = ""; return; }
+    var txt = "Applies to " + applied + " of " + inc.length + " clips with shot times";
+    if (custom) txt += " (clips with their own trim keep it)";
+    note.textContent = txt;
   }
   function leadVal() { var v = parseFloat(el("leadSec").value); return isFinite(v) && v > 0 ? round3(v) : 0; }
   function tailVal() { var v = parseFloat(el("tailSec").value); return isFinite(v) && v > 0 ? round3(v) : 0; }
@@ -2105,6 +2218,12 @@
       [-1, -0.5, 0.5, 1].forEach(function (d) { h += '<button type="button" class="tbtn nudge" data-tact="nudge" data-f="' + f[0] + '" data-d="' + d + '">' + (d > 0 ? "+" : "\u2212") + Math.abs(d) + 's</button>'; });
       h += '<input type="text" inputmode="decimal" class="tin" data-tfield="' + f[0] + '" value="' + fmtOff(f[2]) + '" title="Seconds. ' + f[3] + '"><span class="tunit">s</span>';
       h += '<button type="button" class="tbtn" data-tact="set" data-f="' + f[0] + '" title="Use the video player\'s current position (keyboard: ' + f[4] + ')">Set from player<kbd>' + f[4] + '</kbd></button>';
+      var shots41 = usableShotTimes(p, 1); // v0.41: shot stepping only for clips with usable shot times
+      if (shots41) {
+        var isS = f[0] === "s";
+        h += '<span class="shotpair41"><button type="button" class="tbtn shotstep41" data-tact="shot" data-f="' + f[0] + '" data-d="-1" title="' + (isS ? "Move this clip\'s start to the previous shot (a short lead-in before it)" : "Move this clip\'s end to the previous shot (a short lead-out after it)") + '">&#8592; Shot</button>';
+        h += '<button type="button" class="tbtn shotstep41" data-tact="shot" data-f="' + f[0] + '" data-d="1" title="' + (isS ? "Move this clip\'s start to the next shot (a short lead-in before it)" : "Move this clip\'s end to the next shot (a short lead-out after it)") + '">Shot &#8594;</button>' + '<span class="shotlab41">' + esc(shotEdgeLabel41(p, shots41, f[0], cb)) + '</span></span>';
+      }
       h += '<span class="thint">' + f[3] + '</span></div>';
     });
     var cmt = commentOf(p.key); // v0.31: Reel comment row (separate from the match note)
@@ -2117,6 +2236,43 @@
       : 'Full point: this clip uses the Seconds before / after padding (' + leadVal() + 's / ' + tailVal() + 's). Change an offset below to trim just this clip; that overrides the padding.') + '</div>';
     h += '<div class="trimmsg" data-trimmsg></div></div>';
     return h;
+  }
+
+  // v0.41: label for where a clip edge sits relative to the shots.
+  function shotEdgeLabel41(p, shots, f, cb) {
+    var n = shots.length, best = -1, bd = Infinity;
+    if (f === "s") {
+      var lead = shotLead41();
+      for (var i = 0; i < n; i++) { var d = Math.abs(cb.start - Math.max(0, shots[i] - lead)); if (d < bd) { bd = d; best = i; } }
+      if (bd <= 0.06) return "Start: Shot " + (best + 1) + " of " + n;
+      var before = 0; for (var a = 0; a < n; a++) if (shots[a] - lead < cb.start - 0.06) before++;
+      if (before === 0) return "Start: before Shot 1 of " + n;
+      if (before === n) return "Start: after Shot " + n + " of " + n;
+      return "Start: between Shot " + before + " and " + (before + 1) + " of " + n;
+    }
+    var out = shotOut41();
+    for (var j = 0; j < n; j++) { var d2 = Math.abs(cb.end - (shots[j] + out)); if (d2 < bd) { bd = d2; best = j; } }
+    if (bd <= 0.06) return "End: after Shot " + (best + 1) + " of " + n;
+    var passed = 0; for (var b = 0; b < n; b++) if (shots[b] + out < cb.end - 0.06) passed++;
+    if (passed === n) return "End: after Shot " + n + " of " + n;
+    if (passed === 0) return "End: before Shot 1 of " + n;
+    return "End: between Shot " + passed + " and " + (passed + 1) + " of " + n;
+  }
+  // v0.41: move a clip edge to the previous (-1) / next (+1) shot position.
+  function shotStep41(key, f, dir) {
+    var p = pointByKey(key);
+    if (!p) return;
+    var shots = usableShotTimes(p, 1);
+    if (!shots) return;
+    var cb = clipBounds(p);
+    var cands = shots.map(function (t) { return f === "s" ? Math.max(0, round3(t - shotLead41())) : round3(t + shotOut41()); });
+    var cur = f === "s" ? cb.start : cb.end, target = null;
+    if (dir < 0) { for (var i = cands.length - 1; i >= 0; i--) if (cands[i] < cur - 0.05) { target = cands[i]; break; } }
+    else { for (var j = 0; j < cands.length; j++) if (cands[j] > cur + 0.05) { target = cands[j]; break; } }
+    if (target == null) { trimMsg(key, dir < 0 ? "Already at the first shot position." : "Already at the last shot position."); return; }
+    if (f === "s" && target > cb.end - 0.25) { trimMsg(key, "That shot is at or after this clip\'s end."); return; }
+    if (f === "e" && target < cb.start + 0.25) { trimMsg(key, "That shot is at or before this clip\'s start."); return; }
+    setTrim(key, f, f === "s" ? target - p.start : target - p.end, true);
   }
 
   // v0.25: index in the reel of the nearest clip above (-1) or below (+1) that is in the same list (To Review or Done); -1 if none.
@@ -2235,6 +2391,7 @@
     updateSelUi(); // v0.11
     renderBadge();
     renderExportInfo();
+    updateScopeUi41(); // v0.41
     renderSources();
     updatePreviewButtons(); // v0.10
   }
@@ -2375,6 +2532,7 @@
       }
       if (!seen || lastJsonNames[jk] !== (m.jsonFile || "")) { lastJsonNames[jk] = m.jsonFile || ""; saveLastJsonNames(); }
     }
+    if (entry && entry.stateRows) attachStateShotTimes41(m, entry.stateRows); // v0.41
     m.points.forEach(function (p) { p.localKey = p.localKey || p.key; p.key = mid + "::" + p.localKey; p.owner = m; });
     registry[mid] = m;
     return m;
@@ -2555,6 +2713,7 @@
         videoFolder: str(e.videoFolder),
         videoFiles: entryFileNames(e),
         payload: entryPayload(e),
+        stateRows: (e.state && typeof e.state === "object" && Array.isArray(e.state.rows)) ? e.state.rows : ((e.match && Array.isArray(e.match.stateRows)) ? e.match.stateRows : null), // v0.41: shot times fallback
         idx: i,
         // v0.36: linked tight-cut fields (shared Library schema; may also sit inside the match data)
         linkedParentId: str(e.linkedParentId) || str((entryPayload(e) || {}).linkedParentId),
@@ -3712,6 +3871,7 @@
     else if (act === "close") { trimOpen = ""; renderLists(); }
     else if (act === "done") { doneKeys[key] = true; trimOpen = ""; renderLists(); saveSettings(); } // v0.25: Done moves the clip to the Done list and closes the panel
     else if (act === "prev") { previewClip(p, true); }
+    else if (act === "shot") { shotStep41(key, f, Number(b.getAttribute("data-d"))); } // v0.41
     else if (act === "nudge") { setTrim(key, f, (f === "s" ? t.s : t.e) + Number(b.getAttribute("data-d")), true); }
     else if (act === "set") trimSetFromPlayer(key, f);
   });
@@ -5084,6 +5244,11 @@
       document.querySelectorAll('input[name="ovCorner"]').forEach(function (r) { r.checked = r.value === (ov.corner || "tr"); });
     }
   })();
+  if (el("clipScope41")) el("clipScope41").addEventListener("change", function () { // v0.41
+    var v = this.value;
+    clipScope41 = (v === "3" || v === "2" || v === "1") ? v : "full";
+    renderLists();
+  });
   el("skipMissed").addEventListener("change", function () { // v0.32
     skipPref = el("skipMissed").checked;
     renderLists();
