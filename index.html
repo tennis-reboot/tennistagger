@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.73
+  TennisTracker Tagger  v0.73.1
+  v0.73.1: Opening a video on an empty match with no points and a generic name (blank, "match", "YYYY-MM-DD Match") names the match from the file name
+      (- and _ become spaces). An empty / "match.mp4" primary video on such a match is replaced by the opened file instead of keeping it as an alias.
+      Singles / Doubles switches silently when there are no coded points and no custom game roles. Save Library / Download Backup suggest <Owner>-tennistracker-library.json.
   v0.73: Generate > Tight-Cut Video card: new "MP4 in Browser" zero-install output type (WebCodecs H.264 + AAC passthrough,
       streaming MP4 demuxer via File.slice() + direct-to-disk streaming via showSaveFilePicker with Blob fallback).
       Great / Good / Quick quality presets, all up to 1080p60 (12 / 7.5 / 4 Mbps variable bitrate; never upscales), live estimated output size,
@@ -1459,7 +1462,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.73</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.73.1</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2854,6 +2857,55 @@
   localVideo.addEventListener("play", updatePlayBtn);
   localVideo.addEventListener("pause", updatePlayBtn);
 
+  /* v0.73.1: auto-name an empty, unnamed match from the opened video file name. */
+  function cleanMatchTitleFromVideoFile(fileName) {
+    var b = String(fileName || "").split(/[\\/]/).pop();
+    b = b.replace(/\.[A-Za-z0-9]{1,5}$/, "");
+    return b.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function isGenericMatchName(name) {
+    var t = String(name || "").trim().toLowerCase();
+    if (!t) return true;
+    if (["match", "new match", "untitled", "untitled match", "my match"].indexOf(t) >= 0) return true;
+    return /^\d{4}-\d{2}-\d{2}\s+match$/.test(t); // Tagger's own fresh-match title, e.g. "2026-12-24 Match"
+  }
+  function isGenericVideoName731(n) { n = String(n || "").trim().toLowerCase(); return !n || n === "match.mp4"; }
+  function match731NoPoints() {
+    return !pointRows().some(function (p) { return String(p.code || "").trim() || String(p.notes || "").trim() || Number(p.t) > 0 || (isNum(p.tRaw) && p.tRaw > 0); }) && pointRows().length <= 1;
+  }
+  function autoNameFromVideo731(fileName) {
+    fileName = libBaseName(fileName || "");
+    if (!fileName || !match731NoPoints()) return;
+    var e = (libReady && LIB) ? libEntry(libCurId) : null;
+    if (libPromptFor) return; // a "what should happen with this video" question is open
+    var nick = String(M.matchNickname || "").trim();
+    var title = e ? String(e.title || "").trim() : "";
+    var nameGeneric = nick ? isGenericMatchName(nick) : (isGenericMatchName(title) && !(e && e.titleAuto === false && title));
+    // Primary video: replace an empty / "match.mp4" primary on an empty match instead of adding the real file as an alias.
+    if (e && Array.isArray(e.videoFiles) && e.videoFiles.length > 1 && isGenericVideoName731(e.videoFiles[0]) && libNormName(e.videoFiles[0]) !== libNormName(fileName)) {
+      var keep = e.videoFiles.filter(function (v, i) { return i > 0 && !isGenericVideoName731(v); });
+      var hasNew = keep.some(function (v) { return libNormName(v) === libNormName(fileName); });
+      e.videoFiles = hasNew ? keep : [fileName].concat(keep);
+      if (e.match && typeof e.match === "object") { if (isGenericVideoName731(e.match.videoFile)) e.match.videoFile = fileName; if (isGenericVideoName731(e.match.localName)) e.match.localName = fileName; }
+    }
+    if (!nameGeneric) { if (e) libSaveStore(); return; }
+    var t = cleanMatchTitleFromVideoFile(fileName);
+    if (!t) return;
+    if (!nick || isGenericMatchName(nick)) {
+      M.matchNickname = t.replace(BAD_TAB_CHARS, "").trim().slice(0, 100);
+      if (el("nickInput")) el("nickInput").value = M.matchNickname;
+    }
+    if (e) {
+      e.title = t.slice(0, 120);
+      e.titleAuto = false;
+      if (e.match && typeof e.match === "object" && !String(e.match.matchNickname || "").trim()) e.match.matchNickname = M.matchNickname;
+      if (e.state && typeof e.state === "object" && !String(e.state.matchNickname || "").trim()) e.state.matchNickname = M.matchNickname;
+      e.updatedAt = libNow();
+      libSaveStore();
+    }
+    try { renderSetupSummary(); } catch (x) {}
+    try { libRenderBar(); } catch (x2) {}
+  }
   function loadLocalFile(file) {
     if (!file) return;
     // v0.13: find the match linked to this video file name (not when re-picking an original / trimmed video).
@@ -2882,6 +2934,7 @@
       return;
     }
     if (M.originalTimeline && M.trimmedActive && !VP.trimmedVideo) VP.trimmedVideo = { mode: "local", youtubeId: "", localUrl: VP.localUrl, localFileName: VP.localFileName };
+    try { autoNameFromVideo731(file.name || ""); } catch (eN731) {} // v0.73.1
     save();
     try { if (typeof renderMp4Ui73 === "function") renderMp4Ui73(); } catch (eM73) {}
     try { lib21AutoDateFromVideo(file.name || ""); } catch (eDate21) {} // v0.21
@@ -4217,7 +4270,7 @@
     b.addEventListener("click", function () {
       var t = b.getAttribute("data-type");
       if (t === M.matchType) return;
-      if (M.rows.length && !confirm("Switch Match Type? Game roles will be reset to the default rotation for " + (t === "singles" ? "Singles" : "Doubles") + ".")) return;
+      if (matchTypeSwitchNeedsConfirm731() && !confirm("Switch Match Type? Game roles will be reset to the default rotation for " + (t === "singles" ? "Singles" : "Doubles") + ".")) return;
       M.matchType = t;
       // Reset roles to defaults for the new type, in order.
       var saved = M.rows;
@@ -4231,6 +4284,15 @@
       selectPoint(M.activeId, true);
     });
   });
+  /* v0.73.1: only ask when switching would lose real role / coding work. */
+  function matchTypeSwitchNeedsConfirm731() {
+    if (pointRows().some(function (p) { return String(p.code || "").trim(); })) return true;
+    if (M.rows.filter(function (r) { return r.type === "game" || r.type === "tb"; }).length > 1) return true;
+    if (M.rows.some(function (r) { return (r.type === "game" || r.type === "tb") && r.manualRoles === true; })) return true;
+    var entered = pointRows().some(function (p) { return String(p.notes || "").trim() || Number(p.t) > 0; }) || pointRows().length > 1;
+    if (entered && M.rows.some(function (r) { return r.type === "set" && r.rolesConfirmed === true; })) return true;
+    return false;
+  }
   function autoRolesForNewMarkerForSwitch() {
     // Called with M.rows holding the markers added so far during the rebuild.
     return autoRolesForNewMarker();
@@ -8253,10 +8315,11 @@
       try { LIB[k] = JSON.parse(JSON.stringify(src[k])); } catch (e2) {}
     }
   }
-  function libOwnerFileName() {
-    var o = libOwnerValue();
-    var slug = o.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-    return slug ? slug + "-library.json" : "tennistracker-library.json";
+  function libOwnerFileName() { return librarySuggestedFileName(libOwnerValue()); }
+  /* v0.73.1: "Erwin" -> "Erwin-tennistracker-library.json"; "Erwin (via Ken)" -> "Erwin-via-Ken-tennistracker-library.json". */
+  function librarySuggestedFileName(owner) {
+    var slug = String(owner || "").replace(/[\\/:*?"<>|]+/g, " ").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
+    return slug ? slug + "-tennistracker-library.json" : "tennistracker-library.json";
   }
   function libRenderOwner() {
     var inp = el("libOwnerInput");

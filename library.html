@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.10.1
+  TennisTracker Library v0.10.2
+  - v0.10.2: Pick file... on a match with 0 points and a generic name (blank, "match", "YYYY-MM-DD Match") names the match from the file name (- and _ become spaces).
+    DATE column widened so a full YYYY-MM-DD date always fits. Save Library / Download Backup suggest <Owner>-tennistracker-library.json.
   - v0.10.1: Top bar tool links reordered to Tagger | Stats | Builder | Library | Help (Stats moved before Builder).
   - v0.10: Player names and owner in the library file, sharing matches by .json, and safe switching between libraries.
     (1) The library JSON now stores the saved player names as "players" (a list) next to "owner". Player names typed in any match
@@ -127,7 +129,8 @@
   table.lib tr:hover td { background: #f8f9fa; }
   table.lib input[type=text] { width: 100%; }
   table.lib td.c-title { width: 24%; min-width: 180px; }
-  table.lib td.c-date { width: 120px; }
+  table.lib td.c-date, table.lib th.c-date { width: 124px; min-width: 124px; white-space: nowrap; } /* v0.10.2 */
+  table.lib td.c-date input[type=text] { min-width: 112px; white-space: nowrap; } /* v0.10.2 */
   table.lib td.c-fmt { width: 90px; white-space: nowrap; padding-top: 8px; }
   table.lib td.c-video { width: 28%; min-width: 220px; }
   table.lib td.c-yt { width: 16%; min-width: 140px; }
@@ -205,7 +208,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.10.1</small></div>
+  <div class="brand">TennisTracker <small>Library v0.10.2</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -267,7 +270,7 @@
     </div>
     <table class="lib">
       <thead><tr>
-        <th class="c-sel"><input type="checkbox" id="selAll" title="Check or uncheck every match shown"></th><th>Match name</th><th>Date</th><th>Type &amp; Points</th><th>Video file</th><th>YouTube link</th><th>Actions</th>
+        <th class="c-sel"><input type="checkbox" id="selAll" title="Check or uncheck every match shown"></th><th>Match name</th><th class="c-date">Date</th><th>Type &amp; Points</th><th>Video file</th><th>YouTube link</th><th>Actions</th>
       </tr></thead>
       <tbody id="rows"><tr><td colspan="7" class="empty">No library loaded yet. The library saved in this browser opens automatically; otherwise use Open Library File&hellip;, or drag your library file onto this page.</td></tr></tbody>
     </table>
@@ -1758,9 +1761,30 @@
   }
   /*LINKCORE-END*/
   function ownerValue() { return LIB && typeof LIB.owner === "string" ? LIB.owner.trim() : ""; }
-  function ownerFileName() {
-    var slug = ownerValue().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-    return slug ? slug + "-library.json" : "tennistracker-library.json";
+  function ownerFileName() { return librarySuggestedFileName(ownerValue()); }
+  /* v0.10.2: "Erwin" -> "Erwin-tennistracker-library.json"; "Erwin (via Ken)" -> "Erwin-via-Ken-tennistracker-library.json". */
+  function librarySuggestedFileName(owner) {
+    var slug = String(owner || "").replace(/[\\/:*?"<>|]+/g, " ").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
+    return slug ? slug + "-tennistracker-library.json" : "tennistracker-library.json";
+  }
+  /* v0.10.2: auto-name an empty, unnamed match from a picked video file name. */
+  function cleanMatchTitleFromVideoFile(fileName) {
+    var b = String(fileName || "").split(/[\\/]/).pop();
+    b = b.replace(/\.[A-Za-z0-9]{1,5}$/, "");
+    return b.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function isGenericMatchName(name) {
+    var t = String(name || "").trim().toLowerCase();
+    if (!t) return true;
+    if (["match", "new match", "untitled", "untitled match", "my match"].indexOf(t) >= 0) return true;
+    return /^\d{4}-\d{2}-\d{2}\s+match$/.test(t); // Tagger's fresh-match title, e.g. "2026-12-24 Match"
+  }
+  function entryHasNoPoints102(e) {
+    var rows = (payloadOf(e) || {}).rows;
+    if (!Array.isArray(rows)) return true;
+    var pts = rows.filter(function (r) { return r && r.type === "point"; });
+    if (pts.length > 1) return false;
+    return !pts.some(function (r) { var ts = String(r.timestamp || "").trim(); return String(r.code || "").trim() || String(r.notes || "").trim() || (ts && ts !== "0:00" && ts !== "0:00.0"); });
   }
 
   /* ---------- v0.10: saved player names (top-level "players") + owner in the library JSON ---------- */
@@ -2413,10 +2437,20 @@
     if (!f || !e) return;
     var snapP = clone(e);
     setVideo(e, f.name);
+    var autoNamed102 = "";
+    try { // v0.10.2
+      var nick102 = String((payloadOf(e) || {}).matchNickname || "").trim();
+      var title102 = String(e.title || "").trim();
+      var generic102 = nick102 ? isGenericMatchName(nick102) : (isGenericMatchName(title102) && !(e.titleAuto === false && title102));
+      if (generic102 && entryHasNoPoints102(e)) {
+        var nt102 = cleanMatchTitleFromVideoFile(f.name);
+        if (nt102) { setTitle(e, nt102); e.titleAuto = false; autoNamed102 = nt102; }
+      }
+    } catch (x102) {}
     offerDateFromFileName(e, f.name).then(function (fd) { // v0.03
       if (fd.cancel) { restoreEntry(e, snapP); renderTable(); msg("Canceled. The video file name was not changed."); return; }
       changed(); renderTable();
-      msg("Video file name set to " + f.name + "." + fd.note);
+      msg("Video file name set to " + f.name + "." + (autoNamed102 ? ' Match name set to "' + autoNamed102 + '".' : "") + fd.note);
       readVideoDuration(f).then(function (sec) {
         if (!sec || entryById(e.id) !== e) return;
         e.videoDurationSec = sec;
