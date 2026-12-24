@@ -5,7 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.77.2
+  TennisTracker Tagger  v0.77.3
+  v0.77.3: The placeholder name "match.mp4" is never saved as a linked video (videoFiles / videoFile); older matches that only
+      list "match.mp4" count as having no local video. Opening a local video that no other saved match uses links it straight to the
+      open match when that match has no real local video and no YouTube link (no "not linked to any saved match" question).
+  v0.77.3: Top bar save status ("Saved in this browser ...") stays fully inside the right edge of the window.
+  v0.77.3: Re-tagging a point (S / Tag Start, F / 1st fault, T / 2nd serve, Clear marks) stops auto-pause at the old End until E / Tag End
+      or another point is opened. After auto-pause at End, pressing Play again rolls past the old End (reset by Replay Point or switching points).
+  v0.77.3: S / F / T / E in Point Entry also work while the video player has focus.
+  v0.77.3: Point Entry SwingVision check shows the live entered code next to the SV guess on every keystroke / button press,
+      with the first difference marked; blue while the entry matches or is still on track, red once it diverges.
   v0.77.2: SwingVision Start always uses the earliest serve (1st-serve fault on multi-serve points); End uses at least the
       Points sheet end (Video Time + Duration) when that is later than the last shot + 2s. Timing-row keycap badges no longer overlap button text.
   v0.77.2: Import SwingVision always creates a brand-new library match (the "Replace current match" choice is removed), with its own
@@ -751,13 +760,13 @@
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
   /* ---------- top bar ---------- */
-  .app-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 5px 12px; min-height: 38px; background: #fff; border-bottom: 1px solid #dadce0; } /* v0.64: same top bar as Stats v0.18 */
+  .app-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 5px 12px; min-height: 38px; background: #fff; border-bottom: 1px solid #dadce0; width: 100%; max-width: 100vw; box-sizing: border-box; overflow: hidden; } /* v0.77.3: never wider than the window */ /* v0.64: same top bar as Stats v0.18 */
   .brand { font-size: 15px; font-weight: 800; color: #174ea6; white-space: nowrap; }
   .brand small { font-weight: 600; color: #5f6368; font-size: 11px; margin-left: 4px; }
   .setup-toggle { display: flex; align-items: center; gap: 6px; border: 1px solid #dadce0; background: #f8f9fa; border-radius: 999px; padding: 3px 10px; cursor: pointer; font-size: 12px; color: #3c4043; min-width: 0; }
   .setup-toggle:hover { background: #eef1f4; }
   .setup-toggle .sum { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 520px; }
-  .save-note { margin-left: auto; font-size: 11px; color: #5f6368; white-space: nowrap; }
+  .save-note { margin-left: auto; flex: 0 0 auto; font-size: 11px; color: #5f6368; white-space: nowrap; padding-right: 2px; box-sizing: border-box; } /* v0.77.3 */
 
   /* ---------- match setup strip ---------- */
   .setup { flex: 0 0 auto; background: #ffffff; border-bottom: 1px solid #dadce0; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-start; }
@@ -1134,6 +1143,11 @@
   .sv-spell-badge77 { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 11.5px; line-height: 1.4; }
   .sv-spell-badge77.match { background: #e8f0fe; color: #174ea6; border: 1px solid #aecbfa; }
   .sv-spell-badge77.conflict { background: #fce8e6; color: #b31412; border: 1px solid #f6aea9; }
+  .sv-spell-diff773 { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: #3c4043; white-space: nowrap; } /* v0.77.3 */
+  .sv-spell-diff773 .lbl { font-family: inherit; color: #5f6368; font-weight: 600; margin: 0 3px 0 6px; }
+  .sv-spell-diff773 .ok { color: #174ea6; }
+  .sv-spell-diff773 .bad { color: #b31412; font-weight: 700; text-decoration: underline; }
+  .sv-spell-diff773 .rest { color: #80868b; }
   .sv-fold-btn77 { font-size: 11.5px; padding: 2px 8px; height: auto; }
   .sv74-dbl-note77 { margin-top: 8px; padding: 6px 9px; border-radius: 6px; background: #fef7e0; border: 1px solid #f9ab00; color: #7a4400; font-size: 12px; }
   /* v0.08: Doubles 4-player conflict highlight in winnerSwap */
@@ -1587,7 +1601,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.77.2</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.77.3</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1703,7 +1717,7 @@
       </div>
       <div class="video-box hidden" id="videoBox">
         <div id="ytHost"></div>
-        <video id="localVideo" class="hidden" controls playsinline preload="metadata"></video>
+        <video id="localVideo" class="hidden" controls playsinline preload="metadata" tabindex="-1"></video>
         <div class="sb55 hidden" id="sb55" aria-live="off"></div>
         <div class="trim-cut-badge hidden" id="trimCutBadge"><span class="trim-cut-big-lbl" id="trimCutBadgeLbl">CUT IN</span><span class="trim-cut-big-num" id="trimCutBadgeNum">0.5s</span><span class="trim-cut-big-bar"><span id="trimCutBadgeFill"></span></span></div>
       </div>
@@ -1798,6 +1812,7 @@
             </div>
             <div id="svSpellRow77" class="sv-spell-row77 hidden" aria-live="polite">
               <span id="svSpellBadge77" class="sv-spell-badge77"></span>
+              <span id="svSpellDiff773" class="sv-spell-diff773"></span>
               <button type="button" id="btnSvFoldNext77" class="btn-small sv-fold-btn77 hidden" title="Fold this 1-shot point into the next point as a missed 1st serve, preserving its timestamp, 2nd-serve gap cut, and SwingVision metadata">Fold into next (1st serve)</button>
             </div>
             <div id="codeEnglishSummary" class="code-english hidden" aria-live="polite"></div>
@@ -4143,6 +4158,7 @@
   }
 
   function selectPoint(id, keepTab) {
+    try { if (typeof endBypass773 !== "undefined" && id !== M.activeId) clearEndBypass773(); } catch (eS773) {} // v0.77.3
     if (typeof s2NextT42 !== "undefined" && s2NextT42 && s2NextT42.id !== id) s2NextT42 = null; // v0.38 / v0.42
     if (typeof s2GapId43 !== "undefined" && s2GapId43 && s2GapId43 !== id) s2GapId43 = null; // v0.43
     var prev = activeRow();
@@ -4792,9 +4808,10 @@
   }
   el("btnPrevPoint").addEventListener("click", function () { gotoNeighbor(-1); this.blur(); });
   el("btnNextPoint").addEventListener("click", function () { gotoNeighbor(1); this.blur(); });
-  el("btnSeekPoint").addEventListener("click", function () { if (!(VP.mode === "yt" || VP.mode === "local")) { this.blur(); return; } var p = activeRow(); if (p) { var st71 = (Boolean(tag2ndOn) && hasFaultMark(p) && hasSecondMark(p)) ? (p.secondServeStartRaw != null ? p.secondServeStartRaw : p.secondServeStart) : v25StartOf(p); if (st71 != null) playerSeek(st71); /* v0.74: jump to 2nd serve when Tag Serve Gaps is ON and both marks exist */ armPointPause55(p); playerPlay(); } this.blur(); });
+  el("btnSeekPoint").addEventListener("click", function () { try { clearEndBypass773(); } catch (eR773) {} /* v0.77.3 */ if (!(VP.mode === "yt" || VP.mode === "local")) { this.blur(); return; } var p = activeRow(); if (p) { var st71 = (Boolean(tag2ndOn) && hasFaultMark(p) && hasSecondMark(p)) ? (p.secondServeStartRaw != null ? p.secondServeStartRaw : p.secondServeStart) : v25StartOf(p); if (st71 != null) playerSeek(st71); /* v0.74: jump to 2nd serve when Tag Serve Gaps is ON and both marks exist */ armPointPause55(p); playerPlay(); } this.blur(); });
   el("btnStampNow").addEventListener("click", function () {
     var p = activeRow(); if (!p) return;
+    try { startRetag773(); } catch (eT773) {} // v0.77.3
     if (!(VP.mode === "yt" || VP.mode === "local")) { setStatus("warn", "Open a video first, then set the Start time."); return; } // v0.62.1
     var rawNow = Math.max(0, playerTime());
     p.t = Math.floor(rawNow);
@@ -4906,6 +4923,7 @@
   setInterval(peRenderTimeWarn60, 250);
   function v25SetEndNow() {
     var p = activeRow(); if (!p) return;
+    try { endRetag773(); } catch (eE773) {} // v0.77.3
     if (!(VP.mode === "yt" || VP.mode === "local")) { setStatus("warn", "Open a video first, then set the End time."); return; }
     var raw = Math.max(0, round3(playerTime()));
     var st = v25StartOf(p);
@@ -5826,6 +5844,7 @@
   // Stamps the 2nd serve start if we are waiting for it. Returns true when it handled the action.
   function tagSecondServeNow() {
     var p = activeRow();
+    try { startRetag773(); } catch (eT773) {} // v0.77.3
     if (!p || !needsSecondServeTag(p, elCodeInput.value)) return false;
     var now = Math.max(0, playerTime());
     p.secondServeStart = Math.floor(now);
@@ -5927,6 +5946,7 @@
   function s2TArmed42(p, tab) { return Boolean(p && s2NextT42 && s2NextT42.id === p.id && s2NextT42.tab === tab); }
   // v0.54: T on a point that already has a code (revisited in Point Entry): set its Start to the current video time, code unchanged.
   function tResetStart54(p) {
+    try { startRetag773(); } catch (eT773) {} // v0.77.3
     if (!p) return;
     if (!(VP.mode === "yt" || VP.mode === "local")) { setStatus("warn", "Open a video first, then set the Start time."); return; }
     var oldS54 = v25StartOf(p);
@@ -5945,6 +5965,7 @@
   }
   // v0.42: set the Start to the current video time in Point Entry (same as Set Start).
   function s2SetStartNow42(p) {
+    try { startRetag773(); } catch (eT773) {} // v0.77.3
     if (!p) return;
     var nowS = Math.max(0, playerTime());
     p.t = Math.floor(nowS);
@@ -5957,6 +5978,7 @@
   }
   // v0.42: stamp the 2nd-serve start on a live point, whether or not "Mark 2nd serve start" is checked.
   function s2StampSecondLive42() {
+    try { startRetag773(); } catch (eT773) {} // v0.77.3
     var p = activeRow();
     if (!p) return;
     var nowL = Math.max(0, playerTime());
@@ -5975,6 +5997,7 @@
   }
   // v0.38: stamp the 1st-serve fault from the current video time (same as "Set 1st fault").
   function s2SetFaultNow38() {
+    try { startRetag773(); } catch (eT773) {} // v0.77.3
     var p = activeRow();
     if (!p) return;
     if (!(VP.mode === "yt" || VP.mode === "local")) { setStatus("warn", "Open a video first, then set the 1st-serve fault time."); return; } // v0.62.1
@@ -5985,6 +6008,7 @@
   }
   // v0.38: stamp the 2nd-serve start from the current video time (same as "Set 2nd serve").
   function s2SetSecondNow38() {
+    try { startRetag773(); } catch (eT773) {} // v0.77.3
     var p = activeRow();
     if (!p) return;
     if (!(VP.mode === "yt" || VP.mode === "local")) { setStatus("warn", "Open a video first, then set the 2nd serve start."); return; } // v0.62.1
@@ -6037,6 +6061,7 @@
     this.blur();
   });
   el("btnS2Clear").addEventListener("click", function () {
+    try { startRetag773(); } catch (eT773) {} // v0.77.3
     var p = activeRow();
     // v0.38: clears both the 2nd-serve start and the 1st-fault mark; the code is untouched.
     s2NextT42 = null; // v0.42
@@ -6777,7 +6802,7 @@
       youtubeId: M.youtubeId || "",
       ads: M.ads !== false,
       // v0.12: video file name, Video folder path and lead-in / tail for Reel Builder
-      videoFile: (el("ffInputName") && cleanFileName(el("ffInputName").value)) || VP.localFileName || M.localName || "",
+      videoFile: exportVideoFile773(),
       localName: M.localName || "",
       videoFolder: el("ffFolderPath") ? String(el("ffFolderPath").value || "").trim() : getSavedVideoFolder(),
       leadSec: tiJ.lead,
@@ -8381,17 +8406,35 @@
     if (vf) return vf.replace(/\.[^.]+$/, "");
     return (dt ? dt + " " : "") + "Match";
   }
+  /* v0.77.3: "match.mp4" is only the suggested FFmpeg input name, never a real linked video. */
+  function isPlaceholderVideo773(n) { return String(n || "").trim().toLowerCase() === "match.mp4"; }
+  function exportVideoFile773() {
+    var typed = el("ffInputName") ? cleanFileName(el("ffInputName").value) : "";
+    var real = VP.localFileName || M.localName || "";
+    if (typed && !(isPlaceholderVideo773(typed) && !ffInputTouched)) return typed;
+    return isPlaceholderVideo773(real) ? "" : real;
+  }
+  function libStripPlaceholder773(e) {
+    if (!e) return;
+    if (Array.isArray(e.videoFiles)) e.videoFiles = e.videoFiles.filter(function (v) { return !isPlaceholderVideo773(libBaseName(v)); });
+    [e.match, e.state].forEach(function (o) {
+      if (!o || typeof o !== "object") return;
+      if (isPlaceholderVideo773(o.videoFile)) o.videoFile = "";
+      if (isPlaceholderVideo773(o.localName)) o.localName = "";
+    });
+  }
   function libCurrentVideoNames() {
     var out = [];
     var a = el("ffInputName") ? cleanFileName(el("ffInputName").value) : "";
+    if (a && isPlaceholderVideo773(a) && !ffInputTouched) a = ""; // v0.77.3
     if (a) out.push(a);
-    if (VP.mode === "local" && VP.localFileName) out.push(VP.localFileName);
-    if (M.localName) out.push(M.localName);
+    if (VP.mode === "local" && VP.localFileName && !isPlaceholderVideo773(VP.localFileName)) out.push(VP.localFileName);
+    if (M.localName && !isPlaceholderVideo773(M.localName)) out.push(M.localName);
     return out;
   }
   function libAddVideoName(e, name) {
     name = libBaseName(name);
-    if (!e || !name) return false;
+    if (!e || !name || isPlaceholderVideo773(name)) return false; // v0.77.3
     if (!Array.isArray(e.videoFiles)) e.videoFiles = [];
     var n = name.toLowerCase();
     for (var i = 0; i < e.videoFiles.length; i++) if (libNormName(e.videoFiles[i]) === n) return false;
@@ -8422,8 +8465,10 @@
     var m = e.match && typeof e.match === "object" ? e.match : (Array.isArray(e.rows) ? e : null);
     if (!m) return null;
     var now = libNow();
-    var vf = Array.isArray(e.videoFiles) ? e.videoFiles.map(libBaseName).filter(Boolean) : [];
-    if (!vf.length) { var v0 = libBaseName(m.videoFile || m.localName || ""); if (v0) vf.push(v0); }
+    var vf = Array.isArray(e.videoFiles) ? e.videoFiles.map(libBaseName).filter(function (v) { return v && !isPlaceholderVideo773(v); }) : []; // v0.77.3
+    if (!vf.length) { var v0 = libBaseName(m.videoFile || m.localName || ""); if (v0 && !isPlaceholderVideo773(v0)) vf.push(v0); }
+    if (isPlaceholderVideo773(m.videoFile)) m.videoFile = "";
+    if (isPlaceholderVideo773(m.localName)) m.localName = "";
     var out = {
       id: typeof e.id === "string" && e.id ? e.id : libUid(),
       title: typeof e.title === "string" ? e.title : "",
@@ -8886,14 +8931,23 @@
   function libOnVideoOpened(name) {
     if (!libReady || !LIB || !name) return;
     libHideVideoPrompt();
+    var cur = libEntry(libCurId);
+    if (cur) libStripPlaceholder773(cur); // v0.77.3: a saved "match.mp4" is not a real video
     var all = libFindAllByVideo(name);
     var others = all.filter(function (x) { return x.id !== libCurId; });
     var curLinked = all.length > others.length;
     // v0.29: never jump to another match by itself. Reopening the open match's own video is quiet.
     if (all.length && curLinked) return;
-    var cur = libEntry(libCurId);
     if (!cur) return;
     if (others.length) { libShowVideoPrompt(name, others, libEntryHasContent(cur)); return; }
+    var realLocal = (cur.videoFiles || []).filter(function (v) { return libBaseName(v) && !isPlaceholderVideo773(libBaseName(v)); });
+    var hasYt = Boolean(String(M.youtubeId || "").trim() || (cur.match && String(cur.match.youtubeId || "").trim()) || (cur.state && String(cur.state.youtubeId || "").trim()));
+    if (!realLocal.length && !hasYt) {
+      // v0.77.3: open match has no real local video and no YouTube link: link this file automatically.
+      libAddVideoName(cur, name);
+      libSaveStore();
+      return;
+    }
     if (!cur.videoFiles.length) {
       // Current match has no linked video yet: link this file automatically.
       libAddVideoName(cur, name);
@@ -13653,6 +13707,29 @@
   /* v0.63.2: normal playback (main Play button, Space, Shift) also pauses at a point's End.
      Only a small forward step during playback counts, so jumps / seeks never pause on arrival. */
   var ppLastT632 = null, ppLastPlaying632 = false;
+  /* v0.77.3: skip auto-pause at the old End while re-tagging, or after the user resumes playback at/past the End. */
+  var endBypass773 = null; // { id, why: "retag" | "resume" }
+  var endPaused773 = null; // { id, end } last auto-pause at a point End
+  function endBypassActive773() {
+    if (!endBypass773) return false;
+    var p = activeRow();
+    if (!p || p.id !== endBypass773.id) { endBypass773 = null; return false; }
+    return true;
+  }
+  function startRetag773() {
+    var p = activeRow();
+    if (p && currentTab === "entry") { endBypass773 = { id: p.id, why: "retag" }; endPaused773 = null; }
+  }
+  function endRetag773() { endBypass773 = null; }
+  function clearEndBypass773() { endBypass773 = null; endPaused773 = null; }
+  function noteEndPause773(r, en) { if (r) endPaused773 = { id: r.id, end: en }; }
+  function maybeResumeBypass773() {
+    if (!endPaused773 || endBypass773) return;
+    var p = activeRow();
+    if (!p || p.id !== endPaused773.id) { endPaused773 = null; return; }
+    if (playerTime() >= endPaused773.end - 0.35) endBypass773 = { id: p.id, why: "resume" };
+    endPaused773 = null;
+  }
   function checkNormalEnd632() {
     var t = playerTime(), playing = playerIsPlaying();
     var prev = ppLastT632, wasPlaying = ppLastPlaying632;
@@ -13665,6 +13742,7 @@
       var st = rowStart55(pts[i]), en = rowEnd55(pts[i]);
       if (st == null || en == null || !(en > st)) continue;
       if (prev < en - 0.05 && t >= en - 0.05 && prev >= st - 1.0) {
+        if (endBypassActive773() && activeRow() && pts[i].id === activeRow().id) continue; // v0.77.3
         if (!best || en < best.en) best = { r: pts[i], en: en };
       }
     }
@@ -13672,6 +13750,7 @@
     playerPause();
     ppArm55 = null;
     ppLastPlaying632 = false;
+    noteEndPause773(best.r, best.en); // v0.77.3
   }
   function checkPointPause55() {
     try { checkNormalEnd632(); } catch (e632) {}
@@ -13680,7 +13759,9 @@
     var t = playerTime();
     if (t < ppArm55.start - 1.0) { ppArm55 = null; return; } // jumped away before the point
     if (t >= ppArm55.target - 0.05) {
+      if (endBypassActive773() && ppArm55.id === endBypass773.id) { ppArm55 = null; return; } // v0.77.3
       if (playerIsPlaying()) playerPause();
+      if (ppArm55.why === "end") { var pr773 = null; for (var q773 = 0; q773 < M.rows.length; q773++) if (M.rows[q773].id === ppArm55.id) pr773 = M.rows[q773]; noteEndPause773(pr773, ppArm55.target); }
       ppArm55 = null;
     }
   }
@@ -13697,9 +13778,10 @@
       });
     }
     ["timeupdate", "seeked", "seeking", "loadedmetadata", "play", "pause"].forEach(function (ev) {
-      localVideo.addEventListener(ev, function () { updateScoreboard55(false); checkPointPause55(); });
+      localVideo.addEventListener(ev, function () { if (ev === "play") { try { maybeResumeBypass773(); } catch (eP773) {} } updateScoreboard55(false); checkPointPause55(); });
     });
-    setInterval(function () { try { updateScoreboard55(false); checkPointPause55(); } catch (e) {} }, 200); // also covers YouTube
+    var ytWasPlaying773 = false;
+    setInterval(function () { try { if (VP.mode === "yt") { var yp773 = playerIsPlaying(); if (yp773 && !ytWasPlaying773) maybeResumeBypass773(); ytWasPlaying773 = yp773; } updateScoreboard55(false); checkPointPause55(); } catch (e) {} }, 200); // also covers YouTube
     // manual seeks or jumps cancel a pending point pause only when landing before the point (handled in checkPointPause55)
   })();
 
@@ -18270,11 +18352,29 @@ var TTBrowserMp4Exporter = (function () {
     }
     var cur = normSvCode77(elCodeInput ? elCodeInput.value : p.code);
     var sv = normSvCode77(p.svGuessedCode);
+    // v0.77.3: while the entered code is still a prefix of the SV guess it is "on track" (blue); red only once it diverges.
     var isMatch = Boolean(cur && sv && cur === sv);
-    wrap.classList.toggle("sv-match77", isMatch);
-    wrap.classList.toggle("sv-conflict77", !isMatch);
-    badge.className = "sv-spell-badge77 " + (isMatch ? "match" : "conflict");
-    badge.textContent = isMatch ? "SV match" : ("SV conflict \u00b7 SV: " + p.svGuessedCode);
+    var onTrack = Boolean(cur && sv && !isMatch && sv.indexOf(cur) === 0);
+    var diverged = Boolean(sv && !isMatch && !onTrack);
+    var blue = isMatch || onTrack || !cur;
+    wrap.classList.toggle("sv-match77", blue);
+    wrap.classList.toggle("sv-conflict77", !blue);
+    badge.className = "sv-spell-badge77 " + (blue ? "match" : "conflict");
+    badge.textContent = isMatch ? "SV match" : (onTrack ? "SV match so far" : (!cur ? "SV check" : ("SV conflict \u00b7 SV: " + p.svGuessedCode)));
+    var diffEl = el("svSpellDiff773");
+    if (diffEl) {
+      var svRaw = String(p.svGuessedCode || "").trim();
+      var curRaw = String(elCodeInput ? elCodeInput.value : (p.code || "")).trim();
+      var a1 = curRaw.replace(/\s+/g, " "), b1 = svRaw;
+      var n = Math.min(a1.length, b1.length), k = 0;
+      while (k < n && a1.charAt(k).toLowerCase() === b1.charAt(k).toLowerCase()) k++;
+      var h = '<span class="lbl">You:</span>';
+      if (!a1) h += '<span class="rest">(empty)</span>';
+      else h += '<span class="ok">' + escapeHtmlV6(a1.slice(0, k)) + '</span>' + (k < a1.length ? '<span class="bad">' + escapeHtmlV6(a1.slice(k)) + '</span>' : '');
+      h += '<span class="lbl">SV:</span><span class="ok">' + escapeHtmlV6(b1.slice(0, k)) + '</span>';
+      if (k < b1.length) h += '<span class="' + (diverged ? 'bad' : 'rest') + '">' + escapeHtmlV6(b1.slice(k)) + '</span>';
+      if (diffEl.innerHTML !== h) diffEl.innerHTML = h;
+    }
     rowEl.classList.remove("hidden");
     if (foldBtn) {
       var showFold = svIsOneShotCandidate77(p) && Boolean(svNextPointRow77(p.id));
@@ -18863,6 +18963,7 @@ var TTBrowserMp4Exporter = (function () {
   function sStampStart761() {
     var p = activeRow();
     if (!p) return;
+    try { startRetag773(); } catch (eT773) {} // v0.77.3
     var core = st761Core();
     if (!core) {
       var tagBtn = el("btnStampNow");
@@ -18943,6 +19044,15 @@ var TTBrowserMp4Exporter = (function () {
     try { st761UpdateBadges(); } catch (e) {}
   })();
 })();
+</script>
+<script>
+  /* v0.77.3: clicking the video must not leave focus on the native player controls, which swallow Space / letter keys. */
+  (function () {
+    var v = document.getElementById("localVideo");
+    if (!v) return;
+    v.addEventListener("pointerdown", function () { setTimeout(function () { try { if (document.activeElement === v) v.blur(); } catch (e) {} }, 0); });
+    v.addEventListener("focus", function () { setTimeout(function () { try { if (document.activeElement === v) v.blur(); } catch (e) {} }, 0); });
+  })();
 </script>
 </body>
 </html>
