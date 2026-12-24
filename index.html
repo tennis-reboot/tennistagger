@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.65.1
+  TennisTracker Tagger  v0.65.2
+  v0.65.2: Doubles setup: Team 1 and Team 2 serve order rows share one grid, so the two "Return sides" labels and button groups line up
+      (the shorter row shifts right). On narrow screens each Return sides group wraps under its serve order.
   v0.65.1: Polish > All points: a clean "Set N complete · 6–2" banner right after the last point of each finished set
       (between sets and at the end of the list). Set tiebreaks show the tiebreak points, e.g. "Set 2 complete · 7–6 (7–4)";
       a tiebreak played as its own set shows "Match tiebreak complete · 10–7" (TB10) or "Tiebreak complete · 7–5" (TB7).
@@ -850,6 +852,14 @@
   .roles-box .seg { height: 26px; }
   .roles-box .seg button { padding: 0 9px; font-size: 11.5px; }
   .roles-box .seg.swap button { font-size: 11px; }
+  /* v0.65.2: Team 1 / Team 2 serve order + Return sides share one 4-column grid, so both "Return sides" labels and buttons line up. */
+  .roles-box .dbl-roles-grid { display: grid; grid-template-columns: max-content max-content max-content max-content; align-items: center; justify-items: start; column-gap: 6px; row-gap: 4px; max-width: 100%; overflow-x: auto; }
+  .roles-box .dbl-roles-grid > .rline { display: contents; }
+  .roles-box .dbl-roles-grid .rl, .roles-box .dbl-roles-grid .seg button { white-space: nowrap; }
+  @media (max-width: 700px) {
+    .roles-box .dbl-roles-grid { grid-template-columns: max-content max-content; }
+    .roles-box .dbl-roles-grid .seg.swap { margin-bottom: 2px; }
+  }
   .roles-box .team-lbl { font-size: 11px; font-weight: 700; color: #174ea6; min-width: 52px; white-space: nowrap; }
   .roles-box input.pname { height: 26px; width: 140px; padding: 2px 6px; font-size: 12.5px; border: 1px solid #bdc1c6; border-radius: 6px; }
   .confirm-pill { align-self: flex-start; border: 1px solid #b45309; background: #f59e0b; color: #fff; font-weight: 800; font-size: 12px; border-radius: 999px; padding: 4px 12px; cursor: pointer; }
@@ -1249,7 +1259,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.65.1</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.65.2</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1307,10 +1317,12 @@
       <div class="rline" id="nameLine1"><span class="team-lbl" id="teamLbl1">Team 1</span><input type="text" class="pname" data-i="0" autocomplete="off" list="libPlayersList"><input type="text" class="pname" data-i="1" autocomplete="off" list="libPlayersList"><span class="names" id="namesGrid" hidden></span></div>
       <div class="rline" id="nameLine2"><span class="team-lbl" id="teamLbl2">Team 2</span><input type="text" class="pname" data-i="2" autocomplete="off" list="libPlayersList"><input type="text" class="pname" data-i="3" autocomplete="off" list="libPlayersList"><datalist id="libPlayersList"></datalist></div>
       <div class="rline"><span class="rl" id="lblServeFirst">Which team serves first?</span><div class="seg" id="segServeFirst"><button type="button" data-v="1">Team 1</button><button type="button" data-v="2">Team 2</button></div></div>
+      <div class="dbl-roles-grid dbl-only" id="dblRolesGrid"> <!-- v0.65.2: aligns both teams' Return sides -->
       <div class="rline dbl-only"><span class="rl">Team 1 serve order</span><div class="seg" id="segT1"><button type="button" data-v="0">P1 serves 1st</button><button type="button" data-v="1">P1 serves 2nd</button></div>
         <span class="rl" style="min-width:0;">Return sides</span><div class="seg swap" id="segT1Swap"><button type="button" data-v="0">P1 Deuce</button><button type="button" data-v="1">P2 Deuce</button></div></div>
       <div class="rline dbl-only"><span class="rl">Team 2 serve order</span><div class="seg" id="segT2"><button type="button" data-v="0">P1 serves 1st</button><button type="button" data-v="1">P1 serves 2nd</button></div>
         <span class="rl" style="min-width:0;">Return sides</span><div class="seg swap" id="segT2Swap"><button type="button" data-v="0">P1 Deuce</button><button type="button" data-v="1">P2 Deuce</button></div></div>
+      </div>
       <div class="hint" style="color:#5f6368;">Game roles in this set follow these picks. You can still change any single Game row on the Polish tab.</div>
     </div>
   </div>
