@@ -5,7 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.73.1
+  TennisTracker Tagger  v0.74
+  v0.74: SwingVision .xlsx / .csv import: new "Import SwingVision..." button on the Match Library row, plus automatic detection
+      when opening a SwingVision .xlsx via Open Library File or a SwingVision .csv via Import timestamps (CSV / EDL).
+      Preview dialog shows match type, scoring, players, sets/games/points, and timestamp / serve-gap coverage, with a 3-way
+      pre-fill choice (Rough point-code guesses [default], Serve prefixes only, or Timestamps & scores only) and defaults to
+      Add as new match so existing manual matches are never overwritten.
+      Point Entry: when Tag Serve Gaps is ON and a point has both 1st-fault and 2nd-serve marks, Replay Point jumps straight
+      to the 2nd serve start (Replay serves still replays from the 1st serve; when Tag Serve Gaps is OFF, Replay Point jumps to Start).
+      Serve gaps over 20s are flagged as "Unusually long serve gap (>20s)" on Point Entry's serve-gap card and in Polish > Serve gaps.
   v0.73.1: Opening a video on an empty match with no points and a generic name (blank, "match", "YYYY-MM-DD Match") names the match from the file name
       (- and _ become spaces). An empty / "match.mp4" primary video on such a match is replaced by the opened file instead of keeping it as an alias.
       Singles / Doubles switches silently when there are no coded points and no custom game roles. Save Library / Download Backup suggest <Owner>-tennistracker-library.json.
@@ -1457,12 +1465,40 @@
   .mp4-prog-fill { height:100%; width:0%; background:#1a73e8; transition:width 0.12s linear; }
   .mp4-prog-txt { font-size:11px; color:#3c4043; margin-top:3px; font-variant-numeric:tabular-nums; }
 
+
+  /* v0.74: SwingVision import preview dialog */
+  .sv74-sum { background:#f8f9fa; border:1px solid #e0e3e7; border-radius:8px; padding:10px 12px; margin:6px 0 12px; font-size:12.5px; line-height:1.55; color:#202124; }
+  .sv74-sum-grid { display:grid; grid-template-columns:auto 1fr; gap:3px 12px; }
+  .sv74-k { font-weight:600; color:#5f6368; white-space:nowrap; }
+  .sv74-v { color:#202124; }
+  .sv74-badge { display:inline-block; font-size:11px; font-weight:600; padding:1px 7px; border-radius:999px; background:#e8f0fe; color:#1967d2; margin-left:6px; vertical-align:middle; }
+  .sv74-sec { margin:10px 0; }
+  .sv74-sec-lbl { font-size:11.5px; font-weight:700; color:#5f6368; text-transform:uppercase; letter-spacing:0.03em; margin-bottom:5px; }
+  .sv74-seg { display:flex; border:1px solid #bdc1c6; border-radius:7px; overflow:hidden; background:#fff; }
+  .sv74-seg button { flex:1; border:0; border-right:1px solid #dadce0; background:#fff; color:#3c4043; font-size:12px; font-weight:600; padding:7px 8px; cursor:pointer; line-height:1.25; }
+  .sv74-seg button:last-child { border-right:0; }
+  .sv74-seg button:hover { background:#f1f3f4; }
+  .sv74-seg button.on { background:#1a73e8; color:#fff; }
+  .sv74-hint { font-size:12px; color:#5f6368; margin-top:5px; }
+  .sv74-prev { background:#fff; border:1px solid #e0e3e7; border-radius:6px; padding:7px 10px; margin-top:6px; font-size:12px; color:#3c4043; }
+  .sv74-prev-row { display:flex; gap:8px; align-items:baseline; padding:2px 0; border-bottom:1px solid #f1f3f4; }
+  .sv74-prev-row:last-child { border-bottom:0; }
+  .sv74-prev-t { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:#5f6368; min-width:52px; }
+  .sv74-prev-c { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-weight:600; color:#1967d2; min-width:68px; }
+  .sv74-prev-e { color:#3c4043; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .sv74-dest-row { display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-top:4px; font-size:13px; }
+  .sv74-dest-row label { display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-weight:500; }
+  .sv74-name-row { margin-top:7px; display:flex; align-items:center; gap:8px; font-size:12.5px; }
+  .sv74-name-row input { flex:1; height:30px; padding:2px 8px; border:1px solid #bdc1c6; border-radius:6px; font-size:13px; }
+  .sv74-warn { margin-top:6px; font-size:12px; color:#b06000; background:#fef7e0; border:1px solid #fde293; border-radius:6px; padding:5px 8px; }
+  .sg-long74 { color:#b06000; }
+  .sg-long-badge74 { display:inline-block; margin-left:5px; padding:1px 6px; border-radius:4px; background:#fef7e0; border:1px solid #f9ab00; color:#b06000; font-size:11px; font-weight:600; }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.73.1</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.74</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1478,6 +1514,8 @@
   <button type="button" class="btn-small" id="btnLibSaveFile" title="Save all matches to the linked library file">Save Library</button>
   <button type="button" class="btn-small" id="btnImportCsv67" title="Load point start times (or start and end times) from a .csv or .txt file, or from a DaVinci Resolve .edl file (timeline cuts or exported timeline markers). Tagger creates one blank point per timestamp, so you can step through the points and enter codes without tagging Start and End by hand.">Import timestamps (CSV / EDL)&hellip;</button>
   <button type="button" class="btn-small" id="btnLibExport" title="Download a copy of the library file with all matches">Download Backup</button>
+  <button type="button" class="btn-small" id="btnImportSv74" title="Import a SwingVision match export (.xlsx or .csv). Reconstructs sets, games, points, timestamps, 2nd-serve gaps, and optional rough point-code guesses.">Import SwingVision&hellip;</button>
+  <input type="file" id="svFileInput74" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" class="hidden">
   <input type="file" id="csvFileInput67" accept=".csv,.edl,.txt,text/csv,text/plain" class="hidden">
   <input type="file" id="libFileInput" accept=".json,.xlsx,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden">
   <span class="lib-file-note" id="libFileNote"></span>
@@ -2110,6 +2148,40 @@
       <button type="button" class="btn" id="btnYtAskCancel">Cancel</button>
       <button type="button" class="btn" id="btnYtAskNew">Start a new match</button>
       <button type="button" class="btn primary" id="btnYtAskAdd">Add to this match</button>
+    </div>
+  </div>
+</div>
+
+<!-- v0.74: SwingVision import preview & options -->
+<div class="ff-modal hidden" id="svImportModal74">
+  <div class="ff-dialog" role="dialog" aria-modal="true" style="max-width:600px;">
+    <div class="ff-head"><h2>Import SwingVision Match</h2><button type="button" class="x" id="btnSvCloseX74" title="Close">&times;</button></div>
+    <div class="sv74-sum" id="svSumBox74"></div>
+    <div class="sv74-sec">
+      <div class="sv74-sec-lbl">Point code pre-fill</div>
+      <div class="sv74-seg" id="svPrefillSeg74" role="group" aria-label="Point code pre-fill">
+        <button type="button" data-svmode="codes" class="on">Rough point-code guesses</button>
+        <button type="button" data-svmode="serves">Serve prefixes only (1 / 12 / df)</button>
+        <button type="button" data-svmode="blank">Timestamps &amp; scores only (blank codes)</button>
+      </div>
+      <div class="sv74-hint" id="svPrefillHint74"></div>
+      <div class="sv74-prev" id="svPreviewBox74"></div>
+    </div>
+    <div class="sv74-sec">
+      <div class="sv74-sec-lbl">Destination</div>
+      <div class="sv74-dest-row">
+        <label><input type="radio" name="svDest74" id="svDestNew74" value="new" checked> Add as new match</label>
+        <label><input type="radio" name="svDest74" id="svDestReplace74" value="replace"> Replace current match</label>
+      </div>
+      <div class="sv74-name-row" id="svNameWrap74">
+        <label for="svMatchName74" style="font-weight:600;color:#5f6368;white-space:nowrap;">Match name</label>
+        <input type="text" id="svMatchName74" maxlength="100" placeholder="Match name">
+      </div>
+      <div class="sv74-warn hidden" id="svReplaceWarn74"></div>
+    </div>
+    <div class="v23-btns">
+      <button type="button" class="btn" id="btnSvCancel74">Cancel</button>
+      <button type="button" class="btn primary" id="btnSvApply74">Import Match</button>
     </div>
   </div>
 </div>
@@ -4581,7 +4653,7 @@
   }
   el("btnPrevPoint").addEventListener("click", function () { gotoNeighbor(-1); this.blur(); });
   el("btnNextPoint").addEventListener("click", function () { gotoNeighbor(1); this.blur(); });
-  el("btnSeekPoint").addEventListener("click", function () { if (!(VP.mode === "yt" || VP.mode === "local")) { this.blur(); return; } var p = activeRow(); if (p) { var st71 = v25StartOf(p); if (st71 != null) playerSeek(st71); /* v0.71: exact Start (tRaw), not the whole second below */ armPointPause55(p); playerPlay(); } this.blur(); });
+  el("btnSeekPoint").addEventListener("click", function () { if (!(VP.mode === "yt" || VP.mode === "local")) { this.blur(); return; } var p = activeRow(); if (p) { var st71 = (Boolean(tag2ndOn) && hasFaultMark(p) && hasSecondMark(p)) ? (p.secondServeStartRaw != null ? p.secondServeStartRaw : p.secondServeStart) : v25StartOf(p); if (st71 != null) playerSeek(st71); /* v0.74: jump to 2nd serve when Tag Serve Gaps is ON and both marks exist */ armPointPause55(p); playerPlay(); } this.blur(); });
   el("btnStampNow").addEventListener("click", function () {
     var p = activeRow(); if (!p) return;
     if (!(VP.mode === "yt" || VP.mode === "local")) { setStatus("warn", "Open a video first, then set the Start time."); return; } // v0.62.1
@@ -5693,8 +5765,10 @@
     if (!box) return;
     var st = rowStart55(p), en = rowEnd55(p);
     function v(x) { return x != null ? fmtT55(x) : "\u2014"; }
-    var gap = (fault != null && t2 != null && t2 > fault) ? (Math.round((t2 - fault) * 10) / 10) + "s" : "\u2014";
-    var h = '<span>Start <b>' + v(st) + '</b></span><span>1st Fault <b>' + v(fault) + '</b></span><span>2nd Serve <b>' + v(t2) + '</b></span><span>End <b>' + v(en) + '</b></span><span class="gaplen">Gap <b>' + gap + '</b></span>';
+    var gapSec74 = (fault != null && t2 != null && t2 > fault) ? (t2 - fault) : null;
+    var gap = gapSec74 != null ? (Math.round(gapSec74 * 10) / 10) + "s" : "\u2014";
+    var longGap74 = gapSec74 != null && gapSec74 > 20;
+    var h = '<span>Start <b>' + v(st) + '</b></span><span>1st Fault <b>' + v(fault) + '</b></span><span>2nd Serve <b>' + v(t2) + '</b></span><span>End <b>' + v(en) + '</b></span><span class="gaplen' + (longGap74 ? ' sg-long74' : '') + '">Gap <b>' + gap + '</b>' + (longGap74 ? ' <span class="sg-long-badge74" title="Check that 1st fault and 2nd serve belong to the same point">Unusually long serve gap (&gt;20s)</span>' : '') + '</span>';
     if (st != null) {
       var info = null, a = [];
       try { a = analyze(); } catch (e) { a = []; }
@@ -12552,10 +12626,26 @@
     if (/\.xls$/i.test(f.name || "")) { done("Old .xls files can't be opened. In Google Sheets use File > Download > Microsoft Excel (.xlsx).", true); return; }
     f.arrayBuffer().then(function (buf) {
       if (!xlsx19LooksLikeZip(buf)) throw new Error("not xlsx");
-      return xlsx19WorkbookToMatches(buf);
+      return xlsx19ReadWorkbook(buf).then(function (wb) {
+        if (typeof sv74IsSwingVisionWorkbook === "function" && sv74IsSwingVisionWorkbook(wb)) {
+          return { __sv74: true, wb: wb };
+        }
+        var out = [], skipped = [];
+        wb.sheets.forEach(function (sh) {
+          var res;
+          try { res = xlsx19SheetToMatch(sh, wb.date1904); } catch (e) { res = { skip: "error" }; }
+          if (res.skip) skipped.push(sh.name);
+          else out.push(res);
+        });
+        return { matches: out, skipped: skipped, sheetCount: wb.sheets.length };
+      });
     }).then(function (parsed) {
+      if (parsed && parsed.__sv74) {
+        sv74OpenWorkbookDialog(parsed.wb, f.name, done);
+        return;
+      }
       if (!parsed.matches.length) {
-        done("No match tabs were found in " + f.name + (parsed.skipped.length ? " (skipped " + parsed.skipped.length + " non-match tab" + (parsed.skipped.length === 1 ? "" : "s") + ")" : "") + ". Make sure it is a TennisTracker Google Sheet downloaded as Excel (.xlsx).", true);
+        done("No match tabs were found in " + f.name + (parsed.skipped.length ? " (skipped " + parsed.skipped.length + " non-match tab" + (parsed.skipped.length === 1 ? "" : "s") + ")" : "") + ". Make sure it is a TennisTracker Google Sheet downloaded as Excel (.xlsx) or a SwingVision .xlsx export.", true);
         return;
       }
       var r = xlsx19ImportParsed(parsed, f.name);
@@ -14079,6 +14169,7 @@
     if (f != null && s != null) {
       if (s <= f + 0.05) out.push("2nd serve (" + fmtT55(s) + ") is not after the 1st fault (" + fmtT55(f) + ")");
       else if (s - f < SG_TINY57) out.push("Gap is only " + (Math.round((s - f) * 10) / 10) + "s");
+      else if (s - f > 20) out.push("Unusually long serve gap (>20s)");
     }
     if (s != null && en != null && s >= en - 0.05) out.push("2nd serve (" + fmtT55(s) + ") is at or after the End (" + fmtT55(en) + ")");
     if (f != null && en != null && f >= en - 0.05) out.push("1st fault (" + fmtT55(f) + ") is at or after the End (" + fmtT55(en) + ")");
@@ -14746,6 +14837,10 @@
   }
   var csv67Pending = null;
   function csv67HandleText(text, fname) {
+    if (typeof sv74LooksLikeSwingVisionCsv === "function" && sv74LooksLikeSwingVisionCsv(text)) {
+      sv74OpenCsvDialog(text, fname);
+      return;
+    }
     var isEdl68 = edlLooksLike68(text, fname); // v0.68
     var res = isEdl68 ? edlParse68(text) : csvParseTimestamps67(text);
     if (!res.points.length) { alert("No point timestamps found in " + fname + ".\n\n" + (isEdl68 ? "This EDL has no timeline cuts or markers that Tagger can read." : "Each line should start with a time, for example 0:00, 8.4 or 1:05.5 (or start,end).")); return; }
@@ -16785,6 +16880,996 @@ var TTBrowserMp4Exporter = (function () {
     }
     applyOutType72();
     renderMp4Ui73();
+  })();
+
+  /* =====================================================================
+     v0.74: SwingVision .xlsx / .csv Import
+     Reconstructs sets, games, points, timestamps, 2nd-serve gaps, and
+     optional rough point-code guesses from SwingVision exports.
+     Uses Tagger's built-in xlsx19ReadWorkbook (zero external deps).
+     ===================================================================== */
+  var SV74_PREFILL_KEY = "tennisTrackerWebTagger.svPrefillV74";
+  var sv74Pending = null;
+  var sv74DoneCb = null;
+
+  function sv74Round3(x) { return Math.round(Number(x) * 1000) / 1000; }
+
+  function sv74CleanTitle(fname) {
+    var base = String(fname || "SwingVision Match").replace(/\.[^.]+$/, "");
+    base = base.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+    if (!base) base = "SwingVision Match";
+    if (!/swingvision/i.test(base)) base += " (SwingVision)";
+    return base.replace(BAD_TAB_CHARS, "").trim().slice(0, 100);
+  }
+
+  function sv74SheetRows(sh) {
+    if (!sh || !sh.cells) return [];
+    var rNums = Object.keys(sh.cells).map(Number).filter(function (n) { return n > 0; }).sort(function (a, b) { return a - b; });
+    if (!rNums.length) return [];
+    var maxCol = 0;
+    rNums.forEach(function (rn) {
+      var cs = Object.keys(sh.cells[rn] || {}).map(Number);
+      cs.forEach(function (c) { if (c > maxCol) maxCol = c; });
+    });
+    var rows = [];
+    rNums.forEach(function (rn) {
+      var arr = [];
+      for (var c = 1; c <= maxCol; c++) {
+        var cell = sh.cells[rn] && sh.cells[rn][c];
+        if (!cell) { arr.push(""); continue; }
+        if (cell.type === "n" && cell.v != null && isFinite(cell.v)) arr.push(cell.v);
+        else if (cell.type === "b" && cell.v != null) arr.push(cell.v);
+        else arr.push(cell.text != null ? String(cell.text) : "");
+      }
+      rows.push(arr);
+    });
+    return rows;
+  }
+
+  function sv74HeaderMap(hdrRow) {
+    var map = {};
+    (hdrRow || []).forEach(function (h, idx) {
+      var k = String(h == null ? "" : h).trim().toLowerCase().replace(/\s+/g, " ");
+      if (k && map[k] == null) map[k] = idx;
+    });
+    return map;
+  }
+
+  function sv74Cell(row, map, names) {
+    for (var i = 0; i < names.length; i++) {
+      var idx = map[names[i]];
+      if (idx != null && idx < row.length) return row[idx];
+    }
+    return "";
+  }
+
+  function sv74ParseSec(val) {
+    if (typeof val === "number" && isFinite(val)) return val >= 0 ? val : null;
+    var s = String(val == null ? "" : val).trim();
+    if (!s) return null;
+    if (/^\d+(?:\.\d+)?$/.test(s)) {
+      var n = Number(s);
+      return isFinite(n) ? n : null;
+    }
+    var m = s.match(/^(\d+):(\d{2})(?::(\d{2}(?:\.\d+)?))?$/);
+    if (m) {
+      if (m[3] != null) return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+      return Number(m[1]) * 60 + Number(m[2]);
+    }
+    return null;
+  }
+
+  function sv74ParseNum(val) {
+    if (typeof val === "number" && isFinite(val)) return val;
+    var s = String(val == null ? "" : val).trim();
+    if (!s) return null;
+    var n = Number(s);
+    return isFinite(n) ? n : null;
+  }
+
+  function sv74ParseCsvRows(text) {
+    var rows = [];
+    var s = String(text || "").replace(/^\uFEFF/, "");
+    var row = [], field = "", inQ = false;
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      if (inQ) {
+        if (ch === '"') {
+          if (s[i + 1] === '"') { field += '"'; i++; }
+          else inQ = false;
+        } else field += ch;
+      } else {
+        if (ch === '"') inQ = true;
+        else if (ch === ",") { row.push(field); field = ""; }
+        else if (ch === "\r") { /* skip */ }
+        else if (ch === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+        else field += ch;
+      }
+    }
+    if (field.length || row.length) { row.push(field); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (x) { return String(x || "").trim() !== ""; }); });
+  }
+
+  function sv74FindSheet(wb, name) {
+    if (!wb || !Array.isArray(wb.sheets)) return null;
+    var want = name.toLowerCase();
+    for (var i = 0; i < wb.sheets.length; i++) {
+      if (String(wb.sheets[i].name || "").trim().toLowerCase() === want) return wb.sheets[i];
+    }
+    return null;
+  }
+
+  function sv74IsSwingVisionWorkbook(wb) {
+    if (!wb || !Array.isArray(wb.sheets)) return false;
+    var shots = sv74FindSheet(wb, "Shots");
+    var pts = sv74FindSheet(wb, "Points");
+    var settings = sv74FindSheet(wb, "Settings");
+    if (shots) {
+      var sr = sv74SheetRows(shots);
+      if (sr.length) {
+        var sm = sv74HeaderMap(sr[0]);
+        if (sm["stroke"] != null && (sm["video time"] != null || sm["point"] != null)) return true;
+      }
+    }
+    if (pts) {
+      var pr = sv74SheetRows(pts);
+      if (pr.length) {
+        var pm = sv74HeaderMap(pr[0]);
+        if ((pm["serve state"] != null || pm["point winner"] != null) && pm["video time"] != null) return true;
+      }
+    }
+    if (settings && (shots || pts)) {
+      var st = sv74SheetRows(settings);
+      if (st.length) {
+        var stm = sv74HeaderMap(st[0]);
+        if (stm["host team"] != null && stm["guest team"] != null) return true;
+      }
+    }
+    return false;
+  }
+
+  function sv74LooksLikeSwingVisionCsv(text) {
+    var rows = sv74ParseCsvRows(String(text || "").slice(0, 4096));
+    if (!rows.length) return false;
+    var m = sv74HeaderMap(rows[0]);
+    var isShots = m["stroke"] != null && m["player"] != null && (m["video time"] != null || m["point"] != null);
+    var isPoints = (m["serve state"] != null || m["point winner"] != null || m["host game score"] != null) && (m["video time"] != null || m["point"] != null);
+    return isShots || isPoints;
+  }
+
+  function sv74StrokeLetters(stroke) {
+    var s = String(stroke || "").trim().toLowerCase();
+    if (!s || s === "serve") return "";
+    if (s === "forehand volley" || s === "fh volley") return "fv";
+    if (s === "backhand volley" || s === "bh volley") return "bv";
+    if (s.indexOf("half") >= 0 && s.indexOf("volley") >= 0) return "h";
+    if (s.indexOf("volley") >= 0) return "v";
+    if (s.indexOf("overhead") >= 0 || s.indexOf("smash") >= 0) return "o";
+    if (s.indexOf("lob") >= 0) return "l";
+    if (s.indexOf("approach") >= 0) return "a";
+    if (s.indexOf("forehand") >= 0) return "f";
+    if (s.indexOf("backhand") >= 0) return "b";
+    return "";
+  }
+
+  function sv74OutLetter(shot, isDbl) {
+    var x = shot.bounceX, y = shot.bounceY;
+    if (x == null || y == null) return "g";
+    if (y > 23.77 || y < 0) return "g";
+    var sideHalf = isDbl ? 5.485 : 4.115;
+    if (Math.abs(x) > sideHalf) return "w";
+    return "g";
+  }
+
+  function sv74SplitTeamNames(raw) {
+    var s = String(raw || "").trim();
+    if (!s) return [];
+    return s.split(/\s*(?:\/|&|\+|,)\s*/).map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+
+  function sv74BuildTeamSetup(settingsObj, shotsList, pointsList) {
+    var hostNames = sv74SplitTeamNames(settingsObj.hostTeam);
+    var guestNames = sv74SplitTeamNames(settingsObj.guestTeam);
+    var seenOrder = [];
+    function addSeen(nm) {
+      var t = String(nm || "").trim();
+      if (!t) return;
+      var k = t.toLowerCase();
+      if (!seenOrder.some(function (x) { return x.toLowerCase() === k; })) seenOrder.push(t);
+    }
+    shotsList.forEach(function (s) { addSeen(s.player); });
+    pointsList.forEach(function (p) { addSeen(p.server); });
+
+    var isDbl = hostNames.length >= 2 || guestNames.length >= 2 || seenOrder.length > 2;
+    if (!hostNames.length && !guestNames.length) {
+      if (isDbl) {
+        hostNames = seenOrder.slice(0, 2);
+        guestNames = seenOrder.slice(2, 4);
+      } else {
+        hostNames = seenOrder.slice(0, 1);
+        guestNames = seenOrder.slice(1, 2);
+      }
+    }
+    var players = isDbl
+      ? [hostNames[0] || "Player 1", hostNames[1] || "Player 2", guestNames[0] || "Opponent 1", guestNames[1] || "Opponent 2"]
+      : [hostNames[0] || "Player 1", guestNames[0] || "Opponent", "", ""];
+
+    var teamOf = {};
+    var slotOf = {};
+    function reg(name, team, slot) {
+      if (!name) return;
+      var k = String(name).trim().toLowerCase();
+      if (!k) return;
+      teamOf[k] = team;
+      slotOf[k] = slot;
+    }
+    if (isDbl) {
+      reg(players[0], "H", "t1p1");
+      reg(players[1], "H", "t1p2");
+      reg(players[2], "G", "t2p1");
+      reg(players[3], "G", "t2p2");
+    } else {
+      reg(players[0], "H", "t1p1");
+      reg(players[1], "G", "t2p1");
+    }
+    // Map any unseen player names found in shots/points
+    seenOrder.forEach(function (nm) {
+      var k = nm.toLowerCase();
+      if (teamOf[k]) return;
+      if (/opponent|guest|away/i.test(nm)) {
+        teamOf[k] = "G";
+        slotOf[k] = isDbl ? "t2p1" : "t2p1";
+      } else {
+        teamOf[k] = "H";
+        slotOf[k] = "t1p1";
+      }
+    });
+
+    function getTeam(name) {
+      var k = String(name || "").trim().toLowerCase();
+      if (!k) return null;
+      if (teamOf[k]) return teamOf[k];
+      if (k === "host" || k === "home" || k === "team 1" || k === "1") return "H";
+      if (k === "guest" || k === "away" || k === "team 2" || k === "2") return "G";
+      // Partial match against known players
+      for (var known in teamOf) {
+        if (known.indexOf(k) >= 0 || k.indexOf(known) >= 0) return teamOf[known];
+      }
+      return null;
+    }
+    function getSlot(name) {
+      var k = String(name || "").trim().toLowerCase();
+      if (!k) return "";
+      if (slotOf[k]) return slotOf[k];
+      for (var known in slotOf) {
+        if (known.indexOf(k) >= 0 || k.indexOf(known) >= 0) return slotOf[known];
+      }
+      return "";
+    }
+    return { isDoubles: isDbl, players: players, getTeam: getTeam, getSlot: getSlot };
+  }
+
+  function sv74ReadShotsRows(rows) {
+    if (!rows || rows.length < 2) return [];
+    var m = sv74HeaderMap(rows[0]);
+    var out = [];
+    for (var i = 1; i < rows.length; i++) {
+      var r = rows[i];
+      var stroke = String(sv74Cell(r, m, ["stroke"]) || "").trim();
+      var vt = sv74ParseSec(sv74Cell(r, m, ["video time", "time", "start time"]));
+      if (!stroke && vt == null) continue;
+      out.push({
+        idx: i,
+        player: String(sv74Cell(r, m, ["player"]) || "").trim(),
+        shotNum: sv74ParseNum(sv74Cell(r, m, ["shot"])),
+        type: String(sv74Cell(r, m, ["type"]) || "").trim().toLowerCase(),
+        stroke: stroke,
+        spin: String(sv74Cell(r, m, ["spin"]) || "").trim(),
+        pointId: sv74ParseNum(sv74Cell(r, m, ["point"])),
+        gameNum: sv74ParseNum(sv74Cell(r, m, ["game"])) || 0,
+        setNum: sv74ParseNum(sv74Cell(r, m, ["set"])) || 0,
+        bounceX: sv74ParseNum(sv74Cell(r, m, ["bounce (x)", "bounce x"])),
+        bounceY: sv74ParseNum(sv74Cell(r, m, ["bounce (y)", "bounce y"])),
+        result: String(sv74Cell(r, m, ["result"]) || "").trim(),
+        videoTime: vt
+      });
+    }
+    return out;
+  }
+
+  function sv74ReadPointsRows(rows) {
+    if (!rows || rows.length < 2) return [];
+    var m = sv74HeaderMap(rows[0]);
+    var out = [];
+    for (var i = 1; i < rows.length; i++) {
+      var r = rows[i];
+      var pt = sv74ParseNum(sv74Cell(r, m, ["point"]));
+      var vt = sv74ParseSec(sv74Cell(r, m, ["video time", "start time", "time"]));
+      var dur = sv74ParseSec(sv74Cell(r, m, ["duration"]));
+      if (pt == null && vt == null) continue;
+      out.push({
+        pointId: pt != null ? pt : i,
+        gameNum: sv74ParseNum(sv74Cell(r, m, ["game"])) || 0,
+        setNum: sv74ParseNum(sv74Cell(r, m, ["set"])) || 0,
+        serveState: String(sv74Cell(r, m, ["serve state", "serve"]) || "").trim().toLowerCase(),
+        server: String(sv74Cell(r, m, ["match server", "server"]) || "").trim(),
+        hostScore: String(sv74Cell(r, m, ["host game score"]) || "").trim(),
+        guestScore: String(sv74Cell(r, m, ["guest game score"]) || "").trim(),
+        winnerRaw: String(sv74Cell(r, m, ["point winner", "winner"]) || "").trim(),
+        detail: String(sv74Cell(r, m, ["detail"]) || "").trim(),
+        videoTime: vt,
+        duration: dur
+      });
+    }
+    return out;
+  }
+
+  function sv74ReconstructFromShots(shots, setup) {
+    var GAP = 35;
+    function other(t) { return t === "H" ? "G" : "H"; }
+    function isServe(sh) { return String(sh.stroke || "").toLowerCase() === "serve"; }
+    function isOutOrNet(res) { var r = String(res || "").toLowerCase(); return r === "out" || r === "net"; }
+    function isLoneFault(g) { return g.length === 1 && isServe(g[0]) && isOutOrNet(g[0].result); }
+
+    // Group by pointId (preserving numeric order)
+    var gMap = {};
+    var gKeys = [];
+    shots.forEach(function (s, idx) {
+      var key = s.pointId != null ? String(s.pointId) : ("row_" + idx);
+      if (!gMap[key]) { gMap[key] = { pid: s.pointId != null ? s.pointId : idx, shots: [] }; gKeys.push(key); }
+      gMap[key].shots.push(s);
+    });
+    var groups = gKeys.map(function (k) { return gMap[k]; }).sort(function (a, b) {
+      if (a.pid !== b.pid) return a.pid - b.pid;
+      var ta = a.shots[0] && a.shots[0].videoTime != null ? a.shots[0].videoTime : 0;
+      var tb = b.shots[0] && b.shots[0].videoTime != null ? b.shots[0].videoTime : 0;
+      return ta - tb;
+    });
+
+    // Merge 1st-serve fault + 2nd-serve group
+    var rawPts = [];
+    var i = 0;
+    while (i < groups.length) {
+      var cur = groups[i];
+      var g = cur.shots;
+      var s0 = g[0];
+      var srvTeam = isServe(s0) ? setup.getTeam(s0.player) : null;
+      var t0 = s0.videoTime != null ? s0.videoTime : 0;
+      if (isLoneFault(g)) {
+        var nxt = i + 1 < groups.length ? groups[i + 1] : null;
+        var ng = nxt ? nxt.shots : null;
+        var ns0 = ng ? ng[0] : null;
+        var nt0 = ns0 && ns0.videoTime != null ? ns0.videoTime : null;
+        var nTeam = ns0 && isServe(ns0) ? setup.getTeam(ns0.player) : null;
+        if (ng && isServe(ns0) && srvTeam && nTeam === srvTeam && nt0 != null && (nt0 - t0) >= 0 && (nt0 - t0) < GAP) {
+          if (isLoneFault(ng)) {
+            rawPts.push({
+              kind: "DF", team: srvTeam, second: true, orphan: false,
+              tStart: t0, firstFaultTime: t0, secondServeTime: nt0, tLastShot: nt0,
+              shots: null, servers: [s0.player, ns0.player],
+              setNum: s0.setNum || ns0.setNum || 0, gameNum: s0.gameNum || ns0.gameNum || 0
+            });
+          } else {
+            var lastT2 = ng[ng.length - 1].videoTime != null ? ng[ng.length - 1].videoTime : nt0;
+            rawPts.push({
+              kind: "rally", team: srvTeam, second: true, orphan: false,
+              tStart: t0, firstFaultTime: t0, secondServeTime: nt0, tLastShot: lastT2,
+              shots: ng, servers: [s0.player, ns0.player],
+              setNum: s0.setNum || ns0.setNum || 0, gameNum: s0.gameNum || ns0.gameNum || 0
+            });
+          }
+          i += 2;
+          continue;
+        }
+        rawPts.push({
+          kind: "DF", team: srvTeam, second: false, orphan: true,
+          tStart: t0, firstFaultTime: null, secondServeTime: null, tLastShot: t0,
+          shots: null, servers: [s0.player],
+          setNum: s0.setNum || 0, gameNum: s0.gameNum || 0
+        });
+        i += 1;
+        continue;
+      }
+      var lastT = g[g.length - 1].videoTime != null ? g[g.length - 1].videoTime : t0;
+      rawPts.push({
+        kind: "rally", team: srvTeam, second: false, orphan: false,
+        tStart: t0, firstFaultTime: null, secondServeTime: null, tLastShot: lastT,
+        shots: g, servers: srvTeam ? [s0.player] : [],
+        setNum: s0.setNum || 0, gameNum: s0.gameNum || 0
+      });
+      i += 1;
+    }
+
+    // Build codes, winners, timestamps, and serve-gap marks
+    var prevTeam = "H";
+    var built = [];
+    for (var k = 0; k < rawPts.length; k++) {
+      var p = rawPts[k];
+      var team = p.team || prevTeam;
+      var ret = other(team);
+      prevTeam = team;
+      var servePrefix = p.kind === "DF" ? "df" : (p.second ? "12" : "1");
+      var code = "";
+      var win = ret;
+
+      if (p.kind === "DF") {
+        code = "df";
+        win = ret;
+      } else {
+        var rows = p.shots || [];
+        var noServe = !rows.length || !isServe(rows[0]);
+        var n = noServe ? rows.length + 1 : rows.length;
+        var last = rows[rows.length - 1];
+        if (n <= 1) {
+          code = servePrefix + "a";
+          win = team;
+        } else {
+          var toks = "";
+          for (var j = 1; j < n - 1; j++) toks += (j % 2 === 1) ? "r" : "s";
+          var shotTag = sv74StrokeLetters(last.stroke);
+          var lres = String(last.result || "").toLowerCase();
+          var endChar = "";
+          if (lres === "in" || !lres) {
+            endChar = ((n - 1) % 2 === 1) ? "R" : "S";
+            code = servePrefix + toks + endChar + shotTag;
+            win = endChar === "R" ? ret : team;
+          } else {
+            endChar = "x";
+            var missTag = lres === "net" ? "n" : sv74OutLetter(last, setup.isDoubles);
+            code = servePrefix + toks + "x" + shotTag + missTag;
+            win = ((n - 1) % 2 === 1) ? team : ret;
+          }
+          // In doubles, attach explicit hitter slot flag on shot >= 3 if hitter matches expected side
+          if (setup.isDoubles && n >= 3 && last && last.player) {
+            var hSlot = setup.getSlot(last.player);
+            var hTeam = setup.getTeam(last.player);
+            var expHitTeam = ((n - 1) % 2 === 1) ? ret : team;
+            if (hSlot && hTeam === expHitTeam) code += " -" + hSlot;
+          }
+        }
+      }
+
+      // Guarantee 100% valid code through Tagger's own parser
+      if (code && !parseEndingSummary(splitCode(code).core).hasEnding) {
+        code = p.kind === "DF" ? "df" : (servePrefix + "x");
+      }
+
+      var tStart = Math.max(0, sv74Round3(p.tStart));
+      var tEnd = sv74Round3(Math.max(tStart + 1.0, (p.tLastShot != null ? p.tLastShot : tStart) + 2.0));
+      var faultRaw = null, secondRaw = null;
+      if (p.firstFaultTime != null && p.secondServeTime != null && p.secondServeTime > p.firstFaultTime + 0.6) {
+        faultRaw = sv74Round3(Math.min(p.firstFaultTime + 1.5, p.secondServeTime - 0.4));
+        secondRaw = sv74Round3(p.secondServeTime);
+      }
+
+      built.push({
+        team: team,
+        servers: p.servers,
+        win: win,
+        servePrefix: servePrefix,
+        guessCode: code,
+        tStart: tStart,
+        tEnd: tEnd,
+        faultTimeRaw: faultRaw,
+        secondServeStartRaw: secondRaw,
+        setNum: p.setNum,
+        gameNum: p.gameNum
+      });
+    }
+
+    // Clamp tEnd so points never overlap the next point's start
+    for (var q = 0; q < built.length - 1; q++) {
+      var maxEnd = sv74Round3(built[q + 1].tStart - 0.15);
+      if (built[q].tEnd > maxEnd && maxEnd > built[q].tStart + 0.3) {
+        built[q].tEnd = maxEnd;
+      }
+    }
+    return built;
+  }
+
+  function sv74ReconstructFromPointsOnly(points, setup) {
+    function other(t) { return t === "H" ? "G" : "H"; }
+    var prevTeam = "H";
+    var built = [];
+    for (var i = 0; i < points.length; i++) {
+      var p = points[i];
+      var team = setup.getTeam(p.server) || prevTeam;
+      var ret = other(team);
+      prevTeam = team;
+      var ss = p.serveState;
+      var det = String(p.detail || "").toLowerCase();
+      var isDf = ss.indexOf("double") >= 0 || det.indexOf("double fault") >= 0;
+      var is2nd = !isDf && (ss.indexOf("2") >= 0 || ss.indexOf("second") >= 0);
+      var servePrefix = isDf ? "df" : (is2nd ? "12" : "1");
+      var win = setup.getTeam(p.winnerRaw) || (isDf ? ret : team);
+      var code = "";
+      if (isDf) {
+        code = "df";
+        win = ret;
+      } else if (det.indexOf("ace") >= 0) {
+        code = servePrefix + "a";
+        win = team;
+      } else if (det.indexOf("winner") >= 0) {
+        code = win === team ? (servePrefix + "rS") : (servePrefix + "R");
+      } else if (det.indexOf("forced") >= 0) {
+        code = (win === team ? (servePrefix + "x") : (servePrefix + "rx")) + " -fe";
+      } else {
+        code = win === team ? (servePrefix + "x") : (servePrefix + "rx");
+      }
+      var tStart = Math.max(0, sv74Round3(p.videoTime != null ? p.videoTime : 0));
+      var tEnd = p.duration != null && p.duration > 0.3
+        ? sv74Round3(tStart + p.duration)
+        : sv74Round3(tStart + 4.0);
+      built.push({
+        team: team,
+        servers: p.server ? [p.server] : [],
+        win: win,
+        servePrefix: servePrefix,
+        guessCode: code,
+        tStart: tStart,
+        tEnd: tEnd,
+        faultTimeRaw: null,
+        secondServeStartRaw: null,
+        setNum: p.setNum,
+        gameNum: p.gameNum
+      });
+    }
+    for (var q = 0; q < built.length - 1; q++) {
+      var nextS = built[q + 1].tStart;
+      if (nextS > built[q].tStart + 0.3 && built[q].tEnd > nextS - 0.15) {
+        built[q].tEnd = sv74Round3(nextS - 0.15);
+      }
+    }
+    return built;
+  }
+
+  function sv74BuildStructure(pts, setup, settingsObj) {
+    var ads = settingsObj.ads !== false;
+    var gamesPerSet = settingsObj.gamesPerSet || 6;
+    var hasExplicitGames = pts.some(function (p) { return p.gameNum > 0; });
+
+    // Determine initial serving config from first server(s) observed
+    var firstTeam = pts.length && pts[0].team === "G" ? 2 : 1;
+    var t1First = 0, t2First = 0;
+    if (setup.isDoubles) {
+      for (var i = 0; i < pts.length; i++) {
+        var srvName = pts[i].servers && pts[i].servers[0];
+        if (!srvName) continue;
+        var sl = setup.getSlot(srvName);
+        if (sl === "t1p1" || sl === "t1p2") { t1First = sl === "t1p2" ? 1 : 0; break; }
+      }
+      for (var j = 0; j < pts.length; j++) {
+        var srvName2 = pts[j].servers && pts[j].servers[0];
+        if (!srvName2) continue;
+        var sl2 = setup.getSlot(srvName2);
+        if (sl2 === "t2p1" || sl2 === "t2p2") { t2First = sl2 === "t2p2" ? 1 : 0; break; }
+      }
+    }
+    var baseCfg = {
+      firstTeam: firstTeam,
+      t1First: t1First,
+      t2First: t2First,
+      t1Swap: false,
+      t2Swap: false,
+      singlesFirst: firstTeam === 2 ? 1 : 0
+    };
+
+    var markers = []; // sequence of { kind: "set"|"game"|"tb", ptIndex }
+    var setCount = 0, gameCount = 0;
+
+    if (hasExplicitGames) {
+      var curSet = -1, curGame = -1;
+      for (var k = 0; k < pts.length; k++) {
+        var sNo = pts[k].setNum || 1;
+        var gNo = pts[k].gameNum || 1;
+        if (sNo !== curSet) {
+          curSet = sNo; curGame = -1; setCount++;
+          markers.push({ kind: "set", ptIndex: k });
+        }
+        if (gNo !== curGame) {
+          curGame = gNo; gameCount++;
+          markers.push({ kind: "game", ptIndex: k });
+        }
+      }
+    } else {
+      // Replay point winners to establish clean game & set boundaries
+      var gA = 0, gB = 0; // games in current set
+      var pA = 0, pB = 0; // points in current game
+      var inTb = false;
+      var needSet = true, needGame = true;
+      for (var m = 0; m < pts.length; m++) {
+        if (needSet) {
+          setCount++;
+          markers.push({ kind: "set", ptIndex: m });
+          gA = 0; gB = 0; inTb = false; needSet = false; needGame = true;
+        }
+        if (needGame) {
+          gameCount++;
+          markers.push({ kind: inTb ? "tb" : "game", ptIndex: m });
+          pA = 0; pB = 0; needGame = false;
+        }
+        if (pts[m].win === "H") pA++; else pB++;
+        var gameOver = false;
+        if (inTb) {
+          if (Math.max(pA, pB) >= 7 && Math.abs(pA - pB) >= 2) gameOver = true;
+        } else if (ads) {
+          if (Math.max(pA, pB) >= 4 && Math.abs(pA - pB) >= 2) gameOver = true;
+        } else {
+          if (Math.max(pA, pB) >= 4) gameOver = true;
+        }
+        if (gameOver) {
+          if (pA > pB) gA++; else gB++;
+          needGame = true;
+          if (inTb) {
+            needSet = true;
+          } else if (gA === gamesPerSet && gB === gamesPerSet) {
+            inTb = true;
+          } else if (Math.max(gA, gB) >= gamesPerSet && Math.abs(gA - gB) >= 2) {
+            needSet = true;
+          }
+        }
+      }
+    }
+
+    var serveGapCount = pts.filter(function (p) { return p.faultTimeRaw != null && p.secondServeStartRaw != null; }).length;
+    var timedCount = pts.filter(function (p) { return p.tStart != null && p.tEnd != null && p.tEnd > p.tStart; }).length;
+
+    return {
+      isDoubles: setup.isDoubles,
+      players: setup.players,
+      ads: ads,
+      gamesPerSet: gamesPerSet,
+      baseCfg: baseCfg,
+      points: pts,
+      markers: markers,
+      setCount: Math.max(1, setCount),
+      gameCount: Math.max(1, gameCount),
+      serveGapCount: serveGapCount,
+      timedCount: timedCount
+    };
+  }
+
+  function sv74ParseWorkbook(wb, fname) {
+    var settingsObj = { hostTeam: "", guestTeam: "", ads: true, gamesPerSet: 6 };
+    var setSh = sv74FindSheet(wb, "Settings");
+    if (setSh) {
+      var stRows = sv74SheetRows(setSh);
+      if (stRows.length >= 2) {
+        var sm = sv74HeaderMap(stRows[0]);
+        var r1 = stRows[1];
+        settingsObj.hostTeam = String(sv74Cell(r1, sm, ["host team", "host"]) || "").trim();
+        settingsObj.guestTeam = String(sv74Cell(r1, sm, ["guest team", "guest"]) || "").trim();
+        var adRaw = String(sv74Cell(r1, sm, ["ad scoring"]) || "").trim().toLowerCase();
+        if (adRaw === "false" || adRaw === "0" || adRaw === "no") settingsObj.ads = false;
+        var gps = sv74ParseNum(sv74Cell(r1, sm, ["games per set"]));
+        if (gps && gps >= 4 && gps <= 12) settingsObj.gamesPerSet = Math.round(gps);
+      }
+    }
+    var shotsSh = sv74FindSheet(wb, "Shots");
+    var ptsSh = sv74FindSheet(wb, "Points");
+    var shotsList = shotsSh ? sv74ReadShotsRows(sv74SheetRows(shotsSh)) : [];
+    var pointsList = ptsSh ? sv74ReadPointsRows(sv74SheetRows(ptsSh)) : [];
+    var setup = sv74BuildTeamSetup(settingsObj, shotsList, pointsList);
+
+    var pts = [];
+    if (shotsList.length) {
+      pts = sv74ReconstructFromShots(shotsList, setup);
+    } else if (pointsList.length) {
+      pts = sv74ReconstructFromPointsOnly(pointsList, setup);
+    }
+    var res = sv74BuildStructure(pts, setup, settingsObj);
+    res.fileName = fname;
+    res.sourceKind = "SwingVision .xlsx";
+    return res;
+  }
+
+  function sv74ParseCsv(text, fname) {
+    var rows = sv74ParseCsvRows(text);
+    var m = sv74HeaderMap(rows[0] || []);
+    var isShots = m["stroke"] != null && m["player"] != null;
+    var settingsObj = { hostTeam: "", guestTeam: "", ads: true, gamesPerSet: 6 };
+    var shotsList = isShots ? sv74ReadShotsRows(rows) : [];
+    var pointsList = isShots ? [] : sv74ReadPointsRows(rows);
+    var setup = sv74BuildTeamSetup(settingsObj, shotsList, pointsList);
+    var pts = isShots ? sv74ReconstructFromShots(shotsList, setup) : sv74ReconstructFromPointsOnly(pointsList, setup);
+    var res = sv74BuildStructure(pts, setup, settingsObj);
+    res.fileName = fname;
+    res.sourceKind = isShots ? "SwingVision Shots .csv" : "SwingVision Points .csv";
+    return res;
+  }
+
+  function sv74PrefillGet() {
+    try {
+      var v = localStorage.getItem(SV74_PREFILL_KEY);
+      if (v === "codes" || v === "serves" || v === "blank") return v;
+    } catch (e) {}
+    return "codes";
+  }
+  function sv74PrefillSet(mode) {
+    try { localStorage.setItem(SV74_PREFILL_KEY, mode); } catch (e) {}
+  }
+
+  function sv74CodeForMode(pt, mode) {
+    if (mode === "blank") return "";
+    if (mode === "serves") return pt.servePrefix || "1";
+    return pt.guessCode || "";
+  }
+
+  function sv74BuildRows(parsed, mode) {
+    var rows = [];
+    var mByPt = {};
+    parsed.markers.forEach(function (mk) {
+      if (!mByPt[mk.ptIndex]) mByPt[mk.ptIndex] = [];
+      mByPt[mk.ptIndex].push(mk);
+    });
+    for (var i = 0; i < parsed.points.length; i++) {
+      var mks = mByPt[i] || [];
+      mks.forEach(function (mk) {
+        if (mk.kind === "set") {
+          rows.push({ id: uid(), type: "set", ads: parsed.ads, rolesConfirmed: true, cfg: normCfg(parsed.baseCfg) });
+        } else if (mk.kind === "tb") {
+          rows.push({ id: uid(), type: "tb", tb: "TB7", roles: ["", "", "", ""], manualRoles: false });
+        } else {
+          rows.push({ id: uid(), type: "game", roles: ["", "", "", ""], manualRoles: false });
+        }
+      });
+      var pt = parsed.points[i];
+      var row = {
+        id: uid(),
+        type: "point",
+        t: Math.floor(pt.tStart),
+        tRaw: pt.tStart,
+        endTime: Math.floor(pt.tEnd),
+        endTimeRaw: pt.tEnd,
+        code: sv74CodeForMode(pt, mode),
+        notes: "",
+        tsImport67: true
+      };
+      if (pt.faultTimeRaw != null && pt.secondServeStartRaw != null) {
+        row.faultTimeRaw = pt.faultTimeRaw;
+        row.faultTime = Math.floor(pt.faultTimeRaw);
+        row.secondServeStartRaw = pt.secondServeStartRaw;
+        row.secondServeStart = Math.floor(pt.secondServeStartRaw);
+      }
+      rows.push(row);
+    }
+    if (!rows.length || rows[0].type !== "set") {
+      rows.unshift({ id: uid(), type: "set", ads: parsed.ads, rolesConfirmed: true, cfg: normCfg(parsed.baseCfg) });
+    }
+    return rows;
+  }
+
+  function sv74RenderDialog() {
+    var p = sv74Pending;
+    if (!p) return;
+    var mode = sv74PrefillGet();
+    var team1 = p.isDoubles ? (p.players[0] + " / " + p.players[1]) : p.players[0];
+    var team2 = p.isDoubles ? (p.players[2] + " / " + p.players[3]) : p.players[1];
+    var sumHtml = '<div class="sv74-sum-grid">' +
+      '<span class="sv74-k">File</span><span class="sv74-v">' + escapeHtmlV6(p.fileName) + '<span class="sv74-badge">' + escapeHtmlV6(p.sourceKind) + '</span></span>' +
+      '<span class="sv74-k">Format</span><span class="sv74-v">' + (p.isDoubles ? "Doubles" : "Singles") + ' &middot; ' + (p.ads ? "Ads" : "No-Ad") + '</span>' +
+      '<span class="sv74-k">Players</span><span class="sv74-v">' + escapeHtmlV6(team1) + ' vs ' + escapeHtmlV6(team2) + '</span>' +
+      '<span class="sv74-k">Detected</span><span class="sv74-v">' + p.setCount + (p.setCount === 1 ? " set" : " sets") + ' &middot; ' + p.gameCount + (p.gameCount === 1 ? " game" : " games") + ' &middot; ' + p.points.length + (p.points.length === 1 ? " point" : " points") + '</span>' +
+      '<span class="sv74-k">Timestamps</span><span class="sv74-v">' + p.timedCount + '/' + p.points.length + ' points with Start &amp; End' + (p.serveGapCount ? (' &middot; ' + p.serveGapCount + ' 2nd-serve ' + (p.serveGapCount === 1 ? 'gap' : 'gaps') + ' found') : '') + '</span>' +
+      '</div>';
+    el("svSumBox74").innerHTML = sumHtml;
+
+    var btns = el("svPrefillSeg74").querySelectorAll("button[data-svmode]");
+    Array.prototype.forEach.call(btns, function (b) { b.classList.toggle("on", b.getAttribute("data-svmode") === mode); });
+
+    var hints = {
+      codes: "Fills timestamps, serve gaps, and rough TennisTracker point codes (aces, double faults, rally length, final shot type &amp; miss direction) so you can quickly audit and refine them.",
+      serves: "Fills timestamps, serve gaps, and only the serve prefix (1, 12, or df) so you can enter the ending shot yourself.",
+      blank: "Imports sets, games, timestamps, and serve gaps with blank point codes."
+    };
+    el("svPrefillHint74").innerHTML = hints[mode] || "";
+
+    // Sample preview of first 3 points
+    var sampleRows = p.points.slice(0, 3).map(function (pt, idx) {
+      var c = sv74CodeForMode(pt, mode);
+      var tStr = fmtTime(Math.floor(pt.tStart)) + "–" + fmtTime(Math.floor(pt.tEnd));
+      var eng = "";
+      if (c) {
+        try {
+          var fakeInfo = { row: { type: "point", code: c, notes: "" }, roles: p.isDoubles ? ["s", "sp", "rd", "ra"] : ["s", "r", "", ""], court: idx % 2 === 0 ? "deuce" : "ad" };
+          eng = engOutside632(fakeInfo, c);
+        } catch (e) { eng = ""; }
+      } else {
+        eng = "Blank code (ready to tag)";
+      }
+      return '<div class="sv74-prev-row"><span class="sv74-prev-t">Pt ' + (idx + 1) + '</span><span class="sv74-prev-t">' + escapeHtmlV6(tStr) + '</span><span class="sv74-prev-c">' + escapeHtmlV6(c || "—") + '</span><span class="sv74-prev-e">' + escapeHtmlV6(eng) + '</span></div>';
+    }).join("");
+    el("svPreviewBox74").innerHTML = sampleRows || '<div class="sv74-prev-row">No points detected.</div>';
+
+    var destReplace = el("svDestReplace74").checked;
+    el("svNameWrap74").classList.toggle("hidden", destReplace);
+    var curPts = pointRows().filter(function (r) { return (r.code || "").trim() || r.tRaw != null; }).length;
+    var warnEl = el("svReplaceWarn74");
+    if (destReplace && curPts > 0) {
+      warnEl.textContent = 'This will overwrite the current match ("' + (String(M.matchNickname || "").trim() || "untitled match") + '", ' + curPts + ' point' + (curPts === 1 ? '' : 's') + ').';
+      warnEl.classList.remove("hidden");
+    } else {
+      warnEl.classList.add("hidden");
+    }
+  }
+
+  function sv74OpenDialog(parsed, done) {
+    if (!parsed || !parsed.points || !parsed.points.length) {
+      var msg = "No SwingVision points or shots were found in " + (parsed && parsed.fileName ? parsed.fileName : "that file") + ".";
+      if (done) done(msg, true);
+      else alert(msg);
+      return;
+    }
+    sv74Pending = parsed;
+    sv74DoneCb = done || null;
+    el("svDestNew74").checked = true;
+    el("svDestReplace74").checked = false;
+    el("svMatchName74").value = sv74CleanTitle(parsed.fileName);
+    sv74RenderDialog();
+    el("svImportModal74").classList.remove("hidden");
+  }
+
+  function sv74OpenWorkbookDialog(wb, fname, done) {
+    try {
+      var parsed = sv74ParseWorkbook(wb, fname);
+      sv74OpenDialog(parsed, done);
+    } catch (err) {
+      var msg = "Could not read SwingVision data from " + fname + ": " + (err && err.message ? err.message : String(err));
+      if (done) done(msg, true);
+      else alert(msg);
+    }
+  }
+
+  function sv74OpenCsvDialog(text, fname, done) {
+    try {
+      var parsed = sv74ParseCsv(text, fname);
+      sv74OpenDialog(parsed, done);
+    } catch (err) {
+      var msg = "Could not read SwingVision CSV from " + fname + ": " + (err && err.message ? err.message : String(err));
+      if (done) done(msg, true);
+      else alert(msg);
+    }
+  }
+
+  function sv74CloseDialog() {
+    el("svImportModal74").classList.add("hidden");
+    sv74Pending = null;
+    sv74DoneCb = null;
+  }
+
+  function sv74ApplyImport() {
+    var parsed = sv74Pending;
+    var done = sv74DoneCb;
+    if (!parsed) return;
+    var mode = sv74PrefillGet();
+    var replaceCur = el("svDestReplace74").checked;
+    var matchName = String(el("svMatchName74").value || "").trim().replace(BAD_TAB_CHARS, "").slice(0, 100) || sv74CleanTitle(parsed.fileName);
+
+    saveActivePoint();
+    save();
+
+    var rows = sv74BuildRows(parsed, mode);
+    var firstPt = rows.find(function (r) { return r.type === "point"; });
+
+    if (replaceCur) {
+      M.matchType = parsed.isDoubles ? "doubles" : "singles";
+      M.players = parsed.players.slice(0, 4);
+      M.ads = parsed.ads;
+      M.rows = rows;
+      M.activeId = firstPt ? firstPt.id : "";
+      M.g1ReminderDone = true;
+      if (parsed.serveGapCount > 0) { M.tagServeGaps = true; M.cutBetweenServes = true; }
+      applyAllSetRoles(true);
+      fpReset();
+      save();
+      libRenderBar();
+    } else {
+      // Add as new match in Library (never overwrites existing matches)
+      var uniqueTitle = matchName;
+      var dupIdx = 2;
+      while (LIB && LIB.matches && LIB.matches.some(function (x) { return String(x.title || "").trim().toLowerCase() === uniqueTitle.toLowerCase(); })) {
+        uniqueTitle = matchName + " (" + dupIdx + ")";
+        dupIdx++;
+      }
+      var newMatch = freshMatch();
+      newMatch.matchNickname = uniqueTitle;
+      newMatch.matchType = parsed.isDoubles ? "doubles" : "singles";
+      newMatch.players = parsed.players.slice(0, 4);
+      newMatch.ads = parsed.ads;
+      newMatch.rows = rows;
+      newMatch.activeId = firstPt ? firstPt.id : "";
+      newMatch.g1ReminderDone = true;
+      if (parsed.serveGapCount > 0) { newMatch.tagServeGaps = true; newMatch.cutBetweenServes = true; }
+
+      var e = libEntryNew();
+      e.title = uniqueTitle;
+      e.titleAuto = false;
+      e.match = newMatch;
+      e.videoFiles = [];
+      e.videoFolder = "";
+      LIB.matches.push(e);
+      try { libAddPlayers64(LIB, newMatch.players); } catch (x) {}
+      libSaveStore();
+      libSwitchTo(e.id);
+      applyAllSetRoles(true);
+      save();
+      libSaveStore();
+      try { if (typeof lib16QuietFileSave === "function") lib16QuietFileSave(); } catch (x) {}
+      libRenderBar();
+    }
+
+    sv74CloseDialog();
+    renderSetup();
+    showTab("entry");
+    if (M.activeId) selectPoint(M.activeId, true);
+    renderPointsList();
+    refreshEntryHeader();
+    updateRolesUi();
+    updateJnStrip();
+
+    var nPts = parsed.points.length;
+    var modeLbl = mode === "codes" ? "with rough point-code guesses" : (mode === "serves" ? "with serve prefixes" : "with blank codes");
+    var msg = "Imported " + nPts + " SwingVision " + (nPts === 1 ? "point" : "points") + " (" + parsed.setCount + (parsed.setCount === 1 ? " set, " : " sets, ") + parsed.gameCount + (parsed.gameCount === 1 ? " game" : " games") + ") " + modeLbl + ".";
+    if (done) done(msg, false);
+    else { try { libToast(msg); } catch (eT) {} }
+  }
+
+  function sv74HandleFile(f) {
+    if (!f) return;
+    if (!libReady || !LIB) { alert("The Match Library is not ready yet. Try again in a moment."); return; }
+    if (/\.xlsx$/i.test(f.name || "") || xlsx19IsXlsxFile(f)) {
+      f.arrayBuffer().then(function (buf) {
+        if (!xlsx19LooksLikeZip(buf)) throw new Error("not a valid .xlsx file");
+        return xlsx19ReadWorkbook(buf);
+      }).then(function (wb) {
+        if (!sv74IsSwingVisionWorkbook(wb)) {
+          alert(f.name + " does not look like a SwingVision export (no Shots or Points sheet found). For a TennisTracker Google Sheet, use Open Library File.");
+          return;
+        }
+        sv74OpenWorkbookDialog(wb, f.name);
+      }).catch(function (err) {
+        alert("Could not open " + f.name + ": " + (err && err.message ? err.message : String(err)));
+      });
+      return;
+    }
+    var rd = new FileReader();
+    rd.onload = function () {
+      var text = String(rd.result || "");
+      if (!sv74LooksLikeSwingVisionCsv(text)) {
+        alert(f.name + " does not look like a SwingVision CSV export (expected Shots or Points headers). For plain timestamps, use Import timestamps (CSV / EDL).");
+        return;
+      }
+      sv74OpenCsvDialog(text, f.name);
+    };
+    rd.onerror = function () { alert("Could not read " + f.name + "."); };
+    rd.readAsText(f);
+  }
+
+  (function sv74Init() {
+    var inp = el("svFileInput74");
+    var btn = el("btnImportSv74");
+    if (btn && inp) {
+      btn.addEventListener("click", function () { inp.click(); this.blur(); });
+      inp.addEventListener("change", function () {
+        var f = inp.files && inp.files[0];
+        inp.value = "";
+        if (f) sv74HandleFile(f);
+      });
+    }
+    var seg = el("svPrefillSeg74");
+    if (seg) {
+      seg.addEventListener("click", function (ev) {
+        var b = ev.target.closest("button[data-svmode]");
+        if (!b) return;
+        sv74PrefillSet(b.getAttribute("data-svmode"));
+        sv74RenderDialog();
+      });
+    }
+    if (el("svDestNew74")) el("svDestNew74").addEventListener("change", sv74RenderDialog);
+    if (el("svDestReplace74")) el("svDestReplace74").addEventListener("change", sv74RenderDialog);
+    if (el("btnSvCancel74")) el("btnSvCancel74").addEventListener("click", sv74CloseDialog);
+    if (el("btnSvCloseX74")) el("btnSvCloseX74").addEventListener("click", sv74CloseDialog);
+    if (el("btnSvApply74")) el("btnSvApply74").addEventListener("click", sv74ApplyImport);
   })();
 
 })();
