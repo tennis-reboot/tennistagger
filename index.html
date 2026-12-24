@@ -5,7 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.63.2
+  TennisTracker Tagger  v0.65.1
+  v0.65.1: Polish > All points: a clean "Set N complete · 6–2" banner right after the last point of each finished set
+      (between sets and at the end of the list). Set tiebreaks show the tiebreak points, e.g. "Set 2 complete · 7–6 (7–4)";
+      a tiebreak played as its own set shows "Match tiebreak complete · 10–7" (TB10) or "Tiebreak complete · 7–5" (TB7).
+      Scores are Team 1–Team 2, like the Game rows. A set that is still in progress, or that kept going after 6 games (Pro Set),
+      gets no banner. The banner is display only (no buttons) and does not appear in the other Polish modes.
+  v0.65: Polish: new "Missing error detail (N)" queue beside Missing shot type, for errors with no Net / Long / Wide marked yet
+      (same rule as Stats "Not marked"; double faults and Let points left out). Keys: N Net, L Long, W Wide, Enter Save & Next, R replay, Space play / pause,
+      G Edit in Tag, Ctrl+Z undo. Opens straight from a Stats "Not marked" click (that match, Polish, Missing error detail, that player).
+      Top bar order is now Tagger | Stats | Builder | Library | Help.
+  v0.64: Player names and owner from the library file, first-time owner question, and safe switching between libraries.
+      (1) The library JSON stores the saved player names as "players" next to "owner". Names used in any match are added automatically
+      (no duplicates, same spelling kept; placeholder names like "Player 1" are skipped). An older library without "players" gets the
+      list filled in from its matches when it is loaded.
+      (2) The Player 1-4 boxes in Match Setup suggest the saved player names while typing.
+      (3) A new match still keeps the previous Player 1 name. When there is no previous Player 1 name, it is filled in with the
+      Library owner's first name (the first word of Library owner).
+      (4) The first time a brand-new library is saved as a file (Save Library with no linked file yet), a small "Whose library is this?"
+      box asks for a first name. It can be skipped by leaving it blank. The name becomes the Library owner and the first saved player name.
+      (5) Open Library File... now opens that library on its own instead of mixing it into the library open now. If the current library
+      is linked to a file with changes not yet saved to it, you are asked first and can save it before switching. The new library
+      completely replaces the old one, including owner and saved player names, so two family members can each keep their own library.
+      The old file is never written to after switching. A single-match JSON chosen there is still added to the current library and is
+      no longer linked as the library file. Use Library > Import / Merge .json to add matches from another file.
+      Other open TennisTracker tabs follow the switch (BroadcastChannel "tt-sync" and a small switch marker in browser storage).
+      (6) The top bar uses the Stats v0.18 style: blue bold "TennisTracker" with subtle version text, and a light-gray rounded pill
+      holding the tool links, with dark labels and a dark-blue rounded Tagger button.
   v0.63.2: (1) The row play button in Polish > All points only jumped to the point's Start and never started playback, and it did not
       set up "Pause when a point ends". It now jumps to the Start, plays, and pauses at that point's End when "Pause when a point ends"
       is checked, like Replay Point and the Polish scrub rows. The play button on the Resolve Link Mismatches rows now also pauses at the End.
@@ -560,7 +586,7 @@
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
   /* ---------- top bar ---------- */
-  .app-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: #ffffff; border-bottom: 1px solid #dadce0; }
+  .app-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 5px 12px; min-height: 38px; background: #fff; border-bottom: 1px solid #dadce0; } /* v0.64: same top bar as Stats v0.18 */
   .brand { font-size: 15px; font-weight: 800; color: #174ea6; white-space: nowrap; }
   .brand small { font-weight: 600; color: #5f6368; font-size: 11px; margin-left: 4px; }
   .setup-toggle { display: flex; align-items: center; gap: 6px; border: 1px solid #dadce0; background: #f8f9fa; border-radius: 999px; padding: 3px 10px; cursor: pointer; font-size: 12px; color: #3c4043; min-width: 0; }
@@ -978,6 +1004,8 @@
   #btnSaveOnly { flex: 0 0 auto; padding: 0 14px; background: #fff; color: #1a73e8; border-color: #aecbfa; }
   .trim-row .tr-dur { flex: 0 0 38px; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 600; color: #1967d2; }
   /* v0.13: set score on Game / Tiebreak rows */
+  .prow.setdone651 { background: #e6f4ea; border-color: #ceead6; border-left: 3px solid #137333; font-weight: 700; cursor: default; color: #137333; } /* v0.65.1 */
+  .prow.setdone651 .tag { min-width: 0; }
   .prow .gscore { flex: 0 0 auto; font-size: 11px; font-weight: 700; color: #137333; white-space: nowrap; margin-left: -1px; }
   .prow.game .tag, .prow.tb .tag { min-width: 0; }
   /* v0.13: Codes / English toggle */
@@ -1076,10 +1104,10 @@
   .lib-add-row input { flex: 1 1 auto; min-width: 0; }
 
   /* Suite nav links */
-  .tt-suite-nav { display:inline-flex; align-items:center; gap:4px; background:rgba(255,255,255,0.08); padding:3px; border-radius:7px; }
-  .tt-suite-nav a { color:#cbd5e1; text-decoration:none; font-size:12px; font-weight:600; padding:3px 9px; border-radius:5px; white-space:nowrap; transition:background .15s, color .15s; }
-  .tt-suite-nav a:hover { background:rgba(255,255,255,0.14); color:#fff; }
-  .tt-suite-nav a.active { background:#2563eb; color:#fff; }
+  .tool-nav { display: flex; gap: 4px; padding: 2px; background: #f1f3f4; border: 1px solid #dadce0; border-radius: 999px; }
+  .tool-nav a { text-decoration: none; font-size: 12px; font-weight: 600; color: #3c4043; padding: 3px 11px; border-radius: 999px; white-space: nowrap; }
+  .tool-nav a:hover { background: #e8eaed; }
+  .tool-nav a.active { background: #174ea6; color: #fff; }
 
   /* v0.15: compact Match Setup toggle + Owner on the Match Library row */
   .lib-bar .lib-setup-toggle { height: 26px; padding: 2px 10px; background: #fff; }
@@ -1221,8 +1249,8 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.63.2</small></div>
-  <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./builder.html">Builder</a><a href="./stats.html">Stats</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
+  <div class="brand">TennisTracker <small>Tagger v0.65.1</small></div>
+  <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
 
@@ -1233,7 +1261,7 @@
   <button type="button" class="btn-small" id="btnLibNew" title="Start a new match. Your current match stays saved in the Match Library.">+ New Match</button>
   <button type="button" class="btn-small" id="btnLibInfo" title="Change this match's name and date, and the video file names linked to it">Match Details&hellip;</button>
   <span class="lib-sep"></span>
-  <button type="button" class="btn-small" id="btnLibOpenFile" title="Open a library file (or an older Match JSON file), or a Google Sheets Excel file (.xlsx) to add all its match tabs. In Chrome or Edge, Save Library can then write straight back to a library file.">Open Library File&hellip;</button>
+  <button type="button" class="btn-small" id="btnLibOpenFile" title="Open one of your library files. The library in that file replaces the one open now (nothing in the other library's file is changed). An older single-match JSON is added to the current library. A Google Sheets Excel file (.xlsx) adds all its match tabs. In Chrome or Edge, Save Library can then write straight back to a library file.">Open Library File&hellip;</button>
   <button type="button" class="btn-small" id="btnLibSaveFile" title="Save all matches to the linked library file">Save Library</button>
   <button type="button" class="btn-small" id="btnLibExport" title="Download a copy of the library file with all matches">Download Backup</button>
   <input type="file" id="libFileInput" accept=".json,.xlsx,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden">
@@ -1276,8 +1304,8 @@
         <span class="hint" id="rolesSetLbl" style="color:#5f6368;">for Set 1</span>
         <button type="button" class="confirm-pill hidden" id="btnConfirmRoles">Confirm Set 1 serving order</button>
       </div>
-      <div class="rline" id="nameLine1"><span class="team-lbl" id="teamLbl1">Team 1</span><input type="text" class="pname" data-i="0" autocomplete="off"><input type="text" class="pname" data-i="1" autocomplete="off"><span class="names" id="namesGrid" hidden></span></div>
-      <div class="rline" id="nameLine2"><span class="team-lbl" id="teamLbl2">Team 2</span><input type="text" class="pname" data-i="2" autocomplete="off"><input type="text" class="pname" data-i="3" autocomplete="off"></div>
+      <div class="rline" id="nameLine1"><span class="team-lbl" id="teamLbl1">Team 1</span><input type="text" class="pname" data-i="0" autocomplete="off" list="libPlayersList"><input type="text" class="pname" data-i="1" autocomplete="off" list="libPlayersList"><span class="names" id="namesGrid" hidden></span></div>
+      <div class="rline" id="nameLine2"><span class="team-lbl" id="teamLbl2">Team 2</span><input type="text" class="pname" data-i="2" autocomplete="off" list="libPlayersList"><input type="text" class="pname" data-i="3" autocomplete="off" list="libPlayersList"><datalist id="libPlayersList"></datalist></div>
       <div class="rline"><span class="rl" id="lblServeFirst">Which team serves first?</span><div class="seg" id="segServeFirst"><button type="button" data-v="1">Team 1</button><button type="button" data-v="2">Team 2</button></div></div>
       <div class="rline dbl-only"><span class="rl">Team 1 serve order</span><div class="seg" id="segT1"><button type="button" data-v="0">P1 serves 1st</button><button type="button" data-v="1">P1 serves 2nd</button></div>
         <span class="rl" style="min-width:0;">Return sides</span><div class="seg swap" id="segT1Swap"><button type="button" data-v="0">P1 Deuce</button><button type="button" data-v="1">P2 Deuce</button></div></div>
@@ -3615,6 +3643,74 @@
     if (!keepTab && currentTab === "points") { /* stay */ }
   }
 
+  /* v0.65.1: Polish > All points. Finds where each finished set ends and returns
+     { rowIndex: bannerText }. A set is finished on the point that wins it (TB won, or 6+ games with a lead of 2),
+     unless play kept going in the same set afterwards (Pro Set: a later Game / TB row with points). */
+  function setDoneBanners651() {
+    var out = {};
+    var rows = M.rows;
+    var setNo = 0, marker = null, inTb = false, g1 = 0, g2 = 0, p1 = 0, p2 = 0, ptInSection = 0;
+    var markerRoles = [], tbFirstServer = -1, tbOrder = [];
+    var ads = M.ads !== false;
+    var ends = [];
+    var gamesBefore = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (r.type === "set") { setNo++; marker = null; inTb = false; g1 = 0; g2 = 0; p1 = 0; p2 = 0; continue; }
+      if (r.type === "game" || r.type === "tb") {
+        if (setNo === 0) setNo = 1;
+        marker = r; inTb = r.type === "tb"; p1 = 0; p2 = 0; ptInSection = 0;
+        markerRoles = (r.roles || []).slice();
+        tbFirstServer = markerRoles.indexOf("s");
+        tbOrder = serveOrderFrom(markerRoles);
+        gamesBefore = g1 + g2;
+        continue;
+      }
+      var roles = markerRoles.slice();
+      if (inTb && isDoubles() && tbFirstServer >= 0 && tbOrder.length === 4) roles = tbRolesForPoint(tbOrder, tbFirstServer, ptInSection + 1, markerRoles);
+      if (inTb && !isDoubles() && tbFirstServer >= 0) roles = tbSinglesRoles(tbFirstServer, ptInSection + 1);
+      var isLet = isLetCode63(r.code);
+      if (!isLet) ptInSection++;
+      var w = isLet ? 0 : pointWinnerTeam(r.code, roles);
+      if (w === 1) p1++; else if (w === 2) p2++;
+      if (!marker || !w) continue;
+      var done = false;
+      if (inTb) { var need = (marker.tb === "TB10") ? 10 : 7; done = (p1 >= need || p2 >= need) && Math.abs(p1 - p2) >= 2; }
+      else if (!ads) done = p1 >= 4 || p2 >= 4;
+      else done = (p1 >= 4 || p2 >= 4) && Math.abs(p1 - p2) >= 2;
+      if (!done) continue;
+      var tp1 = p1, tp2 = p2;
+      if (p1 > p2) g1++; else g2++;
+      p1 = 0; p2 = 0;
+      var setDone = inTb || (Math.max(g1, g2) >= 6 && Math.abs(g1 - g2) >= 2);
+      if (!setDone) continue;
+      var sn = setNo || 1, text;
+      if (inTb && gamesBefore === 0) {
+        text = (marker.tb === "TB10" ? "Match tiebreak" : "Tiebreak") + " complete \u00b7 " + tp1 + "\u2013" + tp2;
+      } else {
+        text = "Set " + sn + " complete \u00b7 " + g1 + "\u2013" + g2 + (inTb ? " (" + tp1 + "\u2013" + tp2 + ")" : "");
+      }
+      ends.push({ idx: i, setNo: sn, text: text });
+    }
+    for (var k = 0; k < ends.length; k++) {
+      var e = ends[k];
+      var keptGoing = false, sawMarker = false, last = e.idx;
+      for (var j = e.idx + 1; j < rows.length; j++) {
+        var t = rows[j].type;
+        if (t === "set") break;
+        if (t === "game" || t === "tb") { sawMarker = true; continue; }
+        if (sawMarker) { keptGoing = true; break; }
+        last = j;
+      }
+      if (keptGoing) continue;
+      out[last] = e.text;
+    }
+    return out;
+  }
+  function setDoneBannerHtml651(text) {
+    return '<div class="prow setdone651" title="This set finished here"><span class="tag">' + escapeHtmlV6(text) + '</span></div>';
+  }
+
   function renderPointsList() {
     var list = el("pointsList");
     if (typeof syncServeGapOpts621 === "function") syncServeGapOpts621(); // v0.62.1
@@ -3623,6 +3719,7 @@
     el("tabPoints").textContent = "Polish (" + pointRows().length + ")";
     el("pointsEmpty").classList.toggle("hidden", M.rows.length > 0);
     var html = "";
+    var setDone651 = setDoneBanners651(); // v0.65.1
     var dbl = isDoubles();
     // v0.51: Resolve Link Mismatches replaces the list while it is open; it closes if another match is opened or the counts stop lining up.
     var lr51 = (linkRes51 && linkRes51.active) ? linkResState51() : null;
@@ -3676,6 +3773,7 @@
           '<button type="button" class="mini edit53" data-edit53="' + r.id + '" title="Open this point in Point Entry to fix its time or code (key G for the highlighted point)">Edit</button>' +
           '<button type="button" class="mini del" data-del="' + r.id + '" title="Delete this point">&times;</button></div>';
       }
+      if (setDone651[i]) html += setDoneBannerHtml651(setDone651[i]); // v0.65.1: set finished on this point
     }
     list.innerHTML = html;
     markNowPlaying55(true);
@@ -4479,23 +4577,25 @@
       var rsel46 = rapidSelectedInfo46();
       var rk46 = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
       var shotKey49 = shotModeActive49() && rk46 !== "" && "fbvhola".indexOf(rk46) >= 0;
+      var errKey65 = errModeActive65() && (rk46 === "n" || rk46 === "l" || rk46 === "w"); // v0.65
       // v0.50: Enter saves the chosen shot types; Esc clears them. Enter is caught here even with no point selected or with a button focused,
       // so it never falls through to Point Entry's Save & Next.
-      if (shotModeActive49() && (ev.key === "Enter" || ev.key === "Escape")) {
+      if ((shotModeActive49() || errModeActive65()) && (ev.key === "Enter" || ev.key === "Escape")) {
         ev.preventDefault();
         if (ev.repeat) return;
         var ae50 = document.activeElement;
         if (ae50 && ae50.blur && ae50 !== document.body) ae50.blur();
-        if (ev.key === "Escape") clearShotPend50(true);
-        else if (rsel46) rapidSaveShot50(rsel46.row.id);
+        if (ev.key === "Escape") { if (errModeActive65()) clearErrPend65(true); else clearShotPend50(true); }
+        else if (rsel46) { if (errModeActive65()) rapidSaveErr65(rsel46.row.id); else rapidSaveShot50(rsel46.row.id); }
         return;
       }
-      if (rsel46 && (shotKey49 || (!shotModeActive49() && (ev.key === "1" || ev.key === "2")) || rk46 === "r" || rk46 === "g" || ev.code === "Space" || ev.key === " ")) {
+      if (rsel46 && (errKey65 || shotKey49 || (!shotModeActive49() && !errModeActive65() && (ev.key === "1" || ev.key === "2")) || rk46 === "r" || rk46 === "g" || ev.code === "Space" || ev.key === " ")) {
         ev.preventDefault();
         if (ev.repeat) return;
         var ae46 = document.activeElement;
         if (ae46 && ae46.blur && ae46 !== document.body) ae46.blur();
-        if (shotKey49) shotToggle50(rsel46.row.id, rk46); // v0.50: turn the shot type on or off; Enter saves
+        if (errKey65) errToggle65(rsel46.row.id, rk46 === "l" ? "g" : rk46); // v0.65: N / L / W turn Net / Long / Wide on or off; Enter saves
+        else if (shotKey49) shotToggle50(rsel46.row.id, rk46); // v0.50: turn the shot type on or off; Enter saves
         else if (ev.key === "1") { if (verifyActive48()) verifyKeep48(rsel46.row.id); else rapidStamp46(rsel46.row.id, 0); } // v0.48: Keep in Verify mode
         else if (ev.key === "2") { if (verifyActive48()) verifySwap48(rsel46.row.id); else rapidStamp46(rsel46.row.id, 1); } // v0.48: Swap in Verify mode
         else if (rk46 === "r") rapidJump46(rsel46.row.id, true);
@@ -7445,13 +7545,97 @@
     return out;
   }
   /* v0.15: optional top-level owner + saved views (and any other extra top-level keys) are kept as they are. */
-  var LIB_KNOWN_TOP = ["schema", "app", "updatedAt", "latestMatchId", "matches", "owner", "views"];
+
+  /* ---------- v0.64: saved player names (top-level "players"), owner first name, switching libraries ---------- */
+  var LIB_GEN_KEY = "tennisTrackerWebTagger.libraryGen";
+  var libGenSeen64 = "";
+  try { libGenSeen64 = localStorage.getItem(LIB_GEN_KEY) || ""; } catch (e64) {}
+  var libFileDirty64 = false;       // linked file exists and the library changed since it was last written
+  var libFileSavedSig64 = null;     // signature of the library as last written to / read from the linked file
+  var libAskedOwner64 = false;
+  function libSig64(o) {
+    try { var c = JSON.parse(JSON.stringify(o)); delete c.updatedAt; delete c.latestMatchId; return JSON.stringify(c); } catch (e) { return ""; }
+  }
+  function libPlaceholderName64(n) { return /^(player [1-4]|team [12],? player [12]|p[1-4]|opponent|partner)$/i.test(String(n || "").trim()); }
+  function libCleanName64(n) { return typeof n === "string" ? n.replace(/\s+/g, " ").trim() : ""; }
+  function libAddPlayers64(lib, names) {
+    if (!lib) return 0;
+    if (!Array.isArray(lib.players)) lib.players = [];
+    var idx = {};
+    lib.players = lib.players.map(libCleanName64).filter(function (n) { return n && !libPlaceholderName64(n); });
+    lib.players.forEach(function (n, i) { var k = n.toLowerCase(); if (!(k in idx)) idx[k] = i; });
+    var added = 0;
+    (names || []).forEach(function (x) {
+      var n = libCleanName64(x);
+      if (!n || libPlaceholderName64(n)) return;
+      var k = n.toLowerCase();
+      if (k in idx) {
+        var cur = lib.players[idx[k]];
+        if (cur === cur.toLowerCase() && n !== n.toLowerCase()) lib.players[idx[k]] = n;
+        return;
+      }
+      idx[k] = lib.players.length; lib.players.push(n); added++;
+    });
+    return added;
+  }
+  function libEnsurePlayers64(lib) {
+    if (!lib || typeof lib !== "object") return;
+    if (!Array.isArray(lib.players)) lib.players = [];
+    if (typeof lib.owner === "string" && lib.owner.trim()) libAddPlayers64(lib, [lib.owner]);
+    var names = [];
+    (Array.isArray(lib.matches) ? lib.matches : []).forEach(function (e) {
+      if (!e || typeof e !== "object") return;
+      var m = e.match && typeof e.match === "object" ? e.match : (Array.isArray(e.rows) ? e : null);
+      [m && m.players, e.state && typeof e.state === "object" ? e.state.players : null].forEach(function (arr) {
+        if (Array.isArray(arr)) names = names.concat(arr);
+      });
+    });
+    libAddPlayers64(lib, names);
+  }
+  function libRenderPlayersList64() {
+    var dl = el("libPlayersList");
+    if (!dl) return;
+    var list = LIB && Array.isArray(LIB.players) ? LIB.players : [];
+    dl.innerHTML = list.map(function (n) { return '<option value="' + escapeHtmlV6(n) + '"></option>'; }).join("");
+  }
+  function libOwnerFirstName64() {
+    var o = libOwnerValue();
+    return o ? o.split(/\s+/)[0] : "";
+  }
+  function libMarkFileSaved64() {
+    libFileDirty64 = false;
+    try { libFileSavedSig64 = libSig64(libExportObject()); } catch (e) { libFileSavedSig64 = null; }
+  }
+  function libSwitchMark64() {
+    libGenSeen64 = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    try { localStorage.setItem(LIB_GEN_KEY, libGenSeen64); } catch (e) {}
+    try { if (ttSync16) ttSync16.postMessage({ type: "library-switched", gen: libGenSeen64, from: "tagger", ts: Date.now() }); } catch (e2) {}
+  }
+  // First save of a brand-new library as a file: ask for a first name (skippable).
+  function libMaybeAskOwner64() {
+    if (!LIB || libFileHandle || libOwnerValue() || libAskedOwner64) return;
+    libAskedOwner64 = true;
+    var v = prompt("Whose library is this? Type your first name (optional).\n\nIt is saved in the library file as the Library owner and as the first saved player name, and a new match uses it as Player 1.", "");
+    v = libCleanName64(v || "").slice(0, 60);
+    if (!v) return;
+    LIB.owner = v;
+    libAddPlayers64(LIB, [v]);
+    libSaveStore();
+    libRenderOwner();
+    libRenderPlayersList64();
+    try {
+      var cur = libEntry(libCurId);
+      if (cur && !String(M.players[0] || "").trim() && !currentHasWork()) { M.players[0] = libOwnerFirstName64(); save(); renderSetup(); }
+    } catch (e) {}
+  }
+  var LIB_KNOWN_TOP = ["schema", "app", "updatedAt", "latestMatchId", "matches", "owner", "views", "players"];
   function libOwnerValue() {
     return LIB && typeof LIB.owner === "string" ? LIB.owner.trim() : "";
   }
   function libAdoptTopLevel(src) {
     if (!LIB || !src || typeof src !== "object") return;
     if (typeof src.owner === "string") { if (src.owner.trim()) LIB.owner = src.owner.trim(); else delete LIB.owner; }
+    if (Array.isArray(src.players)) LIB.players = src.players.map(libCleanName64).filter(Boolean); // v0.64
     if (src.views && typeof src.views === "object") { try { LIB.views = JSON.parse(JSON.stringify(src.views)); } catch (e) {} }
     for (var k in src) {
       if (!Object.prototype.hasOwnProperty.call(src, k) || LIB_KNOWN_TOP.indexOf(k) >= 0) continue;
@@ -7473,10 +7657,13 @@
     lib16BeforeStoreWrite(); // v0.16: multi-tab safety
     try { t51SyncMeta(); } catch (e51) {} // v0.51: renamed / re-dated original updates its verified tight cuts
     LIB.schema = LIB_SCHEMA; LIB.app = "TennisTracker";
+    libEnsurePlayers64(LIB); // v0.64
+    libRenderPlayersList64();
     LIB.latestMatchId = libCurId;
     LIB.updatedAt = libNow();
     var libText16 = JSON.stringify(LIB);
     try { localStorage.setItem(LIB_KEY, libText16); } catch (e) {}
+    if (libFileHandle && libFileSavedSig64 != null && libSig64(LIB) !== libFileSavedSig64) libFileDirty64 = true; // v0.64
     lib16AfterStoreWrite(libText16); // v0.16
   }
   /* Called from save(): copy the open match into its library entry. */
@@ -7705,6 +7892,7 @@
     saveActivePoint();
     save();
     var keepType = M.matchType, keepPlayers = v30KeepFirstPlayerOnly(M.players), ap = M.autoPause; // v0.30
+    if (!String(keepPlayers[0] || "").trim() && libOwnerFirstName64()) keepPlayers[0] = libOwnerFirstName64(); // v0.64: owner's first name as Player 1
     var e = libEntryNew();
     LIB.matches.push(e);
     libCurId = e.id;
@@ -7852,9 +8040,10 @@
     var out = { schema: LIB_SCHEMA, app: "TennisTracker", updatedAt: libNow(), latestMatchId: libCurId, matches: [] };
     // v0.15: keep owner, saved views and any other extra top-level keys exactly as stored.
     if (libOwnerValue()) out.owner = libOwnerValue();
+    libEnsurePlayers64(LIB); out.players = LIB.players.slice(); // v0.64
     for (var tk in LIB) {
       if (!Object.prototype.hasOwnProperty.call(LIB, tk) || tk === "owner") continue;
-      if (tk === "schema" || tk === "app" || tk === "updatedAt" || tk === "latestMatchId" || tk === "matches") continue;
+      if (tk === "schema" || tk === "app" || tk === "updatedAt" || tk === "latestMatchId" || tk === "matches" || tk === "players") continue;
       try { out[tk] = JSON.parse(JSON.stringify(LIB[tk])); } catch (te) {}
     }
     LIB.matches.forEach(function (e) {
@@ -7957,6 +8146,81 @@
     throw new Error("not a match");
   }
 
+
+  /* v0.64: Open Library File... opens that library on its own (replaces the library open now). Single-match JSON is still added. */
+  function libIsLibraryDoc64(o) { return Boolean(o && typeof o === "object" && (o.schema === LIB_SCHEMA || (Array.isArray(o.matches) && !Array.isArray(o.rows)))); }
+  function libConfirmSwitchAway64(newName) {
+    if (!LIB) return Promise.resolve(true);
+    if (libFileHandle && libFileDirty64) {
+      if (!confirm('The library open now has changes that are not saved to "' + libFileName + '".\n\nOK = save them to "' + libFileName + '" first, then open ' + newName + '.\nCancel = stay here (nothing changes).')) return Promise.resolve(false);
+      var h = libFileHandle;
+      return libWriteHandle(h).then(function () { libMarkFileSaved64(); return true; })
+        .catch(function (err) { libStatus("Could not save to " + libFileName + ", so the other library was not opened. " + (err && err.message ? err.message : ""), true); return false; });
+    }
+    if (!libFileHandle && LIB.matches.some(function (e) { return libEntryHasContent(e); })) {
+      return Promise.resolve(confirm("Open " + newName + " instead of the library open now?\n\nThe library open now is only saved in this browser. If you want to keep it as a file, click Cancel and use Save Library or Download Backup first."));
+    }
+    return Promise.resolve(true);
+  }
+  function libOpenLibraryDoc64(o, fname, handle) {
+    if (!Array.isArray(o.matches)) throw new Error("bad library");
+    return libConfirmSwitchAway64(fname).then(function (go) {
+      if (!go) return "Stayed with the library open now. Nothing was changed.";
+      try { saveActivePoint(); } catch (x) {}
+      var oldName = libFileHandle ? libFileName : "";
+      var lib = libFresh();
+      var keep = LIB;
+      LIB = lib;
+      try {
+        libAdoptTopLevel(o);
+        if (!("owner" in o)) delete lib.owner;            // the new library's own owner only
+        if (!Array.isArray(o.players)) delete lib.players; // and its own saved player names only
+        o.matches.forEach(function (x) { var n = libNormEntry(x); if (n) lib.matches.push(n); });
+      } finally { LIB = lib; }
+      void keep;
+      var want = typeof o.latestMatchId === "string" ? o.latestMatchId : "";
+      var cur = libEntry(want) || libSorted()[0] || null;
+      if (!cur) { cur = libEntryNew(); lib.matches.push(cur); }
+      libCurId = cur.id;
+      libEnsurePlayers64(lib);
+      if (handle) libRememberHandle(handle); else if (libFileHandle) libRememberHandle(null); // never keep the old library's file linked
+      libSwitchMark64();
+      try { lib16Pending = null; lib16HideBanner(); } catch (x2) {}
+      libLoadEntry(cur);
+      hideResumeBanner();
+      libDetachVideoIfOther(cur);
+      if (M.youtubeId && VP.mode !== "local" && !v23MatchHasLocal()) { VP.mode = "yt"; loadYouTube(M.youtubeId); }
+      else if (VP.mode === "yt") { destroyYt(); VP.mode = ""; }
+      try { var linkNote51 = t51ReverifyAll(); } catch (e51) { linkNote51 = ""; }
+      libSaveStore();
+      save();
+      renderSetup();
+      showStage();
+      selectPoint(M.activeId, true);
+      renderPointsList();
+      if (currentTab === "trim" && typeof renderTrimTab === "function") renderTrimTab();
+      libRenderBar();
+      libRenderOwner();
+      libRenderPlayersList64();
+      libMarkFileSaved64();
+      libRenderFileNote();
+      var linkNote = handle ? " Save Library now writes straight back to " + fname + "." : (oldName ? " Tagger is no longer linked to " + oldName + ". Use Open Library File\u2026 and pick " + fname + " to link it." : "");
+      return "Opened " + fname + " (" + lib.matches.length + (lib.matches.length === 1 ? " match)." : " matches).") + linkNote + (linkNote51 || "");
+    });
+  }
+  // Entry point for Open Library File...: library files replace, anything else keeps the old add behavior.
+  function libOpenJsonText64(text, fname, handle) {
+    var o;
+    try { o = JSON.parse(text); } catch (e) { libStatus("That file isn't a TennisTracker library or Match JSON file.", true); return Promise.resolve(); }
+    if (libIsLibraryDoc64(o)) {
+      return libOpenLibraryDoc64(o, fname, handle).then(function (m) { libStatus(m); }).catch(function (err) { libStatus("That file could not be opened as a TennisTracker library file. " + (err && err.message ? err.message : ""), true); });
+    }
+    try {
+      var msg = libImportObject(o, fname);
+      libStatus(msg + (handle && libFileHandle ? " The linked library file " + libFileName + " is unchanged." : ""));
+    } catch (e2) { libStatus("That file isn't a TennisTracker library or Match JSON file.", true); }
+    return Promise.resolve();
+  }
   /* ---- direct synced file (Chrome / Edge File System Access) ---- */
   var LIB_IDB = "tennisTrackerWebTagger.files";
   function libIdb(mode, fn) {
@@ -7980,10 +8244,12 @@
   function libRestoreHandle() {
     libIdb("readonly", function (st) { return st.get("libraryFile"); }).then(function (h) {
       if (h) { libFileHandle = h; libFileName = h.name || "tennistracker-library.json"; libRenderFileNote(); }
+      if (h && libFileSavedSig64 == null) { try { libFileSavedSig64 = libSig64(LIB); } catch (e64) {} } // v0.64
     });
   }
   function libRememberHandle(h) {
     libFileHandle = h; libFileName = h && h.name ? h.name : "";
+    if (!h) libFileDirty64 = false;
     libIdb("readwrite", function (st) { return h ? st.put(h, "libraryFile") : st.delete("libraryFile"); });
     libRenderFileNote();
   }
@@ -8007,10 +8273,12 @@
       if (!ok) throw new Error("Permission to save to that file was not given.");
       return h.createWritable();
     }).then(function (w) {
-      return w.write(libExportText()).then(function () { return w.close(); });
+      var text = libExportText();
+      return w.write(text).then(function () { return w.close(); }).then(function () { if (h === libFileHandle) libMarkFileSaved64(); });
     });
   }
   function libSaveToFile() {
+    libMaybeAskOwner64(); // v0.64
     if (libFileHandle) {
       libWriteHandle(libFileHandle).then(function () {
         libStatus("Saved the library to " + libFileName + ".");
@@ -8047,9 +8315,7 @@
               return;
             }
             return libReadHandle(h).then(function (res) {
-              var msg = libImportObject(JSON.parse(res.text), res.name);
-              libRememberHandle(h);
-              libStatus(msg + " Save Library now writes straight back to " + res.name + ".");
+              return libOpenJsonText64(res.text, res.name, h); // v0.64: a library file replaces the library open now
             });
           });
         })
@@ -8141,6 +8407,7 @@
         var v = String(ownInp.value || "").trim().slice(0, 60);
         if (v === libOwnerValue()) return;
         if (v) LIB.owner = v; else delete LIB.owner;
+        if (v) libAddPlayers64(LIB, [v]); // v0.64
         libSaveStore();
       };
       ownInp.addEventListener("input", saveOwner);
@@ -8158,8 +8425,7 @@
       if (xlsx19IsXlsxFile(f)) { xlsx19ImportFile(f, function (m, err) { libStatus(m, err); }); return; } // v0.19
       var rd = new FileReader();
       rd.onload = function () {
-        try { libStatus(libImportObject(JSON.parse(String(rd.result || "")), f.name)); }
-        catch (e) { libStatus("That file isn't a TennisTracker library or Match JSON file.", true); }
+        libOpenJsonText64(String(rd.result || ""), f.name, null); // v0.64
       };
       rd.readAsText(f);
     });
@@ -8761,7 +9027,7 @@
   var auditFilter46 = "all"; // all | missing-all | missing-t1 | missing-t2
   var rapidSelId46 = "";
   var rapidUndoStack46 = [];
-  function rapidActive46() { return auditFilter46 !== "all" && auditFilter46 !== "continuity" && (isDoubles() || auditFilter46 === "missing-shot"); } // v0.49: Singles can use Missing shot type
+  function rapidActive46() { return auditFilter46 !== "all" && auditFilter46 !== "continuity" && (isDoubles() || auditFilter46 === "missing-shot" || auditFilter46 === "missing-error"); } // v0.49: Singles can use Missing shot type; v0.65: and Missing error detail
   /* v0.48: Verify tagged scrub. auditFilter46 can also be verify-t1p1 / verify-t1p2 / verify-t2p1 / verify-t2p2. */
   var auditEnding48 = "all"; // all | errors | winners
   var verifyChecked48 = {};   // point ids kept during this session
@@ -8798,7 +9064,8 @@
   }
   /* The list the Audit tab is showing right now (Missing or Verify, narrowed by Ending). */
   function activeQueue48(a) {
-    var base = verifyActive48() ? verifyList48(a, verifySlot48()) : (shotModeActive49() ? playerFilter49(missingShotList49(a), auditPlayer49) : queue46(missingList46(a), auditFilter46));
+    var base = verifyActive48() ? verifyList48(a, verifySlot48()) : (shotModeActive49() ? playerFilter49(missingShotList49(a), auditPlayer49) : (errModeActive65() ? errFilter65(missingErrList65(a), auditPlayer49) : queue46(missingList46(a), auditFilter46)));
+    if (errModeActive65()) return base; // v0.65: Missing error detail lists errors only, so the Ending choice does not narrow it
     return endingFilter48(base, auditEnding48);
   }
   function setVerifyMsg48(m) {
@@ -9029,6 +9296,133 @@
     return "All missing shot types tagged for " + who + e;
   }
 
+  /* =====================================================================
+     v0.65: Missing error detail (Singles and Doubles).
+     Same rule as Stats "Not marked": the point ended in an error (x), it is not a double fault (df / 123 / 12d) and not a Let,
+     and the ending shot has none of n (Net), g (Long) or w (Wide). In Doubles, a shot 3 or later with no hitter tag is listed
+     under Untagged (Stats leaves those out of each player's count, so All can be a little higher than the Stats total).
+     ===================================================================== */
+  var errPend65 = { id: "", letters: [] }; // error details chosen for the active point but not saved yet
+  function errModeActive65() { return auditFilter46 === "missing-error"; }
+  function clearErrPend65(rerender) {
+    var had = errPend65.letters.length > 0;
+    errPend65 = { id: "", letters: [] };
+    if (rerender && had && currentTab === "points") renderPointsList();
+  }
+  function pendErr65(id) { return (id && errPend65.id === id) ? errPend65.letters : []; }
+  function canonErr65(letters) {
+    var out = "";
+    if (letters.indexOf("n") >= 0) out += "n";
+    if (letters.indexOf("g") >= 0) out += "g";
+    if (letters.indexOf("w") >= 0) out += "w";
+    return out;
+  }
+  function missingErrOf65(info) {
+    var r = info && info.row;
+    if (!r || r.type !== "point") return null;
+    var sp = splitCode(r.code);
+    if (/^(?:df|123d?|12d)$/i.test(sp.core)) return null; // double faults have no miss direction to mark
+    var end = parseEndingSummary(sp.core);
+    if (!end.hasEnding || end.isServe) return null;
+    var parts = parseCoreParts(sp.core);
+    if (parts.outcome !== "x") return null;
+    var d = String(parts.desc || "").toLowerCase();
+    if (d.indexOf("n") >= 0 || d.indexOf("g") >= 0 || d.indexOf("w") >= 0) return null;
+    return { owner: shotOwnerOf49(info, sp, end), n: end.shotCount };
+  }
+  function missingErrList65(a) {
+    var out = [];
+    for (var i = 0; i < a.length; i++) {
+      if (isLetRow63(a[i].row)) continue;
+      var me = missingErrOf65(a[i]);
+      if (me) out.push({ info: a[i], me: me });
+    }
+    return out;
+  }
+  function errModeList65(a) { return missingErrList65(a); }
+  function errFilter65(list, p) {
+    if (!p || p === "all") return list;
+    if (p === "untagged") return list.filter(function (q) { return q.me.owner < 0; });
+    var i = Number(p);
+    return list.filter(function (q) { return q.me.owner === i; });
+  }
+  /* Adds the chosen Net / Long / Wide letters at the end of the ending shot details, keeping every flag (-tXpY, -a, -fe, ...) as it was. */
+  function stampErrCode65(code, letters) {
+    var L = canonErr65(letters || []);
+    if (!L) return "";
+    var raw = String(code || "");
+    var dash = raw.indexOf("-");
+    var head = (dash >= 0 ? raw.slice(0, dash) : raw).replace(/\s+$/, "");
+    var tail = dash >= 0 ? raw.slice(head.length, dash) + raw.slice(dash) : ""; // keeps the space before the flags
+    if (head.indexOf("x") < 0) return "";
+    return head + L + tail;
+  }
+  function errToggle65(id, letter) {
+    if (!errModeActive65()) return false;
+    if (letter !== "n" && letter !== "g" && letter !== "w") return false;
+    var info = analyzeRowInfo46(id);
+    if (!info || !missingErrOf65(info)) return false;
+    if (rapidSelId46 !== id) rapidJump65Keep(id);
+    if (errPend65.id !== id) errPend65 = { id: id, letters: [] };
+    var L = errPend65.letters.slice(), at = L.indexOf(letter);
+    if (at >= 0) L.splice(at, 1);
+    else {
+      if (letter === "n") L = L.filter(function (x) { return x !== "g"; }); // a shot cannot be both Net and Long
+      if (letter === "g") L = L.filter(function (x) { return x !== "n"; });
+      L.push(letter);
+    }
+    errPend65.letters = L;
+    renderPointsList();
+    return true;
+  }
+  function rapidJump65Keep(id) { rapidSelId46 = id; clearErrPend65(false); }
+  function rapidSaveErr65(id) {
+    if (!errModeActive65()) return false;
+    var L = pendErr65(id);
+    if (!L.length) return false;
+    var a = analyze();
+    var info = null;
+    for (var i = 0; i < a.length; i++) if (a[i].row.id === id) { info = a[i]; break; }
+    if (!info || !missingErrOf65(info)) { clearErrPend65(true); return false; }
+    var row = info.row, before = row.code;
+    var after = stampErrCode65(before, L);
+    if (!after || after === before) return false;
+    var oldQ = activeQueue48(a), pos = -1;
+    for (var q = 0; q < oldQ.length; q++) if (oldQ[q].info.row.id === id) { pos = q; break; }
+    rapidSetRowCode46(row, after);
+    rapidUndoStack46.push({ id: id, before: before, after: after, kind: "err" });
+    if (rapidUndoStack46.length > 50) rapidUndoStack46.shift();
+    clearErrPend65(false);
+    var newQ = activeQueue48(analyze());
+    var nextId = "";
+    if (pos >= 0 && oldQ[pos + 1]) nextId = oldQ[pos + 1].info.row.id;
+    else if (newQ.length) nextId = newQ[0].info.row.id;
+    if (nextId) rapidJump46(nextId, true);
+    else { rapidSelId46 = ""; renderPointsList(); }
+    return true;
+  }
+  function errDoneText65() {
+    var who = auditPlayer49 === "all" ? "everyone" : (auditPlayer49 === "untagged" ? "points with no hitter tag" : playerName(Number(auditPlayer49)));
+    return "All error details marked for " + who + " (every error has Net, Long or Wide).";
+  }
+  var ERR_KEYS65 = [["n", "Net"], ["g", "Long"], ["w", "Wide"]];
+  function errActionBarHtml65(selQ) {
+    var r = selQ.info.row, id = r.id;
+    var pend = pendErr65(id);
+    var prev = pend.length ? stampErrCode65(r.code, pend) : "";
+    var sum = '<div class="ra-sum" title="The point you are working on">#' + selQ.info.pointNo + ' \u00b7 ' + escapeHtmlV6(ctx46(selQ.info)) + (srvName53(selQ.info) ? ' \u00b7 Srv: ' + escapeHtmlV6(srvName53(selQ.info)) : '') + ' \u00b7 <span class="ra-eng632">' + escapeHtmlV6(engPolish632(selQ.info, r.code)) + '</span>' +
+      (prev ? '<span class="sprev" title="What Enter will save">&rarr; ' + escapeHtmlV6(engPolish632(Object.assign({}, selQ.info, { row: Object.assign({}, r, { code: prev, notes: "" }) }), prev)) + '</span>' : '') + letBadgeHtml63(r.code) + '</div>';
+    var b = "";
+    for (var k = 0; k < ERR_KEYS65.length; k++) {
+      var ek = ERR_KEYS65[k], on = pend.indexOf(ek[0]) >= 0;
+      b += '<button type="button" class="rbtn sb' + (on ? ' on' : '') + '" data-rerr="' + id + '" data-letter="' + ek[0] + '" title="The error went into the ' + ek[1].toLowerCase() + '. Turns it on or off for this point (key ' + (ek[0] === "g" ? "L" : ek[0].toUpperCase()) + '); Enter (or Save &amp; Next) saves."' + (on ? ' aria-pressed="true"' : '') + '>' + ek[1] + '</button>';
+    }
+    b += '<button type="button" class="rbtn ssave" data-rerrsave="' + id + '"' + (pend.length ? '' : ' disabled') + ' title="' + (pend.length ? 'Save the chosen error detail and jump to the next point (Enter)' : 'Choose Net, Long or Wide first, then press Enter or this button') + '">Save &amp; Next</button>';
+    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Tag</button>';
+    if (rapidUndoStack46.length) b += '<button type="button" class="rbtn" data-rapidundo="1" title="Put back the last error detail you saved (Ctrl+Z)">Undo</button>';
+    return sum + '<div class="ra-btns">' + b + '</div>';
+  }
+
   /* v0.52: every scrub row (Missing hitter, Verify hitter, Missing shot type) is one clean line: # time play S# G# score who code. Buttons live in the action bar. */
   function srvName53(info) { var rl = (info && info.roles) || [], k = rl.indexOf("s"); return k >= 0 ? playerName(k) : ""; } // v0.53: who served (the Game row's server)
   function srvHtml53(info) { var n = srvName53(info); return n ? '<span class="rsrv" title="Who served this point: ' + escapeHtmlV6(n) + '">Srv: ' + escapeHtmlV6(short46(n, 12)) + '</span>' : ""; }
@@ -9088,14 +9482,15 @@
     var dbl = isDoubles();
     if (!dbl) {
       // v0.49: Singles keeps only All points and Missing shot type; Doubles-only filters reset to All points
-      if (auditFilter46 !== "all" && auditFilter46 !== "missing-shot" && auditFilter46 !== "continuity" && auditFilter46 !== "servegaps") { auditFilter46 = "all"; rapidSelId46 = ""; } // v0.55: Continuity works in Singles too; v0.57: Serve gaps too
+      if (auditFilter46 !== "all" && auditFilter46 !== "missing-shot" && auditFilter46 !== "missing-error" && auditFilter46 !== "continuity" && auditFilter46 !== "servegaps") { auditFilter46 = "all"; rapidSelId46 = ""; } // v0.55: Continuity works in Singles too; v0.57: Serve gaps too
       if (auditFilter46 === "all") auditEnding48 = "all";
       verifyChecked48 = {}; setVerifyMsg48("");
-      rapidUndoStack46 = rapidUndoStack46.filter(function (u) { return u.kind === "shot"; });
+      rapidUndoStack46 = rapidUndoStack46.filter(function (u) { return u.kind === "shot" || u.kind === "err"; });
       if (auditPlayer49 !== "all" && auditPlayer49 !== "0" && auditPlayer49 !== "1") auditPlayer49 = "all";
     }
     var shot = shotModeActive49();
-    if (!shot) auditPlayer49 = "all";
+    var err65 = errModeActive65(); // v0.65
+    if (!shot && !err65) auditPlayer49 = "all";
     var ending = effEnding48();
     var all = dbl ? endingFilter48(missingList46(a), ending) : [];
     var c1 = all.filter(function (q) { return q.mh.team === 1; }).length;
@@ -9112,6 +9507,8 @@
       defs.push(["verify", "Verify hitter (" + vTot + ")", "Go through the endings already tagged as hit by a player and fix any that are wrong", verifyOn]);
     }
     defs.push(["missing-shot", "Missing shot type (" + shotAll.length + ")", "Points that ended in a winner or an error where the last shot has no shot type marked yet (forehand, backhand, volley and so on)", shot]);
+    var errAll65 = errModeList65(a);
+    defs.push(["missing-error", "Missing error detail (" + errAll65.length + ")", "Errors with no Net / Long / Wide marked yet (the errors Stats shows as Not marked). Double faults and Let points are left out. Click to mark them quickly.", err65]); // v0.65
     var contN55 = contList58(a).length; // v0.58: includes Game rows with server problems
     defs.push(["continuity", "Continuity (" + contN55 + ")", "Finished points whose start or end times are missing, go backward, repeat, or overlap the point before, plus Game rows with no server or the same server as the Game before", auditFilter46 === "continuity"]);
     { var sgN57 = sgList57(a).length; defs.push(["servegaps", "Serve gaps (" + sgN57 + ")", "Every 2nd-serve (12) and double-fault (df) point: check the gap between the 1st fault and the 2nd serve, and nudge its start and end", auditFilter46 === "servegaps"]); } // v0.57
@@ -9139,20 +9536,21 @@
     }
     el("audVerifySeg").innerHTML = vh;
     var prow = el("audPlayerRow");
-    if (prow) prow.classList.toggle("hidden", !shot);
+    if (prow) prow.classList.toggle("hidden", !(shot || err65));
     var ph = "";
-    if (shot) {
+    if (shot || err65) {
       var cnt = [0, 0, 0, 0], cu = 0;
-      for (var si = 0; si < shotAll.length; si++) { var ow = shotAll[si].ms.owner; if (ow >= 0 && ow < 4) cnt[ow]++; else cu++; }
-      ph += '<button type="button" data-splayer="all" class="' + (auditPlayer49 === "all" ? "on" : "") + '" title="Missing shot types for every player">All (' + shotAll.length + ')</button>';
+      var pl65 = err65 ? errAll65 : shotAll;
+      for (var si = 0; si < pl65.length; si++) { var ow = err65 ? pl65[si].me.owner : pl65[si].ms.owner; if (ow >= 0 && ow < 4) cnt[ow]++; else cu++; }
+      ph += '<button type="button" data-splayer="all" class="' + (auditPlayer49 === "all" ? "on" : "") + '" title="' + (err65 ? "Errors with no Net / Long / Wide marked yet, for every player" : "Missing shot types for every player") + '">All (' + pl65.length + ')</button>';
       for (var pi = 0; pi < playerCount(); pi++) {
-        ph += '<button type="button" data-splayer="' + pi + '" class="' + (auditPlayer49 === String(pi) ? "on" : "") + '" title="Only the missing shot types where ' + escapeHtmlV6(playerName(pi)) + ' hit the last shot">' + escapeHtmlV6(short46(playerName(pi), 14)) + ' (' + cnt[pi] + ')</button>';
+        ph += '<button type="button" data-splayer="' + pi + '" class="' + (auditPlayer49 === String(pi) ? "on" : "") + '" title="' + (err65 ? "Only the errors with no Net / Long / Wide marked yet where " : "Only the missing shot types where ") + escapeHtmlV6(playerName(pi)) + ' hit the last shot">' + escapeHtmlV6(short46(playerName(pi), 14)) + ' (' + cnt[pi] + ')</button>';
       }
       if (dbl && (cu > 0 || auditPlayer49 === "untagged")) ph += '<button type="button" data-splayer="untagged" class="' + (auditPlayer49 === "untagged" ? "on" : "") + '" title="Doubles points that ended on shot 3 or later with no hitter tag yet. Tag the hitter with Missing hitter to move them to a player.">Untagged (' + cu + ')</button>';
     }
     el("audPlayerSeg").innerHTML = ph;
     var ew = el("audEndWrap");
-    if (ew) ew.classList.toggle("hidden", auditFilter46 === "all" || auditFilter46 === "continuity" || auditFilter46 === "servegaps");
+    if (ew) ew.classList.toggle("hidden", auditFilter46 === "all" || auditFilter46 === "continuity" || auditFilter46 === "servegaps" || err65);
     if (el("audContRow55")) el("audContRow55").classList.toggle("hidden", auditFilter46 !== "continuity");
     if (el("audSgRow57")) el("audSgRow57").classList.toggle("hidden", auditFilter46 !== "servegaps");
     var eh = "", edefs = [["all", "All", "Errors and winners"], ["errors", "Errors", "Only points that ended in an error"], ["winners", "Winners", "Only points that ended in a winner"]];
@@ -9168,11 +9566,15 @@
     for (var i = 0; i < queue.length; i++) if (queue[i].info.row.id === rapidSelId46) selOk = true;
     if (!selOk) rapidSelId46 = queue.length ? queue[0].info.row.id : "";
     if (shotPend50.id && shotPend50.id !== rapidSelId46) clearShotPend50(false); // v0.50
+    if (errPend65.id && errPend65.id !== rapidSelId46) clearErrPend65(false); // v0.65
     var selQ = null;
     for (var j = 0; j < queue.length; j++) if (queue[j].info.row.id === rapidSelId46) selQ = queue[j];
-    var undoBtn = rapidUndoStack46.length ? '<button type="button" data-rapidundo="1" title="' + (shot ? "Put back the last shot type you saved (Ctrl+Z)" : (verify ? "Put back the last swap or tag you made (Ctrl+Z)" : "Put back the last hitter you tagged (Ctrl+Z)")) + '">Undo</button>' : "";
+    var undoBtn = rapidUndoStack46.length ? '<button type="button" data-rapidundo="1" title="' + (err65 ? "Put back the last error detail you saved (Ctrl+Z)" : (shot ? "Put back the last shot type you saved (Ctrl+Z)" : (verify ? "Put back the last swap or tag you made (Ctrl+Z)" : "Put back the last hitter you tagged (Ctrl+Z)"))) + '">Undo</button>' : "";
     if (selQ) {
-      if (shot) {
+      if (err65) {
+        rb.innerHTML = '<span class="rb-text"><b>Pick where the error missed:</b> <kbd>N</kbd> Net · <kbd>L</kbd> Long · <kbd>W</kbd> Wide' +
+          ' · <kbd>Enter</kbd> save &amp; next · <kbd>Esc</kbd> clear · <kbd>Space</kbd> play / pause · <kbd>R</kbd> replay · <kbd>G</kbd> edit in Tag · ' + queue.length + ' in queue</span>' + undoBtn;
+      } else if (shot) {
         rb.innerHTML = '<span class="rb-text"><b>Pick shot types:</b> <kbd>F</kbd> FH \u00b7 <kbd>B</kbd> BH \u00b7 <kbd>V</kbd> Volley \u00b7 <kbd>H</kbd> Half V \u00b7 <kbd>O</kbd> OH \u00b7 <kbd>L</kbd> Lob \u00b7 <kbd>A</kbd> Appr' +
           ' \u00b7 <kbd>Enter</kbd> save &amp; next \u00b7 <kbd>Esc</kbd> clear \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 <kbd>G</kbd> edit in Tag \u00b7 ' + queue.length + ' in queue</span>' + undoBtn;
       } else if (verify) {
@@ -9183,13 +9585,15 @@
           ' (jumps to the next point) \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 <kbd>G</kbd> edit in Tag \u00b7 ' + queue.length + ' left</span>' + undoBtn;
       }
       rb.classList.remove("hidden");
-      if (ab52) { ab52.innerHTML = actionBarHtml52(shot, verify, selQ); ab52.classList.remove("hidden"); }
+      if (ab52) { ab52.innerHTML = err65 ? errActionBarHtml65(selQ) : actionBarHtml52(shot, verify, selQ); ab52.classList.remove("hidden"); }
       if (verifyMsg48) { rd.textContent = verifyMsg48; rd.classList.remove("hidden"); } else rd.classList.add("hidden");
     } else {
-      rb.innerHTML = undoBtn ? ('<span class="rb-text">' + (shot ? "Saved a wrong one?" : (verify ? "Swapped a wrong one?" : "Tagged a wrong one?")) + '</span>' + undoBtn) : "";
+      rb.innerHTML = undoBtn ? ('<span class="rb-text">' + ((shot || err65) ? "Saved a wrong one?" : (verify ? "Swapped a wrong one?" : "Tagged a wrong one?")) + '</span>' + undoBtn) : "";
       rb.classList.toggle("hidden", !undoBtn);
       if (ab52) { ab52.innerHTML = ""; ab52.classList.add("hidden"); }
-      if (shot) {
+      if (err65) {
+        rd.textContent = errDoneText65();
+      } else if (shot) {
         rd.textContent = shotDoneText49();
       } else if (verify) {
         rd.textContent = "Nothing to check \u2014 no " + (auditEnding48 === "errors" ? "error " : (auditEnding48 === "winners" ? "winner " : "")) + "endings are tagged " + playerName(rapidVerifyIdx48()) + ".";
@@ -9199,11 +9603,14 @@
       }
       rd.classList.remove("hidden");
     }
-    return { queue: queue, verify: verify, shot: shot };
+    return { queue: queue, verify: verify, shot: shot || err65, err: err65 };
   }
   function rapidVerifyIdx48() { return engSlotIndex(verifySlot48()); }
   function verifyRowsHtml48(rap) { return scrubRowsHtml52({ queue: rap.queue, shot: false, verify: rap.verify || "x" }); }
-  function rapidRowsHtml46(rap) { return scrubRowsHtml52(rap); }
+  function rapidRowsHtml46(rap) {
+    if (rap.err) return scrubRowsHtml52({ queue: rap.queue.map(function (q) { return { info: q.info, ms: q.me }; }), shot: true, verify: "" }); // v0.65
+    return scrubRowsHtml52(rap);
+  }
  /* v0.53: Audit <-> Point Entry. auditReturn53 remembers where Audit was so Back to Audit lands on the same mode, filters and point. */
   var auditReturn53 = null;
   function auditScrollActive53() {
@@ -9253,7 +9660,7 @@
   function rapidJump46(id, play) {
     var i = rowIndex(id);
     if (i < 0) return;
-    if (id !== rapidSelId46) clearShotPend50(false); // v0.50: switching point drops unsaved shot types
+    if (id !== rapidSelId46) { clearShotPend50(false); clearErrPend65(false); } // v0.50: switching point drops unsaved shot types; v0.65: and unsaved error details
     rapidSelId46 = id;
     if (verifyMsg48) setVerifyMsg48("");
     renderPointsList();
@@ -9307,6 +9714,13 @@
         var vis49 = activeQueue48(analyze());
         if (!vis49.some(function (q) { return q.info.row.id === u.id; })) { auditEnding48 = "all"; vis49 = activeQueue48(analyze()); }
         if (!vis49.some(function (q) { return q.info.row.id === u.id; })) auditPlayer49 = "all";
+        rapidJump46(u.id, true);
+        return true;
+      }
+      if (u.kind === "err") { // v0.65: undoing an error detail puts the point back in the Missing error detail queue
+        auditFilter46 = "missing-error";
+        var vis65 = activeQueue48(analyze());
+        if (!vis65.some(function (q) { return q.info.row.id === u.id; })) auditPlayer49 = "all";
         rapidJump46(u.id, true);
         return true;
       }
@@ -9372,6 +9786,10 @@
   function rapidHandleClick46(ev) {
     var re53 = closestEl(ev.target, "[data-redit]");
     if (re53) { auditEdit53(re53.getAttribute("data-redit")); return; } // v0.53
+    var re65 = closestEl(ev.target, "[data-rerr]");
+    if (re65) { errToggle65(re65.getAttribute("data-rerr"), re65.getAttribute("data-letter")); return; } // v0.65
+    var es65 = closestEl(ev.target, "[data-rerrsave]");
+    if (es65) { rapidSaveErr65(es65.getAttribute("data-rerrsave")); return; } // v0.65
     var rs = closestEl(ev.target, "[data-rshot]");
     if (rs) { shotToggle50(rs.getAttribute("data-rshot"), rs.getAttribute("data-letter")); return; } // v0.50
     var sv50 = closestEl(ev.target, "[data-rsave]");
@@ -9391,6 +9809,7 @@
     var bar = el("audFilterBar"), rb = el("rapidBar");
     if (bar) bar.addEventListener("click", function (ev) {
       clearShotPend50(false); // v0.50: any Show / Player / Ending / Verify change drops unsaved shot types
+      clearErrPend65(false); // v0.65
       var eb = closestEl(ev.target, "[data-ending]");
       if (eb) {
         var ev48 = eb.getAttribute("data-ending");
@@ -9403,7 +9822,7 @@
       var pb49 = closestEl(ev.target, "[data-splayer]");
       if (pb49) {
         var pv49 = pb49.getAttribute("data-splayer");
-        if (!shotModeActive49() || pv49 === auditPlayer49) return;
+        if (!(shotModeActive49() || errModeActive65()) || pv49 === auditPlayer49) return;
         if (pv49 !== "all" && pv49 !== "untagged" && !(Number(pv49) >= 0 && Number(pv49) < playerCount())) return;
         auditPlayer49 = pv49; rapidSelId46 = ""; setVerifyMsg48("");
         renderPointsList();
@@ -9431,9 +9850,9 @@
       var b = closestEl(ev.target, "[data-afilter]");
       if (!b) return;
       var f = b.getAttribute("data-afilter");
-      if (["all", "missing-all", "verify", "missing-shot", "continuity", "servegaps"].indexOf(f) < 0) return;
+      if (["all", "missing-all", "verify", "missing-shot", "missing-error", "continuity", "servegaps"].indexOf(f) < 0) return;
       if (f === "servegaps") { sgSub57 = ""; } // v0.59: no Tag Serve Gaps gate // v0.57
-      if (!isDoubles() && f !== "all" && f !== "missing-shot" && f !== "servegaps" && f !== "continuity") return; // v0.49: Doubles-only filters; v0.58: Continuity opens in Singles too
+      if (!isDoubles() && f !== "all" && f !== "missing-shot" && f !== "missing-error" && f !== "servegaps" && f !== "continuity") return; // v0.49: Doubles-only filters; v0.58: Continuity opens in Singles too
       if (f === "missing-all" && (auditFilter46 === "missing-t1" || auditFilter46 === "missing-t2")) return; // v0.52: already in Missing hitter; the Team row picks the team
       if (f === "verify") { // v0.52: open Verify hitter on the first player who has tagged endings (Player 1 if nobody has)
         if (auditFilter46.indexOf("verify-") === 0) return;
@@ -9461,7 +9880,7 @@
       if (closestEl(ev.target, "[data-rapidundo]")) rapidUndo46();
     });
     var ra52 = el("rapidAct52"); // v0.52: the fixed action bar takes the clicks the row buttons used to take
-    if (ra52) ra52.addEventListener("click", function (ev) { if (rapidActive46()) rapidHandleClick46(ev); });
+    if (ra52) ra52.addEventListener("click", function (ev) { if (rapidActive46()) { if (closestEl(ev.target, "[data-rapidundo]")) { rapidUndo46(); return; } rapidHandleClick46(ev); } });
   })();
   function engSlotIndex(slot) { return { t1p1: 0, t1p2: 1, t2p1: 2, t2p2: 3 }[slot]; }
   function engRoleName(roles, role) { var i = roles.indexOf(role); return i >= 0 ? playerName(i) : ""; }
@@ -9773,6 +10192,7 @@
     // If the stored library changed since this tab last read or wrote it, and this tab did not make that change,
     // bring in the other tab's changes before writing, so they are not overwritten.
     if (!libReady || !LIB || lib16Syncing) return;
+    if (libFollowSwitch64()) return; // v0.64: a different library was opened elsewhere; never mix it with this one
     var cur = lib16ReadStore();
     if (cur == null || cur === lib16LastSeen || cur === lib16LastWritten) return;
     var mk = lib16ReadMark();
@@ -9920,9 +10340,56 @@
     libRenderBar();
     libToast("Reloaded the latest version of this match. Your earlier version is kept in the Match Library as a separate copy.");
   }
+
+  /* v0.64: another tab opened a different library -> show that library here too (never mix the two), and use that tab's linked file. */
+  function libFollowSwitch64() {
+    var g = "";
+    try { g = localStorage.getItem(LIB_GEN_KEY) || ""; } catch (e) {}
+    if (g === libGenSeen64 || !libReady) return false;
+    libGenSeen64 = g;
+    var text = lib16ReadStore();
+    var o = null;
+    try { o = JSON.parse(text); } catch (e2) { o = null; }
+    if (!o || !Array.isArray(o.matches)) return false;
+    var lib = libFresh();
+    LIB = lib;
+    libAdoptTopLevel(o);
+    if (!("owner" in o)) delete lib.owner;
+    o.matches.forEach(function (x) { var n = libNormEntry(x); if (n) lib.matches.push(n); });
+    var cur = libEntry(typeof o.latestMatchId === "string" ? o.latestMatchId : "") || libSorted()[0] || null;
+    if (!cur) { cur = libEntryNew(); lib.matches.push(cur); }
+    libCurId = cur.id;
+    libEnsurePlayers64(lib);
+    lib16Pending = null; lib16HideBanner();
+    lib16LastSeen = text; lib16LastWritten = text; lib16LastSig = lib16Sig(text);
+    libLoadEntry(cur);
+    hideResumeBanner();
+    libDetachVideoIfOther(cur);
+    if (M.youtubeId && VP.mode !== "local" && !v23MatchHasLocal()) { VP.mode = "yt"; loadYouTube(M.youtubeId); }
+    else if (VP.mode === "yt") { destroyYt(); VP.mode = ""; }
+    renderSetup();
+    showStage();
+    selectPoint(M.activeId, true);
+    renderPointsList();
+    libRenderBar();
+    libRenderOwner();
+    libRenderPlayersList64();
+    libFileHandle = null; libFileName = ""; libFileDirty64 = false; libRenderFileNote(); // v0.64: drop the old file at once
+    setTimeout(function () {
+      libIdb("readonly", function (st) { return st.get("libraryFile"); }).then(function (h) {
+        libFileHandle = h || null; libFileName = h && h.name ? h.name : "";
+        libMarkFileSaved64();
+        libRenderFileNote();
+      });
+    }, 400);
+    libToast("Another TennisTracker tab opened a different library, so it is open here too.");
+    return true;
+  }
+  window.addEventListener("storage", function (ev) { if (ev && ev.key === LIB_GEN_KEY) libFollowSwitch64(); });
   window.addEventListener("storage", function (ev) {
     if (!ev || ev.key !== LIB_KEY || !ev.newValue) return;
     if (ev.newValue === lib16LastWritten) return;
+    if (libFollowSwitch64()) return; // v0.64
     lib16ApplyExternal(ev.newValue);
   });
   if (el("btnLibSyncReload")) el("btnLibSyncReload").addEventListener("click", function () { lib16ReloadLatest(); this.blur(); });
@@ -9932,7 +10399,7 @@
     // Write the linked library file only if permission is already granted (never pop up a permission question here).
     var h = libFileHandle;
     if (!h || typeof h.createWritable !== "function") return;
-    var go = function () { return h.createWritable().then(function (w) { return w.write(libExportText()).then(function () { return w.close(); }); }); };
+    var go = function () { var text = libExportText(); return h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); }).then(function () { if (h === libFileHandle) libMarkFileSaved64(); }); };
     try {
       if (h.queryPermission) h.queryPermission({ mode: "readwrite" }).then(function (p) { if (p === "granted") return go(); }).catch(function () {});
       else go().catch(function () {});
@@ -10005,6 +10472,7 @@
         if (d.type === "ping") { try { ttSync16.postMessage({ type: "webtagger-here" }); } catch (_) {} return; }
         if (d.type === "retag-jump") { try { v25ConsumeRetag(d); } catch (e25) {} return; } // v0.25
         if (d.type === "open-link-resolve") { try { t51OnChannel(d); } catch (e51) {} return; } // v0.51
+        if (d.type === "library-switched" && d.from !== "tagger") { setTimeout(function () { try { libFollowSwitch64(); } catch (e64) {} }, 50); return; } // v0.64
         if (d.type !== "open-match") return;
         var ok = false;
         try { ok = openMatchAndPointFromExternal(d.matchId, d.matchTitle, d.pointIndex); } catch (e) { ok = false; }
@@ -10152,6 +10620,84 @@
       }
     });
   }
+
+  /* =====================================================================
+     v0.65: Stats "Not marked" click -> Polish, Missing error detail.
+     Stats writes localStorage "tennisTracker.polishJump" { ts, matchId, tab: "points", polishMode: "missing-error", player }
+     and posts { type: "polish-jump", payload } on BroadcastChannel "tt-sync". Used once (removed when used); older than 5 minutes = ignored.
+     ===================================================================== */
+  var V65_JUMP_KEY = "tennisTracker.polishJump";
+  var v65LastJumpTs = 0;
+  function v65ClearStoredJump(ts) {
+    try {
+      var raw = localStorage.getItem(V65_JUMP_KEY);
+      if (!raw) return;
+      var o = null;
+      try { o = JSON.parse(raw); } catch (e) { o = null; }
+      if (!o || ts == null || Number(o.ts) === Number(ts)) localStorage.removeItem(V65_JUMP_KEY);
+    } catch (e2) {}
+  }
+  function v65PlayerIndex(name) {
+    var want = String(name || "").trim().toLowerCase();
+    if (!want) return "";
+    for (var i = 0; i < playerCount(); i++) if (String(playerName(i)).trim().toLowerCase() === want) return String(i);
+    return "";
+  }
+  function v65OpenPolishJump(d) {
+    var e = d.matchId ? lib16FindMatch(d.matchId, d.matchTitle || "") : null;
+    if (d.matchId && !e) { libToast("Could not find that match in the Match Library."); return false; }
+    if (linkRes51 && linkRes51.active) { linkRes51.active = false; linkRes51.undo = []; }
+    // Saves the open point and match first (typed code, notes, time), then switches without reloading.
+    if (e && !openMatchAndPointFromExternal(e.id, e.title || "", -1)) return false;
+    if (!e) { try { saveActivePoint(); } catch (x) {} }
+    auditReturn53 = null;
+    auditFilter46 = d.polishMode === "missing-shot" ? "missing-shot" : "missing-error";
+    auditEnding48 = "all";
+    var pi = v65PlayerIndex(d.player);
+    auditPlayer49 = pi || "all";
+    rapidSelId46 = "";
+    clearShotPend50(false); clearErrPend65(false);
+    showTab("points");
+    if (rapidSelId46) rapidJump46(rapidSelId46, false);
+    return true;
+  }
+  function v65ConsumeJump(d) {
+    if (!d || typeof d !== "object") return false;
+    var ts = Number(d.ts) || 0;
+    if (!ts) return false;
+    if (ts === v65LastJumpTs) { v65ClearStoredJump(ts); return false; }
+    if (Date.now() - ts > 5 * 60 * 1000) { v65ClearStoredJump(ts); return false; }
+    if (!(LIB && libReady)) return false;
+    v65LastJumpTs = ts;
+    v65ClearStoredJump(ts);
+    var ok = false;
+    try { ok = v65OpenPolishJump(d); } catch (e3) { ok = false; }
+    try { window.focus(); } catch (e4) {}
+    return ok;
+  }
+  var v65StoredTries = 0;
+  function v65CheckStoredJump() {
+    var raw = null;
+    try { raw = localStorage.getItem(V65_JUMP_KEY); } catch (e) {}
+    if (!raw) return;
+    var d = null;
+    try { d = JSON.parse(raw); } catch (e2) { try { localStorage.removeItem(V65_JUMP_KEY); } catch (e3) {} return; }
+    if (!d || typeof d !== "object" || !(Number(d.ts) > 0)) { try { localStorage.removeItem(V65_JUMP_KEY); } catch (e4) {} return; }
+    if (!(LIB && libReady)) { if (v65StoredTries++ < 30) setTimeout(v65CheckStoredJump, 300); return; }
+    v65ConsumeJump(d);
+  }
+  if (typeof BroadcastChannel === "function") {
+    try {
+      var v65Chan = new BroadcastChannel("tt-sync");
+      v65Chan.onmessage = function (ev) {
+        var d = ev && ev.data;
+        if (d && typeof d === "object" && d.type === "polish-jump") { try { v65ConsumeJump(d.payload || d); } catch (e) {} }
+      };
+    } catch (_) {}
+  }
+  window.addEventListener("focus", function () { v65CheckStoredJump(); });
+  window.addEventListener("storage", function (ev) { if (ev && ev.key === V65_JUMP_KEY) v65CheckStoredJump(); });
+  setTimeout(v65CheckStoredJump, 400);
   window.addEventListener("focus", function () { v25CheckStoredRetag(); });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) v25CheckStoredRetag(); });
   v25CheckStoredRetag();

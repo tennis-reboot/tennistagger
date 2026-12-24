@@ -5,7 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.19.1
+  TennisTracker Stats v0.20.1
+  - v0.20.1: Deep Dive Shot Type and Miss Direction: the Has any (OR) / Has all (AND) two-button switch is now a small dropdown
+      (Shot matches any selection / Shot matches all selections, and Miss matches any / all selections). Shot Type buttons are laid out in two even rows:
+      Forehand, Backhand, Approach, Drop shot on top; Volley, Half Volley, Overhead, Lob below. Filtering works exactly as before.
+      Miss Direction dropdown has a third choice, "No miss direction marked" (same points as the old Not marked button), and the
+      Not marked button is gone, so Net, Long, Wide, Change of direction sit on one row. Picking it clears those buttons;
+      clicking one of them switches back to "Miss matches any selection". Older saved views with Not marked open as this choice.
+  - v0.20: Every "Not marked" in Overview (the small Not marked counts under Top Error Ranking, and the Not marked row under
+      Shot Types, Miss detail (errors)) is a link when its count is above 0. Clicking it opens Tagger on that match, on Polish,
+      Missing error detail, filtered to that player, so the errors with no Net / Long / Wide can be marked quickly.
+      With several matches selected, it opens the first selected match that has unmarked errors for that player.
+      The link is saved in browser storage (tennisTracker.polishJump) and sent on BroadcastChannel "tt-sync" (polish-jump),
+      and Tagger comes to the front with the usual tab switcher, without reloading. Hover shows what the link does and a small arrow.
+      Top bar order is now Tagger | Stats | Builder | Library | Help.
+  - v0.19.3: Top header back to the Stats v0.18 look: blue bold TennisTracker with the small gray version, and the tool links in the
+      light-gray segmented pill with dark inactive labels and the dark-blue active mini-pill. Version shown: Stats v0.19.3.
+  - v0.19.2: Top header bar matched to Tagger: same bar padding (6px 12px) and spacing, and the tool links use Tagger's
+      borderless style (no gray pill outline), with light inactive links and the bright-blue rounded-rectangle active button.
+      The version next to TennisTracker now shows the full version (Stats v0.19.2).
   - v0.19.1: Deep Dive Note filter. New "Note contains" box next to Search keeps only points whose note has the words you type
     (not case sensitive, notes only, unlike Search which also looks at the code and description). It shows in the filter summary,
     Reset Filters clears it, saved views keep it, and Review Points / Build Reel sends it to Builder so Builder can show the same Note filter.
@@ -183,6 +201,12 @@
   .tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 10px; }
   .tables .span2 { grid-column: 1 / -1; } /* v0.14: Rally Length sits full width in row 3 */
   td .rk-sub { display: block; font-size: 10.5px; font-weight: 500; color: #80868b; }
+  /* v0.20: Not marked -> Tagger Polish, Missing error detail */
+  button.nm-link20 { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted #8ab4f8; text-underline-offset: 2px; }
+  button.nm-link20:hover, button.nm-link20:focus { color: #174ea6; text-decoration: underline; }
+  button.nm-link20::after { content: " \2197"; color: #1a73e8; font-weight: 700; opacity: 0; }
+  button.nm-link20:hover::after, button.nm-link20:focus::after { opacity: 1; }
+  button.stat-link.nm-link20 { color: #174ea6; font-weight: 600; }
   td .rk-pct { color: #5f6368; font-weight: 500; margin-left: 3px; }
   .tscroll { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
@@ -365,6 +389,12 @@
   .tog-row button.tog.on { background: #1a73e8; border-color: #1a73e8; color: #fff; }
   /* v0.16: compact Match any / Match all switch beside the Shot Type and Miss Direction labels */
   .lbl-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  /* v0.20.1: any / all dropdown beside the Shot Type and Miss Direction labels */
+  .mode-sel { height: 22px; padding: 0 4px; font: inherit; font-size: 11.5px; font-weight: 600; border: 1px solid #bdc1c6; border-radius: 6px; background: #fff; color: #174ea6; cursor: pointer; text-transform: none; letter-spacing: 0; }
+  .mode-sel.quiet { color: #5f6368; font-weight: 500; }
+  .tog-row.dimmed button.tog { opacity: .45; } /* v0.20.1: Miss Direction buttons while "No miss direction marked" is chosen (still clickable) */
+  /* v0.20.1: Shot Type buttons in two even rows of 4 */
+  .tog-row.shot-grid { display: grid; grid-template-columns: repeat(4, max-content); justify-content: start; }
   .mode-seg { display: inline-flex; border: 1px solid #bdc1c6; border-radius: 999px; overflow: hidden; background: #fff; }
   .mode-seg button { border: 0; background: transparent; color: #3c4043; font: inherit; font-size: 11px; font-weight: 700; padding: 1px 8px; cursor: pointer; }
   .mode-seg button + button { border-left: 1px solid #bdc1c6; }
@@ -383,11 +413,11 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.19</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.20.1</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
-    <a href="./builder.html">Builder</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
+    <a href="./builder.html">Builder</a>
     <a href="./library.html">Library</a><a href="./help.html">Help</a>
   </nav>
   <div class="bar-note" id="libInfo">No library loaded yet</div>
@@ -1220,13 +1250,53 @@
     rows.forEach(function (r) {
       if (r.sec) { h += '<tr class="sec"><td colspan="' + (columns.length + 1) + '">' + esc(r.label) + '</td></tr>'; return; }
       var dk = r.drill ? ' data-drill="' + esc(r.drill) + '"' : "";
-      h += '<tr' + (r.drill ? ' class="drill' + (r.total ? " total" : "") + '" title="' + DRILL_TIP + '"' : (r.total ? ' class="total"' : "")) + dk + '><td' + (r.sub ? ' class="sub"' : "") + '>' + (r.drill ? '<button type="button" class="stat-link" title="' + DRILL_TIP + '">' + esc(r.label) + '</button>' : esc(r.label)) + '</td>' +
+      h += '<tr' + (r.drill ? ' class="drill' + (r.total ? " total" : "") + '" title="' + DRILL_TIP + '"' : (r.total ? ' class="total"' : "")) + dk + '><td' + (r.sub ? ' class="sub"' : "") + '>' + (r.labelHtml ? r.labelHtml : (r.drill ? '<button type="button" class="stat-link" title="' + DRILL_TIP + '">' + esc(r.label) + '</button>' : esc(r.label))) + '</td>' +
         columns.map(function (c) { return '<td class="' + (c.focus ? "focus" : "") + (c.drillName ? " drill-cell" : "") + '"' + (c.drillName ? ' data-drill-player="' + esc(c.drillName) + '"' : "") + '>' + (r.html ? r.html(c.st) : esc(r.fn(c.st))) + '</td>'; }).join("") + '</tr>';
     });
     h += '</tbody></table></div>' + (foot ? '<div class="foot">' + foot + '</div>' : "") + '</section>';
     return h;
   }
 
+
+  /* v0.20: "Not marked" links open Tagger on Polish, Missing error detail, for that player. */
+  function nmUnmarkedFor20(e, name) {
+    try {
+      var pi = playerIndex(e, name);
+      if (pi < 0) return 0;
+      var st = newStats();
+      addMatchForPlayer(e, pi, st);
+      return st.miss.unmarked || 0;
+    } catch (x) { return 0; }
+  }
+  function nmTarget20(name) {
+    var sel = selectedEntries();
+    if (!sel.length) return null;
+    if (sel.length === 1) return sel[0];
+    for (var i = 0; i < sel.length; i++) if (nmUnmarkedFor20(sel[i], name) > 0) return sel[i];
+    return sel[0];
+  }
+  function nmTip20(name) {
+    var t = "Open in Tagger \u2192 Polish \u2192 Missing error detail to mark Net / Long / Wide for " + (name || "this player");
+    if (selectedEntries().length > 1) t += " (opens the first selected match with unmarked errors)";
+    return t;
+  }
+  function nmLink20(name, text) {
+    return '<button type="button" class="nm-link20" data-nmjump20="' + esc(name) + '" title="' + esc(nmTip20(name)) + '">' + esc(text) + '</button>';
+  }
+  var NM_JUMP_KEY20 = "tennisTracker.polishJump";
+  function nmJump20(name) {
+    var e = nmTarget20(name);
+    if (!e) return;
+    var payload = { ts: Date.now(), source: "stats-not-marked", matchId: e.fromSingle ? "" : e.id, matchTitle: e.title || "", tab: "points", polishMode: "missing-error", player: name || "" };
+    try { localStorage.setItem(NM_JUMP_KEY20, JSON.stringify(payload)); } catch (x) {}
+    try {
+      var ch = new BroadcastChannel("tt-sync");
+      ch.postMessage({ type: "polish-jump", payload: payload });
+      setTimeout(function () { try { ch.close(); } catch (_) {} }, 1500);
+    } catch (_) {}
+    if (window.TTTabs && typeof window.TTTabs.switchTo === "function") window.TTTabs.switchTo("tagger");
+    else { try { window.open("./index.html", "tt-tagger"); } catch (_) {} }
+  }
   var SHOT_ORDER = ["Forehand", "Backhand", "FH Volley", "BH Volley", "Volley (FH/BH not marked)", "Overhead", "Drop Shot", "Lob", "Half-Volley", "Serve", "Return (shot not marked)", "Other (shot not marked)"];
   var RALLY_LABELS = ["1\u20132 shots (Serve / Return)", "3\u20134 shots", "5\u20138 shots", "9+ shots"];
   var RQ = [["weak", "Weak return"], ["avg", "Average return"], ["good", "Good return"], ["putaway", "Putaway / pressure return"]];
@@ -1249,11 +1319,13 @@
         var st = newStats(); addMatchForPlayer(e0, i, st);
         var team = e0.m.dbl ? (i < 2 ? "Team 1" : "Team 2") : "";
         columns.push({ name: n, team: team, st: st, focus: n.toLowerCase() === player.toLowerCase() });
+        st.__nmName20 = n; // v0.20
       });
     } else {
       var r = statsFor(sel, player);
       if (!r.used.length) { out.innerHTML = '<section class="card"><div class="empty">' + esc(player || "This player") + ' is not in the chosen matches.</div></section>'; return; }
       columns.push({ name: player, st: r.st, focus: false });
+      r.st.__nmName20 = player; // v0.20
     }
     var main = columns.filter(function (c) { return !comparing || c.focus; })[0] || columns[0];
     var S = main.st;
@@ -1321,7 +1393,15 @@
     shotRows.push({ drill: "shotTotal", label: "Total (winners / errors \u00b7 ending shots \u00b7 net)", total: true, html: function (s) { return weHtml(s.winners, s.errors, "winners", "errors") + esc(" \u00b7 " + (s.winners + s.errors) + " \u00b7 net " + (s.winners - s.errors > 0 ? "+" : "") + (s.winners - s.errors)); } });
     shotRows.push({ label: "Miss detail (errors)", sec: true });
     [["net", "Net"], ["long", "Long"], ["wide", "Wide"], ["unmarked", "Not marked"]].forEach(function (x) {
-      shotRows.push({ drill: "miss_" + x[0], label: x[1], sub: true, fn: function (s) { var t = s.miss.net + s.miss.long + s.miss.wide + s.miss.unmarked; return s.miss[x[0]] + (t ? " (" + (100 * s.miss[x[0]] / t).toFixed(0) + "%)" : ""); } });
+      var mr20 = { drill: "miss_" + x[0], label: x[1], sub: true, fn: function (s) { var t = s.miss.net + s.miss.long + s.miss.wide + s.miss.unmarked; return s.miss[x[0]] + (t ? " (" + (100 * s.miss[x[0]] / t).toFixed(0) + "%)" : ""); } };
+      if (x[0] === "unmarked" && columns.some(function (c) { return c.st.miss.unmarked > 0; })) { // v0.20
+        var lp20 = columns.filter(function (c) { return c.focus; })[0] || columns[0];
+        if (!(lp20.st.miss.unmarked > 0)) lp20 = columns.filter(function (c) { return c.st.miss.unmarked > 0; })[0];
+        mr20.labelHtml = '<button type="button" class="stat-link nm-link20" data-nmjump20="' + esc(lp20.name) + '" title="' + esc(nmTip20(lp20.name)) + '">Not marked</button>';
+        mr20.html = function (s) { var t = s.miss.net + s.miss.long + s.miss.wide + s.miss.unmarked; var txt = s.miss.unmarked + (t ? " (" + (100 * s.miss.unmarked / t).toFixed(0) + "%)" : ""); return s.miss.unmarked > 0 ? nmLink20(s.__nmName20 || "", txt) : esc(txt); };
+        delete mr20.fn;
+      }
+      shotRows.push(mr20);
     });
     var untagged = 0; columns.forEach(function (c) { untagged = Math.max(untagged, c.st.untaggedTeam); });
     var anyDbl = sel.some(function (e) { return e.m.dbl; });
@@ -1345,7 +1425,7 @@
           if (o.net) parts.push("Net " + o.net);
           if (o.long) parts.push("Long " + o.long);
           if (o.wide) parts.push("Wide " + o.wide);
-          if (o.unmarked) parts.push("Not marked " + o.unmarked);
+          if (o.unmarked) parts.push(nmLink20(main.name, "Not marked " + o.unmarked)); // v0.20
           if (parts.length) h += '<span class="rk-sub">' + parts.join(" \u00b7 ") + '</span>';
         }
         return h;
@@ -1427,8 +1507,8 @@
   ];
   // v0.15: fields whose values are NOT mutually exclusive on a point are multi-select buttons (same letters and OR rule as Builder)
   var DD_MULTI = [
-    ["shotTypes", "ddShots", "Shot Type", "", [["f", "Forehand"], ["b", "Backhand"], ["v", "Volley"], ["h", "Half Volley"], ["o", "Overhead"], ["l", "Lob"], ["a", "Approach"], ["d", "Drop shot"]]],
-    ["missDirs", "ddMisses", "Miss Direction", " two", [["n", "Net"], ["g", "Long"], ["w", "Wide"], ["c", "Change of direction"], ["u", "Not marked"]]]
+    ["shotTypes", "ddShots", "Shot Type", "", [["f", "Forehand"], ["b", "Backhand"], ["a", "Approach"], ["d", "Drop shot"], ["v", "Volley"], ["h", "Half Volley"], ["o", "Overhead"], ["l", "Lob"]]],
+    ["missDirs", "ddMisses", "Miss Direction", " two", [["n", "Net"], ["g", "Long"], ["w", "Wide"], ["c", "Change of direction"]]]
   ];
   // v0.19: Flags. Let points are hidden unless Let is picked here; Assist / Let must both be on the point when both are picked.
   var DD_FLAGS = [["ast", "Assist"], ["let", "Let"]];
@@ -1440,6 +1520,7 @@
   var DD_DETAIL_LABELS = { winner: "Winner (not an ace)", ace: "Ace", ue: "Unforced error", fe: "Forced error", df: "Double fault" };
   function ddMultiLabel(key, v) {
     var f = DD_MULTI.filter(function (x) { return x[0] === key; })[0];
+    if (key === "missDirs" && v === "u") return "No miss direction marked"; // v0.20.1
     var o = f ? f[4].filter(function (x) { return x[0] === v; })[0] : null;
     return o ? o[1] : v;
   }
@@ -1487,7 +1568,9 @@
       else if (k === "flags" && Array.isArray(v)) { dd.flags = DD_FLAGS.map(function (o) { return o[0]; }).filter(function (c) { return v.indexOf(c) >= 0; }); } // v0.19
       else if ((k === "shotTypes" || k === "missDirs") && Array.isArray(v)) {
         var f = DD_MULTI.filter(function (x) { return x[0] === k; })[0];
-        dd[k] = f[4].map(function (o) { return o[0]; }).filter(function (c) { return v.indexOf(c) >= 0; });
+        var ok = f[4].map(function (o) { return o[0]; });
+        if (k === "missDirs") ok = ok.concat(["u"]); // v0.20.1: old Not marked value now means the "No miss direction marked" dropdown choice
+        dd[k] = ok.filter(function (c) { return v.indexOf(c) >= 0; });
         if (k === "missDirs" && dd[k].length > 1 && dd[k].indexOf("u") >= 0) dd[k] = ["u"]; // v0.16: Not marked stands alone
       } else if (k === "shotTypeMode" || k === "missDirMode") { dd[k] = v === "all" ? "all" : "any";
       } else if (typeof v === "string" && k !== "ending" && k !== "shotType" && k !== "missDirection" && Object.prototype.hasOwnProperty.call(DD_DEFAULTS, k) && !Array.isArray(DD_DEFAULTS[k])) dd[k] = v;
@@ -1534,10 +1617,10 @@
       DD_MULTI.map(function (f) {
         var mk = DD_MODE_OF[f[0]]; // v0.16
         return '<div class="f multi' + f[3] + '" id="wrap_' + f[1] + '"><div class="lbl-row"><span class="lbl">' + esc(f[2]) + '</span>' +
-          '<span class="mode-seg" id="' + mk + 'Seg" role="group" aria-label="' + esc(f[2]) + ': combine picked choices">' +
-          '<button type="button" data-modekey="' + mk + '" data-mode="any" aria-pressed="true" title="Show a point if ANY of the picked ' + esc(f[2].toLowerCase()) + ' choices fits">Has any (OR)</button>' +
-          '<button type="button" data-modekey="' + mk + '" data-mode="all" aria-pressed="false" title="Show a point only if EVERY picked ' + esc(f[2].toLowerCase()) + ' choice is on it">Has all (AND)</button></span></div>' +
-          '<div class="tog-row" id="' + f[1] + '" role="group" aria-label="' + esc(f[2]) + ' (pick one or more)">' +
+          '<select class="mode-sel" id="' + mk + 'Sel" data-modekey="' + mk + '" aria-label="' + esc(f[2]) + ': combine picked choices" title="Any selection: show a point if ANY of the picked choices fits. All selections: show a point only if EVERY picked choice is on it.">' +
+          '<option value="any">' + (f[0] === "shotTypes" ? "Shot" : "Miss") + ' matches any selection</option>' +
+          '<option value="all">' + (f[0] === "shotTypes" ? "Shot" : "Miss") + ' matches all selections</option>' + (f[0] === "missDirs" ? '<option value="none">No miss direction marked</option>' : "") + '</select></div>' +
+          '<div class="tog-row' + (f[0] === "shotTypes" ? " shot-grid" : "") + '" id="' + f[1] + '" role="group" aria-label="' + esc(f[2]) + ' (pick one or more)">' +
           f[4].map(function (o) { return '<button type="button" class="tog" aria-pressed="false" data-multi="' + f[0] + '" data-val="' + o[0] + '">' + esc(o[1]) + '</button>'; }).join("") + '</div></div>';
       }).join("") +
       '<div class="f multi two" id="wrap_ddFlags"><div class="lbl-row"><span class="lbl">Flags</span></div>' +
@@ -1555,28 +1638,29 @@
       });
     });
     box.addEventListener("click", function (ev) {
-      var mb = ev.target && ev.target.closest ? ev.target.closest("button[data-modekey]") : null; // v0.16
-      if (mb) {
-        var mkey = mb.getAttribute("data-modekey");
-        dd[mkey] = mb.getAttribute("data-mode") === "all" ? "all" : "any";
-        ddShowAll = false; renderDeepDive();
-        return;
-      }
       var b = ev.target && ev.target.closest ? ev.target.closest("button.tog") : null;
       if (!b) return;
       var key = b.getAttribute("data-multi"), v = b.getAttribute("data-val");
       ddToggleMulti(key, v);
+    });
+    box.addEventListener("change", function (ev) { // v0.20.1: any / all dropdown
+      var ms = ev.target;
+      if (!ms || !ms.getAttribute || !ms.getAttribute("data-modekey")) return;
+      var mk3 = ms.getAttribute("data-modekey");
+      if (mk3 === "missDirMode" && ms.value === "none") { dd.missDirs = ["u"]; } // v0.20.1: No miss direction marked
+      else {
+        dd[mk3] = ms.value === "all" ? "all" : "any";
+        if (mk3 === "missDirMode" && (dd.missDirs || []).indexOf("u") >= 0) dd.missDirs = [];
+      }
+      ddShowAll = false; renderDeepDive();
     });
     el("ddSearch").addEventListener("input", function () { dd.search = this.value; ddShowAll = false; renderDeepDive(); });
     el("ddNote").addEventListener("input", function () { dd.noteSearch = this.value; ddShowAll = false; renderDeepDive(); }); // v0.19.1
   }
   function ddToggleMulti(key, v) {
     var arr = dd[key] || [], i = arr.indexOf(v);
+    if (key === "missDirs" && arr.indexOf("u") >= 0) { arr = []; dd.missDirMode = "any"; i = -1; } // v0.20.1: clicking a pill leaves "No miss direction marked"
     if (i >= 0) arr.splice(i, 1); else arr.push(v);
-    if (key === "missDirs" && i < 0) { // v0.16: Not marked switches the other miss directions off, and the other way round
-      if (v === "u") arr = ["u"];
-      else arr = arr.filter(function (c) { return c !== "u"; });
-    }
     dd[key] = arr;
     ddShowAll = false; renderDeepDive();
   }
@@ -1616,13 +1700,11 @@
         b.setAttribute("aria-pressed", isOn ? "true" : "false");
       });
       el("wrap_" + f[1]).classList.toggle("active", on.length > 0);
-      var mk2 = DD_MODE_OF[f[0]], seg = el(mk2 + "Seg"); // v0.16
-      seg.classList.toggle("quiet", on.length < 2);
-      Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) {
-        var isOn = b.getAttribute("data-mode") === ddMode(f[0]);
-        b.classList.toggle("on", isOn);
-        b.setAttribute("aria-pressed", isOn ? "true" : "false");
-      });
+      var mk2 = DD_MODE_OF[f[0]], msel = el(mk2 + "Sel"); // v0.16, v0.20.1: dropdown
+      msel.classList.toggle("quiet", on.length < 2);
+      var want3 = (f[0] === "missDirs" && on.indexOf("u") >= 0) ? "none" : ddMode(f[0]); // v0.20.1
+      if (msel.value !== want3) msel.value = want3;
+      if (f[0] === "missDirs") el(f[1]).classList.toggle("dimmed", on.indexOf("u") >= 0);
     });
     Array.prototype.forEach.call(document.querySelectorAll("#ddResultSeg [data-res]"), function (b) { b.classList.toggle("on", b.getAttribute("data-res") === dd.ending); });
     if (el("ddSearch").value !== dd.search) el("ddSearch").value = dd.search;
@@ -2405,6 +2487,8 @@
   el("playerSelect").addEventListener("change", function () { player = this.value; renderAll(); });
   el("compareToggle").addEventListener("change", function () { compare = this.checked; renderAll(); });
   el("results").addEventListener("click", function (ev) {
+    var nmEl20 = ev.target.closest ? ev.target.closest("[data-nmjump20]") : null; // v0.20
+    if (nmEl20) { ev.preventDefault(); ev.stopPropagation(); nmJump20(nmEl20.getAttribute("data-nmjump20")); return; }
     var dEl = ev.target.closest ? ev.target.closest("[data-drill]") : null;
     if (dEl && library) {
       var cell = ev.target.closest("td[data-drill-player]");
