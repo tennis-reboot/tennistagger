@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.39
+  TennisTracker Builder v0.39.1
+  - v0.39.1: Reel export > MP4 in Browser: small yellow warning-triangle badge "Best in Chrome or Edge - may not work in this browser."
+      shown only when the browser is not Chrome or Edge (hidden when WebCodecs is unavailable and the unsupported message already says so).
   - v0.39: Reel export: new "MP4 in Browser" zero-install output type (WebCodecs H.264 + AAC passthrough,
       single-match and multi-match reels, Great / Good / Quick quality presets all up to 1080p60 (12 / 7.5 / 4 Mbps variable bitrate) with no upscaling,
       live estimated output size, optional "Burn in scoreboard overlay" with plain-English summaries, inline missing-video
@@ -566,6 +568,10 @@
   .edl-fields38 input { width:110px; }
   .edl-note38 { font-size:12px; color:#3c4043; margin:2px 0 6px; }
 
+  /* v0.74.1 / v0.39.1: small yellow badge when the browser is not Chrome or Edge */
+  .mp4-browser-warn { display:inline-flex; align-items:center; gap:5px; max-width:100%; box-sizing:border-box; margin:2px 0 6px; padding:2px 8px 2px 6px; font-size:11.5px; line-height:16px; font-weight:500; color:#7c4d00; background:#fef7e0; border:1px solid #f5c242; border-radius:999px; white-space:nowrap; }
+  .mp4-browser-warn svg { flex:0 0 auto; width:13px; height:13px; display:block; }
+
   /* v0.73 / v0.39: MP4 in Browser controls */
   .mp4-box { margin: 4px 0 6px; }
   .mp4-preset-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:4px 0 6px; font-size:12px; }
@@ -589,7 +595,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.39</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.39.1</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html" class="active">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -839,6 +845,8 @@
         <div class="outtype38" id="outTypeRow38"><span class="ot-lbl">Output type:</span><span class="ot-seg" id="outTypeSeg38" role="group" aria-label="Output type"><button type="button" data-out="mp4" aria-pressed="false">MP4 in Browser</button><button type="button" data-out="ffmpeg" class="on" aria-pressed="true">FFmpeg</button><button type="button" data-out="llc" aria-pressed="false">LosslessCut CSV</button><button type="button" data-out="edl" aria-pressed="false">DaVinci / Premiere (.edl)</button><button type="button" data-out="fcp" aria-pressed="false">Final Cut Pro (.fcpxml)</button></span></div>
         <!-- v0.39: MP4 in Browser -->
         <div data-outonly38="mp4" id="mp4Box39" class="mp4-box hidden">
+          <!-- v0.74.1 / v0.39.1: browser warning -->
+          <div id="mp4BrowserWarn391" class="mp4-browser-warn hidden" role="status"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false"><path fill="#f9ab00" stroke="#e09b00" stroke-width=".6" stroke-linejoin="round" d="M7.13 1.95c.39-.67 1.35-.67 1.74 0l6.05 10.6c.38.67-.1 1.5-.87 1.5H1.95c-.77 0-1.25-.83-.87-1.5z"/><rect x="7.3" y="5.6" width="1.4" height="4.2" rx=".7" fill="#5c3b00"/><circle cx="8" cy="11.55" r=".85" fill="#5c3b00"/></svg><span>Best in Chrome or Edge &mdash; may not work in this browser.</span></div>
           <div id="mp4Unsupported39" class="mp4-warn-box hidden">Your browser does not support in-browser MP4 encoding (WebCodecs). Open TennisTracker in Chrome or Edge desktop, or switch Output type to <b>FFmpeg</b> or <b>LosslessCut CSV</b>.</div>
           <div id="mp4Controls39">
             <div class="mp4-preset-row">
@@ -5518,6 +5526,28 @@ function ttMp4GetPreset(k) {
   return map[k] || map.good;
 }
 
+/* v0.74.1 / v0.39.1: true only for Chrome or Edge (desktop / Chromium). The UA string is checked first so a
+   clear Firefox / Safari / Opera identity wins; Client Hints brands are only a fallback. */
+function ttMp4IsChromeOrEdge() {
+  var ua = "";
+  try { ua = String(navigator.userAgent || ""); } catch (e0) {}
+  var other = /Firefox\/|FxiOS\/|OPR\/|OPT\/|Opera|SamsungBrowser|UCBrowser|DuckDuckGo|Ddg\/|Vivaldi|YaBrowser|Whale\/|EdgiOS\/|CriOS.*FxiOS/i;
+  if (/\bEdg(?:A)?\//.test(ua)) return !other.test(ua);
+  if (other.test(ua)) return false;
+  if (/Chrome\/|HeadlessChrome\/|CriOS\//.test(ua)) return true;
+  if (/Safari\//.test(ua) && /Version\//.test(ua)) return false;
+  try {
+    var ud = navigator.userAgentData;
+    if (ud && Array.isArray(ud.brands)) {
+      for (var i = 0; i < ud.brands.length; i++) {
+        var b = String((ud.brands[i] && ud.brands[i].brand) || "");
+        if (b === "Microsoft Edge" || b === "Google Chrome") return true;
+      }
+    }
+  } catch (e1) {}
+  return false;
+}
+
 function ttMp4Supported() {
   return typeof VideoEncoder !== "undefined" && typeof VideoDecoder !== "undefined" && typeof VideoFrame !== "undefined" && typeof EncodedVideoChunk !== "undefined";
 }
@@ -6923,6 +6953,8 @@ var TTBrowserMp4Exporter = (function () {
     if (!el("mp4Box39")) return;
     var sup = ttMp4Supported();
     el("mp4Unsupported39").classList.toggle("hidden", sup);
+    var bw = el("mp4BrowserWarn391"); // v0.74.1 / v0.39.1: warn only in non-Chrome/Edge browsers that still have WebCodecs
+    if (bw) bw.classList.toggle("hidden", !sup || ttMp4IsChromeOrEdge());
     el("mp4Controls39").classList.toggle("hidden", !sup);
     if (!sup) return;
 
