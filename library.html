@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.12.1
+  TennisTracker Library v0.12.2
+  - v0.12.2: Cross-tab stale-overwrite fix. Library now re-reads the library saved in this browser right before every
+    save and merges its own change by match id into that latest copy, so a match another tab (for example Tagger's
+    + New Match) added or changed while this Library tab was open is never wiped out. Deleting a match removes only
+    that match (and updates its tight cuts) in the latest copy. Import & Merge merges into the latest copy too, and
+    Open Library File still switches libraries on purpose. Library also refreshes its list when another tab changes
+    the library (storage event, BroadcastChannel "tt-sync" messages, and when you come back to the Library tab),
+    without redrawing the list while you are typing in a match row.
   - v0.12.1: Automatic Baseline export enrichment from point-level SwingVision metadata (svShots / svFirstFault) saved
     by Tagger v0.77 SwingVision import, using the exact same zero-bias rule (exact-count rallies get full mid-rally
     strokes and serve speeds; mismatched-count rallies keep exact scores and winners with untyped non-serve shots).
@@ -255,7 +262,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.12.1</small></div>
+  <div class="brand">TennisTracker <small>Library v0.12.2</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -1943,6 +1950,7 @@
     if (!LIB) return Promise.resolve(true);
     if (fileHandle && fileDirty) {
       if (!confirm('The library open now has changes that are not saved to "' + fileName + '".\n\nOK = save them to "' + fileName + '" first, then open ' + newName + '.\nCancel = stay here (nothing changes).')) return Promise.resolve(false);
+      libSyncBeforeWrite122(); // v0.12.2
       var h = fileHandle, text = libText();
       return ensurePerm(h, "readwrite").then(function (ok) {
         if (!ok) throw new Error("Permission to save to that file was not given.");
@@ -1966,16 +1974,121 @@
     return JSON.stringify(LIB, null, 2);
   }
 
+  /* ---------- v0.12.2: cross-tab merge (never overwrite matches another tab added or changed) ---------- */
+  // libBaseText122 = the stored library text as this page last loaded or wrote it (before any edits not yet saved).
+  var libBaseText122 = null, libTouched122 = {}, libDeleted122 = [], libReplaced122 = null, libBaseReady122 = false;
+  function libTrackReset122(text) { libBaseText122 = text || null; libTouched122 = {}; libDeleted122 = []; libReplaced122 = null; libBaseReady122 = true; }
+  function libMarkTouched122(id) { if (id) libTouched122[id] = true; }
+  function libMarkDeleted122(id) { if (id && libDeleted122.indexOf(id) < 0) libDeleted122.push(id); }
+  function libJ122(x) { try { return JSON.stringify(x); } catch (e) { return ""; } }
+  function libParseLib122(t) { if (!t) return null; try { var o = JSON.parse(t); return isLibrary(o) ? o : null; } catch (e) { return null; } }
+  function libById122(lib) {
+    var m = {};
+    ((lib && lib.matches) || []).forEach(function (e) { if (e && typeof e === "object" && typeof e.id === "string" && e.id) m[e.id] = e; });
+    return m;
+  }
+  // Linked tight cuts follow their full cut, so a change to one of them counts as a change to both.
+  function libExpandTouched122(touched, lists) {
+    var grew = true;
+    while (grew) {
+      grew = false;
+      lists.forEach(function (list) {
+        (list || []).forEach(function (e) {
+          if (!e || typeof e !== "object" || !e.linkedParentId) return;
+          var a = touched[e.id], b = touched[e.linkedParentId];
+          if (a && !b) { touched[e.linkedParentId] = true; grew = true; }
+          if (b && !a) { touched[e.id] = true; grew = true; }
+        });
+      });
+    }
+    return touched;
+  }
+  // Merges this page's changes (LIB versus its base) into the latest stored library.
+  // Returns { lib, kept } where kept = matches from the latest copy that this page had not seen.
+  function libMergeWith122(latest) {
+    var base = libParseLib122(libBaseText122);
+    var baseM = libById122(base), mineM = libById122(LIB), latestM = libById122(latest);
+    var baseList = base ? base.matches : [], mineList = LIB.matches || [], latestList = latest.matches || [];
+    var touched = {}, id, res = { lib: null, kept: 0 };
+    var track = libBaseReady122;
+    if (libReplaced122) {
+      // The match list was replaced on purpose in this page (not used for Open Library File, which switches libraries).
+      touched = {};
+    }
+    mineList.forEach(function (e) {
+      if (!e || typeof e !== "object" || !e.id) return;
+      id = e.id;
+      if (libTouched122[id]) touched[id] = true;
+      if (!baseM[id]) { if (track) touched[id] = true; return; } // added here (or no base: keep this page's copy)
+      if (libJ122(baseM[id]) !== libJ122(e)) touched[id] = true;   // changed here
+    });
+    var deleted = {};
+    if (track) baseList.forEach(function (e) { if (e && e.id && !mineM[e.id]) deleted[e.id] = true; });
+    libDeleted122.forEach(function (d) { deleted[d] = true; if (baseM[d] && mineM[d]) touched[d] = true; });
+    // A match deleted here takes nothing else with it, but its promoted tight cuts were changed here.
+    libExpandTouched122(touched, [baseList, mineList, latestList]);
+    var out = [], placed = {};
+    latestList.forEach(function (t) {
+      if (!t || typeof t !== "object") { out.push(t); return; }
+      id = t.id;
+      if (id && deleted[id]) return;
+      if (id && touched[id] && mineM[id]) { out.push(mineM[id]); placed[id] = true; return; }
+      if (id && !baseM[id] && !mineM[id]) res.kept++;
+      out.push(t); if (id) placed[id] = true;
+    });
+    mineList.forEach(function (m) {
+      if (!m || typeof m !== "object" || !m.id || placed[m.id] || deleted[m.id]) return;
+      // Not in the latest copy: keep it only if this page added or changed it (otherwise another tab deleted it).
+      if ((touched[m.id] || !baseM[m.id]) && !latestM[m.id]) { out.push(m); placed[m.id] = true; }
+    });
+    // Top-level fields: start from the latest copy; this page's own top-level changes win.
+    var merged = clone(latest);
+    var keys = {};
+    [base || {}, LIB, latest].forEach(function (o) { Object.keys(o).forEach(function (k) { keys[k] = true; }); });
+    Object.keys(keys).forEach(function (k) {
+      if (k === "matches" || k === "players" || k === "updatedAt" || k === "_playersFilled") return;
+      var b = base ? libJ122(base[k]) : undefined, m = libJ122(LIB[k]);
+      var localChanged = base ? b !== m : (k in LIB && !(k in latest));
+      if (!localChanged) return;
+      if (k in LIB) merged[k] = clone(LIB[k]); else delete merged[k];
+    });
+    var players = [];
+    [latest.players, LIB.players, base && base.players].forEach(function (a) { if (Array.isArray(a)) players = players.concat(a); });
+    if (players.length || Array.isArray(latest.players) || Array.isArray(LIB.players)) { merged.players = []; libAddPlayers(merged, players); }
+    merged.matches = out;
+    res.lib = merged;
+    return res;
+  }
+  // Right before writing: bring in anything another tab saved since this page last loaded or wrote the library.
+  // Returns false when another tab opened a different library (this page follows it instead of writing).
+  function libSyncBeforeWrite122() {
+    if (!LIB) return true;
+    if (libGenRead() !== libGenSeen) { libFollowSwitchFromOtherTab(); return false; }
+    var t = readStore();
+    if (!libBaseReady122) libTrackReset122(lastWritten);
+    if (!t || t === libBaseText122 || t === lastWritten) return true;
+    var latest = libParseLib122(t);
+    if (!latest) return true;
+    var r = libMergeWith122(latest);
+    LIB = r.lib;
+    ensureIds();
+    libTrackReset122(t);
+    return true;
+  }
+  function libWriteMerged122() {
+    if (libSyncBeforeWrite122()) writeStore();
+  }
+
   /* ---------- browser storage ---------- */
   function writeStore() {
     if (!LIB) return;
     libEnsurePlayers(LIB); // v0.10
     var text = JSON.stringify(LIB);
-    try { localStorage.setItem(LIB_KEY, text); lastWritten = text; } catch (e) { msg("Could not save in this browser's storage. " + (e && e.message ? e.message : ""), true); }
+    try { localStorage.setItem(LIB_KEY, text); lastWritten = text; libTrackReset122(text); } catch (e) { msg("Could not save in this browser's storage. " + (e && e.message ? e.message : ""), true); }
   }
   function changed(fileAlso) {
     syncAllLinked(); // v0.09: verified tight cuts follow their full cut
-    writeStore();
+    libWriteMerged122(); // v0.12.2: merge into the latest saved library instead of overwriting it
     if (fileHandle) fileDirty = true;
     renderStatus();
   }
@@ -1997,21 +2110,52 @@
     try {
       var o = JSON.parse(t);
       if (!isLibrary(o)) throw new Error("bad");
-      lastWritten = t;
+      lastWritten = t; libTrackReset122(t);
       adoptDoc(o, null, true);
       if (!quiet) msg("Loaded the library from browser storage (" + LIB.matches.length + (LIB.matches.length === 1 ? " match)." : " matches)."));
       return true;
     } catch (e) { if (!quiet) msg("The library saved in this browser could not be read.", true); return false; }
   }
+  /* v0.12.2: refresh from another tab's library change without redrawing the list while a match row is being typed in. */
+  var libPendingRefresh122 = false, libEditFocus122 = null;
+  function libRowTyping122() {
+    var a = document.activeElement;
+    if (!a || !a.closest || !a.closest("#rows")) return false;
+    if (!(a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT")) return false;
+    if (a.type === "checkbox") return false;
+    return true;
+  }
+  function libExternalRefresh122() {
+    if (libFollowSwitchFromOtherTab()) { libPendingRefresh122 = false; return false; }
+    var t = readStore();
+    if (!t || t === lastWritten) { libPendingRefresh122 = false; return false; }
+    var o = libParseLib122(t);
+    if (!o) return false;
+    if (libRowTyping122()) { libPendingRefresh122 = true; return false; } // show it as soon as typing in the row ends
+    libPendingRefresh122 = false;
+    lastWritten = t; libTrackReset122(t);
+    try { adoptDoc(o); } catch (e) { return false; }
+    msg("The library was updated in another TennisTracker tab, so the latest version is shown.");
+    return true;
+  }
+  function libFinishPendingRefresh122() {
+    setTimeout(function () {
+      if (!libPendingRefresh122 || libRowTyping122()) return;
+      libExternalRefresh122();
+    }, 0);
+  }
   window.addEventListener("storage", function (ev) {
     if (!ev || ev.key !== LIB_KEY || !ev.newValue || ev.newValue === lastWritten) return;
-    var a = document.activeElement;
-    if (a && a.closest && a.closest("#rows") && (a.tagName === "INPUT")) {
-      msg("Another TennisTracker tab changed the library. Finish typing here, then click Load My Library to see the latest.", true);
-      return;
-    }
-    try { var o = JSON.parse(ev.newValue); if (!isLibrary(o)) return; lastWritten = ev.newValue; adoptDoc(o); libFollowSwitchFromOtherTab(); msg("The library was updated in another TennisTracker tab, so the latest version is shown."); } catch (e) {}
+    libExternalRefresh122();
   });
+  if (libChan10) libChan10.addEventListener("message", function (ev) {
+    var d = ev && ev.data;
+    if (!d || typeof d !== "object" || d.from === "library") return;
+    if (d.type === "library-updated" || d.type === "library-changed") setTimeout(libExternalRefresh122, 30);
+  });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) libExternalRefresh122(); });
+  window.addEventListener("focus", function () { libExternalRefresh122(); });
+  window.addEventListener("pageshow", function () { libExternalRefresh122(); });
   /* v0.10: another tab opened a different library. Show it here too and use that tab's linked file (never the old one). */
   function libFollowSwitchFromOtherTab() {
     var g = libGenRead();
@@ -2027,7 +2171,7 @@
       });
     }, 400);
     var t = readStore();
-    try { var o = JSON.parse(t); if (isLibrary(o)) { lastWritten = t; adoptDoc(o); renderTable(); } } catch (e) {}
+    try { var o = JSON.parse(t); if (isLibrary(o)) { lastWritten = t; libTrackReset122(t); adoptDoc(o); renderTable(); } } catch (e) {}
     msg("Another TennisTracker tab opened a different library, so it is shown here too.");
     return true;
   }
@@ -2127,6 +2271,7 @@
   function saveLibrary() {
     if (!LIB) { msg("There is no library to save yet.", true); return; }
     if (fileHandle) {
+      if (!libSyncBeforeWrite122()) return; // v0.12.2
       var text = libText();
       ensurePerm(fileHandle, "readwrite").then(function (ok) {
         if (!ok) throw new Error("Permission to save to that file was not given.");
@@ -2141,6 +2286,7 @@
       window.showSaveFilePicker({ id: "tennistracker-library", suggestedName: ownerFileName(), types: [{ description: "JSON file", accept: { "application/json": [".json"] } }] })
         .then(function (h) {
           rememberHandle(h);
+          if (!libSyncBeforeWrite122()) return; // v0.12.2
           var text = libText();
           return h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); });
         })
@@ -2158,6 +2304,7 @@
     if (!LIB) { msg("There is no library to save yet.", true); return; }
     var suggested = ownerFileName();
     if (typeof window.showSaveFilePicker !== "function") {
+      libSyncBeforeWrite122(); // v0.12.2
       download(libText(), suggested);
       msg("Downloaded " + suggested + ". This browser cannot link a file directly (use Chrome or Edge for that), so the linked file was not changed.");
       return;
@@ -2168,6 +2315,7 @@
       .then(function (picked) {
         h = picked;
         if (!h) throw new Error("No file was chosen.");
+        if (!libSyncBeforeWrite122()) return; // v0.12.2
         var text = libText();
         return h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); });
       })
@@ -2204,6 +2352,7 @@
   function exportJson() {
     if (!LIB) { msg("There is no library to export yet.", true); return; }
     var n = ownerFileName();
+    libSyncBeforeWrite122(); // v0.12.2
     download(libText(), n);
     msg("Downloaded " + n + ".");
   }
@@ -3949,6 +4098,18 @@
       saveYtInput(e, inp);
     }
   });
+  el("rows").addEventListener("focusin", function (ev) {
+    var inp = ev.target;
+    if (inp && inp.tagName === "INPUT" && inp.getAttribute("data-f")) libEditFocus122 = { el: inp, value: inp.value };
+  });
+  el("rows").addEventListener("focusout", function (ev) {
+    var inp = ev.target;
+    if (!inp || inp.tagName !== "INPUT" || !inp.getAttribute("data-f")) return;
+    // Typed something but left the box without saving it (for example pressed Escape): keep the list as it is.
+    if (libEditFocus122 && libEditFocus122.el === inp && inp.value !== libEditFocus122.value && document.body.contains(inp)) { libEditFocus122 = null; return; }
+    libEditFocus122 = null;
+    libFinishPendingRefresh122();
+  });
   el("rows").addEventListener("keydown", function (ev) {
     if (ev.key === "Enter" && ev.target && ev.target.tagName === "INPUT") { ev.target.blur(); }
   });
@@ -3980,7 +4141,9 @@
     }
     else if (act === "del") {
       if (!confirm('Delete "' + (titleOf(e) || "this match") + '" from the library? Its points will be removed from the library.' + (childrenOf(e).length ? ' Its tight cut' + (childrenOf(e).length === 1 ? '' : 's') + ' will NOT be deleted: ' + (childrenOf(e).length === 1 ? 'it keeps' : 'they keep') + ' all points and become' + (childrenOf(e).length === 1 ? 's' : '') + ' a standalone match.' : '') + (fileHandle ? " The linked file changes only when you click Save Library." : ""))) return;
+      var kidsBefore122 = childrenOf(e).map(function (k) { return k.id; });
       var promoted = deleteEntry(e); // v0.09: tight cuts of this match become standalone matches
+      libMarkDeleted122(id); kidsBefore122.forEach(libMarkTouched122); // v0.12.2
       changed(); renderTable();
       msg("Match deleted." + (promoted.length ? " " + promoted.length + (promoted.length === 1 ? " tight cut is" : " tight cuts are") + " now a standalone match with all its points." : ""));
     }
@@ -4043,6 +4206,9 @@
       p.youtubeId = val;
       if (e.state && typeof e.state === "object" && typeof e.state.youtubeId === "string") e.state.youtubeId = val;
       e.updatedAt = nowIso(); changed();
+      // v0.12.2: if the save merged in matches another tab added, show them in the list now.
+      var shown122 = Array.prototype.map.call(document.querySelectorAll("#rows tr[data-id]"), function (tr) { return tr.getAttribute("data-id"); });
+      if (LIB && LIB.matches.some(function (m) { return m && m.id && shown122.indexOf(m.id) < 0; })) renderTable();
     }
     inp.value = val;
     var hint = inp.parentNode.querySelector(".yt-hint");
@@ -4139,7 +4305,7 @@
     } catch (e) { tgChan = null; }
   }
   function openInTagger(e) {
-    writeStore(); // make sure Tagger reads the latest edits
+    libWriteMerged122(); // make sure Tagger reads the latest edits (v0.12.2: merged)
     var key = e.id || titleOf(e);
     var url = "./index.html?match=" + encodeURIComponent(key);
     var label = '"' + (titleOf(e) || "the match") + '"';
@@ -4238,7 +4404,7 @@
   }
   // Hands the pair to Tagger: remembers it in browser storage, tells an open Tagger tab, and switches to that tab.
   function resolveInTagger(parentId, childId) {
-    writeStore();
+    libWriteMerged122();
     try { localStorage.setItem("tt-link-resolve", JSON.stringify({ parentId: parentId, childId: childId, ts: Date.now() })); } catch (x) {}
     try { if (tgChan) tgChan.postMessage({ type: "open-link-resolve", parentId: parentId, childId: childId }); } catch (x) {}
     if (window.TTTabs && window.TTTabs.switchTo) window.TTTabs.switchTo("tagger");
@@ -4266,7 +4432,7 @@
   function runImportLinkCheck() {
     var rep = checkLinksOnImport();
     renderLinkBanner(rep);
-    if (rep.dirty) writeStore();
+    if (rep.dirty) libWriteMerged122();
     return rep;
   }
   el("linkBanner").addEventListener("click", function (ev) {
@@ -4427,7 +4593,7 @@
       var stored = readStore(), existing = null;
       if (stored) { try { var o = JSON.parse(stored); if (isLibrary(o) && o.matches.length) existing = o; } catch (x) {} }
       if (existing || !importAllowed()) {
-        if (existing && !LIB) { lastWritten = stored; adoptDoc(existing); }
+        if (existing && !LIB) { lastWritten = stored; libTrackReset122(stored); adoptDoc(existing); }
         updateOnboarding();
         msg("A library already exists, so the Google Sheets import was stopped and nothing was changed.", true);
         return;
