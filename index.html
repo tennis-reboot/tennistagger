@@ -5,7 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.74.3
+  TennisTracker Tagger  v0.75
+  v0.75: Per-shot timestamps (shotTimes): while a video is open, each shot logged on the active point in Point Entry (serve / 1st-serve
+      fault F / 2nd serve T or 2 / Ace A / Rally Shot Space / ending X, S, R) silently saves the video time (seconds, 0.01) in the
+      point's optional shotTimes list. Clear empties it, Remove 1 rally shot / Backspace remove the matching time, toggling or swapping
+      an ending keeps it aligned, descriptors and flags never add times, and Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) in Point Entry undo / redo
+      code edits together with their shot times. SwingVision .xlsx / .csv (Shots) imports save every shot's video time per point.
+      Library JSON saves shotTimes only when a point has them; older points without shotTimes load and behave exactly as before, with no
+      warnings. Trimmed / original timestamp switching remaps or restores shotTimes. New quiet "Re-time shots" button on Point Entry
+      (only when a video is open and the point has a code): replays the point; Space records each shot time, Enter / Done saves,
+      Esc cancels; the code is never changed.
   v0.74.3: Export for Baseline fixes: stable nonce and point IDs (derived from the Library match ID and row IDs) so re-exports merge
       in Baseline instead of duplicating; with trimmed timestamps active, exports the original timestamps for the original YouTube
       video (or leaves videoUrl out when they aren't available); export message now reports uncoded points exported as unknown.
@@ -1507,7 +1516,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.74.3</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.75</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1695,6 +1704,8 @@
               <button type="button" class="btn-small" id="btnSeekPoint" title="Jump the video to this point's timestamp and play">Replay Point</button>
               <button type="button" class="btn-small kbcorner66" id="btnStampNow" title="Set this point's timestamp to the current video time (T when not typing in a box)">Tag Start <kbd class="kbcap66">T</kbd></button>
               <button type="button" class="btn-small kbcorner66" id="btnSetEnd" title="Set this point's End to the current video time (E when not typing in a box)">Tag End <kbd class="kbcap66">E</kbd></button>
+              <button type="button" class="btn-small hidden" id="btnRetime75" title="Replay this point and tap Space at each shot to save shot times. The code is not changed." style="font-size:11px;padding:1px 6px;opacity:.75">Re-time shots</button>
+              <span id="retimeBar75" class="hidden" style="font-size:11px;opacity:.85"></span>
             </div>
             <div class="s2-bar hidden" id="s2Bar"><div class="s2-text" id="s2Text"></div><div class="s2-ctx57 hidden" id="s2Ctx57"></div><div class="s2-btns" id="s2Btns"><button type="button" class="kbcorner66 s2-gap-btn" id="btnS2Gap" title="Replay this point from its Start, then press F at the 1st-serve fault and T or 2 at the 2nd serve"><span id="s2GapLbl">Replay serves</span><kbd class="s2-kbd kbcap66 kbwide691 hidden" id="s2GapKey">Esc</kbd></button><button class="kbcorner66" type="button" id="btnS2SetFault" title="Set the 1st-serve fault time to the current video time">Tag 1st fault<kbd class="s2-kbd kbcap66 hidden" id="s2FaultKey">F</kbd></button><button class="kbcorner66" type="button" id="btnS2Retag" title="Set the 2nd serve start to the current video time (or press 2)">Tag 2nd serve<kbd class="s2-kbd kbcap66" id="s2SecondKey">2</kbd></button></div><div class="s2-extra hidden" id="s2Extra"><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Go to 1st-serve fault</button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 1st-fault and 2nd-serve times for this point (the point code stays as it is)">Clear marks</button></div></div>
             <div class="roles" id="peRoles"></div>
@@ -2333,6 +2344,8 @@
               ["faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (k) {
                 if (typeof r[k] === "number" && isFinite(r[k])) row[k] = r[k];
               });
+              var st75 = normShotTimes75(r.shotTimes); // v0.75
+              if (st75) row.shotTimes = st75;
             }
             return row;
           });
@@ -3963,7 +3976,9 @@
     var p = activeRow();
     if (!p) return;
     pointDirty = true;
+    var stBefore75 = String(p.code || ""); // v0.75
     p.code = elCodeInput.value.trim();
+    try { shotTimesAfterCodeChange75(p, stBefore75, p.code); } catch (eSt75) {} // v0.75
     syncSecondServeFields(p, p.code);
     save();
     renderPointsList();
@@ -4671,6 +4686,7 @@
     var rawNow = Math.max(0, playerTime());
     p.t = Math.floor(rawNow);
     p.tRaw = Math.round(rawNow * 10) / 10;
+    try { shotTimesOnTagStart75(p, rawNow); } catch (eSt75) {} // v0.75
     el("tsInput").value = fmtTime(p.t);
     markPointDirty();
     save(); renderPointsList(); this.blur();
@@ -5701,6 +5717,7 @@
     var now = Math.max(0, playerTime());
     p.secondServeStart = Math.floor(now);
     p.secondServeStartRaw = Math.round(now * 10) / 10;
+    try { shotTimesOnSecondServe75(p, now); } catch (eSt75) {} // v0.75
     commitDraft();
     return true;
   }
@@ -5832,6 +5849,7 @@
     var nowL = Math.max(0, playerTime());
     p.secondServeStart = Math.floor(nowL);
     p.secondServeStartRaw = Math.round(nowL * 10) / 10;
+    try { shotTimesOnSecondServe75(p, nowL); } catch (eSt75) {} // v0.75
     commitDraft();
     syncButtonHighlights();
   }
@@ -6026,7 +6044,7 @@
     else if (isNum(M.originalDurationSec)) origDur = M.originalDurationSec;
     var lastEnd = clips.length ? clips[clips.length - 1].cEnd : 0;
     var span = Math.max(origDur, lastEnd);
-    return { clips: clips, pointInfo: info, pointMap: pointMap, totalKeptSec: round3(kept), totalOriginalSpanSec: round3(span), missingEndCount: missingEndCount, pointCount: pts.length - letCount63, splitCount: splitCount, letCount: letCount63, skipCount: skipCount, skipNoTimeCount: skipNoTimeCount, leadSec: lead, tailSec: tail };
+    return { mapTime: mapTime, clips: clips, pointInfo: info, pointMap: pointMap, totalKeptSec: round3(kept), totalOriginalSpanSec: round3(span), missingEndCount: missingEndCount, pointCount: pts.length - letCount63, splitCount: splitCount, letCount: letCount63, skipCount: skipCount, skipNoTimeCount: skipNoTimeCount, leadSec: lead, tailSec: tail };
   }
 
   function psQuote(s) { return "'" + String(s == null ? "" : s).replace(/'/g, "''") + "'"; }
@@ -6200,6 +6218,7 @@
       if (isNum(p.endTime)) e.endTime = p.endTime;
       if (isNum(p.endTimeRaw)) e.endTimeRaw = p.endTimeRaw;
       S2_FIELDS.forEach(function (k) { if (isNum(p[k])) e[k] = p[k]; });
+      if (Array.isArray(p.shotTimes) && p.shotTimes.length) e.shotTimes = p.shotTimes.slice(); // v0.75
       o[p.id] = e;
     });
     return o;
@@ -6214,6 +6233,11 @@
       if (isNum(e.endTime)) p.endTime = e.endTime; else delete p.endTime;
       if (isNum(e.endTimeRaw)) p.endTimeRaw = e.endTimeRaw; else delete p.endTimeRaw;
       S2_FIELDS.forEach(function (k) { if (isNum(e[k])) p[k] = e[k]; else delete p[k]; });
+      if (Array.isArray(e.shotTimes)) { if (e.shotTimes.length) p.shotTimes = e.shotTimes.slice(); else delete p.shotTimes; } // v0.75
+      else if (Array.isArray(p.shotTimes) && p.shotTimes.length && M.trimmedActive && M.originalTimeline) {
+        // v0.75: snapshot saved before shot times existed: map the trimmed shot times back to the original timeline.
+        try { var back75 = shotTimesRemapBack75(p.shotTimes); if (back75) p.shotTimes = back75; } catch (eB75) {}
+      }
     });
   }
   function sameTimes(a, b) {
@@ -6421,6 +6445,7 @@
       if (isNum(p.endTime) || isNum(p.endTimeRaw)) { p.endTime = m.newEndTime; p.endTimeRaw = m.newEndRaw; }
       if (m.newFaultTimeRaw != null && (isNum(p.faultTime) || isNum(p.faultTimeRaw))) { p.faultTime = m.newFaultTime; p.faultTimeRaw = m.newFaultTimeRaw; }
       if (m.newSecondServeStartRaw != null && (isNum(p.secondServeStart) || isNum(p.secondServeStartRaw))) { p.secondServeStart = m.newSecondServeStart; p.secondServeStartRaw = m.newSecondServeStartRaw; }
+      shotTimesRemap75(p, ffModalPlan); // v0.75
     });
     M.trimmedActive = true;
     if (ffPickedTrimmed) {
@@ -6489,6 +6514,7 @@
           if (isNum(p.endTime) || isNum(p.endTimeRaw)) { p.endTime = m.newEndTime; p.endTimeRaw = m.newEndRaw; }
       if (m.newFaultTimeRaw != null && (isNum(p.faultTime) || isNum(p.faultTimeRaw))) { p.faultTime = m.newFaultTime; p.faultTimeRaw = m.newFaultTimeRaw; }
       if (m.newSecondServeStartRaw != null && (isNum(p.secondServeStart) || isNum(p.secondServeStartRaw))) { p.secondServeStart = m.newSecondServeStart; p.secondServeStartRaw = m.newSecondServeStartRaw; }
+          shotTimesRemap75(p, plan); // v0.75
         });
         M.trimmedTimeline = snapshotTimes();
         M.lastPlanSummary = { clips: plan.clips, totalKeptSec: plan.totalKeptSec, totalOriginalSpanSec: plan.totalOriginalSpanSec, missingEndCount: plan.missingEndCount, pointCount: plan.pointCount, splitCount: plan.splitCount, skipCount: plan.skipCount, skipNoTimeCount: plan.skipNoTimeCount };
@@ -6620,6 +6646,7 @@
         if (isNum(r[k])) o[k] = r[k];
       });
       if (r.tsImport67 === true) o.tsImport67 = true; // v0.67
+      if (Array.isArray(r.shotTimes) && r.shotTimes.length > 0) o.shotTimes = r.shotTimes.slice(); // v0.75: only when present
       return o;
     });
     var tiJ = tightInputs();
@@ -8539,6 +8566,7 @@
         return g;
       }
       var lp = { id: uid(), type: "point", t: parseTime(r && r.timestamp) || 0, code: String(r && r.code || ""), notes: String(r && r.notes || "") };
+      var lst75 = r && typeof r === "object" ? normShotTimes75(r.shotTimes) : null; if (lst75) lp.shotTimes = lst75; // v0.75
       if (r && typeof r === "object") {
         ["tRaw", "endTime", "endTimeRaw", "faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (k) {
           if (typeof r[k] === "number" && isFinite(r[k])) lp[k] = r[k];
@@ -17314,7 +17342,7 @@ var TTBrowserMp4Exporter = (function () {
             rawPts.push({
               kind: "DF", team: srvTeam, second: true, orphan: false,
               tStart: t0, firstFaultTime: t0, secondServeTime: nt0, tLastShot: nt0,
-              shots: null, servers: [s0.player, ns0.player],
+              shots: null, allShots75: [s0, ns0], servers: [s0.player, ns0.player],
               setNum: s0.setNum || ns0.setNum || 0, gameNum: s0.gameNum || ns0.gameNum || 0
             });
           } else {
@@ -17322,7 +17350,7 @@ var TTBrowserMp4Exporter = (function () {
             rawPts.push({
               kind: "rally", team: srvTeam, second: true, orphan: false,
               tStart: t0, firstFaultTime: t0, secondServeTime: nt0, tLastShot: lastT2,
-              shots: ng, servers: [s0.player, ns0.player],
+              shots: ng, allShots75: [s0].concat(ng), servers: [s0.player, ns0.player],
               setNum: s0.setNum || ns0.setNum || 0, gameNum: s0.gameNum || ns0.gameNum || 0
             });
           }
@@ -17332,7 +17360,7 @@ var TTBrowserMp4Exporter = (function () {
         rawPts.push({
           kind: "DF", team: srvTeam, second: false, orphan: true,
           tStart: t0, firstFaultTime: null, secondServeTime: null, tLastShot: t0,
-          shots: null, servers: [s0.player],
+          shots: null, allShots75: [s0], servers: [s0.player],
           setNum: s0.setNum || 0, gameNum: s0.gameNum || 0
         });
         i += 1;
@@ -17342,7 +17370,7 @@ var TTBrowserMp4Exporter = (function () {
       rawPts.push({
         kind: "rally", team: srvTeam, second: false, orphan: false,
         tStart: t0, firstFaultTime: null, secondServeTime: null, tLastShot: lastT,
-        shots: g, servers: srvTeam ? [s0.player] : [],
+        shots: g, allShots75: g.slice(), servers: srvTeam ? [s0.player] : [],
         setNum: s0.setNum || 0, gameNum: s0.gameNum || 0
       });
       i += 1;
@@ -17421,7 +17449,8 @@ var TTBrowserMp4Exporter = (function () {
         faultTimeRaw: faultRaw,
         secondServeStartRaw: secondRaw,
         setNum: p.setNum,
-        gameNum: p.gameNum
+        gameNum: p.gameNum,
+        shotTimes: shotTimesFromSvShots75(p.allShots75) // v0.75
       });
     }
 
@@ -17693,6 +17722,7 @@ var TTBrowserMp4Exporter = (function () {
         notes: "",
         tsImport67: true
       };
+      if (Array.isArray(pt.shotTimes) && pt.shotTimes.length) row.shotTimes = pt.shotTimes.slice(); // v0.75
       if (pt.faultTimeRaw != null && pt.secondServeStartRaw != null) {
         row.faultTimeRaw = pt.faultTimeRaw;
         row.faultTime = Math.floor(pt.faultTimeRaw);
@@ -17938,6 +17968,277 @@ var TTBrowserMp4Exporter = (function () {
     if (el("btnSvCancel74")) el("btnSvCancel74").addEventListener("click", sv74CloseDialog);
     if (el("btnSvCloseX74")) el("btnSvCloseX74").addEventListener("click", sv74CloseDialog);
     if (el("btnSvApply74")) el("btnSvApply74").addEventListener("click", sv74ApplyImport);
+  })();
+
+
+  /* =====================================================================
+     v0.75: per-shot timestamps (shotTimes). Silent capture; never warns about missing shot times.
+     shotTimes[i] is the video time of shot slot i (see shotSlots75). A shot whose time is not known is stored as null;
+     trailing unknowns are dropped, and the list is removed when no time is known.
+     ===================================================================== */
+  function normShotTimes75(a) {
+    if (!Array.isArray(a)) return null;
+    var out = [], known = 0;
+    for (var i = 0; i < a.length; i++) {
+      var v = a[i];
+      if (typeof v === "number" && isFinite(v) && v >= 0) { out.push(Math.round(v * 100) / 100); known++; }
+      else out.push(null);
+    }
+    while (out.length && out[out.length - 1] == null) out.pop();
+    return known ? out : null;
+  }
+  function shotTimesFromSvShots75(list) {
+    if (!Array.isArray(list)) return null;
+    var out = [];
+    list.forEach(function (sh) { if (sh && typeof sh.videoTime === "number" && isFinite(sh.videoTime) && sh.videoTime >= 0) out.push(Math.round(sh.videoTime * 100) / 100); });
+    out.sort(function (a, b) { return a - b; });
+    return out.length ? out : null;
+  }
+  function shotVideoOk75() {
+    if (VP.mode === "local") return typeof localVideo.currentTime === "number" && isFinite(localVideo.currentTime);
+    if (VP.mode === "yt" && VP.yt && VP.ytReady) { try { var t = VP.yt.getCurrentTime(); return typeof t === "number" && isFinite(t); } catch (e) { return false; } }
+    return false;
+  }
+  function shotRound75(t) { return Math.round(Math.max(0, Number(t) || 0) * 100) / 100; }
+  function shotNow75() { return shotRound75(playerTime()); }
+  function shotKnown75(a) { return Array.isArray(a) && a.some(function (v) { return typeof v === "number"; }); }
+  function shotTrim75(a) { a = (a || []).slice(); while (a.length && a[a.length - 1] == null) a.pop(); return a; }
+
+  /* Shot slots implied by a code, in order: srv (1st serve in play), f1 (1st-serve fault), s2 (2nd serve),
+     r (rally shot), e (ending shot). Bare "12" = just the 1st-serve fault (2nd serve not hit yet). */
+  function shotSlots75(code) {
+    var core = splitCode(code).core;
+    if (!core) return [];
+    var lc = core.toLowerCase();
+    if (/^(?:df|123d?|12d)$/.test(lc)) return ["f1", "s2"];
+    if (/^(?:1a|2a)$/.test(lc)) return ["srv"];
+    if (lc === "12a") return ["f1", "s2"];
+    var parts = parseCoreParts(core);
+    var pre = parts.prefix, slots = [], rest = pre;
+    var second = /^12/.test(pre) || /^2/.test(pre);
+    if (second) rest = /^12/.test(pre) ? pre.slice(2) : pre.slice(1);
+    else if (/^1/.test(pre)) rest = pre.slice(1);
+    var rally = [];
+    for (var i = 0; i < rest.length; i++) if (/[rs]/i.test(rest[i])) rally.push("r");
+    if (second) {
+      if (!rally.length && !parts.outcome) return ["f1"];
+      slots.push("f1", "s2");
+    } else slots.push("srv");
+    return slots.concat(rally, parts.outcome ? ["e"] : []);
+  }
+
+  var shotUndo75 = [];   // { id, beforeCode, before, afterCode, after }
+  var shotRedo75 = [];
+  var shotApplying75 = false;
+  var shotTagStart75 = null; // { id, time } serve time from Tag Start before any shot was logged
+  function shotCopy75(a) { return Array.isArray(a) ? a.slice() : null; }
+  function shotSet75(p, a) { a = shotTrim75(a); if (shotKnown75(a)) p.shotTimes = a; else delete p.shotTimes; }
+  function shotPushUndo75(u) { shotUndo75.push(u); if (shotUndo75.length > 200) shotUndo75.shift(); shotRedo75 = []; }
+
+  function shotTimesAfterCodeChange75(p, before, after) {
+    if (shotApplying75) return;
+    before = String(before || "").trim(); after = String(after || "").trim();
+    if (!p || before === after) return;
+    var cur = Array.isArray(p.shotTimes) ? p.shotTimes.slice() : [];
+    var next;
+    if (!splitCode(after).core) {
+      next = [];
+      if (!before) shotTagStart75 = null;
+    } else {
+      var video = shotVideoOk75();
+      var now = video ? shotNow75() : null;
+      var A = shotSlots75(before), B = shotSlots75(after);
+      if (!before && !cur.length && shotTagStart75 && shotTagStart75.id === p.id) {
+        cur = [shotTagStart75.time];
+        if (shotTagStart75.pre && B.length) A = [B[0]]; // the Tag Start time is this point's first shot (the serve)
+      }
+      if (!before) shotTagStart75 = null;
+      if (cur.length > A.length && before) cur = cur.slice(0, A.length);
+      var pre = 0;
+      while (pre < A.length && pre < B.length && A[pre] === B[pre]) pre++;
+      var suf = 0;
+      while (suf < A.length - pre && suf < B.length - pre && A[A.length - 1 - suf] === B[B.length - 1 - suf]) suf++;
+      var remA = A.length - pre - suf, addB = B.length - pre - suf;
+      var mid = cur.slice(pre, A.length - suf);
+      var tail = cur.slice(A.length - suf);
+      while (mid.length < remA) mid.push(null);
+      var repl = [];
+      for (var k = 0; k < addB; k++) {
+        var slot = B[pre + k], t = null;
+        if (k < remA && mid[k] != null) t = mid[k]; // a replaced shot (e.g. serve <-> 1st-serve fault) keeps its time
+        else if (slot === "s2" && isNum(p.secondServeStartRaw) && p.secondServeStartRaw >= 0) t = shotRound75(p.secondServeStartRaw);
+        else if (slot === "s2" && remA === 0 && addB > 1) t = null; // 2nd serve was not stamped separately: time unknown
+        else if (now != null) t = now;
+        repl.push(t);
+      }
+      next = cur.slice(0, pre).concat(repl, tail);
+      while (next.length < pre) next.push(null);
+    }
+    next = shotTrim75(next);
+    shotPushUndo75({ id: p.id, beforeCode: before, before: shotKnown75(cur) ? shotTrim75(cur) : null, afterCode: after, after: shotKnown75(next) ? next.slice() : null });
+    shotSet75(p, next);
+  }
+
+  function shotTimesOnTagStart75(p, rawNow) {
+    if (!p || !shotVideoOk75()) return;
+    if (!splitCode(p.code || "").core && !shotKnown75(p.shotTimes)) shotTagStart75 = { id: p.id, time: shotRound75(rawNow), pre: !splitCode(elCodeInput.value || "").core };
+  }
+  function shotTimesOnSecondServe75(p, now) {
+    if (!p || !shotVideoOk75() || shotApplying75) return;
+    var core = splitCode(p.code || elCodeInput.value || "").core;
+    if (!/^12$/.test(core)) return; // only while the point is at "1st fault, 2nd serve"
+    var cur = Array.isArray(p.shotTimes) ? p.shotTimes.slice() : [];
+    if (cur.length > 1 && cur[1] != null) return;
+    var t = shotRound75(now);
+    if (cur.length && cur[0] != null && t < cur[0]) return;
+    var before = cur.slice();
+    while (cur.length < 1) cur.push(null);
+    cur[1] = t;
+    shotPushUndo75({ id: p.id, beforeCode: String(p.code || "").trim(), before: shotKnown75(before) ? before : null, afterCode: String(p.code || "").trim(), after: cur.slice() });
+    shotSet75(p, cur);
+  }
+
+  function shotApplyState75(p, code, times) {
+    shotApplying75 = true;
+    try {
+      if (M.activeId !== p.id) selectPoint(p.id, true);
+      p.code = code;
+      elCodeInput.value = code;
+      shotSet75(p, times);
+      syncSecondServeFields(p, p.code);
+      pendingWinnerFix = null;
+      syncButtonHighlights();
+      save(); renderPointsList(); refreshEntryHeader(); renderSecondServeBar();
+    } finally { shotApplying75 = false; }
+  }
+  function shotUndoLast75() {
+    while (shotUndo75.length) {
+      var u = shotUndo75.pop();
+      var idx = rowIndex(u.id);
+      if (idx < 0) continue;
+      var p = M.rows[idx];
+      if (String(p.code || "").trim() !== u.afterCode) continue; // point changed elsewhere since
+      shotRedo75.push(u);
+      shotApplyState75(p, u.beforeCode, u.before);
+      return true;
+    }
+    return false;
+  }
+  function shotRedoLast75() {
+    while (shotRedo75.length) {
+      var u = shotRedo75.pop();
+      var idx = rowIndex(u.id);
+      if (idx < 0) continue;
+      var p = M.rows[idx];
+      if (String(p.code || "").trim() !== u.beforeCode) continue;
+      shotUndo75.push(u);
+      shotApplyState75(p, u.afterCode, u.after);
+      return true;
+    }
+    return false;
+  }
+  document.addEventListener("keydown", function (ev) {
+    if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || typeof ev.key !== "string") return;
+    var k = ev.key.toLowerCase();
+    var isUndo = k === "z" && !ev.shiftKey, isRedo = (k === "y" && !ev.shiftKey) || (k === "z" && ev.shiftKey);
+    if (!isUndo && !isRedo) return;
+    if (currentTab !== "entry" || !activeRow() || retime75) return;
+    var tgt = ev.target;
+    if (isTextEntryTargetV35(tgt) && tgt !== elCodeInput) return;
+    if (document.querySelector(".ff-modal:not(.hidden)")) return;
+    if (isUndo ? shotUndoLast75() : shotRedoLast75()) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+  }, true);
+
+  /* Trimmed / original timelines */
+  function shotTimesRemap75(p, plan) {
+    if (!p || !Array.isArray(p.shotTimes) || !p.shotTimes.length || !plan || typeof plan.mapTime !== "function") return;
+    p.shotTimes = p.shotTimes.map(function (t) { return typeof t === "number" ? shotRound75(plan.mapTime(t)) : null; });
+  }
+
+  /* ---- Re-time shots (quiet, optional) ---- */
+  var retime75 = null; // { id, code, times, count }
+  function retimeCanShow75() {
+    var p = activeRow();
+    return Boolean(p && currentTab === "entry" && (VP.mode === "local" || VP.mode === "yt") && String(p.code || "").trim() && !retime75);
+  }
+  function retimeUpdateUi75() {
+    var b = el("btnRetime75"), bar = el("retimeBar75");
+    if (!b || !bar) return;
+    if (retime75) {
+      var p = activeRow();
+      if (!p || p.id !== retime75.id || currentTab !== "entry" || String(p.code || "").trim() !== retime75.code) { retime75 = null; }
+      else {
+        b.classList.add("hidden");
+        bar.classList.remove("hidden");
+        bar.innerHTML = 'Re-time shots: ' + retime75.times.length + ' of ' + retime75.count + ' &middot; Space = shot &middot; <button type="button" class="btn-small" id="btnRetimeDone75" style="font-size:11px;padding:1px 6px">Done</button> <button type="button" class="btn-small" id="btnRetimeCancel75" style="font-size:11px;padding:1px 6px">Cancel</button>';
+        return;
+      }
+    }
+    bar.classList.add("hidden"); bar.innerHTML = "";
+    b.classList.toggle("hidden", !retimeCanShow75());
+  }
+  function retimeStart75() {
+    if (!retimeCanShow75()) return;
+    var p = activeRow();
+    var n = shotSlots75(p.code).length || 1;
+    retime75 = { id: p.id, code: String(p.code || "").trim(), times: [], count: n };
+    var st = v25StartOf(p);
+    try { playerSeek(st != null ? st : 0); playerPlay(); } catch (e) {}
+    retimeUpdateUi75();
+  }
+  function retimeTap75() {
+    if (!retime75 || !shotVideoOk75()) return;
+    if (retime75.times.length >= retime75.count) return;
+    retime75.times.push(shotNow75());
+    if (retime75.times.length >= retime75.count) { retimeDone75(); return; }
+    retimeUpdateUi75();
+  }
+  function retimeDone75() {
+    if (!retime75) return;
+    var idx = rowIndex(retime75.id);
+    if (idx >= 0 && retime75.times.length && String(M.rows[idx].code || "").trim() === retime75.code) {
+      M.rows[idx].shotTimes = retime75.times.slice().sort(function (a, b) { return a - b; });
+      save();
+    }
+    retime75 = null;
+    retimeUpdateUi75();
+  }
+  function retimeCancel75() { retime75 = null; retimeUpdateUi75(); }
+  (function () {
+    var b = el("btnRetime75");
+    if (b) b.addEventListener("click", function () { retimeStart75(); this.blur(); });
+    var bar = el("retimeBar75");
+    if (bar) bar.addEventListener("click", function (ev) {
+      var t = ev.target;
+      if (t && t.id === "btnRetimeDone75") retimeDone75();
+      else if (t && t.id === "btnRetimeCancel75") retimeCancel75();
+    });
+  })();
+  document.addEventListener("keydown", function (ev) {
+    if (!retime75) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    var typing = isTextEntryTargetV35(ev.target) || isTextEntryTargetV35(document.activeElement);
+    if (ev.code === "Space" || ev.key === " " || ev.key === "Spacebar") {
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      if (!ev.repeat) retimeTap75();
+      return;
+    }
+    if (ev.key === "Enter") { if (typing) return; ev.preventDefault(); ev.stopImmediatePropagation(); retimeDone75(); return; }
+    if (ev.key === "Escape") { ev.preventDefault(); ev.stopImmediatePropagation(); retimeCancel75(); return; }
+    if (!typing) retimeCancel75(); // any other key leaves re-time mode without saving, then works as usual
+  }, true);
+  (function () {
+    var orig = syncButtonHighlights;
+    syncButtonHighlights = function () { var r = orig.apply(this, arguments); try { retimeUpdateUi75(); } catch (e) {} return r; };
+    var origTab = showTab;
+    showTab = function () { var r = origTab.apply(this, arguments); try { retimeUpdateUi75(); } catch (e) {} return r; };
+    try { retimeUpdateUi75(); } catch (e) {}
+    // Video open / close does not always re-sync the buttons: refresh the quiet Re-time shots button when the video state changes.
+    var lastVid75 = null;
+    setInterval(function () {
+      var v = VP.mode + "|" + currentTab + "|" + M.activeId;
+      if (v !== lastVid75) { lastVid75 = v; try { retimeUpdateUi75(); } catch (e) {} }
+    }, 400);
   })();
 
 })();
