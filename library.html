@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.11
+  TennisTracker Library v0.11.1
+  - v0.11.1: New Save As button next to Save Library. It saves the library under a new file name (suggested name
+    <Owner>-tennistracker-library.json, e.g. Ken-N-tennistracker-library.json) and links TennisTracker to that new file, so
+    Save Library writes to it from then on. Setting the Library owner now says "Default Save As name" instead of "Exported file name".
+    Export for Baseline now has the same two buttons as Export for Google Sheets (.xlsx): "All matches" exports every match in the
+    library, and "Checked matches (N)" exports only the checked matches (greyed out while none are checked).
   - v0.11: Quick search and filters, Library health, and Export for Baseline.
     (1) The search box above the match list also finds player names. New Video filter (All / Video Linked / Missing Video) next to
     the Format filter (now All / Singles / Doubles). While a search or filter is on, "Showing X of Y matches" and a Clear button appear.
@@ -233,7 +238,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.11</small></div>
+  <div class="brand">TennisTracker <small>Library v0.11.1</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -268,6 +273,7 @@
       <label class="inline">Library owner <input type="text" id="ownerInput" placeholder="(none)" style="width:140px"></label>
       <span class="sep"></span>
       <button type="button" class="primary" id="btnSave">Save Library</button>
+      <button type="button" id="btnSaveAs" class="hidden" title="Save a copy under a new filename (e.g. Ken-N-tennistracker-library.json) and link TennisTracker to it">Save As</button>
       <button type="button" id="btnExport">Download Backup</button>
       <span class="file-note" id="fileNote"></span>
     </div>
@@ -298,8 +304,9 @@
         <button type="button" id="btnXlsxAll" title="Download every match in the library as one Excel workbook, one tab per match">All matches</button>
         <button type="button" id="btnXlsxSel" title="Check matches in the first column, then download only those" disabled>Checked matches (0)</button>
       </span>
-      <span class="xlsx-export hidden" id="baselineExport11" title="Download matches as a Baseline library backup (baseline-library v1). Checked matches are exported if any are checked, otherwise the matches shown, otherwise every match. In Baseline, use Restore backup.">Export for Baseline:
-        <button type="button" id="btnBaselineLib11">All matches</button>
+      <span class="xlsx-export hidden" id="baselineExport11">Export for Baseline:
+        <button type="button" id="btnBaselineLib11" title="Download every match in the library as one Baseline library backup. In Baseline, use Restore backup.">All matches</button>
+        <button type="button" id="btnBaselineSel11" title="Check matches in the first column, then download only those as a Baseline library backup" disabled>Checked matches (0)</button>
       </span>
       <span class="xlsx-export hidden" id="jsonExport"><button type="button" id="btnJsonSel" title="Download the checked matches as one .json file to share. The other person adds them with Import / Merge .json." disabled>Export checked (.json) (0)</button></span>
     </div>
@@ -2122,6 +2129,47 @@
     }
     maybeAskOwner().then(function () { exportJson(); }); // v0.10
   }
+  /* v0.11.1: Save As - save the library under a new file name and link TennisTracker to that new file.
+     The new file handle is stored under the same IndexedDB key ("libraryFile" in "tennisTrackerWebTagger.files")
+     that Library and Tagger share, so Tagger saves to the new file too. The old file is left as it was. */
+  function saveLibraryAs() {
+    if (!LIB) { msg("There is no library to save yet.", true); return; }
+    var suggested = ownerFileName();
+    if (typeof window.showSaveFilePicker !== "function") {
+      download(libText(), suggested);
+      msg("Downloaded " + suggested + ". This browser cannot link a file directly (use Chrome or Edge for that), so the linked file was not changed.");
+      return;
+    }
+    var oldName = fileHandle ? fileName : "";
+    var h = null;
+    window.showSaveFilePicker({ id: "tennistracker-library", suggestedName: suggested, types: [{ description: "TennisTracker Library JSON", accept: { "application/json": [".json"] } }] })
+      .then(function (picked) {
+        h = picked;
+        if (!h) throw new Error("No file was chosen.");
+        var text = libText();
+        return h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); });
+      })
+      .then(function () {
+        return rememberHandleAsync(h);
+      })
+      .then(function () {
+        writeStore();
+        fileDirty = false;
+        renderStatus();
+        var note = oldName && oldName !== fileName ? " (you can delete the old file if you no longer need it)" : "";
+        msg("Saved and linked to " + fileName + note + ".");
+      })
+      .catch(function (err) {
+        if (err && err.name === "AbortError") return;
+        msg("Could not save the library under a new name. " + (err && err.message ? err.message : "") + (fileHandle ? " Still linked to " + fileName + "." : ""), true);
+      });
+  }
+  // Like rememberHandle, but waits until the new handle is stored in IndexedDB.
+  function rememberHandleAsync(h) {
+    fileHandle = h || null; fileName = h && h.name ? h.name : "";
+    renderStatus();
+    return idb("readwrite", function (st) { return h ? st.put(h, "libraryFile") : st.delete("libraryFile"); });
+  }
   function download(text, name) {
     var blob = new Blob([text], { type: "application/json" });
     var a = document.createElement("a");
@@ -2694,26 +2742,21 @@
     var day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     return (slug ? slug + "-" : "") + "baseline-library-" + day + ".json";
   }
-  /* Checked matches if any are checked; otherwise the matches shown (search / filters); otherwise all. */
-  function bl11ExportList() {
-    var checked = selectedEntries();
-    if (checked.length) return { list: checked, scope: "checked" };
-    return { list: visible(), scope: filterActive() ? "shown" : "all" };
-  }
+  /* v0.11.1: same two buttons as Export for Google Sheets (.xlsx): All matches, or Checked matches (N). */
   function bl11UpdateButton() {
-    var b = el("btnBaselineLib11");
-    if (!b) return;
     var n = LIB && Array.isArray(LIB.matches) ? LIB.matches.length : 0;
     show("baselineExport11", n > 0);
-    if (!n) return;
-    var x = bl11ExportList();
-    b.textContent = x.scope === "checked" ? ("Checked matches (" + x.list.length + ")") : (x.scope === "shown" ? ("Shown matches (" + x.list.length + ")") : ("All matches (" + x.list.length + ")"));
-    b.disabled = !x.list.length;
+    var k = n ? selectedEntries().length : 0;
+    var b = el("btnBaselineSel11");
+    if (!b) return;
+    b.textContent = "Checked matches (" + k + ")";
+    b.disabled = !k;
   }
-  async function bl11Export() {
-    if (!LIB) { msg("There is no library to export yet.", true); return; }
-    var x = bl11ExportList();
-    if (!x.list.length) { msg("No matches to export for Baseline.", true); return; }
+  async function bl11Export(onlyChecked) {
+    if (!LIB || !LIB.matches.length) { msg("There are no matches to export yet.", true); return; }
+    var list = onlyChecked ? selectedEntries() : sortedMatches();
+    var x = { list: list, scope: onlyChecked ? "checked" : "all" };
+    if (!x.list.length) { msg("Check at least one match in the first column, or use All matches.", true); return; }
     if (!(window.crypto && crypto.subtle && crypto.subtle.digest)) { msg("Export for Baseline needs a browser with SHA-256 support (Chrome or Edge).", true); return; }
     try {
       var res = await bl11LibraryBackup(x.list);
@@ -2745,6 +2788,7 @@
     el("fileNote").textContent = fileHandle ? ("Linked file: " + fileName) : (canFs() ? "Not linked to a file yet" : "Linking a file needs Chrome or Edge; Download Backup saves a copy instead");
     el("btnSave").textContent = fileHandle ? "Save Library" : (typeof window.showSaveFilePicker === "function" ? "Save Library" : "Save Library");
     el("btnOpenLink").textContent = "Open Library File\u2026";
+    show("btnSaveAs", !!LIB); // v0.11.1
     updateOnboarding();
   }
 
@@ -3167,14 +3211,15 @@
     vidFilter11 = "all";
     renderTable();
   });
-  el("btnBaselineLib11").addEventListener("click", function () { bl11Export(); this.blur(); });
+  el("btnBaselineLib11").addEventListener("click", function () { bl11Export(false); this.blur(); });
+  el("btnBaselineSel11").addEventListener("click", function () { bl11Export(true); this.blur(); });
   el("ownerInput").addEventListener("change", function () {
     if (!LIB) { msg("No library is loaded yet.", true); return; }
     var v = String(el("ownerInput").value || "").trim();
     if (v) LIB.owner = v; else delete LIB.owner;
     if (v) libAddPlayers(LIB, [v]); // v0.10
     changed();
-    msg(v ? "Library owner set to " + v + ". Exported file name: " + ownerFileName() + "." : "Library owner cleared.");
+    msg(v ? "Library owner set to " + v + ". Default Save As name: " + ownerFileName() + "." : "Library owner cleared.");
   });
 
   /* ---------- Open in Tagger: reuse the Tagger tab (tt-tagger) over BroadcastChannel "tt-sync" ---------- */
@@ -3385,6 +3430,7 @@
     if (f) f.text().then(function (t) { loadText(t, f.name, false); });
   });
   el("btnSave").addEventListener("click", saveLibrary);
+  el("btnSaveAs").addEventListener("click", saveLibraryAs); // v0.11.1
   el("btnExport").addEventListener("click", exportJson);
   el("btnMergeJson").addEventListener("click", function () { el("mergeInput").click(); });
   el("mergeInput").addEventListener("change", function () {
