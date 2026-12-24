@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.74.1
+  TennisTracker Tagger  v0.74.2
+  v0.74.2: Export for Baseline fixes: stable nonce and point IDs (derived from the Library match ID and row IDs) so re-exports merge
+      in Baseline instead of duplicating; with trimmed timestamps active, exports the original timestamps for the original YouTube
+      video (or leaves videoUrl out when they aren't available); export message now reports uncoded points exported as unknown.
   v0.74.1: Generate > MP4 in Browser: small yellow warning-triangle badge "Best in Chrome or Edge - may not work in this browser."
       shown only when the browser is not Chrome or Edge (hidden when WebCodecs is unavailable and the unsupported message already says so).
   v0.74: SwingVision .xlsx / .csv import: new "Import SwingVision..." button on the Match Library row, plus automatic detection
@@ -1504,7 +1507,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.74.1</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.74.2</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -14901,9 +14904,26 @@
      which Baseline imports on its Record a match page under "Extension review file".
      ===================================================================== */
   function bl69Norm(s) { return String(s || "").trim().normalize("NFKC").replace(/\s+/g, " ").toLowerCase(); }
-  function bl69Uuid() {
-    try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
-    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3 | 8)).toString(16); });
+  /* v0.74.2: stable IDs. Baseline identifies a recording by its setup (including the nonce) and merges points by
+     point id, so re-exporting the same match must give the same nonce and the same point ids. Each id is a
+     lowercase v4-format UUID derived from a text key with four salted 32-bit FNV-1a hashes. */
+  function bl742Hash32(str, seed) {
+    var h = (0x811c9dc5 ^ seed) >>> 0;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; h ^= h >>> 15;
+    return (h >>> 0).toString(16).padStart(8, "0");
+  }
+  function bl742Uuid(key) {
+    var hex = bl742Hash32(key, 0) + bl742Hash32(key, 0x9e3779b9) + bl742Hash32(key, 0x7f4a7c15) + bl742Hash32(key, 0x2545f491);
+    var variant = "89ab"[parseInt(hex.charAt(16), 16) & 3];
+    return hex.slice(0, 8) + "-" + hex.slice(8, 12) + "-4" + hex.slice(13, 16) + "-" + variant + hex.slice(17, 20) + "-" + hex.slice(20, 32);
+  }
+  /* The Library match ID, or (no Library entry) a key from the match's own stable details. */
+  function bl742MatchKey() {
+    if (typeof libCurId !== "undefined" && libCurId && (typeof libEntry !== "function" || libEntry(libCurId))) return "lib:" + libCurId;
+    var pts = pointRows();
+    var firstT = pts.length ? v25StartOf(pts[0]) : null;
+    return "match:" + JSON.stringify([String(M.matchNickname || "").trim(), M.matchType, (M.players || []).map(function (x) { return String(x || "").trim(); }), String(M.youtubeId || ""), String(M.localName || ""), String((typeof libCurId !== "undefined" && libCurId) || ""), pts.length, isNum(firstT) ? Math.round(firstT) : null]);
   }
   /* Index of the player who is "You": the Library owner if they are in this match, else Player 1. */
   function bl69YouIndex() {
@@ -14987,7 +15007,8 @@
     var e = (typeof libCurId !== "undefined" && libCurId) ? libEntry(libCurId) : null;
     var date = e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.matchDate || "")) ? e.matchDate : "";
     if (!date) { var d0 = new Date(); date = d0.getFullYear() + "-" + String(d0.getMonth() + 1).padStart(2, "0") + "-" + String(d0.getDate()).padStart(2, "0"); }
-    var setup = { nonce: bl69Uuid(), date: date, type: dbl ? "doubles" : "singles", player: names[you.idx], opponent: "" };
+    var matchKey = bl742MatchKey(); // v0.74.2
+    var setup = { nonce: bl742Uuid("baseline-nonce|" + matchKey), date: date, type: dbl ? "doubles" : "singles", player: names[you.idx], opponent: "" };
     if (!dbl) setup.opponent = names[1 - you.idx];
     else {
       var mate = partnerIdx(you.idx);
@@ -14997,7 +15018,21 @@
       setup.opponentPartner = names[opp[1]];
     }
     var yt = String(M.youtubeId || "").trim();
-    if (/^[A-Za-z0-9_-]{11}$/.test(yt)) setup.videoUrl = "https://www.youtube.com/watch?v=" + yt;
+    /* v0.74.2: with trimmed timestamps active, the linked YouTube video is normally the original (untrimmed) one,
+       so export the saved original timestamps. Only when the linked video is a different (trimmed) YouTube upload
+       do the trimmed timestamps belong to it. If neither can be established, leave videoUrl out. */
+    var useOrigTimes = false, dropVideo = false, trimmedNoLink = false;
+    if (M.trimmedActive && M.originalTimeline) {
+      var ot = M.originalTimeline, tvi = M.trimmedVideoInfo || null;
+      var origYt = String(ot.youtubeId || "").trim();
+      var trimYt = tvi && tvi.mode === "yt" ? String(tvi.youtubeId || "").trim() : "";
+      var hasOrigPts = Boolean(ot.points && typeof ot.points === "object" && pointRows().some(function (pr) { return ot.points[pr.id]; }));
+      if (trimYt && yt === trimYt && yt !== origYt) { /* linked video is the trimmed YouTube upload: trimmed times fit */ }
+      else if (hasOrigPts && (!origYt || yt === origYt || ot.sourceMode !== "yt")) useOrigTimes = true;
+      else if (/^[A-Za-z0-9_-]{11}$/.test(yt)) { dropVideo = true; }
+      else trimmedNoLink = true;
+    }
+    if (!dropVideo && /^[A-Za-z0-9_-]{11}$/.test(yt)) setup.videoUrl = "https://www.youtube.com/watch?v=" + yt;
 
     var a = analyze();
     var points = [], skippedLets = 0, unknownHitter = 0, noCode = 0;
@@ -15006,7 +15041,7 @@
       if (!row || row.type !== "point") continue;
       if (info.isLet) { skippedLets++; continue; }
       var sp = splitCode(row.code), core = sp.core, flags = sp.flags;
-      var p = { id: "added:" + bl69Uuid() };
+      var p = { id: "added:" + bl742Uuid("baseline-point|" + matchKey + "|" + String(row.id || ("idx" + i))) }; // v0.74.2
       var sIdx = bl69ServerIdx(info);
       if (sIdx >= 0) p.server = names[sIdx];
       var rIdx = bl69ReturnerIdx(info, flags);
@@ -15047,6 +15082,10 @@
         }
       }
       var st = v25StartOf(row);
+      if (useOrigTimes) { // v0.74.2: original (untrimmed) start for this point; a point added after trimming has none
+        var oe = M.originalTimeline.points[row.id];
+        st = oe ? (isNum(oe.tRaw) ? oe.tRaw : (isNum(oe.t) ? oe.t : null)) : null;
+      }
       if (isNum(st) && st >= 0 && st <= 864e3) p.timestamp = Math.round(st * 100) / 100;
       var noteBits = [];
       if (info.scoreBefore) noteBits.push("Score before: " + info.scoreBefore + (info.sectionLabel && info.sectionLabel !== "(no game)" ? " (" + info.sectionLabel + ")" : ""));
@@ -15056,7 +15095,7 @@
       if (note) p.notes = note;
       points.push(p);
     }
-    return { json: { format: "baseline-extension-review", version: 1, setup: setup, points: points }, you: you, youName: names[you.idx], skippedLets: skippedLets, unknownHitter: unknownHitter, noCode: noCode, title: e ? String(e.title || "") : String(M.matchNickname || "") };
+    return { json: { format: "baseline-extension-review", version: 1, setup: setup, points: points }, you: you, youName: names[you.idx], skippedLets: skippedLets, unknownHitter: unknownHitter, noCode: noCode, videoNote: dropVideo ? "dropped" : (useOrigTimes && setup.videoUrl ? "original" : (trimmedNoLink ? "trimmedNoLink" : "")), title: e ? String(e.title || "") : String(M.matchNickname || "") };
   }
   function bl69FileName(title) {
     var t = String(title || "match").replace(/[\\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "match";
@@ -15069,6 +15108,9 @@
     libDownload(JSON.stringify(res.json, null, 2), bl69FileName(res.title));
     var bits = ["Downloaded " + bl69FileName(res.title) + " (" + res.json.points.length + (res.json.points.length === 1 ? " point" : " points") + ", from " + res.youName + "'s side" + (res.you.owner ? "" : ", Player 1") + ")."];
     if (res.skippedLets) bits.push(res.skippedLets + (res.skippedLets === 1 ? " Let point was" : " Let points were") + " left out.");
+    if (res.noCode) bits.push(res.noCode + (res.noCode === 1 ? " uncoded point" : " uncoded points") + " exported as unknown."); // v0.74.2
+    if (res.videoNote === "original") bits.push("Trimmed timestamps are active, so the original (untrimmed) start times were exported to match the original YouTube video.");
+    if (res.videoNote === "dropped") bits.push("Trimmed timestamps are active and the original start times aren't available for the linked YouTube video, so the video link was left out.");
     if (res.unknownHitter) bits.push(res.unknownHitter + (res.unknownHitter === 1 ? " doubles point has" : " doubles points have") + " no tagged hitter, so the last shot's player is left blank there.");
     msg.textContent = bits.join(" ");
     msg.className = "exp-msg";
