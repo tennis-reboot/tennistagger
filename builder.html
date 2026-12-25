@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.41.1
+  TennisTracker Builder v0.42
+  - v0.42: Doubles Server's Partner filter, matching Stats v0.23 Deep Dive. New dropdown "Server's Partner": Any /
+      Server's partner involved / Server's partner not involved. It keeps only doubles points that themselves have M/P rally
+      tagging (shotHitters with at least one player marked) and where the return came back in play (aces, double faults, missed
+      returns and Lets left out). The server's partner counts as involved when that player is in the point's shotHitters list or is
+      the named final-shot hitter (-t1p1 ... -t2p2). Points without M/P tags never match either choice. Shown only when a checked
+      match is doubles, and ignored while hidden. Works with Player and Player role, Clear Filters, the saved filters, the clip
+      search note, and the Stats Deep Dive hand-off (netInvolved).
   - v0.41.1: Dropshot (code letter d after the ending, from Tagger v0.76.1) shows as "Dropshot" in point summaries, and the Shot type choice
       "Drop shot" is now labeled "Dropshot". Filtering and the Stats Deep Dive transfer (letter d) are unchanged.
   - v0.41: Shot-by-shot trimming. Reads the optional shotTimes list (seconds in the video, one per time the ball is hit) that Tagger
@@ -652,7 +659,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.41.1</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.42</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html" class="active">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -805,6 +812,8 @@
       <div class="f"><span class="lbl">Rally Length</span><select id="fLen">
         <option value="">Any</option><option value="1-2">1&ndash;2 shots</option><option value="3-4">3&ndash;4 shots</option><option value="5-8">5&ndash;8 shots</option><option value="7+">7+ shots</option><option value="9+">9+ shots</option></select></div>
       <div class="f"><span class="lbl" title="Break point: the receiving side wins the game (in a tiebreak, the tiebreak) by winning this point. Game point: the serving side does. A no-ad deciding point is both.">Score situation (pick one or more)</span><div class="shot-pills" id="fSit40"></div></div>
+      <div class="f hidden" id="wrapNet42"><span class="lbl" title="Doubles only. Counts only points with M/P rally tagging where the return came back in play. Involved = the server's partner is named on an M/P tagged shot or is the named final-shot hitter.">Server's Partner</span><select id="fNet42">
+        <option value="">Any</option><option value="sp_in">Server's partner involved</option><option value="sp_out">Server's partner not involved</option></select></div>
       <div class="f" id="wrapNote"><span class="lbl" title="Show only points whose note has these words (not case sensitive)">Note contains</span><input type="search" id="fNote" placeholder="Search notes..." autocomplete="off"></div>
       <div class="f"><button type="button" class="btn" id="btnClearFilters">Clear Filters</button></div>
       <div class="f"><span class="badge off" id="matchBadge">Load a match first</span></div>
@@ -1051,7 +1060,7 @@
   var matches = [];      // v0.08: matches currently selected (points of all of them are listed)
   var registry = {};     // v0.08: every match loaded this session, by mid (so reel clips from un-checked matches stay usable)
   var included = [];     // point keys in reel order (v0.08: "<mid>::ptN")
-  var filters = { player: "", role: "", serve: "", outcome: "", shots: [], miss: [], err: [], flags: [], rq: "", len: "", shotTypeMode: "any", missDirMode: "any", note: "", sit: [], combine: "all" }; // v0.33: miss, err and flags are lists; v0.34: Match any / Match all; v0.40: sit = Score situation, combine = all (AND) / any (OR)
+  var filters = { player: "", role: "", serve: "", outcome: "", shots: [], miss: [], err: [], flags: [], rq: "", len: "", shotTypeMode: "any", missDirMode: "any", note: "", sit: [], combine: "all", netInvolved: "" }; // v0.42: netInvolved // v0.33: miss, err and flags are lists; v0.34: Match any / Match all; v0.40: sit = Score situation, combine = all (AND) / any (OR)
   var statsFilter = null; // v0.20: { ts, label, keys: { "mid|pointNo": true }, sent, missing } while a Stats Deep Dive list is active
   var outNameTouched = false;
   var settings = {};
@@ -1340,7 +1349,7 @@
     settings.listsH = listsH; settings.splitRatio = Math.round(splitRatio * 1000) / 1000; // v0.25
     settings.skipped = skipped.slice(); // v0.11
     settings.filters = statsFilter ? {} : { player: filters.player, role: filters.role, serve: filters.serve, outcome: filters.outcome,
-      shots: filters.shots.slice(), miss: filters.miss.slice(), err: filters.err.slice(), flags: filters.flags.slice(), rq: filters.rq, len: filters.len, shotTypeMode: filters.shotTypeMode, missDirMode: filters.missDirMode, note: filters.note || "", sit: (filters.sit || []).slice(), combine: filters.combine === "any" ? "any" : "all" }; // v0.11, v0.33, v0.34
+      shots: filters.shots.slice(), miss: filters.miss.slice(), err: filters.err.slice(), flags: filters.flags.slice(), rq: filters.rq, len: filters.len, shotTypeMode: filters.shotTypeMode, missDirMode: filters.missDirMode, note: filters.note || "", sit: (filters.sit || []).slice(), combine: filters.combine === "any" ? "any" : "all", netInvolved: filters.netInvolved || "" }; // v0.11, v0.33, v0.34
     if (matches.length === 1) settings.matchKey = matches[0].key;
     try { localStorage.setItem(RB_KEY, JSON.stringify(settings)); } catch (e) {}
   }
@@ -1573,6 +1582,7 @@
           fault: isNum(r.faultTimeRaw) ? r.faultTimeRaw : (isNum(r.faultTime) ? r.faultTime : null),
           t2: isNum(r.secondServeStartRaw) ? r.secondServeStartRaw : (isNum(r.secondServeStart) ? r.secondServeStart : null),
           shotTimes: Array.isArray(r.shotTimes) ? r.shotTimes.slice() : null, // v0.41
+          shotHitters: Array.isArray(r.shotHitters) ? r.shotHitters.slice() : null, // v0.42
           roles: roles,
           court: court,
           noAdDeciding: Boolean(noAdDeciding),
@@ -1861,7 +1871,7 @@
     return sh.indexOf(c) >= 0;
   }
   function filtersActive() {
-    return Boolean(statsFilter || filters.player !== "" || filters.serve || filters.outcome || filters.shots.length || filters.miss.length || filters.err.length || filters.flags.length || filters.rq || filters.len || String(filters.note || "").trim() || (filters.sit && filters.sit.length));
+    return Boolean(statsFilter || filters.player !== "" || filters.serve || filters.outcome || filters.shots.length || filters.miss.length || filters.err.length || filters.flags.length || filters.rq || filters.len || String(filters.note || "").trim() || (filters.sit && filters.sit.length) || Boolean(netActive42()));
   }
   function pointMatches(p, m) {
     m = m || p.owner || match;
@@ -1937,6 +1947,8 @@
     if (filters.sit && filters.sit.length) { // v0.40: any of the picked situations
       groups.push(filters.sit.some(function (c) { return pointHasSituation40(p, m, c); }));
     }
+    var net42 = netActive42(); // v0.42: Server's Partner (doubles, M/P tagged points only)
+    if (net42) groups.push(netState42(p, m) === (net42 === "sp_in" ? "in" : "out"));
     if (!groups.length) return true;
     // v0.40: Match any filter group (OR) only when 2 or more groups are chosen
     if (filters.combine === "any" && groups.length >= 2) return groups.some(Boolean);
@@ -1981,6 +1993,8 @@
     filters.sit = readPills("fSit40", "sit"); // v0.40
     filters.combine = el("fCombine40").value === "any" ? "any" : "all"; // v0.40
     filters.note = el("fNote").value; // v0.37.1
+    filters.netInvolved = el("fNet42") ? el("fNet42").value : ""; // v0.42
+    syncNetUi42();
     el("wrapNote").classList.toggle("noteon", Boolean(String(filters.note || "").trim()));
     el("fRole").disabled = filters.player === "";
     if (filters.player === "") { filters.role = ""; el("fRole").value = ""; }
@@ -1999,6 +2013,7 @@
     if (filters.rq) parts.push({ "-rw": "weak returns", "-ra": "avg returns", "-rg": "good returns" }[filters.rq]);
     if (filters.len) parts.push(filters.len + " rallies");
     if (filters.sit && filters.sit.length) parts.push(filters.sit.map(function (c) { return choiceLabel(SIT_CHOICES, c).toLowerCase() + "s"; }).join(" or ")); // v0.40
+    if (netActive42()) parts.push(netActive42() === "sp_in" ? "server's partner involved" : "server's partner not involved"); // v0.42
     if (String(filters.note || "").trim()) parts.push('note "' + String(filters.note).trim() + '"'); // v0.37.1
     if (statsFilter) parts.push("Stats: " + String(statsFilter.label || "").slice(0, 40));
     var joiner = (filters.combine === "any" && parts.length >= 2 && filters.player === "") ? " or " : ", "; // v0.40
@@ -2103,6 +2118,55 @@
     var inc = includedPoints(), n = inc.filter(hasSecondServeTime).length;
     hint.textContent = n === 0 ? "No included clips have a 2nd-serve time yet" : (n + " of " + inc.length + " included " + (inc.length === 1 ? "clip has" : "clips have") + " a 2nd-serve time");
   }
+
+  /* v0.42: Doubles Server's Partner involvement (M/P rally tagging), same rules as Stats v0.23 */
+  var SLOT_NAMES42 = ["t1p1", "t1p2", "t2p1", "t2p2"];
+  function mpTagged42(p) {
+    return Boolean(p && Array.isArray(p.shotHitters) && p.shotHitters.some(function (h) { return typeof h === "string" && SLOT_NAMES42.indexOf(h.toLowerCase().trim()) >= 0; }));
+  }
+  function spIdx42(p) {
+    var i = p.roles ? p.roles.indexOf("sp") : -1;
+    if (i < 0) { var s = p.roles ? p.roles.indexOf("s") : -1; if (s >= 0) i = partnerIdx(s); }
+    return i;
+  }
+  // "in" / "out" when the point qualifies (doubles, M/P tagged on this point, not a Let, return came back in play), else "".
+  function netState42(p, m) {
+    m = m || p.owner;
+    if (!m || m.matchType !== "doubles" || p.isLet || !mpTagged42(p)) return "";
+    var f = facts(p, m);
+    if (!f.coded || f.df || f.ace || f.let) return "";
+    var back = f.shotCount >= 3 || (f.shotCount === 2 && f.outcome === "winner" && f.hitSide === "return");
+    if (!back) return "";
+    var sp = spIdx42(p);
+    if (sp < 0) return "";
+    var slot = SLOT_NAMES42[sp];
+    var inv = p.shotHitters.some(function (h) { return typeof h === "string" && h.toLowerCase().trim() === slot; });
+    if (!inv) inv = extractExplicitSlot(splitCode(p.code).flags) === slot;
+    return inv ? "in" : "out";
+  }
+  function netShown42() { return matches.some(function (m) { return m.matchType === "doubles"; }); }
+  function netActive42() { var v = filters.netInvolved || ""; return netShown42() && (v === "sp_in" || v === "sp_out") ? v : ""; }
+  function syncNetUi42() {
+    var w = el("wrapNet42");
+    if (!w) return;
+    w.classList.toggle("hidden", !netShown42());
+  }
+  // v0.41 saved Tagger state fallback also carries shotHitters when the match rows have none.
+  function attachStateHitters42(m, stateRows) {
+    if (!m || !Array.isArray(m.points) || !Array.isArray(stateRows)) return;
+    if (m.points.some(function (p) { return Array.isArray(p.shotHitters) && p.shotHitters.length; })) return;
+    var byId = {}, byIdx = {};
+    stateRows.forEach(function (r, i) {
+      if (!r || typeof r !== "object" || !Array.isArray(r.shotHitters)) return;
+      if (r.id) byId[String(r.id)] = r.shotHitters;
+      byIdx[i] = r.shotHitters;
+    });
+    m.points.forEach(function (p) {
+      var st = (p.id && byId[p.id]) || byIdx[p.rowIdx];
+      if (Array.isArray(st)) p.shotHitters = st.slice();
+    });
+  }
+
   /* v0.41: shot-by-shot trimming ------------------------------------------------ */
   var SHOT_MIN_GAP41 = 0.15, SHOT_LEAD41 = 0.8, SHOT_OUT41 = 0.6, SHOT_WINDOW41 = 1.5;
   var clipScope41 = "full"; // "full" | "3" | "2" | "1"
@@ -2432,7 +2496,7 @@
   function setMsg(id, text, kind) { var m = el(id); m.textContent = text || ""; m.className = "msg" + (kind ? " " + kind : ""); }
   function wtFolder() { try { return localStorage.getItem(WT_FOLDER_KEY) || ""; } catch (e) { return ""; } }
 
-  var FILTER_IDS = ["fPlayer", "fRole", "fServe", "fOutcome", "fRQ", "fLen", "fNote"]; // v0.37.1
+  var FILTER_IDS = ["fPlayer", "fRole", "fServe", "fOutcome", "fRQ", "fLen", "fNote", "fNet42"]; // v0.37.1, v0.42
   function resetFilters() {
     statsFilter = null; // v0.20
     filters.sit = []; filters.combine = "all"; el("fCombine40").value = "all"; // v0.40
@@ -2535,6 +2599,7 @@
       if (!seen || lastJsonNames[jk] !== (m.jsonFile || "")) { lastJsonNames[jk] = m.jsonFile || ""; saveLastJsonNames(); }
     }
     if (entry && entry.stateRows) attachStateShotTimes41(m, entry.stateRows); // v0.41
+    if (entry && entry.stateRows) attachStateHitters42(m, entry.stateRows); // v0.42
     m.points.forEach(function (p) { p.localKey = p.localKey || p.key; p.key = mid + "::" + p.localKey; p.owner = m; });
     registry[mid] = m;
     return m;
@@ -2928,6 +2993,7 @@
     }
     var oldOutcome = typeof f.outcome === "string" ? f.outcome : "";
     setSel("fRole", f.role); setSel("fServe", f.serve); setSel("fRQ", f.rq); setSel("fLen", f.len);
+    setSel("fNet42", f.netInvolved); // v0.42
     el("fNote").value = typeof f.note === "string" ? f.note : ""; // v0.37.1
     // v0.33: filters saved by older versions had one Miss Detail text and Forced error / Assist inside Outcome.
     var listOf = function (v, choices) { var a = Array.isArray(v) ? v : (typeof v === "string" && v ? [v] : []); return a.filter(function (c) { return choices.some(function (x) { return x[0] === c; }); }); };
@@ -3344,7 +3410,7 @@
      Filter controls
      ===================================================================== */
   var prevPlayerChoice = ""; // v0.11
-  ["fPlayer", "fRole", "fServe", "fOutcome", "fRQ", "fLen"].forEach(function (id) {
+  ["fPlayer", "fRole", "fServe", "fOutcome", "fRQ", "fLen", "fNet42"].forEach(function (id) { // v0.42: fNet42
     el(id).addEventListener("change", function () {
       statsFilter = null; // v0.20: changing a filter yourself ends the Stats filter
       if (id === "fPlayer") { // v0.11: picking a player defaults Player Role to Final-shot hitter
@@ -5393,6 +5459,8 @@
     renderShotChoices();
     var noteQ = ddGet("noteSearch"); // v0.37.1: Stats v0.19.1 Note contains
     el("fNote").value = typeof noteQ === "string" ? noteQ : "";
+    var netJ42 = ddGet("netInvolved"); // v0.42: Stats v0.23 Server's Partner
+    if (netJ42 === "sp_in" || netJ42 === "sp_out") setSel("fNet42", netJ42);
     readFilters();
     prevPlayerChoice = el("fPlayer").value;
   }

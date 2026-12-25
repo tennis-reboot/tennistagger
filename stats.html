@@ -5,7 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.22.1
+  TennisTracker Stats v0.23
+  - v0.23: Doubles Server's Partner Involvement. New Overview card "Server's Partner Involvement" (doubles only, shown only when at
+      least one doubles point in the chosen matches has M/P rally tagging). Counts only doubles points that themselves have M/P
+      rally tagging (shotHitters with at least one player marked) and where the return came back in play (aces, double faults,
+      missed returns and Lets left out). Rows: As Server's Partner (me at net): Got involved / Not involved; As Server (partner at
+      net): Partner involved / Partner not involved. Each cell: points (share) and won (team win %). The server's partner counts as
+      involved when that player is in the point's shotHitters list or is the named final-shot hitter (-t1p1 ... -t2p2). Clicking a
+      row opens Deep Dive with the matching Player Role and Server's Partner filter. New Deep Dive dropdown "Server's Partner":
+      All / Server's partner involved / Server's partner not involved (same rules; combines with Player Role). It shows only when a
+      chosen match is doubles and Match Type is not Singles, and is ignored while hidden. It is sent to Builder v0.42 with
+      Review Points / Build Reel.
   - v0.22.1: Dropshot (code letter d after the ending, from Tagger v0.76.1) shows as "Dropshot" in point descriptions and the shot-type breakdown,
       and the Deep Dive Shot Type choice "Drop shot" is now labeled "Dropshot". Filtering and the Deep Dive to Builder transfer (letter d) are unchanged.
   - v0.22: Deep Dive stays in sync with Builder v0.40. New Score situation buttons (pick one or more): Break point, Game point,
@@ -475,7 +485,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.22.1</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.23</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -923,7 +933,7 @@
         if (isLet19 && p) { // v0.19: a Let stopped mid-rally is kept only so Deep Dive can show it when Flags: Let is picked
           points.push({ p: p, roles: roles, court: court, serverIdx: roles.indexOf("s"), returnerIdx: -1, serverTeam: -1, dbl: dbl,
             code: codeText, notes: str(r.notes), timestamp: str(r.timestamp), sec: tsSeconds(r),
-            setGame: [setLabel, gameLabel].filter(Boolean).join(" / "), pointIndex: pointIndex16, isLet: true, letMidRally: true });
+            setGame: [setLabel, gameLabel].filter(Boolean).join(" / "), pointIndex: pointIndex16, isLet: true, letMidRally: true, shotHitters: mpList23(r.shotHitters) }); // v0.23
           return;
         }
         incomplete++; return;
@@ -943,7 +953,7 @@
       var serverTeam = serverIdx >= 0 ? teamOfIdx(serverIdx, dbl) : -1;
       points.push({ p: p, roles: roles, court: court, serverIdx: serverIdx, returnerIdx: returnerIdx, serverTeam: serverTeam, dbl: dbl,
         code: codeText, notes: str(r.notes), timestamp: str(r.timestamp), sec: tsSeconds(r),
-        setGame: [setLabel, gameLabel].filter(Boolean).join(" / "), pointIndex: pointIndex16, isLet: hasFlag(codeText, "let") }); // v0.05, v0.19
+        setGame: [setLabel, gameLabel].filter(Boolean).join(" / "), pointIndex: pointIndex16, isLet: hasFlag(codeText, "let"), shotHitters: mpList23(r.shotHitters) }); // v0.05, v0.19, v0.23
     });
     return { dbl: dbl, ads: ads, players: players, points: points, coded: coded, blank: blank, incomplete: incomplete };
   }
@@ -1155,6 +1165,100 @@
         }
       }
     });
+  }
+
+  /* ======================= v0.23: Doubles Server's Partner Involvement (M/P rally tagging) ======================= */
+  var SLOT_NAMES23 = ["t1p1", "t1p2", "t2p1", "t2p2"];
+  function mpList23(a) { return Array.isArray(a) ? a.slice() : null; }
+  // A point has M/P rally tagging when its shotHitters list names at least one player.
+  function mpTagged23(pt) {
+    return Boolean(pt && Array.isArray(pt.shotHitters) && pt.shotHitters.some(function (h) { return typeof h === "string" && SLOT_NAMES23.indexOf(h.toLowerCase().trim()) >= 0; }));
+  }
+  // The return came back in play: 3+ shots, or a 2-shot return winner. Leaves out double faults, aces and missed returns.
+  function returnCameBack23(pt) {
+    var p = pt.p;
+    if (!p || p.df || p.ace || !p.ending) return false;
+    var len = p.shotCount;
+    return len >= 3 || (len === 2 && p.ending === "Winner" && p.returnerWon);
+  }
+  function spIdx23(pt) {
+    var i = pt.roles ? pt.roles.indexOf("sp") : -1;
+    if (i < 0 && pt.serverIdx >= 0 && pt.dbl) i = partnerIdx(pt.serverIdx);
+    return i;
+  }
+  // Qualifies only when the point itself is a doubles point with M/P tagging, not a Let, and the return came back in play.
+  function netQualifies23(pt) {
+    return Boolean(pt && pt.dbl && !pt.isLet && mpTagged23(pt) && returnCameBack23(pt) && spIdx23(pt) >= 0);
+  }
+  // Server's partner involved = named in shotHitters, or the named final-shot hitter.
+  function spInvolved23(pt) {
+    var sp = spIdx23(pt);
+    if (sp < 0) return false;
+    var slot = SLOT_NAMES23[sp];
+    if (Array.isArray(pt.shotHitters) && pt.shotHitters.some(function (h) { return typeof h === "string" && h.toLowerCase().trim() === slot; })) return true;
+    return Boolean(pt.p && pt.p.slot === slot);
+  }
+  // "in" / "out" for a qualifying point, "" otherwise.
+  function netState23(pt) { return netQualifies23(pt) ? (spInvolved23(pt) ? "in" : "out") : ""; }
+
+  function newNet23() { return { spIn: { n: 0, w: 0 }, spOut: { n: 0, w: 0 }, sIn: { n: 0, w: 0 }, sOut: { n: 0, w: 0 }, pts: 0 }; }
+  function netFor23(entries, name) {
+    var o = newNet23();
+    entries.forEach(function (e) {
+      var pi = playerIndex(e, name);
+      if (pi < 0 || !e.m.dbl) return;
+      var myTeam = teamOfIdx(pi, true);
+      e.m.points.forEach(function (pt) {
+        var st = netState23(pt);
+        if (!st) return;
+        var role = pt.roles[pi] || "";
+        if (role !== "sp" && role !== "s") return;
+        var won = pt.serverTeam >= 0 && pt.serverTeam === myTeam && Boolean(pt.p.serverWon); // serving team won
+        var b = o[(role === "sp" ? "sp" : "s") + (st === "in" ? "In" : "Out")];
+        b.n++; if (won) b.w++;
+        o.pts++;
+      });
+    });
+    return o;
+  }
+  function netCell23(b, d) {
+    if (!d) return "\u2014";
+    return b.n + " (" + (100 * b.n / d).toFixed(0) + "%) \u00b7 won " + b.w + " (" + pct(b.w, b.n) + ")";
+  }
+  function netCard23(sel, comparing) {
+    if (!sel.some(function (e) { return e.m.dbl; })) return "";
+    var cols23 = [], names = [];
+    if (comparing) sel[0].m.players.forEach(function (n) { names.push(n); });
+    else names.push(player);
+    var any = false;
+    names.forEach(function (n) {
+      var o = netFor23(sel, n);
+      if (o.pts) any = true;
+      cols23.push({ name: n, st: { net: o }, focus: comparing && n.toLowerCase() === player.toLowerCase(), drillName: comparing ? n : "" });
+    });
+    if (!any) return "";
+    var taggedPts = 0, taggedMatches = {};
+    sel.forEach(function (e) {
+      if (!e.m.dbl) return;
+      if (!comparing && playerIndex(e, player) < 0) return;
+      e.m.points.forEach(function (pt) { if (netQualifies23(pt)) { taggedPts++; taggedMatches[e.id] = true; } });
+    });
+    var nm = Object.keys(taggedMatches).length;
+    function row(drill, label, key, dk) {
+      return { drill: drill, label: label, sub: true, fn: function (s) { var o = s.net; return netCell23(o[key], o[dk + "In"].n + o[dk + "Out"].n); } };
+    }
+    var rows = [
+      { label: "As Server's Partner (me at net)", sec: true },
+      row("netSpIn", "Got involved", "spIn", "sp"),
+      row("netSpOut", "Not involved", "spOut", "sp"),
+      { label: "As Server (partner at net)", sec: true },
+      row("netSIn", "Partner involved", "sIn", "s"),
+      row("netSOut", "Partner not involved", "sOut", "s")
+    ];
+    var foot = "Each cell: points (share) \u00b7 won by the serving team (win %). Counts only doubles points with M/P rally tagging where the return came back in play (excludes aces, double faults, missed returns and Lets): " +
+      taggedPts + (taggedPts === 1 ? " point" : " points") + " across " + nm + (nm === 1 ? " match" : " matches") + ". Doubles points without M/P tags are left out. " +
+      "Involved = the server's partner is named on any M/P tagged shot or is the named final-shot hitter (-t1p1, -t1p2, -t2p1, -t2p2).";
+    return table("Server's Partner Involvement", cols23, rows, foot).replace('<section class="card">', '<section class="card span2" id="netCard23">');
   }
 
   /* ======================= Rendering ======================= */
@@ -1805,6 +1909,7 @@
       table("Return", columns, retRows, "In doubles, return stats count only for the actual returner: deuce-court returner on even points, ad-court returner on odd points, or the -ad / -deuce choice on No-Ad deciding points. Returns in play leaves out aces and double faults.") +
       table("Top Error Ranking", columns, rankRows, rankFoot) +
       table("Shot Types: Winners vs Errors", columns, shotRows, shotFoot) +
+      netCard23(sel, comparing) + // v0.23
       table("Rally Length", columns, rallyRows, "Points \u00b7 share of points \u00b7 won (win %). Counts every coded point for the player's " + (anyDbl ? "team" : "side") + ". Double faults count as 0 shots.").replace('<section class="card">', '<section class="card span2">') +
       '</div>';
 
@@ -1853,7 +1958,7 @@
   var ddShowAll = false;
   var DD_ROW_CAP = 200;
   var DD_DEFAULTS = { matchType: "all", role: "all", serve: "all", returnQuality: "all", rallyLength: "all", situations: [], outcome: "all",
-    ending: "all", detail: "all", attribution: "all", shotTypes: [], missDirs: [], flags: [], shotTypeMode: "any", missDirMode: "any", search: "", noteSearch: "" }; // v0.19.1: noteSearch = Note contains
+    ending: "all", detail: "all", attribution: "all", shotTypes: [], missDirs: [], flags: [], shotTypeMode: "any", missDirMode: "any", search: "", noteSearch: "", netInvolved: "all" }; // v0.19.1: noteSearch = Note contains; v0.23: netInvolved
   // v0.15: Deep Dive state always starts from fresh arrays (never share the arrays inside DD_DEFAULTS)
   function ddFresh() { var o = Object.assign({}, DD_DEFAULTS); o.shotTypes = []; o.missDirs = []; o.flags = []; o.situations = []; return o; }
   function ddCopy(d) { var o = Object.assign({}, d); o.shotTypes = (d.shotTypes || []).slice(); o.missDirs = (d.missDirs || []).slice(); o.flags = (d.flags || []).slice(); o.situations = (d.situations || []).slice(); return o; }
@@ -1868,8 +1973,15 @@
     ["rallyLength", "ddRally", "Rally Length", [["all", "All"], ["1-2", "1\u20132"], ["3-4", "3\u20134"], ["5-8", "5\u20138"], ["7+", "7+ shots"], ["9+", "9+"]]],
     ["outcome", "ddOutcome", "Point Outcome", [["all", "All"], ["won", "Won"], ["lost", "Lost"]]],
     ["detail", "ddDetail", "Ending detail", []],
-    ["attribution", "ddAttr", "Who hit the last shot", [["all", "All"], ["player", "Player's Shot"], ["partner", "Partner's Shot"], ["opponent", "Opponent's Shot"]]]
+    ["attribution", "ddAttr", "Who hit the last shot", [["all", "All"], ["player", "Player's Shot"], ["partner", "Partner's Shot"], ["opponent", "Opponent's Shot"]]],
+    ["netInvolved", "ddNet23", "Server's Partner", [["all", "All"], ["sp_in", "Server's partner involved"], ["sp_out", "Server's partner not involved"]]] // v0.23: doubles only
   ];
+  // v0.23: the Server's Partner filter applies only while it is shown (a chosen match is doubles and Match Type is not Singles).
+  function ddNetShown23() {
+    if (dd.matchType === "singles") return false;
+    return selectedEntries().some(function (e) { return e.m.dbl; });
+  }
+  function ddNetActive23() { var v = dd.netInvolved || "all"; return ddNetShown23() && (v === "sp_in" || v === "sp_out") ? v : "all"; }
   // v0.15: fields whose values are NOT mutually exclusive on a point are multi-select buttons (same letters and OR rule as Builder)
   var DD_MULTI = [
     ["shotTypes", "ddShots", "Shot Type", "", [["f", "Forehand"], ["b", "Backhand"], ["a", "Approach"], ["d", "Dropshot"], ["v", "Volley"], ["h", "Half Volley"], ["o", "Overhead"], ["l", "Lob"]]],
@@ -2051,6 +2163,11 @@
       }
       s.value = dd[f[0]];
       el("wrap_" + f[1]).classList.toggle("active", dd[f[0]] !== "all");
+      if (f[0] === "netInvolved") { // v0.23
+        var shown23 = ddNetShown23();
+        el("wrap_" + f[1]).classList.toggle("hidden", !shown23);
+        if (!shown23) el("wrap_" + f[1]).classList.remove("active");
+      }
     });
     (function () { // v0.19
       var onF = dd.flags || [];
@@ -2239,6 +2356,9 @@
     else if (dd.detail === "winner") { if (rec.ending !== "winner" || rec.pt.p.ace) return false; }
     else if (dd.detail === "ue" || dd.detail === "fe" || dd.detail === "df") { if (rec.ending !== dd.detail) return false; }
     if (dd.attribution !== "all" && rec.attr !== dd.attribution) return false;
+    var net23 = ddNetActive23(); // v0.23
+    if (net23 === "sp_in" && netState23(rec.pt) !== "in") return false;
+    if (net23 === "sp_out" && netState23(rec.pt) !== "out") return false;
     if (dd.shotTypes.length) {
       if (dd.shotTypeMode === "all") { if (!dd.shotTypes.every(function (c) { return ddShotRaw(rec, c); })) return false; }
       else if (!dd.shotTypes.some(function (c) { return ddShotHit(rec, c); })) return false;
@@ -2709,8 +2829,15 @@
     }
     return null;
   }
+  // v0.23: Overview Server's Partner Involvement rows
+  var NET_DRILLS23 = {
+    netSpIn: { label: "As Server's Partner: got involved", filters: { role: "sp", netInvolved: "sp_in" } },
+    netSpOut: { label: "As Server's Partner: not involved", filters: { role: "sp", netInvolved: "sp_out" } },
+    netSIn: { label: "As Server: partner involved", filters: { role: "s", netInvolved: "sp_in" } },
+    netSOut: { label: "As Server: partner not involved", filters: { role: "s", netInvolved: "sp_out" } }
+  };
   function startDrill(key, who) {
-    var d = drillFor(key);
+    var d = NET_DRILLS23[key] || drillFor(key); // v0.23
     if (!d) return;
     if (who && who.toLowerCase() !== String(player).toLowerCase()) {
       player = who;
@@ -2771,6 +2898,7 @@
     var legacyMiss = { n: "net", w: "wide", g: "long", c: "cod" };
     o.shotType = o.shotTypes.length === 1 && legacyShot[o.shotTypes[0]] ? legacyShot[o.shotTypes[0]] : "all";
     o.missDirection = o.missDirs.length === 1 && legacyMiss[o.missDirs[0]] ? legacyMiss[o.missDirs[0]] : "all";
+    o.netInvolved = ddNetActive23(); // v0.23
     o.endingTop = dd.ending;
     o.endingDetail = dd.detail;
     o.ending = (dd.detail === "ue" || dd.detail === "fe" || dd.detail === "df") ? dd.detail : ((dd.detail === "winner" || dd.detail === "ace") ? "winner" : dd.ending);
