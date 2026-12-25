@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.77.5
+  TennisTracker Tagger  v0.77.6
+  v0.77.6: Replay serves on a point that already has both the 1st-serve fault and 2nd-serve start marks plays from Start and
+      jumps straight from the 1st-serve fault to the 2nd serve (the marked gap is skipped), then plays on to End.
+      Without both marks it plays straight through from Start as before. The skip is canceled by a manual pause or seek,
+      switching points or tabs, Cancel / Esc, Clear marks, or re-tagging with F / 2.
+      Shot Type / Miss Detail button labels are centered (symmetric padding).
   v0.77.5: Space never goes to the video player's own controls (it stays Rally Shot in Point Entry, even right after clicking the video);
       Play/Pause stays Z / K / Left Shift. Clear leaves "1" in the code box, and S on a code of just "1" stamps Start like T.
       SwingVision import: drops SwingVision "none" phantom shots, drops the earlier of two rally shots in a row by the same player,
@@ -1293,7 +1298,7 @@
   #btnPrevPoint.kbcorner66, #btnNextPoint.kbcorner66, #btnStampNow.kbcorner66, #btnSetEnd.kbcorner66,
   .pe-head .r2 #btnStampNow.kbcorner66, .pe-head .r2 #btnSetEnd.kbcorner66 { padding-right: 24px; padding-left: 8px; }
   #btnStampNow.kbst761dbl, .pe-head .r2 #btnStampNow.kbst761dbl { padding-right: 40px; }
-  .tok-btn.kbcorner66 { padding: 6px 15px 6px 3px; }
+  .tok-btn.kbcorner66 { padding: 6px 14px; } /* v0.77.6: symmetric padding so Shot Type / Miss Detail labels sit centered */
   .tok-btn > .kbcap66 { position: absolute; }
   .tok-btn.active > .kbcap66 { border-color: rgba(255,255,255,0.55); background: rgba(255,255,255,0.16); color: #fff; }
   #finalShotGrid .tok-btn.kbcorner66 { padding-right: 17px; }
@@ -1609,7 +1614,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.77.5</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.77.6</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -3043,6 +3048,7 @@
     updatePlayBtn();
   }
   setInterval(updateTimeUi, 250);
+  setInterval(function () { if (rsGap776) { try { rsGapTick776(); } catch (eG776) {} } }, 50); /* v0.77.6: tight timing for the Replay serves gap jump */
   localVideo.addEventListener("play", updatePlayBtn);
   localVideo.addEventListener("pause", updatePlayBtn);
 
@@ -5908,7 +5914,7 @@
       gapBtn43.classList.toggle("hidden", !(endedBar42 || gapOn43));
       el("s2GapLbl").textContent = gapOn43 ? "Cancel" : "Replay serves"; // v0.69.1: renamed from "Tag 1st serve" // v0.45
       el("s2GapKey").classList.toggle("hidden", !gapOn43); // v0.45: Esc badge while tagging
-      gapBtn43.title = gapOn43 ? "Stop tagging the serve gap (Esc). F goes back to Forehand" : "Replay this point from its Start, then press F at the 1st-serve fault and T or 2 at the 2nd serve";
+      gapBtn43.title = gapOn43 ? "Stop tagging the serve gap (Esc). F goes back to Forehand" : (rsGapHasMarks776(p) ? "Replay this point from its Start, skipping the marked gap between the 1st-serve fault and the 2nd serve; press F / 2 to re-tag the marks" : "Replay this point from its Start, then press F at the 1st-serve fault and T or 2 at the 2nd serve"); /* v0.77.6 */
     }
     el("btnS2SetFault").classList.remove("hidden");
     var nv621 = !(VP.mode === "yt" || VP.mode === "local"); // v0.62.1
@@ -5948,7 +5954,55 @@
   }
   var s2GapId43 = null; // v0.43: point id while "Tag serve gap" is on in Point Entry
   function s2GapOn43(p) { return Boolean(p && s2GapId43 && s2GapId43 === p.id && currentTab === "entry"); }
-  function s2GapStop43() { s2GapId43 = null; s2NextT42 = null; renderSecondServeBar(); }
+  function s2GapStop43() { s2GapId43 = null; s2NextT42 = null; rsGap776 = null; renderSecondServeBar(); } /* v0.77.6: Cancel / Esc also ends a gap-skipping replay */
+  /* v0.77.6: Replay serves with both serve-gap marks set plays from Start and jumps from the 1st-serve fault to the 2nd serve. */
+  var rsGap776 = null; // { id, start, fault, t2, phase: "seek" | "play", at, lastT, lastWall, seenPlay }
+  function rsGapMarks776(p) {
+    if (!p) return null;
+    var f = isNum(p.faultTimeRaw) ? p.faultTimeRaw : (isNum(p.faultTime) ? p.faultTime : null);
+    var s = isNum(p.secondServeStartRaw) ? p.secondServeStartRaw : (isNum(p.secondServeStart) ? p.secondServeStart : null);
+    if (f == null || s == null || !(s > f)) return null;
+    return { fault: f, t2: s };
+  }
+  function rsGapHasMarks776(p) { return Boolean(rsGapMarks776(p)); }
+  function rsGapArm776(p, st) {
+    rsGap776 = null;
+    var m = rsGapMarks776(p);
+    if (!m || !p) return;
+    if (st != null && st >= m.fault - 0.05) return; // Start is not before the fault: nothing to skip from
+    var now = Date.now();
+    rsGap776 = { id: p.id, start: st, fault: m.fault, t2: m.t2, phase: "seek", at: now, lastT: playerTime(), lastWall: now, seenPlay: false };
+  }
+  function rsGapBuffering776() { // v0.77.6: YouTube buffering (state 3) is not a manual pause
+    if (VP.mode === "yt" && VP.yt && VP.ytReady) { try { return VP.yt.getPlayerState() === 3; } catch (e) { return false; } }
+    return false;
+  }
+  function rsGapTick776() {
+    var g = rsGap776;
+    if (!g) return;
+    var p = activeRow();
+    if (!p || p.id !== g.id || currentTab !== "entry") { rsGap776 = null; return; } // switched points / tabs
+    var m = rsGapMarks776(p);
+    if (!m || Math.abs(m.fault - g.fault) > 0.001 || Math.abs(m.t2 - g.t2) > 0.001) { rsGap776 = null; return; } // marks cleared or re-tagged
+    var t = playerTime(), playing = playerIsPlaying(), now = Date.now();
+    if (g.phase === "seek") { // waiting for the jump to Start to land
+      if (g.start == null || Math.abs(t - g.start) <= 0.75) { g.phase = "play"; g.lastT = t; g.lastWall = now; g.seenPlay = playing; }
+      else if (now - g.at > 2500) rsGap776 = null;
+      return;
+    }
+    if (playing) g.seenPlay = true;
+    else if (g.seenPlay && !rsGapBuffering776()) { rsGap776 = null; return; } // paused manually (or auto-paused) before the jump
+    var rate = (VP && isNum(VP.rate) && VP.rate > 0) ? Math.min(VP.rate, 2) : 1;
+    var dt = t - g.lastT, dw = (now - g.lastWall) / 1000;
+    g.lastT = t; g.lastWall = now;
+    if (dt < -0.3 || dt > dw * rate + 1.0) { rsGap776 = null; return; } // manual seek
+    if (t >= g.t2 - 0.02) { rsGap776 = null; return; } // already at / past the 2nd serve
+    if (playing && t >= g.fault - 0.05) {
+      rsGap776 = null; // one-shot
+      playerSeek(g.t2);
+      if (!playerIsPlaying()) playerPlay();
+    }
+  }
   var s2NextT42 = null; // v0.42: { id, tab } after F on a 12 / df point; the next T stamps the 2nd-serve start
   var s2FaultKey42 = false; // v0.42: set while an F key press is being handled in Point Entry
   function s2TArmed42(p, tab) { return Boolean(p && s2NextT42 && s2NextT42.id === p.id && s2NextT42.tab === tab); }
@@ -6005,6 +6059,7 @@
   }
   // v0.38: stamp the 1st-serve fault from the current video time (same as "Set 1st fault").
   function s2SetFaultNow38() {
+    rsGap776 = null; // v0.77.6: re-tagging the fault ends a gap-skipping replay
     try { startRetag773(); } catch (eT773) {} // v0.77.3
     var p = activeRow();
     if (!p) return;
@@ -6016,6 +6071,7 @@
   }
   // v0.38: stamp the 2nd-serve start from the current video time (same as "Set 2nd serve").
   function s2SetSecondNow38() {
+    rsGap776 = null; // v0.77.6: re-tagging the 2nd serve ends a gap-skipping replay
     try { startRetag773(); } catch (eT773) {} // v0.77.3
     var p = activeRow();
     if (!p) return;
@@ -6046,6 +6102,7 @@
       s2GapId43 = p.id;
       s2NextT42 = null;
       if (VP.mode === "yt" || VP.mode === "local") { var st71g = v25StartOf(p); if (st71g != null) playerSeek(st71g); playerPlay(); } /* v0.71: exact Start */
+      try { rsGapArm776(p, st71g); } catch (eG776) { rsGap776 = null; } /* v0.77.6: skip the marked serve gap on replay */
       renderSecondServeBar();
     }
     this.blur();
@@ -6074,6 +6131,7 @@
     // v0.38: clears both the 2nd-serve start and the 1st-fault mark; the code is untouched.
     s2NextT42 = null; // v0.42
     s2GapId43 = null; // v0.43
+    rsGap776 = null; // v0.77.6
     if (p) { clearSecondServeFields(p); save(); syncButtonHighlights(); renderSecondServeBar(); }
     this.blur();
   });
@@ -13795,10 +13853,10 @@
       });
     }
     ["timeupdate", "seeked", "seeking", "loadedmetadata", "play", "pause"].forEach(function (ev) {
-      localVideo.addEventListener(ev, function () { if (ev === "play") { try { maybeResumeBypass773(); } catch (eP773) {} } updateScoreboard55(false); checkPointPause55(); });
+      localVideo.addEventListener(ev, function () { if (ev === "play") { try { maybeResumeBypass773(); } catch (eP773) {} } updateScoreboard55(false); checkPointPause55(); try { rsGapTick776(); } catch (eG776) {} });
     });
     var ytWasPlaying773 = false;
-    setInterval(function () { try { if (VP.mode === "yt") { var yp773 = playerIsPlaying(); if (yp773 && !ytWasPlaying773) maybeResumeBypass773(); ytWasPlaying773 = yp773; } updateScoreboard55(false); checkPointPause55(); } catch (e) {} }, 200); // also covers YouTube
+    setInterval(function () { try { if (VP.mode === "yt") { var yp773 = playerIsPlaying(); if (yp773 && !ytWasPlaying773) maybeResumeBypass773(); ytWasPlaying773 = yp773; } updateScoreboard55(false); checkPointPause55(); try { rsGapTick776(); } catch (eG776) {} } catch (e) {} }, 200); // also covers YouTube
     // manual seeks or jumps cancel a pending point pause only when landing before the point (handled in checkPointPause55)
   })();
 
