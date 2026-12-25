@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.77.11
+  TennisTracker Tagger  v0.77.12
+  v0.77.12: When a point is saved, its shot times are replaced with SwingVision's shot times when SwingVision has exactly the
+      shots the code describes (2nd-serve points count the missed 1st serve stored in svFirstFault). Skipped for double faults, lets,
+      unfinished codes, count mismatches, times outside the point's Start..End (2s margin), trimmed timestamps, and points whose shots
+      were manually re-timed with Re-time shots. Who hit each shot (shotHitters) is never changed.
   v0.77.11: The shared saved player names (autocomplete) are cleaned automatically when the library is loaded, imported, or saved.
       Unused leftovers from typing a name letter by letter (single letters like "S", partial prefixes like "Sum" or "Phili", and
       one-letter typos like "Sumedt" or "Nhanh") are removed. A name used on any match, the library owner, and a shorter name that
@@ -1640,7 +1644,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.77.11</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.77.12</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2470,6 +2474,7 @@
               var svf77 = normSvShot77(r.svFirstFault);
               if (svf77) row.svFirstFault = svf77;
               if (typeof r.svGuessedCode === "string" && r.svGuessedCode.trim()) row.svGuessedCode = r.svGuessedCode.trim();
+              if (r.shotTimesRetimed7712 === true) row.shotTimesRetimed7712 = true; // v0.77.12
             }
             return row;
           });
@@ -4136,6 +4141,7 @@
     // whole-second time in step with its exact Start, so a stale box value (e.g. 0:00) is never written into p.t.
     if (!tsTyped779(p)) { var st779 = v25StartOf(p); if (st779 != null && p.t !== Math.floor(st779)) p.t = Math.floor(st779); }
     pointDirty = false;
+    try { svSnapShotTimes7712(p); } catch (eSnap7712) {} // v0.77.12
     // v0.08: keep automatic Game dividers aligned whenever any point is saved/edited.
     if (typeof syncAutoMarkers === "function") syncAutoMarkers();
     save();
@@ -7013,6 +7019,7 @@
       if (Array.isArray(r.svShots) && r.svShots.length) o.svShots = r.svShots.map(function (x) { return Object.assign({}, x); }); // v0.77
       if (r.svFirstFault && typeof r.svFirstFault === "object") o.svFirstFault = Object.assign({}, r.svFirstFault);
       if (typeof r.svGuessedCode === "string" && r.svGuessedCode.trim()) o.svGuessedCode = r.svGuessedCode.trim();
+      if (r.shotTimesRetimed7712 === true) o.shotTimesRetimed7712 = true; // v0.77.12
       return o;
     });
     var tiJ = tightInputs();
@@ -9088,6 +9095,7 @@
       var lsv77 = r && typeof r === "object" ? normSvShots77(r.svShots) : null; if (lsv77) lp.svShots = lsv77; // v0.77
       var lsvf77 = r && typeof r === "object" ? normSvShot77(r.svFirstFault) : null; if (lsvf77) lp.svFirstFault = lsvf77;
       if (r && typeof r.svGuessedCode === "string" && r.svGuessedCode.trim()) lp.svGuessedCode = r.svGuessedCode.trim();
+      if (r && r.shotTimesRetimed7712 === true) lp.shotTimesRetimed7712 = true; // v0.77.12
       if (r && typeof r === "object") {
         ["tRaw", "endTime", "endTimeRaw", "faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (k) {
           if (typeof r[k] === "number" && isFinite(r[k])) lp[k] = r[k];
@@ -19254,6 +19262,43 @@ var TTBrowserMp4Exporter = (function () {
     meAddRally76(mk76 === "p" ? "partner" : "me");
   }, true);
 
+  /* v0.77.12: on point save, use SwingVision's shot times when SwingVision has exactly the shots the code describes.
+     svShots holds the shots in play (2nd serve onward on 2nd-serve points); the missed 1st serve is in svFirstFault.
+     shotTimes[i] is shot slot i from shotSlots75(code), so a 2nd-serve point's list is [svFirstFault.t] + svShots[].t. */
+  function svSnapShotTimes7712(row) {
+    if (!row || row.type !== "point") return false;
+    if (row.shotTimesRetimed7712 === true) return false; // manually re-timed: keep the user's shot times
+    if (typeof M !== "undefined" && M && M.trimmedActive && M.originalTimeline) return false; // svShots stay on the original timeline
+    if (!Array.isArray(row.svShots) || !row.svShots.length) return false;
+    var code = String(row.code || "").trim();
+    if (isLetCode63(code)) return false;
+    var end = codeEnding(code);
+    if (!end || end === "df") return false; // unfinished code or double fault
+    var slots = shotSlots75(code);
+    var expected = slots.length;
+    if (!(expected > 0)) return false;
+    var tOf = function (sh) { return sh && typeof sh === "object" && typeof sh.t === "number" && isFinite(sh.t) && sh.t >= 0 ? Math.round(sh.t * 100) / 100 : null; };
+    var svTimes = [];
+    if (slots[0] === "f1") {
+      var ff = tOf(row.svFirstFault);
+      if (ff == null) return false; // 2nd-serve point without the missed 1st serve time: cannot line up
+      svTimes.push(ff);
+    }
+    for (var i = 0; i < row.svShots.length; i++) {
+      var t = tOf(row.svShots[i]);
+      if (t == null) return false;
+      svTimes.push(t);
+    }
+    if (svTimes.length !== expected) return false;
+    for (var j = 1; j < svTimes.length; j++) if (svTimes[j] < svTimes[j - 1]) return false;
+    var st = v25StartOf(row), en = v25EndOf(row);
+    if (st == null) return false;
+    if (svTimes[0] < st - 2) return false;
+    if (en != null && svTimes[svTimes.length - 1] > en + 2) return false;
+    row.shotTimes = svTimes;
+    return true;
+  }
+
   /* ---- Re-time shots (quiet, optional) ---- */
   var retime75 = null; // { id, code, times, count, hitters }
   function retimeCanShow75() {
@@ -19309,6 +19354,7 @@ var TTBrowserMp4Exporter = (function () {
     var idx = rowIndex(retime75.id);
     if (idx >= 0 && retime75.times.length && String(M.rows[idx].code || "").trim() === retime75.code) {
       M.rows[idx].shotTimes = retime75.times.slice().sort(function (a, b) { return a - b; });
+      M.rows[idx].shotTimesRetimed7712 = true; // v0.77.12: manual Re-time shots wins over SwingVision shot times
       if (isDoubles() && Array.isArray(retime75.hitters)) hitSet76(M.rows[idx], retime75.hitters); // v0.76: re-stamp who hit each shot
       save();
     }
