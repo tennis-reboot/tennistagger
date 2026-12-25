@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.77.8
+  TennisTracker Tagger  v0.77.9
+  v0.77.9: Point Entry timestamp box shows the point's real Start (it showed 0:00 on points whose saved whole-second time was 0, e.g. SwingVision imports).
+      A typed Start is saved to the point that was open while typing, even if Prev / Next / another point is clicked before the box loses focus,
+      and it updates both the whole-second time and the exact Start, so the current point keeps the typed Start and the previous / next point is never changed.
+      Saving a point no longer writes a stale 0:00 from the box over the point's whole-second time.
   v0.77.8: The Miss / Error Details button for token c (hotkey C) is labeled "Change Direction" instead of "Change of direction", so the label fits on two lines without clipping.
       Serve Gap: the instruction line is larger and wraps inside the card, and the timestamps stay visible on their own line while tagging.
       The Serve Gap button waiting for the next press is lit blue: Tag 1st fault until the 1st fault is marked, then Tag 2nd serve until the 2nd serve is marked.
@@ -1629,7 +1633,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.77.8</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.77.9</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -4117,9 +4121,13 @@
     elCodeInput.value = p.code;
     syncSecondServeFields(p, p.code);
     p.notes = el("notesInput").value;
-    var ts = parseTime(el("tsInput").value);
+    // v0.77.9: a typed Start is committed to the point that was open while typing (see commitTypedTs779).
+    commitTypedTs779();
+    p = activeRow() || p;
     // v0.67: the time box shows whole seconds; do not round an imported Start (e.g. 8.4) down when saving.
-    if (ts != null && !(typeof p.tRaw === "number" && isFinite(p.tRaw) && Math.floor(p.tRaw) === ts && p.t === ts)) p.t = ts;
+    // v0.77.9: only a Start the user actually typed is taken from the box (done above). Otherwise keep the point's own
+    // whole-second time in step with its exact Start, so a stale box value (e.g. 0:00) is never written into p.t.
+    if (!tsTyped779(p)) { var st779 = v25StartOf(p); if (st779 != null && p.t !== Math.floor(st779)) p.t = Math.floor(st779); }
     pointDirty = false;
     // v0.08: keep automatic Game dividers aligned whenever any point is saved/edited.
     if (typeof syncAutoMarkers === "function") syncAutoMarkers();
@@ -4170,7 +4178,7 @@
     el("pePointNum").textContent = "Point " + (info.pointNo || "-");
     var sg632 = "S" + (info.setNo || 1) + (/^Game /.test(String(info.sectionLabel || "")) ? " G" + info.gameNo : (info.sectionLabel ? " " + info.sectionLabel : "")); // v0.63.2: compact like the scoreboard
     el("peSetGame").textContent = sg632 + (info.scoreBefore ? " \u00b7 " + info.scoreBefore : "") + (isLetCode63(elCodeInput.value || p.code) ? "  \u00b7  Let (ignored in score, stats, and tight cuts)" : ""); // v0.63
-    if (document.activeElement !== el("tsInput")) el("tsInput").value = fmtTime(p.t);
+    if (document.activeElement !== el("tsInput")) el("tsInput").value = tsBoxText779(p); // v0.77.9
     var idx = pts.indexOf(p);
     el("btnPrevPoint").disabled = idx <= 0;
     el("btnNextPoint").disabled = idx < 0 || idx >= pts.length - 1;
@@ -4204,7 +4212,8 @@
       state.lastManualSlot = extractExplicitSlot(splitCode(p.code).flags) || "";
       elCodeInput.value = p.code || "";
       el("notesInput").value = p.notes || "";
-      el("tsInput").value = fmtTime(p.t);
+      el("tsInput").value = tsBoxText779(p); // v0.77.9
+      tsOwner779 = p.id; tsDirty779 = false;
       setStatus("", "");
       var showNoAdInit = isNoAdDecidingPoint() || noAdReturnerPicked(splitCode(p.code || ""));
       elNoAdWrap.classList.toggle("hidden", !showNoAdInit);
@@ -4847,19 +4856,66 @@
     p.tRaw = Math.round(rawNow * 10) / 10;
     try { shotTimesOnTagStart75(p, rawNow); } catch (eSt75) {} // v0.75
     el("tsInput").value = fmtTime(p.t);
+    tsDirty779 = false; tsOwner779 = p.id; // v0.77.9
     markPointDirty();
     save(); renderPointsList(); this.blur();
   });
-  el("tsInput").addEventListener("change", function () {
-    var p = activeRow(); if (!p) return;
-    var t = parseTime(el("tsInput").value);
-    if (t == null) { setStatus("warn", "Timestamp not understood. Use m:ss, for example 1:05."); el("tsInput").value = fmtTime(p.t); return; }
-    p.t = t;
-    p.tRaw = t; // v0.04: typed timestamps are whole seconds
-    el("tsInput").value = fmtTime(t);
+  /* v0.77.9: typed Start in the Point Entry timestamp box.
+     tsOwner779 = the point whose Start the box is showing / editing. A typed value is always saved to that point,
+     never to whichever point happens to be active when the box finally loses focus. */
+  var tsOwner779 = "";
+  var tsDirty779 = false;
+  function tsBoxText779(p) {
+    if (!p) return "";
+    var st = v25StartOf(p);
+    if (st == null) st = Number(p.t) || 0;
+    return fmtTime(st);
+  }
+  function tsOwnerRow779() {
+    var i = tsOwner779 ? rowIndex(tsOwner779) : -1;
+    if (i >= 0 && M.rows[i].type === "point") return M.rows[i];
+    return activeRow();
+  }
+  function tsTyped779(p) { return Boolean(tsDirty779 && p && tsOwnerRow779() === p); }
+  function commitTypedTs779() {
+    if (!tsDirty779) return false;
+    var box = el("tsInput"); if (!box) { tsDirty779 = false; return false; }
+    var p = tsOwnerRow779();
+    tsDirty779 = false;
+    if (!p) return false;
+    var t = parseTime(box.value);
+    if (t == null) {
+      setStatus("warn", "Timestamp not understood. Use m:ss, for example 1:05.");
+      if (p.id === M.activeId) box.value = tsBoxText779(p);
+      return false;
+    }
+    var st = v25StartOf(p);
+    if (st != null && Math.floor(st) === t) {
+      // Same whole second as the current Start: keep the exact tenths.
+      p.t = t;
+    } else {
+      p.t = t;
+      p.tRaw = t; // v0.04: typed timestamps are whole seconds
+    }
+    if (p.id === M.activeId) box.value = fmtTime(t);
     setStatus("", "");
     markPointDirty();
     save(); renderPointsList();
+    if (typeof v25RenderStartEnd === "function") { v25SeShown = ""; v25RenderStartEnd(); }
+    return true;
+  }
+  el("tsInput").addEventListener("focus", function () {
+    if (!tsDirty779) { var a = activeRow(); tsOwner779 = a ? a.id : ""; }
+  });
+  el("tsInput").addEventListener("input", function () {
+    if (!tsDirty779) { var a = activeRow(); if (!tsOwner779 || rowIndex(tsOwner779) < 0) tsOwner779 = a ? a.id : ""; }
+    tsDirty779 = true;
+  });
+  el("tsInput").addEventListener("change", function () {
+    if (tsDirty779) { commitTypedTs779(); return; }
+    // Nothing typed since the box was last loaded: never copy the box onto the active point.
+    var p = activeRow();
+    if (p && document.activeElement !== el("tsInput")) el("tsInput").value = tsBoxText779(p);
   });
   el("tsInput").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); ev.stopPropagation(); el("tsInput").blur(); saveAndAdvance(); } });
 
@@ -6104,6 +6160,7 @@
     p.t = Math.floor(nowS);
     p.tRaw = Math.round(nowS * 10) / 10;
     if (el("tsInput")) el("tsInput").value = fmtTime(p.t);
+    tsDirty779 = false; tsOwner779 = p.id; // v0.77.9
     markPointDirty();
     save(); renderPointsList();
     if (typeof v25RenderStartEnd === "function") v25RenderStartEnd();
@@ -6557,7 +6614,7 @@
   }
   function refreshTimesUi() {
     var p = activeRow();
-    if (p) el("tsInput").value = fmtTime(p.t);
+    if (p) el("tsInput").value = tsBoxText779(p);
     renderPointsList();
     refreshEntryHeader();
     renderTrimBanner();
@@ -8372,7 +8429,7 @@
       p = activeRow() || p;
       p.t = keepT;
       if (keepTRaw === undefined) delete p.tRaw; else p.tRaw = keepTRaw;
-      el("tsInput").value = fmtTime(p.t);
+      el("tsInput").value = tsBoxText779(p);
       save();
       refreshEntryHeader();
       var stE = isNum(p.tRaw) ? p.tRaw : (Number(p.t) || 0);
@@ -8461,7 +8518,7 @@
      never writes an old whole-second time back over a trimmed Start. */
   function syncEntryTsFromPoint() {
     var p = activeRow();
-    if (p && el("tsInput") && document.activeElement !== el("tsInput")) el("tsInput").value = fmtTime(p.t);
+    if (p && el("tsInput") && document.activeElement !== el("tsInput")) el("tsInput").value = tsBoxText779(p);
   }
 
 
@@ -13519,7 +13576,7 @@
     p.t = Math.floor(fv);
     p.tRaw = fv;
     var a = activeRow();
-    if (a === p && el("tsInput")) el("tsInput").value = fmtTime(p.t);
+    if (a === p && el("tsInput")) el("tsInput").value = tsBoxText779(p);
     if (typeof v25RenderStartEnd === "function") { v25SeShown = ""; v25RenderStartEnd(); }
     if (typeof renderPointsList === "function") renderPointsList();
     if (typeof refreshEntryHeader === "function") refreshEntryHeader();
@@ -14303,7 +14360,7 @@
       r.tRaw = now; r.t = Math.floor(now); r.timestamp = fmtTime(r.t);
       var en = rowEnd55(r);
       if (en != null && en <= now) { delete r.endTime; delete r.endTimeRaw; } // same rule as Set Start in Point Entry / Trim
-      if (r.id === M.activeId && el("tsInput")) el("tsInput").value = r.timestamp;
+      if (r.id === M.activeId && el("tsInput")) el("tsInput").value = tsBoxText779(r);
     } else {
       r.endTimeRaw = now; r.endTime = Math.floor(now);
     }
@@ -14352,7 +14409,7 @@
         if (i < 0 || !contSame55(M.rows[i], u.after)) continue;
         contRestore55(M.rows[i], u.before);
         var rr = M.rows[i];
-        if (rr.id === M.activeId && el("tsInput")) el("tsInput").value = rr.timestamp || "";
+        if (rr.id === M.activeId && el("tsInput")) el("tsInput").value = tsBoxText779(rr);
       }
       save();
       auditFilter46 = "continuity";
@@ -14481,7 +14538,7 @@
       r.tRaw = target; r.t = Math.floor(target); r.timestamp = fmtTime(r.t);
       var en = rowEnd55(r);
       if (en != null && en <= target) { delete r.endTime; delete r.endTimeRaw; cleared = true; }
-      if (r.id === M.activeId && el("tsInput")) el("tsInput").value = r.timestamp;
+      if (r.id === M.activeId && el("tsInput")) el("tsInput").value = tsBoxText779(r);
     } else {
       r.endTimeRaw = target; r.endTime = Math.floor(target);
     }
