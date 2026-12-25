@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.12.2
+  TennisTracker Library v0.12.3
+  - v0.12.3: The shared saved player names are cleaned automatically when the library is loaded, imported / merged, or saved.
+    Unused leftovers from typing a name letter by letter (single letters like "S", partial prefixes like "Sum" or "Phili", and
+    one-letter typos like "Sumedt" or "Nhanh") are removed. A name used on any match, the library owner, and a shorter name that
+    ends at a space before a longer one ("Philip" next to "Philip M") are always kept.
   - v0.12.2: Cross-tab stale-overwrite fix. Library now re-reads the library saved in this browser right before every
     save and merges its own change by match id into that latest copy, so a match another tab (for example Tagger's
     + New Match) added or changed while this Library tab was open is never wiped out. Deleting a match removes only
@@ -262,7 +266,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.12.2</small></div>
+  <div class="brand">TennisTracker <small>Library v0.12.3</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -1897,6 +1901,55 @@
     });
     return added;
   }
+  /* v0.12.3: drop unused mid-typing prefixes and one-character typo leftovers from the saved player names.
+     Never removes a name used on any match in the library, or the library owner. */
+  function libPrunePlayerPoolCleanup(lib) {
+    if (!lib || typeof lib !== "object" || !Array.isArray(lib.players)) return 0;
+    var cleanN = function (n) { return typeof n === "string" ? n.replace(/\s+/g, " ").trim() : ""; };
+    var keyN = function (n) { return cleanN(n).toLowerCase(); };
+    var active = {};
+    var mark = function (n) { var k = keyN(n); if (k) active[k] = true; };
+    if (typeof lib.owner === "string") mark(lib.owner);
+    (Array.isArray(lib.matches) ? lib.matches : []).forEach(function (e) {
+      if (!e || typeof e !== "object") return;
+      var m = e.match && typeof e.match === "object" ? e.match : e; // bare single-match payload inside matches[]
+      [m.players, e.players, e.state && typeof e.state === "object" ? e.state.players : null].forEach(function (arr) {
+        if (Array.isArray(arr)) arr.forEach(mark);
+      });
+    });
+    var pool = lib.players.map(cleanN).filter(Boolean);
+    var keys = pool.map(function (n) { return n.toLowerCase(); });
+    var common = function (a, b) { var n = Math.min(a.length, b.length), i = 0; while (i < n && a.charAt(i) === b.charAt(i)) i++; return i; };
+    var drop = {};
+    for (var i = 0; i < pool.length; i++) {
+      var u = keys[i];
+      if (active[u]) continue;                       // used on a match or the owner: always kept
+      if (u.length === 1) { drop[i] = true; continue; } // (a) unused single character
+      var prune = false, j, k;
+      for (j = 0; j < keys.length && !prune; j++) {  // (b) strict prefix of another name, not ending at a word (space) boundary
+        if (j === i) continue;
+        k = keys[j];
+        if (k.length > u.length && k.indexOf(u) === 0 && k.charAt(u.length) !== " ") prune = true;
+      }
+      if (!prune && u.indexOf(" ") < 0) {             // (c) mid-typing typo artifact of an active name
+        for (j = 0; j < keys.length && !prune; j++) {
+          k = keys[j];
+          if (j === i || !active[k] || k === u) continue;
+          if (u.length === k.length + 1 && u.indexOf(k) === 0) { prune = true; break; } // active name + 1 extra char
+          if (k.length >= u.length && common(u, k) >= Math.max(2, u.length - 1)) {
+            var boundary = false;
+            for (var s = 0; s <= u.length && s < k.length; s++) { if (k.charAt(s) === " ") { boundary = true; break; } }
+            if (!boundary) prune = true;
+          }
+        }
+      }
+      if (prune) drop[i] = true;
+    }
+    var kept = pool.filter(function (_, idx) { return !drop[idx]; });
+    var removed = pool.length - kept.length;
+    if (removed || kept.length !== lib.players.length) lib.players = kept;
+    return removed;
+  }
   // Makes sure the library has its saved player list: keeps names already saved, adds the owner and every name used in its matches.
   function libEnsurePlayers(lib) {
     if (!lib || typeof lib !== "object") return;
@@ -1907,6 +1960,7 @@
     var names = [];
     (Array.isArray(lib.matches) ? lib.matches : []).forEach(function (e) { if (e && typeof e === "object") names = names.concat(libNamesInEntry(e)); });
     libAddPlayers(lib, names);
+    libPrunePlayerPoolCleanup(lib); // v0.12.3
     lib._playersFilled = !had || JSON.stringify(lib.players) !== before;
   }
 
