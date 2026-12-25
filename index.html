@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.77.6
+  TennisTracker Tagger  v0.77.7
+  v0.77.7: When another tab deletes the match open here, the yellow notice says "This match was deleted in another tab."
+      with two buttons: Accept deletion (drops it here too and opens another match) and Keep (saves it back into the
+      library). Auto-saving or editing here while that notice is showing no longer writes the deleted match back.
   v0.77.6: Replay serves on a point that already has both the 1st-serve fault and 2nd-serve start marks plays from Start and
       jumps straight from the 1st-serve fault to the 2nd serve (the marked gap is skipped), then plays on to End.
       Without both marks it plays straight through from Start as before. The skip is canceled by a manual pause or seek,
@@ -1614,7 +1617,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.77.6</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.77.7</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -8672,9 +8675,65 @@
     LIB.latestMatchId = libCurId;
     LIB.updatedAt = libNow();
     var libText16 = JSON.stringify(LIB);
+    if (lib16DeletedPending777()) libText16 = lib16TextWithoutDeleted777(libText16); // v0.77.7: auto-save does not undo the deletion
     try { localStorage.setItem(LIB_KEY, libText16); } catch (e) {}
     if (libFileHandle && libFileSavedSig64 != null && libSig64(LIB) !== libFileSavedSig64) libFileDirty64 = true; // v0.64
     lib16AfterStoreWrite(libText16); // v0.16
+  }
+  /* v0.77.7: while "This match was deleted in another tab." is showing, saves from this tab leave that match out of the
+     stored library (it stays open here until Accept deletion or Keep). */
+  function lib16TextWithoutDeleted777(text) {
+    try {
+      var o = JSON.parse(text);
+      if (!o || !Array.isArray(o.matches)) return text;
+      var id = lib16Pending.id;
+      o.matches = o.matches.filter(function (m) { return !(m && m.id === id); });
+      if (o.latestMatchId === id) { if (o.matches.length && o.matches[0] && o.matches[0].id) o.latestMatchId = o.matches[0].id; else delete o.latestMatchId; }
+      return JSON.stringify(o);
+    } catch (e) { return text; }
+  }
+  /* v0.77.7: Keep - put the open match back into the library through the normal save path. */
+  function lib16KeepDeleted777() {
+    if (!lib16DeletedPending777()) { lib16HideBanner(); return; }
+    lib16Pending = null;
+    lib16HideBanner();
+    lib16BannerButtons777(false);
+    try { saveActivePoint(); } catch (e) {}
+    try { save(); } catch (e2) {}
+    try { libSaveStore(); } catch (e3) {}
+    try { lib16QuietFileSave(); } catch (e4) {}
+    libRenderBar();
+    libToast("Kept this match in the Match Library.");
+  }
+  /* v0.77.7: Accept deletion - drop the deleted match here too and open another match from the updated library. */
+  function lib16AcceptDeletion777() {
+    if (!lib16DeletedPending777()) { lib16ReloadLatest(); return; }
+    var id = lib16Pending.id || libCurId;
+    var text = lib16ReadStore() || lib16Pending.text;
+    lib16Pending = null;
+    lib16HideBanner();
+    lib16BannerButtons777(false);
+    var o = null; try { o = JSON.parse(text); } catch (e) {}
+    if (o && o.schema === LIB_SCHEMA && Array.isArray(o.matches)) {
+      // Take the stored library as it is now (without the deleted match), keeping any other match this tab added.
+      var stored = lib16NormLib(o);
+      var ids = {};
+      stored.matches.forEach(function (m) { ids[m.id] = true; });
+      LIB.matches.forEach(function (m) { if (m.id !== id && !ids[m.id]) stored.matches.push(m); });
+      stored.matches = stored.matches.filter(function (m) { return m.id !== id; });
+      LIB = stored;
+    } else {
+      LIB.matches = LIB.matches.filter(function (m) { return m.id !== id; });
+    }
+    var next = libSorted()[0] || null;
+    if (!next) { next = libEntryNew(); LIB.matches.push(next); }
+    libCurId = "";
+    libSwitchTo(next.id, { skipSave: true });
+    libSaveStore();
+    libRenderBar();
+    libRenderOwner();
+    libDismissLinkedVideoPrompt774();
+    libToast("Deletion accepted. That match is no longer in the Match Library.");
   }
   /* Called from save(): copy the open match into its library entry. */
   function libSyncCurrent() {
@@ -8887,6 +8946,10 @@
     if (!e || !LIB) return false;
     if (id === libCurId) { libRenderBar(); return true; }
     if (!opts.skipSave) { saveActivePoint(); save(); } // stores the open match in its library entry (v0.51: skipped when the open match was just deleted)
+    if (lib16DeletedPending777() && lib16Pending.id === libCurId && id !== libCurId) { // v0.77.7: leaving it without Keep accepts the deletion
+      LIB.matches = LIB.matches.filter(function (x) { return x.id !== libCurId; });
+      lib16Pending = null; lib16HideBanner(); lib16BannerButtons777(false);
+    }
     libCurId = id;
     libLoadEntry(e);
     hideResumeBanner();
@@ -9080,6 +9143,7 @@
       try { out[tk] = JSON.parse(JSON.stringify(LIB[tk])); } catch (te) {}
     }
     LIB.matches.forEach(function (e) {
+      if (lib16DeletedPending777() && e.id === lib16Pending.id) return; // v0.77.7: not while its deletion notice is unanswered
       var o = { id: e.id, title: e.title || "", matchDate: e.matchDate || "", createdAt: e.createdAt, updatedAt: e.updatedAt,
         videoFiles: (e.videoFiles || []).slice(), videoFolder: e.videoFolder || "", match: e.match };
       if (e.titleAuto) o.titleAuto = true;
@@ -11451,6 +11515,7 @@
   function lib16KeepPendingOtherCopy() {
     // Saving while the notice is showing: keep the other tab's version of this match as a separate copy so it is not lost.
     if (!lib16Pending) return;
+    if (lib16Pending.deleted) return; // v0.77.7: a deletion notice stays until Accept deletion / Keep
     try {
       var po = JSON.parse(lib16Pending.text);
       (po.matches || []).forEach(function (x) {
@@ -11482,6 +11547,13 @@
     b.classList.remove("hidden");
   }
   function lib16HideBanner() { var b = el("libSyncBanner"); if (b) b.classList.add("hidden"); }
+  /* v0.77.7: deleted-match notice uses "Accept deletion" / "Keep"; every other notice keeps "Reload latest" / "Hide". */
+  function lib16DeletedPending777() { return Boolean(lib16Pending && lib16Pending.deleted); }
+  function lib16BannerButtons777(deleted) {
+    var r = el("btnLibSyncReload"), h = el("btnLibSyncHide");
+    if (r) { r.textContent = deleted ? "Accept deletion" : "Reload latest"; r.title = deleted ? "Accept the deletion: drop this match here too and open another match from the library" : "Load the other tab's version of this match"; }
+    if (h) { h.textContent = deleted ? "Keep" : "Hide"; h.title = deleted ? "Keep this match: save it back into the Match Library" : "Hide this notice for now"; }
+  }
   function lib16NormLib(o) {
     var lib = libFresh();
     var keep = LIB;
@@ -11543,13 +11615,19 @@
       lib16LastSeen = text;
       if (mid) {
         lib16Pending = { text: text };
+        lib16BannerButtons777(false); // v0.77.7
         lib16ShowBanner("Another Tagger tab changed this match while you were typing a point here. Your typing is kept for now. Click Reload latest to pull the other tab's version (your typed point is saved first, and this tab's version of the match is kept in the library as a separate copy).");
       } else if (curChanged && theirCur) {
         lib16Pending = null; lib16HideBanner();
         lib16ReloadOpenMatch(theirCur);
         libToast("Another Web Tagger tab updated this match. The latest version is now open.");
       } else if (curChanged && !theirCur) {
-        lib16ShowBanner("Another Web Tagger tab removed this match from the library. It is still open here; saving keeps it in the library.");
+        lib16Pending = { text: text, deleted: true, id: libCurId }; // v0.77.7
+        lib16ShowBanner("This match was deleted in another tab.");
+        lib16BannerButtons777(true);
+      } else if (lib16DeletedPending777() && theirCur) {
+        // v0.77.7: the deleted match is back in the library (kept elsewhere), so the deletion notice no longer applies.
+        lib16Pending = null; lib16HideBanner(); lib16BannerButtons777(false);
       }
       libRenderBar();
       libRenderOwner();
@@ -11644,8 +11722,8 @@
     if (libFollowSwitch64()) return; // v0.64
     lib16ApplyExternal(ev.newValue);
   });
-  if (el("btnLibSyncReload")) el("btnLibSyncReload").addEventListener("click", function () { lib16ReloadLatest(); this.blur(); });
-  if (el("btnLibSyncHide")) el("btnLibSyncHide").addEventListener("click", function () { lib16HideBanner(); this.blur(); });
+  if (el("btnLibSyncReload")) el("btnLibSyncReload").addEventListener("click", function () { if (lib16DeletedPending777()) lib16AcceptDeletion777(); else lib16ReloadLatest(); this.blur(); });
+  if (el("btnLibSyncHide")) el("btnLibSyncHide").addEventListener("click", function () { if (lib16DeletedPending777()) lib16KeepDeleted777(); else lib16HideBanner(); this.blur(); });
 
   function lib16QuietFileSave() {
     // Write the linked library file only if permission is already granted (never pop up a permission question here).
