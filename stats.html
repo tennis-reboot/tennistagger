@@ -5,7 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.23
+  TennisTracker Stats v0.24
+  - v0.24: Serve Quality (Tagger v0.78: -sw Weak, -sa Avg, -sg Good). Overview: a "Serve quality" section at the bottom of the
+      Serve table (Weak / Average / Good serve, Tagged serves), counted for the player's own serves, with the share of tagged
+      serves and the serving side's win %. It is hidden when no point in the current view has a serve quality tag. Clicking a row
+      opens Deep Dive with Player Role Server and the matching Serve Quality. New Deep Dive dropdown "Serve Quality": All / Weak /
+      Average / Good, right before Return Quality. Reset Filters clears it, saved views keep it, and Review Points / Build Reel
+      sends it to Builder (serveQuality).
   - v0.23: Doubles Server's Partner Involvement. New Overview card "Server's Partner Involvement" (doubles only, shown only when at
       least one doubles point in the chosen matches has M/P rally tagging). Counts only doubles points that themselves have M/P
       rally tagging (shotHitters with at least one player marked) and where the return came back in play (aces, double faults,
@@ -485,7 +491,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.23</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.24</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -967,7 +973,7 @@
     var core = (dash >= 0 ? raw.slice(0, dash) : raw).replace(/\s+/g, "");
     var tail = dash >= 0 ? raw.slice(dash) : "";
     var res = { ace: false, firstIn: false, secondIn: false, df: false, serverWon: false, returnerWon: false,
-      shotCount: 0, ending: "", desc: {}, returnQual: "", noAdSide: "", slot: "", core: core };
+      shotCount: 0, ending: "", desc: {}, returnQual: "", serveQual: "", noAdSide: "", slot: "", core: core };
     var re = /-([A-Za-z0-9]+)/g, m;
     while ((m = re.exec(tail)) !== null) {
       var f = m[1].toLowerCase();
@@ -975,6 +981,9 @@
       else if (f === "ra") res.returnQual = "avg";
       else if (f === "rg") res.returnQual = "good";
       else if (f === "rp") res.returnQual = "putaway";
+      else if (f === "sw") res.serveQual = "weak"; // v0.24
+      else if (f === "sa") res.serveQual = "avg";
+      else if (f === "sg") res.serveQual = "good";
       else if (f === "ad" && dbl) res.noAdSide = "ad";
       else if (f === "deuce" && dbl) res.noAdSide = "deuce";
       else if (dbl && /^t[12]p[12]$/.test(f)) res.slot = f;
@@ -1065,6 +1074,7 @@
       retPts: 0, retWon: 0, retInPlay: 0, retFacedPlayable: 0,
       ret1Faced: 0, ret1Won: 0, ret2Faced: 0, ret2Won: 0, missedRet: 0, missedR1: 0,
       rq: { weak: { n: 0, w: 0 }, avg: { n: 0, w: 0 }, good: { n: 0, w: 0 }, putaway: { n: 0, w: 0 } }, rqTagged: 0,
+      sq: { weak: { n: 0, w: 0 }, avg: { n: 0, w: 0 }, good: { n: 0, w: 0 } }, sqTagged: 0,
       rally: [ { p: 0, w: 0 }, { p: 0, w: 0 }, { p: 0, w: 0 }, { p: 0, w: 0 } ],
       shots: {}, winners: 0, errors: 0, ue: 0, fe: 0, miss: { net: 0, long: 0, wide: 0, unmarked: 0 },
       untaggedTeam: 0, errB: {}
@@ -1117,6 +1127,10 @@
         if (!p.ace && !p.df && p.shotCount === 1 && p.ending === "Winner") st.svcWinners++;
         if (!p.ace && !p.df && p.shotCount === 2 && p.ending === "Error") st.unret++;
         if (!p.df && p.shotCount === 3 && p.ending === "Error") st.missedS1++;
+        if (p.serveQual && !p.df && st.sq[p.serveQual]) { // v0.24: Serve Quality (aces allowed)
+          st.sq[p.serveQual].n++; st.sqTagged++;
+          if (p.serverWon) st.sq[p.serveQual].w++;
+        }
       }
       // Return (only the actual returner)
       if (pt.returnerIdx === pi) {
@@ -1472,6 +1486,7 @@
   }
   var SHOT_ORDER = ["Forehand", "Backhand", "FH Volley", "BH Volley", "Volley (FH/BH not marked)", "Overhead", "Dropshot", "Lob", "Half-Volley", "Serve", "Return (shot not marked)", "Other (shot not marked)"];
   var RALLY_LABELS = ["1\u20132 shots (Serve / Return)", "3\u20134 shots", "5\u20138 shots", "9+ shots"];
+  var SQ24 = [["weak", "Weak serve"], ["avg", "Average serve"], ["good", "Good serve"]]; // v0.24
   var RQ = [["weak", "Weak return"], ["avg", "Average return"], ["good", "Good return"], ["putaway", "Putaway / pressure return"]];
 
   // v0.10: winners and errors numbers (plain text since v0.12)
@@ -1829,6 +1844,13 @@
       { drill: "unret", label: "Unreturned serves (return missed)", fn: function (s) { return s.unret; } },
       { drill: "missedS1", label: "Missed shot after serve", fn: function (s) { return s.missedS1; } }
     ];
+    if (columns.some(function (c) { return c.st.sqTagged > 0; })) { // v0.24: Serve Quality, only when some serve is tagged
+      serveRows.push({ label: "Serve quality", sec: true });
+      SQ24.forEach(function (q) {
+        serveRows.push({ drill: "sq_" + q[0], label: q[1], sub: true, fn: function (s) { var o = s.sq[q[0]]; return o.n + (s.sqTagged ? " (" + (100 * o.n / s.sqTagged).toFixed(0) + "% of tagged)" : "") + (o.n ? " \u00b7 won " + pct(o.w, o.n) : ""); } });
+      });
+      serveRows.push({ drill: "sqTagged", label: "Tagged serves", sub: true, total: true, fn: function (s) { return s.sqTagged; } });
+    }
     var retRows = [
       { drill: "ret", label: "Return points", fn: function (s) { return s.retPts; } },
       { drill: "ret", label: "Return points won", fn: function (s) { return cp(s.retWon, s.retPts); } },
@@ -1957,7 +1979,7 @@
   var view = "overview";
   var ddShowAll = false;
   var DD_ROW_CAP = 200;
-  var DD_DEFAULTS = { matchType: "all", role: "all", serve: "all", returnQuality: "all", rallyLength: "all", situations: [], outcome: "all",
+  var DD_DEFAULTS = { matchType: "all", role: "all", serve: "all", serveQuality: "all", returnQuality: "all", rallyLength: "all", situations: [], outcome: "all",
     ending: "all", detail: "all", attribution: "all", shotTypes: [], missDirs: [], flags: [], shotTypeMode: "any", missDirMode: "any", search: "", noteSearch: "", netInvolved: "all" }; // v0.19.1: noteSearch = Note contains; v0.23: netInvolved
   // v0.15: Deep Dive state always starts from fresh arrays (never share the arrays inside DD_DEFAULTS)
   function ddFresh() { var o = Object.assign({}, DD_DEFAULTS); o.shotTypes = []; o.missDirs = []; o.flags = []; o.situations = []; return o; }
@@ -1969,6 +1991,7 @@
     ["matchType", "ddMatchType", "Match Type", [["all", "All"], ["doubles", "Doubles"], ["singles", "Singles"]]],
     ["role", "ddRole", "Player Role", [["all", "All"], ["s", "Server"], ["sp", "Server's partner"], ["rd", "Returner (deuce side)"], ["ra", "Returner (ad side)"], ["servingTeam", "Serving Team"], ["returningTeam", "Returning Team"]]],
     ["serve", "ddServe", "Serve", [["all", "All"], ["first", "1st Serve In"], ["second", "2nd Serve In"], ["ace", "Ace"], ["df", "Double Fault"]]],
+    ["serveQuality", "ddSQ24", "Serve Quality", [["all", "All"], ["weak", "Weak"], ["avg", "Average"], ["good", "Good"]]], // v0.24
     ["returnQuality", "ddRQ", "Return Quality", [["all", "All"], ["weak", "Weak"], ["avg", "Average"], ["good", "Good"]]],
     ["rallyLength", "ddRally", "Rally Length", [["all", "All"], ["1-2", "1\u20132"], ["3-4", "3\u20134"], ["5-8", "5\u20138"], ["7+", "7+ shots"], ["9+", "9+"]]],
     ["outcome", "ddOutcome", "Point Outcome", [["all", "All"], ["won", "Won"], ["lost", "Lost"]]],
@@ -2282,7 +2305,7 @@
           }
         }
         var rec = { e: e, pt: pt, pi: pi, dbl: dbl, role: role, won: won, attr: attr, h: h, fe: fe, ending: ending, len: len,
-          rally: rally, serve: serve, shot: shot, miss: miss, rq: p.returnQual };
+          rally: rally, serve: serve, shot: shot, miss: miss, rq: p.returnQual, sq: p.serveQual || "" };
         var ps22 = pt.isLet ? null : sitMap22[pt.pointIndex]; // v0.22
         rec.sit = { bp: Boolean(ps22 && ps22.bp), gp: Boolean(ps22 && ps22.gp), da: Boolean(ps22 && ps22.deuceAd) };
         rec.summary = ddSummary(rec);
@@ -2321,6 +2344,7 @@
       }
       parts.push("Shot " + h.n + ": " + endTxt.charAt(0).toUpperCase() + endTxt.slice(1) + ".");
     }
+    if (p.serveQual && !p.df) parts.push({ weak: "Weak", avg: "Average", good: "Good" }[p.serveQual] + " serve."); // v0.24
     if (p.returnQual && !p.ace && !p.df) parts.push({ weak: "Weak", avg: "Average", good: "Good", putaway: "Putaway" }[p.returnQual] + " return.");
     var winTeam = pt.serverTeam < 0 ? -1 : (p.serverWon ? pt.serverTeam : 1 - pt.serverTeam);
     if (winTeam >= 0) {
@@ -2344,6 +2368,7 @@
       if (dd.serve === "ace") { if (!rec.pt.p.ace) return false; }
       else if (rec.serve !== dd.serve) return false;
     }
+    if (dd.serveQuality && dd.serveQuality !== "all" && rec.sq !== dd.serveQuality) return false; // v0.24
     if (dd.returnQuality !== "all" && rec.rq !== dd.returnQuality) return false;
     if (dd.rallyLength === "7+") { if (!(rec.len >= 7)) return false; } // v0.22: same as Builder v0.40
     else if (dd.rallyLength !== "all" && rec.rally !== dd.rallyLength) return false;
@@ -2791,6 +2816,10 @@
     ret2: { label: "Return points vs 2nd serve", filters: {}, test: function (r) { return dIsReturner(r) && dSecondAtt(r.pt.p); }, note: "2nd serve in or double fault" },
     missedRet: { label: "Missed returns", filters: {}, test: function (r) { var p = r.pt.p; return dIsReturner(r) && !p.ace && !p.df && p.shotCount === 2 && p.ending === "Error"; } },
     missedR1: { label: "Missed shot after return", filters: {}, test: function (r) { var p = r.pt.p; return dIsReturner(r) && p.shotCount === 4 && p.ending === "Error" && !p.df; } },
+    sq_weak: { label: "Weak serve", filters: { role: "s", serveQuality: "weak" }, test: function (r) { return dIsServer(r) && !r.pt.p.df; } }, // v0.24
+    sq_avg: { label: "Average serve", filters: { role: "s", serveQuality: "avg" }, test: function (r) { return dIsServer(r) && !r.pt.p.df; } },
+    sq_good: { label: "Good serve", filters: { role: "s", serveQuality: "good" }, test: function (r) { return dIsServer(r) && !r.pt.p.df; } },
+    sqTagged: { label: "Tagged serves", filters: { role: "s" }, test: function (r) { return dIsServer(r) && Boolean(r.pt.p.serveQual) && !r.pt.p.df; } },
     rq_weak: { label: "Weak return", filters: { returnQuality: "weak" }, test: function (r) { return dIsReturner(r) && !r.pt.p.ace && !r.pt.p.df; } },
     rq_avg: { label: "Average return", filters: { returnQuality: "avg" }, test: function (r) { return dIsReturner(r) && !r.pt.p.ace && !r.pt.p.df; } },
     rq_good: { label: "Good return", filters: { returnQuality: "good" }, test: function (r) { return dIsReturner(r) && !r.pt.p.ace && !r.pt.p.df; } },

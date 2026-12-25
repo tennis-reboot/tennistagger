@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.77.12
+  TennisTracker Tagger  v0.78
+  v0.78: Point Entry: new "Serve quality" row right above Return quality, with Weak (-sw), Avg (-sa) and Good (-sg).
+      One choice at a time; clicking the active choice clears it (same as Return quality). Serve quality is disabled on a
+      Double Fault (df / 123) and on a Let (-let), and -sw / -sa / -sg are removed when the point becomes a Double Fault or a Let.
+      Aces (1a, 12a) keep Serve quality on. Plain-English summaries say "Weak Serve", "Average Serve" or "Good Serve".
+      Older codes without serve quality are unchanged.
   v0.77.12: When a point is saved, its shot times are replaced with SwingVision's shot times when SwingVision has exactly the
       shots the code describes (2nd-serve points count the missed 1st serve stored in svFirstFault). Skipped for double faults, lets,
       unfinished codes, count mismatches, times outside the point's Start..End (2s margin), trimmed timestamps, and points whose shots
@@ -1644,7 +1649,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.77.12</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.78</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1917,6 +1922,12 @@
           </div>
 
           <div class="card">
+            <div class="inline-row" id="serveQualRow78">
+              <span class="inline-lbl mockwide">Serve quality</span>
+              <button type="button" class="pill-btn" data-action="flag-sq" data-val="-sw" title="Weak serve (-sw)">Weak</button>
+              <button type="button" class="pill-btn" data-action="flag-sq" data-val="-sa" title="Average serve (-sa)">Avg</button>
+              <button type="button" class="pill-btn" data-action="flag-sq" data-val="-sg" title="Good serve (-sg)">Good</button>
+            </div>
             <div class="inline-row">
               <span class="inline-lbl mockwide">Return quality</span>
               <button type="button" class="pill-btn" data-action="flag-rq" data-val="-rw">Weak</button>
@@ -2504,6 +2515,18 @@
      Point code helpers (ported from SideBar v10, unchanged grammar)
      ===================================================================== */
   var RQ_FLAGS = ["-rw", "-ra", "-rg"];
+  var SQ_FLAGS = ["-sw", "-sa", "-sg"]; // v0.78: Serve quality Weak / Avg / Good
+  // v0.78: Serve quality does not apply on a Double Fault or a Let; remove -sw / -sa / -sg there.
+  function serveQualNA78(code) {
+    var sp = splitCode(code);
+    return /^(?:df|123d?|12d)$/i.test(sp.core) || sp.flags.indexOf("-let") >= 0;
+  }
+  function stripServeQualNA78(code) {
+    var sp = splitCode(code);
+    if (!sp.flags.some(function (f) { return SQ_FLAGS.indexOf(f) >= 0; })) return code;
+    if (!serveQualNA78(code)) return code;
+    return joinCode(sp.core, sp.flags.filter(function (f) { return SQ_FLAGS.indexOf(f) < 0; }));
+  }
   var NOAD_FLAGS = ["-ad", "-deuce"];
   var SLOT_FLAGS = ["-t1p1", "-t1p2", "-t2p1", "-t2p2"];
   var OUTCOME_ONLY_FLAGS = ["-fe", "-ast"];
@@ -3713,6 +3736,8 @@
         if (descLower.indexOf(val) >= 0) btn.classList.add("active");
       } else if (act === "flag-rq") {
         if (sp.flags.indexOf(val) >= 0) btn.classList.add("active");
+      } else if (act === "flag-sq") { // v0.78
+        if (sp.flags.indexOf(val) >= 0) btn.classList.add("active");
       } else if (act === "flag-noad") {
         if (sp.flags.indexOf(val) >= 0) btn.classList.add("active");
         else if (fsState && fsState.inferredNoAdFlag === val) btn.classList.add("suggested");
@@ -3811,6 +3836,8 @@
         enabled = phase === "error"; valid = enabled;
       } else if (act === "flag-rq") {
         enabled = (ended || phase === "mid") && !/^1a$/i.test(sp.core); valid = enabled; // v0.62.1: no return on a 1st-serve Ace
+      } else if (act === "flag-sq") { // v0.78: no serve quality on a Double Fault or a Let; aces keep it
+        enabled = !serveQualNA78(raw); valid = enabled;
       } else if (act === "flag-noad") {
         enabled = ended || isNoAdDecidingPoint(); valid = enabled;
       }
@@ -3990,6 +4017,8 @@
       if (dr.hint) setStatus("info", dr.hint);
     } else if (act === "flag-rq") {
       elCodeInput.value = toggleGroupFlag(cur, val, RQ_FLAGS);
+    } else if (act === "flag-sq") { // v0.78
+      elCodeInput.value = toggleGroupFlag(cur, val, SQ_FLAGS);
     } else if (act === "flag-noad") {
       elCodeInput.value = toggleGroupFlag(cur, val, NOAD_FLAGS);
       // v0.08: picking Deuce/Ad on a point with no ending yet automatically resumes paused video.
@@ -4108,6 +4137,8 @@
     if (!p) return;
     pointDirty = true;
     var stBefore75 = String(p.code || ""); // v0.75
+    var sqClean78 = stripServeQualNA78(elCodeInput.value); // v0.78
+    if (sqClean78 !== elCodeInput.value) { elCodeInput.value = sqClean78; setTimeout(syncButtonHighlights, 0); }
     p.code = elCodeInput.value.trim();
     try { shotTimesAfterCodeChange75(p, stBefore75, p.code); } catch (eSt75) {} // v0.75
     try { shotHittersAfterCodeChange76(p, stBefore75, p.code); } catch (eSh76) {} // v0.76
@@ -11526,6 +11557,9 @@
       var core = sp.core;
       var flags = sp.flags;
       var extras = [];
+      if (flags.indexOf("-sw") >= 0) extras.push("Weak Serve"); // v0.78
+      else if (flags.indexOf("-sa") >= 0) extras.push("Average Serve");
+      else if (flags.indexOf("-sg") >= 0) extras.push("Good Serve");
       if (flags.indexOf("-rw") >= 0) extras.push("Weak Return");
       else if (flags.indexOf("-ra") >= 0) extras.push("Average Return");
       else if (flags.indexOf("-rg") >= 0) extras.push("Good Return");

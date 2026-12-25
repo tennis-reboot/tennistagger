@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.42
+  TennisTracker Builder v0.43
+  - v0.43: Serve Quality filter, matching Stats v0.24 Deep Dive. New dropdown "Serve Quality" right above Return Quality:
+      Any / Weak (-sw) / Average (-sa) / Good (-sg), from Tagger v0.78 serve quality tags. Works with the other filters,
+      Clear Filters, the saved filters, the clip search note and file name, and the Stats Deep Dive hand-off (serveQuality).
   - v0.42: Doubles Server's Partner filter, matching Stats v0.23 Deep Dive. New dropdown "Server's Partner": Any /
       Server's partner involved / Server's partner not involved. It keeps only doubles points that themselves have M/P rally
       tagging (shotHitters with at least one player marked) and where the return came back in play (aces, double faults, missed
@@ -659,7 +662,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.42</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.43</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html" class="active">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -807,6 +810,8 @@
       <div class="f"><span class="lbl lbl-row">Shot type (pick one or more) <select class="mode-sel" id="shotModeToggle" aria-label="Shot type: match any or match all" title="Match any: a point counts if it has any shot type you pick. Match all: a point counts only if its ending shot has every shot type you pick (for example Forehand + Volley = forehand volley)."><option value="any">Shot matches any selection</option><option value="all">Shot matches all selections</option></select></span><div class="shot-pills shot-grid" id="fShots"></div></div>
       <div class="f"><span class="lbl lbl-row">Miss Detail (pick one or more) <select class="mode-sel" id="missModeToggle" aria-label="Miss Detail: match any or match all" title="Match any: a point counts if it has any miss you pick (Long + Wide = long, wide, or both). Match all: a point counts only if it has every miss you pick (Long + Wide = both long and wide)."><option value="any">Miss matches any selection</option><option value="all">Miss matches all selections</option></select></span><div class="shot-pills" id="fMiss"></div></div>
       <div class="f"><span class="lbl">Flags (pick one or more)</span><div class="shot-pills" id="fFlags"></div></div>
+      <div class="f"><span class="lbl" title="Serve quality tagged in Tagger: Weak (-sw), Avg (-sa), Good (-sg)">Serve Quality</span><select id="fSQ43">
+        <option value="">Any</option><option value="-sw">Weak</option><option value="-sa">Average</option><option value="-sg">Good</option></select></div>
       <div class="f"><span class="lbl">Return Quality</span><select id="fRQ">
         <option value="">Any</option><option value="-rw">Weak</option><option value="-ra">Average</option><option value="-rg">Good</option></select></div>
       <div class="f"><span class="lbl">Rally Length</span><select id="fLen">
@@ -1060,7 +1065,7 @@
   var matches = [];      // v0.08: matches currently selected (points of all of them are listed)
   var registry = {};     // v0.08: every match loaded this session, by mid (so reel clips from un-checked matches stay usable)
   var included = [];     // point keys in reel order (v0.08: "<mid>::ptN")
-  var filters = { player: "", role: "", serve: "", outcome: "", shots: [], miss: [], err: [], flags: [], rq: "", len: "", shotTypeMode: "any", missDirMode: "any", note: "", sit: [], combine: "all", netInvolved: "" }; // v0.42: netInvolved // v0.33: miss, err and flags are lists; v0.34: Match any / Match all; v0.40: sit = Score situation, combine = all (AND) / any (OR)
+  var filters = { player: "", role: "", serve: "", outcome: "", shots: [], miss: [], err: [], flags: [], rq: "", sq: "", len: "", shotTypeMode: "any", missDirMode: "any", note: "", sit: [], combine: "all", netInvolved: "" }; // v0.42: netInvolved // v0.33: miss, err and flags are lists; v0.34: Match any / Match all; v0.40: sit = Score situation, combine = all (AND) / any (OR)
   var statsFilter = null; // v0.20: { ts, label, keys: { "mid|pointNo": true }, sent, missing } while a Stats Deep Dive list is active
   var outNameTouched = false;
   var settings = {};
@@ -1349,7 +1354,7 @@
     settings.listsH = listsH; settings.splitRatio = Math.round(splitRatio * 1000) / 1000; // v0.25
     settings.skipped = skipped.slice(); // v0.11
     settings.filters = statsFilter ? {} : { player: filters.player, role: filters.role, serve: filters.serve, outcome: filters.outcome,
-      shots: filters.shots.slice(), miss: filters.miss.slice(), err: filters.err.slice(), flags: filters.flags.slice(), rq: filters.rq, len: filters.len, shotTypeMode: filters.shotTypeMode, missDirMode: filters.missDirMode, note: filters.note || "", sit: (filters.sit || []).slice(), combine: filters.combine === "any" ? "any" : "all", netInvolved: filters.netInvolved || "" }; // v0.11, v0.33, v0.34
+      shots: filters.shots.slice(), miss: filters.miss.slice(), err: filters.err.slice(), flags: filters.flags.slice(), rq: filters.rq, sq: filters.sq || "", len: filters.len, shotTypeMode: filters.shotTypeMode, missDirMode: filters.missDirMode, note: filters.note || "", sit: (filters.sit || []).slice(), combine: filters.combine === "any" ? "any" : "all", netInvolved: filters.netInvolved || "" }; // v0.11, v0.33, v0.34
     if (matches.length === 1) settings.matchKey = matches[0].key;
     try { localStorage.setItem(RB_KEY, JSON.stringify(settings)); } catch (e) {}
   }
@@ -1706,7 +1711,7 @@
     var dbl = m.matchType === "doubles";
     var sp = splitCode(p.code);
     var core = sp.core;
-    var f = { coded: Boolean(core), serve: "", ace: false, df: false, outcome: "", shotCount: 0, shot: [], miss: [], rq: "", fe: false, ast: false,
+    var f = { coded: Boolean(core), serve: "", ace: false, df: false, outcome: "", shotCount: 0, shot: [], miss: [], rq: "", sq: "", fe: false, ast: false,
       hitterIdxs: [], hitterName: "", hitterCertain: false, missedReturn: false, hitSide: "" };
     var lc = core.toLowerCase();
     if (/^(?:df|123d?|12d)$/.test(lc)) { f.df = true; f.serve = "2"; }
@@ -1726,6 +1731,7 @@
       else if (MISS_NAMES[desc[i]]) f.miss.push(desc[i]);
     }
     ["-rw", "-ra", "-rg"].forEach(function (q) { if (sp.flags.indexOf(q) >= 0) f.rq = q; });
+    ["-sw", "-sa", "-sg"].forEach(function (q) { if (sp.flags.indexOf(q) >= 0) f.sq = q; }); // v0.43
     f.fe = sp.flags.indexOf("-fe") >= 0;
     f.ast = sp.flags.indexOf("-ast") >= 0;
     f.let = sp.flags.indexOf("-let") >= 0; // v0.37
@@ -1871,7 +1877,7 @@
     return sh.indexOf(c) >= 0;
   }
   function filtersActive() {
-    return Boolean(statsFilter || filters.player !== "" || filters.serve || filters.outcome || filters.shots.length || filters.miss.length || filters.err.length || filters.flags.length || filters.rq || filters.len || String(filters.note || "").trim() || (filters.sit && filters.sit.length) || Boolean(netActive42()));
+    return Boolean(statsFilter || filters.player !== "" || filters.serve || filters.outcome || filters.shots.length || filters.miss.length || filters.err.length || filters.flags.length || filters.rq || filters.sq || filters.len || String(filters.note || "").trim() || (filters.sit && filters.sit.length) || Boolean(netActive42()));
   }
   function pointMatches(p, m) {
     m = m || p.owner || match;
@@ -1933,6 +1939,7 @@
       else groups.push(filters.miss.some(function (c) { return f.miss.indexOf(c) >= 0; })); // v0.34: Match any (default) = any miss picked
     }
     if (filters.rq) groups.push(f.rq === filters.rq);
+    if (filters.sq) groups.push(f.sq === filters.sq); // v0.43
     var nq371 = String(filters.note || "").trim().toLowerCase(); // v0.37.1: Note contains (notes only)
     if (nq371) groups.push(String(p.notes || "").toLowerCase().indexOf(nq371) >= 0);
     if (filters.len) {
@@ -1989,6 +1996,7 @@
     filters.err = readPills("fErr", "err");
     filters.flags = readPills("fFlags", "flag");
     filters.rq = el("fRQ").value;
+    filters.sq = el("fSQ43").value; // v0.43
     filters.len = el("fLen").value;
     filters.sit = readPills("fSit40", "sit"); // v0.40
     filters.combine = el("fCombine40").value === "any" ? "any" : "all"; // v0.40
@@ -2010,6 +2018,7 @@
     if (filters.err.length) parts.push(filters.err.map(function (c) { return { ue: "unforced errors", fe: "forced errors", df: "double faults" }[c]; }).join(" or "));
     if (filters.miss.length) parts.push(filters.miss.map(function (c) { return c === "none" ? "miss not marked" : choiceLabel(MISS_CHOICES, c); }).join(filters.missDirMode === "all" || filters.miss.length < 2 ? " + " : " or ")); // v0.33: Long + Wide; v0.34: "or" with Match any
     if (filters.flags.length) parts.push(filters.flags.map(function (c) { return { ast: "assists", let: "lets" }[c] || c; }).join(" + "));
+    if (filters.sq) parts.push({ "-sw": "weak serves", "-sa": "avg serves", "-sg": "good serves" }[filters.sq]); // v0.43
     if (filters.rq) parts.push({ "-rw": "weak returns", "-ra": "avg returns", "-rg": "good returns" }[filters.rq]);
     if (filters.len) parts.push(filters.len + " rallies");
     if (filters.sit && filters.sit.length) parts.push(filters.sit.map(function (c) { return choiceLabel(SIT_CHOICES, c).toLowerCase() + "s"; }).join(" or ")); // v0.40
@@ -2030,6 +2039,7 @@
     filters.err.forEach(function (c) { parts.push({ ue: "unforced-errors", fe: "forced-errors", df: "double-faults" }[c]); }); // v0.33
     filters.miss.forEach(function (c) { parts.push(c === "none" ? "miss-not-marked" : choiceLabel(MISS_CHOICES, c)); });
     filters.flags.forEach(function (c) { parts.push({ ast: "assists", let: "lets" }[c] || c); });
+    if (filters.sq) parts.push({ "-sw": "weak-serves", "-sa": "avg-serves", "-sg": "good-serves" }[filters.sq]); // v0.43
     if (filters.rq) parts.push({ "-rw": "weak-returns", "-ra": "avg-returns", "-rg": "good-returns" }[filters.rq]);
     if (filters.len) parts.push(filters.len + "-rallies");
     if (statsFilter) parts.push("stats-" + String(statsFilter.label || "").slice(0, 40));
@@ -2496,7 +2506,7 @@
   function setMsg(id, text, kind) { var m = el(id); m.textContent = text || ""; m.className = "msg" + (kind ? " " + kind : ""); }
   function wtFolder() { try { return localStorage.getItem(WT_FOLDER_KEY) || ""; } catch (e) { return ""; } }
 
-  var FILTER_IDS = ["fPlayer", "fRole", "fServe", "fOutcome", "fRQ", "fLen", "fNote", "fNet42"]; // v0.37.1, v0.42
+  var FILTER_IDS = ["fPlayer", "fRole", "fServe", "fOutcome", "fSQ43", "fRQ", "fLen", "fNote", "fNet42"]; // v0.37.1, v0.42
   function resetFilters() {
     statsFilter = null; // v0.20
     filters.sit = []; filters.combine = "all"; el("fCombine40").value = "all"; // v0.40
@@ -2992,7 +3002,7 @@
       for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value.toLowerCase() === f.player.toLowerCase()) sel.value = sel.options[i].value;
     }
     var oldOutcome = typeof f.outcome === "string" ? f.outcome : "";
-    setSel("fRole", f.role); setSel("fServe", f.serve); setSel("fRQ", f.rq); setSel("fLen", f.len);
+    setSel("fRole", f.role); setSel("fServe", f.serve); setSel("fSQ43", f.sq); setSel("fRQ", f.rq); setSel("fLen", f.len); // v0.43
     setSel("fNet42", f.netInvolved); // v0.42
     el("fNote").value = typeof f.note === "string" ? f.note : ""; // v0.37.1
     // v0.33: filters saved by older versions had one Miss Detail text and Forced error / Assist inside Outcome.
@@ -3410,7 +3420,7 @@
      Filter controls
      ===================================================================== */
   var prevPlayerChoice = ""; // v0.11
-  ["fPlayer", "fRole", "fServe", "fOutcome", "fRQ", "fLen", "fNet42"].forEach(function (id) { // v0.42: fNet42
+  ["fPlayer", "fRole", "fServe", "fOutcome", "fSQ43", "fRQ", "fLen", "fNet42"].forEach(function (id) { // v0.42: fNet42
     el(id).addEventListener("change", function () {
       statsFilter = null; // v0.20: changing a filter yourself ends the Stats filter
       if (id === "fPlayer") { // v0.11: picking a player defaults Player Role to Final-shot hitter
@@ -3474,13 +3484,13 @@
   function categorySig40() {
     return JSON.stringify({ serve: filters.serve || "", outcome: filters.outcome || "", shots: (filters.shots || []).slice().sort(),
       miss: (filters.miss || []).slice().sort(), err: (filters.err || []).slice().sort(), flags: (filters.flags || []).slice().sort(),
-      rq: filters.rq || "", len: filters.len || "", note: String(filters.note || "").trim(), sit: (filters.sit || []).slice().sort(),
+      rq: filters.rq || "", sq: filters.sq || "", len: filters.len || "", note: String(filters.note || "").trim(), sit: (filters.sit || []).slice().sort(),
       sm: filters.shotTypeMode === "all" ? "all" : "any", mm: filters.missDirMode === "all" ? "all" : "any" });
   }
   function presetSig40(id) {
     var p = PRESETS40[id] || {};
     return JSON.stringify({ serve: "", outcome: p.outcome || "", shots: [], miss: [], err: (p.err || []).slice().sort(), flags: [],
-      rq: "", len: p.len || "", note: "", sit: (p.sit || []).slice().sort(), sm: "any", mm: "any" });
+      rq: "", sq: "", len: p.len || "", note: "", sit: (p.sit || []).slice().sort(), sm: "any", mm: "any" });
   }
   function activeGroupCount40() {
     var n = 0;
@@ -3491,6 +3501,7 @@
     if (filters.shots.length) n++;
     if (filters.miss.length) n++;
     if (filters.rq) n++;
+    if (filters.sq) n++; // v0.43
     if (filters.len) n++;
     if (String(filters.note || "").trim()) n++;
     if (filters.sit && filters.sit.length) n++;
@@ -3521,7 +3532,7 @@
   }
   function clearCategoryFilters40() { // everything except Player and Player role
     statsFilter = null;
-    ["fServe", "fOutcome", "fRQ", "fLen", "fNote"].forEach(function (id) { el(id).value = ""; });
+    ["fServe", "fOutcome", "fSQ43", "fRQ", "fLen", "fNote"].forEach(function (id) { el(id).value = ""; });
     filters.shots = []; filters.miss = []; filters.err = []; filters.flags = []; filters.sit = [];
     filters.shotTypeMode = "any"; filters.missDirMode = "any"; filters.combine = "all";
     el("fCombine40").value = "all";
@@ -5446,6 +5457,9 @@
     var rq = { weak: "-rw", avg: "-ra", good: "-rg" }[dd.returnQuality] || "";
     if (!rq && /^rq_(weak|avg|good)$/.test(dk)) rq = { weak: "-rw", avg: "-ra", good: "-rg" }[dk.slice(3)];
     if (rq) setSel("fRQ", rq);
+    var sqJ43 = { weak: "-sw", avg: "-sa", good: "-sg" }[ddGet("serveQuality")] || ""; // v0.43: Stats v0.24 Serve Quality
+    if (!sqJ43 && /^sq_(weak|avg|good)$/.test(dk)) sqJ43 = { weak: "-sw", avg: "-sa", good: "-sg" }[dk.slice(3)];
+    if (sqJ43) setSel("fSQ43", sqJ43);
     var shotMap = { fh: "f", forehand: "f", f: "f", bh: "b", backhand: "b", b: "b", volley: "v", v: "v", fhvolley: "v", bhvolley: "v", half: "h", halfvolley: "h", h: "h", overhead: "o", o: "o", lob: "l", l: "l", approach: "a", a: "a", drop: "d", dropshot: "d", d: "d", serve: "serve", return: "return" };
     var shots = uniq(ddList("shotTypes", "shotType").map(function (x) { return shotMap[x] || ""; }));
     if (!shots.length && /^shot[WE]?:/.test(dk)) {
