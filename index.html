@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.77.9
+  TennisTracker Tagger  v0.77.10
+  v0.77.10: Typing a player name in Match Setup (or the Library owner) no longer saves every partial prefix ("S", "Su", "Sum" ...)
+      into the shared saved player names used for autocomplete. The match itself still saves each keystroke, but a name still being typed
+      (its box has focus) is not added to the saved player names; it is added when the box loses focus, on change, or on Enter.
   v0.77.9: Point Entry timestamp box shows the point's real Start (it showed 0:00 on points whose saved whole-second time was 0, e.g. SwingVision imports).
       A typed Start is saved to the point that was open while typing, even if Prev / Next / another point is clicked before the box loses focus,
       and it updates both the whole-second time and the exact Start, so the current point keeps the typed Start and the previous / next point is never changed.
@@ -1633,7 +1636,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.77.9</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.77.10</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -4570,7 +4573,9 @@
       renderPointsList();
       updateRolesUi();
     });
-    inp.addEventListener("blur", function () { inp.value = inp.value.trim(); M.players[Number(inp.getAttribute("data-i"))] = inp.value; save(); });
+    inp.addEventListener("blur", function () { inp.value = inp.value.trim(); M.players[Number(inp.getAttribute("data-i"))] = inp.value; save(); libCommitPlayerName7710(inp.value); });
+    inp.addEventListener("change", function () { libCommitPlayerName7710(inp.value); }); // v0.77.10
+    inp.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); inp.blur(); } }); // v0.77.10: Enter finishes the name
   });
   el("btnYtLoad").addEventListener("click", tryLoadYouTube);
   el("ytInput").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); tryLoadYouTube(); } });
@@ -8734,10 +8739,33 @@
     });
     return added;
   }
+  /* v0.77.10: names whose box (a Match Setup player name, or the Library owner) currently has focus are still being typed.
+     They are not added to the shared saved player names until the box loses focus / changes / Enter (libCommitPlayerName7710). */
+  function libTypingNames7710() {
+    var out = [];
+    try {
+      var ae = document.activeElement;
+      if (ae && ae.tagName === "INPUT" && ((ae.classList && ae.classList.contains("pname")) || ae.id === "libOwnerInput")) {
+        var n = libCleanName64(ae.value).toLowerCase();
+        if (n) out.push(n);
+      }
+    } catch (e) {}
+    return out;
+  }
+  function libCommitPlayerName7710(v) {
+    if (!LIB) return;
+    var n = libCleanName64(typeof v === "string" ? v : "");
+    if (!n || libPlaceholderName64(n)) return;
+    libAddPlayers64(LIB, [n]);
+    libSaveStore();
+    libRenderPlayersList64();
+  }
   function libEnsurePlayers64(lib) {
     if (!lib || typeof lib !== "object") return;
     if (!Array.isArray(lib.players)) lib.players = [];
-    if (typeof lib.owner === "string" && lib.owner.trim()) libAddPlayers64(lib, [lib.owner]);
+    var typing7710 = (lib === LIB) ? libTypingNames7710() : []; // v0.77.10
+    var notTyping7710 = function (x) { return typing7710.indexOf(libCleanName64(x).toLowerCase()) < 0; };
+    if (typeof lib.owner === "string" && lib.owner.trim() && notTyping7710(lib.owner)) libAddPlayers64(lib, [lib.owner]);
     var names = [];
     (Array.isArray(lib.matches) ? lib.matches : []).forEach(function (e) {
       if (!e || typeof e !== "object") return;
@@ -8746,6 +8774,7 @@
         if (Array.isArray(arr)) names = names.concat(arr);
       });
     });
+    if (typing7710.length) names = names.filter(notTyping7710); // v0.77.10
     libAddPlayers64(lib, names);
   }
   function libRenderPlayersList64() {
@@ -9601,12 +9630,11 @@
         var v = String(ownInp.value || "").trim().slice(0, 60);
         if (v === libOwnerValue()) return;
         if (v) LIB.owner = v; else delete LIB.owner;
-        if (v) libAddPlayers64(LIB, [v]); // v0.64
         libSaveStore();
       };
-      ownInp.addEventListener("input", saveOwner);
-      ownInp.addEventListener("change", function () { saveOwner(); libRenderOwner(); });
-      ownInp.addEventListener("blur", libRenderOwner);
+      ownInp.addEventListener("input", saveOwner); // v0.77.10: owner saved, but not added to saved player names while typing
+      ownInp.addEventListener("change", function () { saveOwner(); libCommitPlayerName7710(ownInp.value); libRenderOwner(); });
+      ownInp.addEventListener("blur", function () { libCommitPlayerName7710(ownInp.value); libRenderOwner(); }); // v0.77.10
       ownInp.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === "Escape") { ev.preventDefault(); ownInp.blur(); } });
     }
     el("btnLibOpenFile").addEventListener("click", function () { libOpenFile(); this.blur(); });
