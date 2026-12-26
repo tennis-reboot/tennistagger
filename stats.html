@@ -5,7 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.26.3
+  TennisTracker Stats v0.26.4
+  - v0.26.4: Overview Serve and Return cards, Deuce / Ad detail. The "Return quality" rows (Weak / Average / Good / Putaway return,
+      Tagged returns) are removed from Overview, and the separate "Deuce vs Ad Return" table is gone. Instead, the Serve and Return tables
+      can show Deuce | Ad | Total columns (Deuce + Ad = Total on every row), with a small remembered "Deuce/Ad Detail?" checkbox right
+      beside the "Stat" header (on by default; remembered separately for Serve and Return). Serve: for a single player whenever the player
+      served points, in singles, doubles, or mixed selections. Return: for a single player who returned on both sides, in singles, doubles,
+      or mixed selections (singles returns are now split by side too). Unchecking the box goes back to the normal player column. No checkbox
+      in Compare All Players, or when the player returned on one side only. Export CSV adds a "Return by Side" block with the same
+      Deuce | Ad | Total columns when the Return split applies.
+      No-Ad deciding points (40-40 in a No-Ad game, singles or doubles): a point with -deuce / -ad goes to that side; a point with no
+      -deuce / -ad recorded is left out of Deuce and Ad and counted in Total only (the footnote says so when that happens).
+      Deep Dive is unchanged: Return Quality filter, Player Role Returner (deuce side) / (ad side), and the return quality text in point summaries stay.
   - v0.26.3: Doubles tiebreak servers follow the set's serve order (the opposing team's first tiebreak server is the opponent picked
       in the set's serve order, not the Deuce-side returner), same as Tagger.
   - v0.26.2: Deep Dive fixes. When Serve = Double Fault / Ace (or an Ending detail) auto-switched All / Winners / Errors,
@@ -252,9 +263,12 @@
   .kpi .v .kpi-pct { font-size: 12px; font-weight: 600; color: #5f6368; margin-left: 4px; white-space: nowrap; } /* v0.13 */
   .tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 10px; }
   .tables .span2 { grid-column: 1 / -1; }
-  /* v0.26: Deuce vs Ad Return inside the Return card */
-  .rs26 { margin-top: 8px; border-top: 1px solid #e3e6ea; padding-top: 6px; }
-  .rs26 h3 { margin: 0 0 4px; font-size: 12.5px; } /* v0.14: Rally Length sits full width in row 3 */
+  /* v0.14: Rally Length sits full width in row 3 */
+  /* v0.26.4: "Deuce/Ad Detail?" checkbox right beside the Stat header on Serve / Return */
+  thead th.da-head264 { white-space: nowrap; }
+  label.da-toggle264 { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 4px; font-size: 11px; font-weight: 500; color: #5f6368; cursor: pointer; white-space: nowrap; vertical-align: middle; text-transform: none; letter-spacing: 0; border-radius: 4px; }
+  label.da-toggle264:hover { background: #e8eaed; color: #3c4043; }
+  label.da-toggle264 input { margin: 0; width: 14px; height: 14px; cursor: pointer; accent-color: #1a73e8; }
   td .rk-sub { display: block; font-size: 10.5px; font-weight: 500; color: #80868b; }
   /* v0.20: Not marked -> Tagger Polish, Missing error detail */
   button.nm-link20 { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted #8ab4f8; text-underline-offset: 2px; }
@@ -528,7 +542,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.26.3</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.26.4</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -1038,6 +1052,32 @@
         code: codeText, notes: str(r.notes), timestamp: str(r.timestamp), sec: tsSeconds(r),
         setGame: [setLabel, gameLabel].filter(Boolean).join(" / "), pointIndex: pointIndex16, isLet: hasFlag(codeText, "let"), shotHitters: mpList23(r.shotHitters) }); // v0.05, v0.19, v0.23
     });
+    // v0.26.4: court side used by the Overview Deuce / Ad columns (pt.side264). Same as pt.court, except on a No-Ad deciding
+    // point (40-40 in a No-Ad game, singles or doubles): the explicit -deuce / -ad choice is used, and a deciding point with no
+    // -deuce / -ad recorded gets "" (left out of the Deuce and Ad columns, still counted in Total). pt.court itself is unchanged.
+    (function () {
+      var byIdx = {};
+      points.forEach(function (pt) { pt.side264 = pt.court === "ad" ? "ad" : "deuce"; if (!pt.isLet) byIdx[pt.pointIndex] = pt; });
+      var setAds2 = ads, mk2 = null, inTb2 = false, t0 = 0, t1 = 0, idx2 = -1;
+      (Array.isArray(o.rows) ? o.rows : []).forEach(function (r) {
+        if (!r || typeof r !== "object") return;
+        var type = rowType(r);
+        if (type === "set") { mk2 = null; inTb2 = false; t0 = 0; t1 = 0; if (typeof r.ads === "boolean") setAds2 = r.ads; return; }
+        if (type === "game" || type === "tb") { mk2 = r; inTb2 = type === "tb"; t0 = 0; t1 = 0; return; }
+        if (type !== "point") return;
+        idx2++;
+        var pt = byIdx[idx2];
+        if (pt && mk2 && !inTb2 && !setAds2 && pt.serverTeam >= 0 && t0 >= 3 && t1 >= 3) {
+          pt.noAdDeciding264 = true;
+          pt.side264 = hasFlag(pt.code, "ad") ? "ad" : (hasFlag(pt.code, "deuce") ? "deuce" : "");
+        }
+        if (!pt || !mk2 || pt.serverTeam < 0) return; // blank / unfinished codes and points outside a game do not move the score
+        var wT = pt.p.serverWon ? pt.serverTeam : 1 - pt.serverTeam;
+        if (wT === 0) t0++; else t1++;
+        var done = inTb2 ? false : (!setAds2 ? (t0 >= 4 || t1 >= 4) : ((t0 >= 4 || t1 >= 4) && Math.abs(t0 - t1) >= 2));
+        if (done) { t0 = 0; t1 = 0; }
+      });
+    })();
     return { dbl: dbl, ads: ads, players: players, points: points, coded: coded, blank: blank, incomplete: incomplete };
   }
 
@@ -1155,7 +1195,9 @@
       rally: [ { p: 0, w: 0 }, { p: 0, w: 0 }, { p: 0, w: 0 }, { p: 0, w: 0 } ],
       shots: {}, winners: 0, errors: 0, ue: 0, fe: 0, miss: { net: 0, long: 0, wide: 0, unmarked: 0 },
       untaggedTeam: 0, errB: {},
-      retSide26: { deuce: newRetSide26(), ad: newRetSide26() } // v0.26: doubles returns by court side
+      retSide26: { deuce: newRetSide26(), ad: newRetSide26() }, // v0.26: doubles returns by court side
+      srvSide264: { deuce: newSrvSide264(), ad: newSrvSide264() }, // v0.26.4: serves by court side (singles and doubles)
+      srvNoSide264: 0, retNoSide264: 0 // v0.26.4: untagged No-Ad deciding points kept in Total only
     };
   }
   // v0.14: error buckets, same names and priority as the Sheet's Error Buckets (MultiMatch coachHw_bucketForCodedError_).
@@ -1177,7 +1219,42 @@
   // v0.26: one court side's doubles return counts
   function newRetSide26() {
     return { pts: 0, won: 0, inPlay: 0, playable: 0, missed: 0, f1: 0, in1: 0, f2: 0, in2: 0, w1: 0, p1: 0, w2: 0, p2: 0,
-      winners: 0, errors: 0, rq: { weak: { n: 0, w: 0 }, avg: { n: 0, w: 0 }, good: { n: 0, w: 0 }, putaway: { n: 0, w: 0 } }, rqTagged: 0 };
+      winners: 0, errors: 0, rq: { weak: { n: 0, w: 0 }, avg: { n: 0, w: 0 }, good: { n: 0, w: 0 }, putaway: { n: 0, w: 0 } }, rqTagged: 0,
+      missedR1: 0 }; // v0.26.4: missedR1 = missed shot after return, per side
+  }
+  // v0.26.4: one court side's serve counts (same field names as the Serve rows)
+  function newSrvSide264() {
+    return { srvPts: 0, srvWon: 0, firstIn: 0, srv1Pts: 0, srv1Won: 0, secondAtt: 0, secondIn: 0, srv2Pts: 0, srv2Won: 0,
+      aces: 0, dfs: 0, svcWinners: 0, unret: 0, missedS1: 0,
+      sq: { weak: { n: 0, w: 0 }, avg: { n: 0, w: 0 }, good: { n: 0, w: 0 } }, sqTagged: 0 };
+  }
+  // v0.26.4: remembered "Deuce/Ad Detail?" choice per card (default on)
+  function daPref264(key) {
+    try { return localStorage.getItem(key) !== "0"; } catch (e) { return true; }
+  }
+  function daToggle264(card, on) {
+    return '<label class="da-toggle264" title="Show or hide the Deuce and Ad columns"><input type="checkbox" data-da264="' + card + '"' + (on ? " checked" : "") + '> Deuce/Ad Detail?</label>';
+  }
+  // v0.26.4: Serve Deuce | Ad | Total is offered for a single player whenever the player served points (singles, doubles, or mixed).
+  function srvSplit264(comparing, st) {
+    return !comparing && st.srvPts > 0;
+  }
+  function srvColumns264(st) {
+    return [{ name: "Deuce", st: st.srvSide264.deuce }, { name: "Ad", st: st.srvSide264.ad }, { name: "Total", st: st, focus: true }];
+  }
+  // v0.26.4: Return Deuce | Ad | Total is offered for a single player (singles, doubles, or mixed selections)
+  // when the player returned on both sides (so Deuce + Ad = Total on every row).
+  function retSplit264(sel, comparing, st) {
+    if (comparing || !sel.length) return false; // v0.26.4: singles, doubles, and mixed; only needs returns on both sides
+    return st.retSide26.deuce.pts > 0 && st.retSide26.ad.pts > 0;
+  }
+  // v0.26.4: one side's counts under the same field names the Return rows read from the total stats
+  function retSideStats264(o) {
+    return { retPts: o.pts, retWon: o.won, retInPlay: o.inPlay, retFacedPlayable: o.playable,
+      ret1Won: o.w1, ret1Faced: o.p1, ret2Won: o.w2, ret2Faced: o.p2, missedRet: o.missed, missedR1: o.missedR1 };
+  }
+  function retColumns264(st) {
+    return [{ name: "Deuce", st: retSideStats264(st.retSide26.deuce) }, { name: "Ad", st: retSideStats264(st.retSide26.ad) }, { name: "Total", st: st, focus: true }];
   }
 
   function shotRow(st, t) { if (!st.shots[t]) st.shots[t] = { w: 0, e: 0 }; return st.shots[t]; }
@@ -1215,6 +1292,26 @@
           st.sq[p.serveQual].n++; st.sqTagged++;
           if (p.serverWon) st.sq[p.serveQual].w++;
         }
+        // v0.26.4: same serve counts, split by the court side served from (pt.side264: alternating from deuce, the -ad / -deuce choice
+        // on No-Ad deciding points, or "" for an untagged No-Ad deciding point, which stays in Total only)
+        if (pt.side264 !== "deuce" && pt.side264 !== "ad") st.srvNoSide264++;
+        else {
+          var ss264 = st.srvSide264[pt.side264];
+          ss264.srvPts++;
+          if (p.serverWon) ss264.srvWon++;
+          if (firstPt) ss264.firstIn++;
+          if (firstPt) { ss264.srv1Pts++; if (p.serverWon) ss264.srv1Won++; }
+          if (secondPt) { ss264.secondAtt++; if (p.secondIn) ss264.secondIn++; ss264.srv2Pts++; if (p.secondIn && p.serverWon) ss264.srv2Won++; }
+          if (p.ace) ss264.aces++;
+          if (p.df) ss264.dfs++;
+          if (!p.ace && !p.df && p.shotCount === 1 && p.ending === "Winner") ss264.svcWinners++;
+          if (!p.ace && !p.df && p.shotCount === 2 && p.ending === "Error") ss264.unret++;
+          if (!p.df && p.shotCount === 3 && p.ending === "Error") ss264.missedS1++;
+          if (p.serveQual && !p.df && ss264.sq[p.serveQual]) {
+            ss264.sq[p.serveQual].n++; ss264.sqTagged++;
+            if (p.serverWon) ss264.sq[p.serveQual].w++;
+          }
+        }
       }
       // Return (only the actual returner)
       if (pt.returnerIdx === pi) {
@@ -1232,8 +1329,9 @@
           st.rq[p.returnQual].n++; st.rqTagged++;
           if (!p.serverWon) st.rq[p.returnQual].w++;
         }
-        if (dbl) { // v0.26: same return counts, split by the side the player returned from
-          var rs26 = st.retSide26[pt.court === "ad" ? "ad" : "deuce"];
+        if (pt.side264 !== "deuce" && pt.side264 !== "ad") st.retNoSide264++; // v0.26.4: untagged No-Ad deciding point, Total only
+        else { // v0.26.4: same return counts, split by the side the player returned from (singles and doubles)
+          var rs26 = st.retSide26[pt.side264];
           var playable26 = !p.ace && !p.df;
           var missed26 = playable26 && p.shotCount === 2 && p.ending === "Error";
           rs26.pts++;
@@ -1247,6 +1345,7 @@
             if (!p.df) { rs26.f2++; if (!missed26) rs26.in2++; }
           }
           if (playable26 && p.shotCount === 2) { if (p.ending === "Winner" && p.returnerWon) rs26.winners++; else if (missed26) rs26.errors++; }
+          if (p.shotCount === 4 && p.ending === "Error" && !p.df) rs26.missedR1++; // v0.26.4: same rule as the total
           if (p.returnQual && playable26 && rs26.rq[p.returnQual]) {
             rs26.rq[p.returnQual].n++; rs26.rqTagged++;
             if (!p.serverWon) rs26.rq[p.returnQual].w++;
@@ -1380,37 +1479,6 @@
   }
 
 
-  /* ======================= v0.26: Doubles Deuce vs Ad Return ======================= */
-  // Shown only when the chosen player has at least 1 doubles return on the Deuce side and at least 1 on the Ad side.
-  function retSidesHtml26(sel, comparing) {
-    if (!sel.some(function (e) { return e.m.dbl && playerIndex(e, player) >= 0; })) return "";
-    var st = statsFor(sel, player).st;
-    var D = st.retSide26.deuce, A = st.retSide26.ad;
-    if (!(D.pts >= 1 && A.pts >= 1)) return "";
-    function cell(txt) { return '<td>' + esc(txt) + '</td>'; }
-    function row(label, fn, sub) { return '<tr><td' + (sub ? ' class="sub"' : "") + '>' + esc(label) + '</td>' + cell(fn(D)) + cell(fn(A)) + '</tr>'; }
-    var h = '<div class="rs26" id="retSides26"><h3>Deuce vs Ad Return</h3><div class="tscroll"><table><thead><tr><th>Stat</th><th>Deuce Side</th><th>Ad Side</th></tr></thead><tbody>';
-    h += row("Return points", function (o) { return String(o.pts); });
-    h += row("Return points won", function (o) { return cp(o.won, o.pts); });
-    h += row("Returns in play", function (o) { return cp(o.inPlay, o.playable); });
-    h += row("Returns in play vs 1st serve", function (o) { return cp(o.in1, o.f1); });
-    h += row("Returns in play vs 2nd serve", function (o) { return cp(o.in2, o.f2); });
-    h += row("Return points won vs 1st serve", function (o) { return cp(o.w1, o.p1); });
-    h += row("Return points won vs 2nd serve", function (o) { return cp(o.w2, o.p2); });
-    h += row("Missed returns", function (o) { return String(o.missed); });
-    h += row("Return winners", function (o) { return String(o.winners); });
-    h += row("Return errors", function (o) { return String(o.errors); });
-    if (D.rqTagged + A.rqTagged > 0) {
-      h += '<tr class="sec"><td colspan="3">Return quality</td></tr>';
-      RQ.forEach(function (q) {
-        h += row(q[1], function (o) { var x = o.rq[q[0]]; return x.n + (o.rqTagged ? " (" + (100 * x.n / o.rqTagged).toFixed(0) + "% of tagged)" : "") + (x.n ? " \u00b7 won " + pct(x.w, x.n) : ""); }, true);
-      });
-      h += '<tr class="total"><td class="sub">Tagged returns</td>' + cell(String(D.rqTagged)) + cell(String(A.rqTagged)) + '</tr>';
-    }
-    h += '</tbody></table></div><div class="foot">Doubles returns by ' + esc(player) + ' on each side, counted only when ' + esc(player) +
-      ' was the actual returner. Returns in play leaves out aces and double faults. Let points are left out. Shown only when the player returned on both sides.</div></div>';
-    return h;
-  }
 
   /* ======================= Rendering ======================= */
 
@@ -1567,8 +1635,8 @@
 
   // rows: [{ label, fn(st), sub, sec, total }]
   var DRILL_TIP = "Click to view these points in Deep Dive";
-  function table(title, columns, rows, foot) {
-    var h = '<section class="card"><h2>' + esc(title) + '</h2><div class="tscroll"><table><thead><tr><th>Stat</th>' +
+  function table(title, columns, rows, foot, statHead) { // v0.26.4: optional extra HTML inside the Stat header
+    var h = '<section class="card"><h2>' + esc(title) + '</h2><div class="tscroll"><table><thead><tr><th' + (statHead ? ' class="da-head264"' : "") + '>Stat' + (statHead || "") + '</th>' +
       columns.map(function (c) { return '<th class="' + (c.focus ? "focus" : "") + '">' + esc(c.name) + (c.team ? '<span class="team">' + esc(c.team) + '</span>' : "") + '</th>'; }).join("") +
       '</tr></thead><tbody>';
     rows.forEach(function (r) {
@@ -1863,6 +1931,20 @@
     row("Unforced errors", function (s) { return s.ue; });
     row("Forced errors", function (s) { return s.fe; });
     lines.push("");
+    if (!comparing && retSplit264(sel, comparing, columns[0].st)) { // v0.26.4: same Deuce | Ad | Total columns as the Overview Return table
+      var rc264 = retColumns264(columns[0].st);
+      lines.push(csvLine21(["Return by Side"].concat(rc264.map(function (c) { return c.name; }))));
+      [["Return points", function (s) { return s.retPts; }],
+       ["Return points won", function (s) { return cpv(s.retWon, s.retPts); }],
+       ["Returns in play", function (s) { return cpv(s.retInPlay, s.retFacedPlayable); }],
+       ["Return points won vs 1st serve", function (s) { return cpv(s.ret1Won, s.ret1Faced); }],
+       ["Return points won vs 2nd serve", function (s) { return cpv(s.ret2Won, s.ret2Faced); }],
+       ["Missed returns", function (s) { return s.missedRet; }],
+       ["Missed shot after return", function (s) { return s.missedR1; }]].forEach(function (rw) {
+        lines.push(csvLine21([rw[0]].concat(rc264.map(function (c) { return rw[1](c.st); }))));
+      });
+      lines.push("");
+    }
     var pc = pressureColumns21(sel, comparing) || [];
     var anyTb = pc.some(function (c) { return c.pr.tbAll > 0; });
     lines.push(csvLine21(["Pressure Points"].concat(pc.map(function (c) { return c.name; }))));
@@ -1995,13 +2077,17 @@
       { drill: "ret1", label: "Return points won vs 1st serve", fn: function (s) { return cp(s.ret1Won, s.ret1Faced); } },
       { drill: "ret2", label: "Return points won vs 2nd serve", fn: function (s) { return cp(s.ret2Won, s.ret2Faced); } },
       { drill: "missedRet", label: "Missed returns", fn: function (s) { return s.missedRet; } },
-      { drill: "missedR1", label: "Missed shot after return", fn: function (s) { return s.missedR1; } },
-      { label: "Return quality", sec: true }
-    ];
-    RQ.forEach(function (q) {
-      retRows.push({ drill: "rq_" + q[0], label: q[1], sub: true, fn: function (s) { var o = s.rq[q[0]]; return o.n + (s.rqTagged ? " (" + (100 * o.n / s.rqTagged).toFixed(0) + "% of tagged)" : "") + (o.n ? " \u00b7 won " + pct(o.w, o.n) : ""); } });
-    });
-    retRows.push({ drill: "rqTagged", label: "Tagged returns", sub: true, total: true, fn: function (s) { return s.rqTagged; } });
+      { drill: "missedR1", label: "Missed shot after return", fn: function (s) { return s.missedR1; } }
+    ]; // v0.26.4: Return quality rows removed from Overview (Deep Dive Return Quality filter unchanged)
+    var retSplit = retSplit264(sel, comparing, columns[0].st); // v0.26.4
+    var retOn = retSplit && daPref264("tt_stats_ret_da");
+    var retCols = retOn ? retColumns264(columns[0].st) : columns;
+    var srvSplit = srvSplit264(comparing, columns[0].st); // v0.26.4
+    var srvOn = srvSplit && daPref264("tt_stats_srv_da");
+    var srvCols = srvOn ? srvColumns264(columns[0].st) : columns;
+    var retFoot = "In doubles, return stats count only for the actual returner: deuce-court returner on even points, ad-court returner on odd points, or the -ad / -deuce choice on No-Ad deciding points. Returns in play leaves out aces and double faults.";
+    if (retOn) retFoot += " Deuce and Ad split " + esc(player) + "'s returns by the side returned from.";
+    if (retOn && columns[0].st.retNoSide264 > 0) retFoot += " Untagged No-Ad deciding points count in Total only.";
 
     var rallyRows = RALLY_LABELS.map(function (lab, i) {
       return { drill: "rally" + i, label: lab, fn: function (s) { var o = s.rally[i]; var tp = s.rally.reduce(function (a, b) { return a + b.p; }, 0); return o.p + " (" + (tp ? (100 * o.p / tp).toFixed(0) + "%" : "\u2014") + ") \u00b7 won " + o.w + " (" + pct(o.w, o.p) + ")"; } };
@@ -2064,8 +2150,10 @@
 
     // v0.14 layout: row 1 Serve | Return, row 2 Top Error Ranking | Shot Types, row 3 Rally Length (full width), row 4 Match by Match (below)
     html += '<div class="tables">' +
-      table("Serve", columns, serveRows, "In doubles, serve stats count only when the player is the server, not the server's partner. Double faults (df or 123) count as 2nd serve attempts and 2nd serve points lost.") +
-      table("Return", columns, retRows, "In doubles, return stats count only for the actual returner: deuce-court returner on even points, ad-court returner on odd points, or the -ad / -deuce choice on No-Ad deciding points. Returns in play leaves out aces and double faults.") .replace(/<\/section>$/, retSidesHtml26(sel, comparing) + "</section>")+
+      table("Serve", srvCols, serveRows, "In doubles, serve stats count only when the player is the server, not the server's partner. Double faults (df or 123) count as 2nd serve attempts and 2nd serve points lost." +
+        (srvOn ? " Deuce and Ad split " + esc(player) + "'s serves by the court side served from." : "") +
+        (srvOn && columns[0].st.srvNoSide264 > 0 ? " Untagged No-Ad deciding points count in Total only." : ""), srvSplit ? daToggle264("srv", srvOn) : "") +
+      table("Return", retCols, retRows, retFoot, retSplit ? daToggle264("ret", retOn) : "") +
       table("Top Error Ranking", columns, rankRows, rankFoot) +
       table("Shot Types: Winners vs Errors", columns, shotRows, shotFoot) +
       netCard23(sel, comparing) + // v0.23
@@ -3254,6 +3342,15 @@
   el("compareToggle").addEventListener("change", function () { compare = this.checked; renderAll(); });
   el("btnExportCsv21").addEventListener("click", exportStatsCsv21); // v0.21
   el("btnPrintReport21").addEventListener("click", function () { printTitle21(); window.print(); }); // v0.21
+  el("results").addEventListener("change", function (ev) { // v0.26.4: Deuce/Ad Detail? checkboxes (remembered per card)
+    var t = ev.target;
+    var card = t && t.getAttribute ? t.getAttribute("data-da264") : null;
+    if (card !== "srv" && card !== "ret") return;
+    try { localStorage.setItem(card === "srv" ? "tt_stats_srv_da" : "tt_stats_ret_da", t.checked ? "1" : "0"); } catch (e) {}
+    var y = window.scrollY, x = window.scrollX;
+    renderResults();
+    window.scrollTo(x, y);
+  });
   el("results").addEventListener("click", function (ev) {
     var nmEl20 = ev.target.closest ? ev.target.closest("[data-nmjump20]") : null; // v0.20
     if (nmEl20) { ev.preventDefault(); ev.stopPropagation(); nmJump20(nmEl20.getAttribute("data-nmjump20")); return; }
