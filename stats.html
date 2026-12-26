@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.26.2
+  TennisTracker Stats v0.26.3
+  - v0.26.3: Doubles tiebreak servers follow the set's serve order (the opposing team's first tiebreak server is the opponent picked
+      in the set's serve order, not the Deuce-side returner), same as Tagger.
   - v0.26.2: Deep Dive fixes. When Serve = Double Fault / Ace (or an Ending detail) auto-switched All / Winners / Errors,
       setting that filter back to All puts the switch back to what it was before (All, unless Winners / Errors was picked by hand).
       The "of N coded points" count no longer includes Let points (same as Overview), unless Flags: Let is picked.
@@ -526,7 +528,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.26.2</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.26.3</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -912,6 +914,15 @@
     if (s < 0 || sp < 0 || rd < 0 || ra < 0) return [];
     return [s, rd, sp, ra];
   }
+  /* v0.26.3: doubles tiebreak serve order = the set's service order (return sides do not decide who serves). */
+  function tbServeOrder7911(markerRoles, dbl, cfg) {
+    if (!dbl || !cfg || typeof cfg !== "object") return serveOrderFrom(markerRoles, dbl);
+    var ft = Number(cfg.firstTeam) === 2 ? 2 : 1;
+    var aBase = ft === 1 ? 0 : 2, bBase = ft === 1 ? 2 : 0;
+    var aFirst = aBase + (Number(ft === 1 ? cfg.t1First : cfg.t2First) === 1 ? 1 : 0);
+    var bFirst = bBase + (Number(ft === 1 ? cfg.t2First : cfg.t1First) === 1 ? 1 : 0);
+    return [aFirst, bFirst, partnerIdx(aFirst), partnerIdx(bFirst)];
+  }
 
   function normalizeMatch(o) {
     var dbl = o.matchType !== "singles";
@@ -927,12 +938,14 @@
     var marker = null, markerRoles = [], inTb = false, ptInSection = 0, setAds = ads;
     var setLabel = "", gameLabel = "", setNo = 0, gameNo = 0;
     var tbOrder = [], tbFirst = -1, lastReturnSides = {};
+    var setCfg7911 = null;
     o.rows.forEach(function (r) {
       if (!r || typeof r !== "object") return;
       var type = rowType(r);
       if (type === "set") {
         marker = null; markerRoles = []; inTb = false; ptInSection = 0;
         setNo++; gameNo = 0; setLabel = str(r.label) || ("Set " + setNo);
+        setCfg7911 = (r.cfg && typeof r.cfg === "object") ? r.cfg : null;
         if (typeof r.ads === "boolean") setAds = r.ads;
         if (r.cfg && typeof r.cfg === "object") {
           var sc25 = r.cfg;
@@ -960,7 +973,7 @@
         markerRoles = Array.isArray(r.roles) ? r.roles.slice(0, 4).map(function (x) { return str(x).toLowerCase(); }) : [];
         while (markerRoles.length < 4) markerRoles.push("");
         tbFirst = markerRoles.indexOf("s");
-        tbOrder = serveOrderFrom(markerRoles, dbl);
+        tbOrder = tbServeOrder7911(markerRoles, dbl, setCfg7911);
         return;
       }
       if (type !== "point") return;
