@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.26
+  TennisTracker Stats v0.26.1
+  - v0.26.1: Deep Dive filters can be tucked away. Expanded: a full-sized "Hide filters" button in the Deep Dive Filters header.
+      Collapsed: one compact summary bar (click anywhere on it to expand) with the active filters, the filtered point count,
+      Clear (when filters are active) and a full-sized "Edit filters" button. Starts expanded on every load.
+      The Miss Direction filter label now reads "Miss detail" (filtering unchanged).
   - v0.26: Doubles Deuce vs Ad Return. Inside the Return card on Overview, a compact "Deuce vs Ad Return" table compares the
       chosen player's doubles returns on the Deuce side and the Ad side: Return points, Return points won, Returns in play,
       Returns in play vs 1st / 2nd serve, Return points won vs 1st / 2nd serve, Missed returns, Return winners, Return errors,
@@ -502,11 +506,24 @@
     .trend-bars21 .b, .trend-key21 i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     a { color: inherit; text-decoration: none; }
   }
+  /* v0.26.1: collapsible Deep Dive filters */
+  .btn.fc-toggle261 { height: auto; min-height: 32px; padding: 6px 14px; font-size: 13px; font-weight: 700; border: 1px solid #1a73e8; background: #e8f0fe; color: #174ea6; border-radius: 7px; cursor: pointer; }
+  .btn.fc-toggle261:hover { background: #d2e3fc; }
+  .fc-sum261 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; cursor: pointer; padding: 2px; border-radius: 8px; }
+  .fc-sum261:hover { background: #f6f9fe; }
+  .fc-sum261:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
+  .fc-sum261 h2 { margin: 0; white-space: nowrap; }
+  .fc-sum261 .spacer { flex: 1 1 auto; }
+  .fc-badges261 { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .fc-chip261 { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; background: #fef7e0; border: 1px solid #f6d98a; color: #5f4500; font-size: 12.5px; font-weight: 600; }
+  .fc-chip261.none { background: #f1f3f4; border-color: #dadce0; color: #5f6368; font-weight: 500; }
+  .fc-count261 { font-size: 12.5px; font-weight: 700; color: #174ea6; white-space: nowrap; }
+
 </style>
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.26</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.26.1</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -591,13 +608,24 @@
       </div>
     </div>
     <div class="drill-bar hidden" id="drillBar"></div>
-    <section class="card">
-      <div class="dd-head">
+    <section class="card" id="ddFilterCard261">
+      <div class="dd-head" id="ddFilterHead261">
         <h2>Deep Dive Filters</h2>
         <span class="dd-scope" id="ddScope"></span>
         <span class="spacer"></span>
         <button class="btn primary send-builder" type="button" id="btnToBuilder" disabled title="Open Builder with these matches, this player and exactly these points">Review Points / Build Reel &rarr;</button>
         <button class="btn small" type="button" id="btnDdReset">Reset Filters</button>
+        <button class="btn fc-toggle261" type="button" id="btnDdHideFilters261" aria-expanded="true" aria-controls="ddFilters" title="Tuck the filters away into a one-line summary">Hide filters &#9652;</button>
+      </div>
+      <!-- v0.26.1: collapsed summary bar (the whole bar expands the filters) -->
+      <div class="fc-sum261 hidden" id="ddFilterSummary261" role="button" tabindex="0" aria-expanded="false" aria-controls="ddFilters" title="Click to show the filters">
+        <h2>Deep Dive Filters</h2>
+        <span class="fc-badges261" id="ddFilterBadges261"></span>
+        <span class="fc-count261" id="ddFilterCount261"></span>
+        <button class="btn small" type="button" id="btnDdSumClear261" title="Clear every Deep Dive filter">Clear</button>
+        <span class="spacer"></span>
+        <span id="ddSumBtnSlot261" style="display:contents"></span>
+        <button class="btn fc-toggle261" type="button" id="btnDdEditFilters261" title="Show all the filters">Edit filters &#9662;</button>
       </div>
       <div class="dd-filters" id="ddFilters"></div>
     </section>
@@ -2101,7 +2129,7 @@
   // v0.15: fields whose values are NOT mutually exclusive on a point are multi-select buttons (same letters and OR rule as Builder)
   var DD_MULTI = [
     ["shotTypes", "ddShots", "Shot Type", "", [["f", "Forehand"], ["b", "Backhand"], ["a", "Approach"], ["d", "Dropshot"], ["v", "Volley"], ["h", "Half Volley"], ["o", "Overhead"], ["l", "Lob"]]],
-    ["missDirs", "ddMisses", "Miss Direction", " two", [["n", "Net"], ["g", "Long"], ["w", "Wide"], ["c", "Change of direction"]]]
+    ["missDirs", "ddMisses", "Miss detail", " two", [["n", "Net"], ["g", "Long"], ["w", "Wide"], ["c", "Change of direction"]]]
   ];
   // v0.19: Flags. Let points are hidden unless Let is picked here; Assist / Let must both be on the point when both are picked.
   var DD_FLAGS = [["ast", "Assist"], ["let", "Let"]];
@@ -2576,8 +2604,71 @@
       more.innerHTML = '<button class="btn" type="button" id="btnDdShowAll">Show all ' + rows.length + ' points</button> <span class="note">Showing the first ' + DD_ROW_CAP + '.</span>';
       el("btnDdShowAll").addEventListener("click", function () { ddShowAll = true; renderDeepDive(); });
     } else more.innerHTML = rows.length ? '<span class="note">Showing ' + rows.length + ' point' + (rows.length === 1 ? "" : "s") + '. Hover over a Point Summary to see its code.</span>' : "";
+    renderDdCollapse261(rows.length); // v0.26.1
   }
 
+
+
+  /* ======================= v0.26.1: collapsible Deep Dive filters ======================= */
+  var ddFcCollapsed261 = false;
+  function ddFcOptLabel261(list, v) { var o = list.filter(function (x) { return x[0] === v; })[0]; return o ? o[1] : v; }
+  function ddFilterBadges261() {
+    var out = [];
+    DD_FIELDS.forEach(function (f) {
+      var k = f[0], v = dd[k];
+      if (k === "netInvolved" && !ddNetShown23()) return;
+      if (v == null || v === "all" || v === "") return;
+      var name = f[2];
+      if (k === "detail") name = dd.ending === "winner" ? "Winner detail" : dd.ending === "errors" ? "Error detail" : "Ending detail";
+      var lab = k === "detail" ? (DD_DETAIL_LABELS[v] || v) : ddFcOptLabel261(f[3], v);
+      out.push(name + ": " + lab);
+    });
+    if (dd.ending && dd.ending !== "all") out.push("Ended in: " + (dd.ending === "winner" ? "Winners" : "Errors"));
+    DD_MULTI.forEach(function (f) {
+      var arr = dd[f[0]] || [];
+      if (!arr.length) return;
+      var mode = ddMode(f[0]);
+      out.push(f[2] + ": " + arr.map(function (v) { return ddMultiLabel(f[0], v); }).join(mode === "all" && arr.length > 1 ? " + " : " or "));
+    });
+    (dd.flags || []).forEach(function (v) { out.push(ddFcOptLabel261(DD_FLAGS, v)); });
+    (dd.situations || []).forEach(function (v) { out.push(ddFcOptLabel261(DD_SITS, v)); });
+    if (String(dd.search || "").trim()) out.push('Search: "' + String(dd.search).trim() + '"');
+    if (String(dd.noteSearch || "").trim()) out.push('Note: "' + String(dd.noteSearch).trim() + '"');
+    if (drill) out.push("From Overview" + (drill.label ? ": " + drill.label : ""));
+    return out;
+  }
+  function renderDdCollapse261(nRows) {
+    var card = el("ddFilterCard261");
+    if (!card) return;
+    el("ddFilterHead261").classList.toggle("hidden", ddFcCollapsed261);
+    el("ddFilters").classList.toggle("hidden", ddFcCollapsed261);
+    el("ddFilterSummary261").classList.toggle("hidden", !ddFcCollapsed261);
+    el("btnDdHideFilters261").setAttribute("aria-expanded", ddFcCollapsed261 ? "false" : "true");
+    // v0.26.1: keep Review Points / Build Reel reachable while collapsed (same button, moved, never copied)
+    var tb = el("btnToBuilder");
+    if (ddFcCollapsed261) { if (tb.parentNode !== el("ddSumBtnSlot261")) el("ddSumBtnSlot261").appendChild(tb); }
+    else if (tb.parentNode !== el("ddFilterHead261")) el("ddFilterHead261").insertBefore(tb, el("btnDdReset"));
+    if (!ddFcCollapsed261) return;
+    var b = ddFilterBadges261();
+    el("ddFilterBadges261").innerHTML = b.length ? b.map(function (t) { return '<span class="fc-chip261">' + esc(t) + '</span>'; }).join("") : '<span class="fc-chip261 none">All points (no filters)</span>';
+    el("ddFilterCount261").textContent = nRows + " matching";
+    el("btnDdSumClear261").classList.toggle("hidden", !b.length);
+  }
+  function setDdCollapsed261(v) {
+    ddFcCollapsed261 = Boolean(v);
+    renderDeepDive();
+  }
+  el("btnDdHideFilters261").addEventListener("click", function () { setDdCollapsed261(true); });
+  el("ddFilterSummary261").addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+    if (b && b !== el("btnDdEditFilters261")) return;
+    setDdCollapsed261(false);
+  });
+  el("ddFilterSummary261").addEventListener("keydown", function (ev) {
+    if (ev.target !== this) return;
+    if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setDdCollapsed261(false); }
+  });
+  el("btnDdSumClear261").addEventListener("click", function (ev) { ev.stopPropagation(); el("btnDdReset").click(); });
 
   /* ======================= v0.05: open a Deep Dive point in Tagger ======================= */
   var wt16Chan = null, wt16SeenAt = 0, wt16Waiting = {};

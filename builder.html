@@ -5,7 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.44
+  TennisTracker Builder v0.45
+  - v0.45: Collapsible "2. Find points by category" filter card. Expanded: a full-sized "Hide filters" button in the card header.
+      Collapsed: one compact summary bar (click anywhere on it to expand) with the active filters, the matching count,
+      Add matching to reel, Clear, and a full-sized "Edit filters" button. Starts expanded on every load.
+      The small helper paragraphs (matching buttons, Available Points, Included & Ordering, playlist autosave, Reel Presets hint)
+      are removed and their explanations moved to hover text on the related headings and buttons. Label tweaks: "Miss detail",
+      "Skip missed 1st serves", trim panel "Preview clip".
   - v0.43: Serve Quality filter, matching Stats v0.24 Deep Dive. New dropdown "Serve Quality" right above Return Quality:
       Any / Weak (-sw) / Average (-sa) / Good (-sg), from Tagger v0.78 serve quality tags. Works with the other filters,
       Clear Filters, the saved filters, the clip search note and file name, and the Stats Deep Dive hand-off (serveQuality).
@@ -660,11 +666,27 @@
   .yt-status40.ok { color: #137333; font-weight: 700; }
   .yt-status40.warn { color: #7c4d00; }
   .yt-preview40 { margin: 6px 0 0; padding: 6px 8px; max-height: 220px; overflow: auto; background: #fff; border: 1px solid #dadce0; border-radius: 6px; font: 12px/1.45 Consolas, Menlo, monospace; white-space: pre; }
+  /* v0.45: collapsible filter card */
+  .fc-head45 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+  .fc-head45 h2 { margin: 0; }
+  .fc-head45 .spacer, .fc-sum45 .spacer { flex: 1 1 auto; }
+  .btn.fc-toggle45 { height: auto; min-height: 32px; padding: 6px 14px; font-size: 13px; font-weight: 700; border: 1px solid #1a73e8; background: #e8f0fe; color: #174ea6; border-radius: 7px; }
+  .btn.fc-toggle45:hover { background: #d2e3fc; }
+  .fc-sum45 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; cursor: pointer; padding: 4px 2px; border-radius: 8px; }
+  .fc-sum45:hover { background: #f6f9fe; }
+  .fc-sum45:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
+  .fc-sum45 .fc-title45 { font-size: 13.5px; font-weight: 700; color: #174ea6; white-space: nowrap; }
+  .fc-badges45 { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .fc-chip45 { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; background: #fef7e0; border: 1px solid #f6d98a; color: #5f4500; font-size: 12.5px; font-weight: 600; }
+  .fc-chip45.none { background: #f1f3f4; border-color: #dadce0; color: #5f6368; font-weight: 500; }
+  .fc-count45 { font-size: 12.5px; font-weight: 700; color: #174ea6; white-space: nowrap; }
+  .fc-count45.off { color: #5f6368; font-weight: 600; }
+  .card.fc-collapsed45 { padding-top: 6px; padding-bottom: 6px; }
 </style>
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.43</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.45</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html" class="active">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -788,17 +810,31 @@
   </div>
 
   <!-- ===================== 2. Filters ===================== -->
-  <div class="card">
-    <h2>2. Find points by category</h2>
+  <div class="card" id="filterCard45">
+    <div class="fc-head45" id="filterHead45">
+      <h2>2. Find points by category</h2>
+      <span class="spacer"></span>
+      <button type="button" class="btn fc-toggle45" id="btnHideFilters45" aria-expanded="true" aria-controls="filterBody45" title="Tuck the filters away into a one-line summary">Hide filters &#9652;</button>
+    </div>
+    <!-- v0.45: collapsed summary bar (the whole bar expands the filters) -->
+    <div class="fc-sum45 hidden" id="filterSummary45" role="button" tabindex="0" aria-expanded="false" aria-controls="filterBody45" title="Click to show the filters">
+      <span class="fc-title45">2. Find points by category</span>
+      <span class="fc-badges45" id="filterBadges45"></span>
+      <span class="fc-count45" id="filterCount45"></span>
+      <button type="button" class="btn gold small" id="btnSumAdd45" disabled title="Adds the matching points to the end of your reel.">Add matching to reel</button>
+      <button type="button" class="btn small" id="btnSumClear45" title="Clear every filter">Clear</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn fc-toggle45" id="btnEditFilters45" title="Show all the filters">Edit filters &#9662;</button>
+    </div>
+    <div id="filterBody45">
     <!-- v0.40: Reel Presets -->
     <div class="preset-row40" id="presetRow40" role="group" aria-label="Reel Presets">
-      <span class="lbl" title="Each preset fills in the filters below. You can change any filter afterward.">Reel Presets</span>
+      <span class="lbl" title="Each preset fills in the filters below. Your Player choice stays. You can change any filter afterward.">Reel Presets</span>
       <button type="button" class="btn small" data-preset40="highlights" aria-pressed="false" title="Winners and aces, break points, or rallies of 7+ shots (sets Match any filter group (OR)). Click again to clear.">Match Highlights</button>
       <button type="button" class="btn small" data-preset40="winners" aria-pressed="false" title="Outcome: Winner (winners and aces). Click again to clear.">Aces &amp; Winners</button>
       <button type="button" class="btn small" data-preset40="breaks" aria-pressed="false" title="Score situation: Break point. Click again to clear.">Break Points</button>
       <button type="button" class="btn small" data-preset40="ue" aria-pressed="false" title="Error detail: Unforced. Click again to clear.">Unforced Errors</button>
       <button type="button" class="btn small" data-preset40="long" aria-pressed="false" title="Rally Length: 7+ shots. Click again to clear.">Long Rallies (7+)</button>
-      <span class="preset-hint40">Fills in the filters below. Your Player choice stays.</span>
     </div>
     <div class="filters">
       <div class="f"><span class="lbl">Player</span><select id="fPlayer"><option value="">Any</option></select></div>
@@ -810,7 +846,7 @@
         <option value="">Any</option><option value="winner">Winner</option><option value="error">Error</option><option value="missret">Missed return</option></select></div>
       <div class="f"><span class="lbl">Error detail (pick one or more)</span><div class="shot-pills" id="fErr"></div></div>
       <div class="f"><span class="lbl lbl-row">Shot type (pick one or more) <select class="mode-sel" id="shotModeToggle" aria-label="Shot type: match any or match all" title="Match any: a point counts if it has any shot type you pick. Match all: a point counts only if its ending shot has every shot type you pick (for example Forehand + Volley = forehand volley)."><option value="any">Shot matches any selection</option><option value="all">Shot matches all selections</option></select></span><div class="shot-pills shot-grid" id="fShots"></div></div>
-      <div class="f"><span class="lbl lbl-row">Miss Detail (pick one or more) <select class="mode-sel" id="missModeToggle" aria-label="Miss Detail: match any or match all" title="Match any: a point counts if it has any miss you pick (Long + Wide = long, wide, or both). Match all: a point counts only if it has every miss you pick (Long + Wide = both long and wide)."><option value="any">Miss matches any selection</option><option value="all">Miss matches all selections</option></select></span><div class="shot-pills" id="fMiss"></div></div>
+      <div class="f"><span class="lbl lbl-row">Miss detail (pick one or more) <select class="mode-sel" id="missModeToggle" aria-label="Miss detail: match any or match all" title="Match any: a point counts if it has any miss you pick (Long + Wide = long, wide, or both). Match all: a point counts only if it has every miss you pick (Long + Wide = both long and wide)."><option value="any">Miss matches any selection</option><option value="all">Miss matches all selections</option></select></span><div class="shot-pills" id="fMiss"></div></div>
       <div class="f"><span class="lbl">Flags (pick one or more)</span><div class="shot-pills" id="fFlags"></div></div>
       <div class="f"><span class="lbl" title="Serve quality tagged in Tagger: Weak (-sw), Avg (-sa), Good (-sg)">Serve Quality</span><select id="fSQ43">
         <option value="">Any</option><option value="-sw">Weak</option><option value="-sa">Average</option><option value="-sg">Good</option></select></div>
@@ -828,9 +864,9 @@
     <!-- v0.40: shown only when 2 or more filter groups are chosen -->
     <div class="combine-row40 hidden" id="combineRow40"><span class="lbl" style="margin:0;">Combine filters</span><select id="fCombine40" aria-label="Combine filters" title="Every filter group: a point must fit all the filter groups you chose (the usual way). Any filter group: a point fits if it matches at least one of the filter groups you chose. Player and Player role always apply."><option value="all">Every filter group must match (AND)</option><option value="any">Any filter group can match (OR)</option></select></div>
     <div class="filter-actions">
-      <button type="button" class="btn gold" id="btnAddMatching" disabled>Add matching to reel</button>
-      <button type="button" class="btn" id="btnReplaceMatching" disabled>Replace reel with matching</button>
-      <span class="note">Matching points are highlighted in <b>Available Points</b>. You can also check the box on any point to add it. <b>Add matching to reel</b> adds them to the end of your reel. <b>Replace reel with matching</b> starts the reel over with every point in the match that matches, in match order.</span>
+      <button type="button" class="btn gold" id="btnAddMatching" disabled title="Adds the matching points to the end of your reel. Matching points are highlighted in Available Points; you can also check the box on any point to add it.">Add matching to reel</button>
+      <button type="button" class="btn" id="btnReplaceMatching" disabled title="Starts the reel over with every point in the match that matches, in match order.">Replace reel with matching</button>
+    </div>
     </div>
   </div>
 
@@ -838,7 +874,7 @@
   <div class="lists">
     <div class="card list-card">
       <div class="list-head">
-        <h2>Available Points</h2><span class="count" id="availCount"></span>
+        <h2 title="Check a point, drag it into the reel, or click +. Skip greys out a point you do not want and moves it to the bottom. Click rows (Ctrl or Shift click for several) to select a group, then drag the group. Drag a reel clip back here to take it out.">Available Points</h2><span class="count" id="availCount"></span>
         <button type="button" class="btn small" id="btnSelVisAvail" title="Select every point shown in this list">Select all shown</button>
         <span class="selinfo hidden" id="selInfoAvail"></span>
         <button type="button" class="btn small hidden" id="btnClearSelAvail">Clear</button>
@@ -848,12 +884,11 @@
         <label class="mo-toggle" title="Hide points that do not match the current filter"><input type="checkbox" id="matchingOnly"> Hide non-matching</label>
       </div>
       <div class="stats-banner hidden" id="statsBanner"><span id="statsBannerText" title="The filters above show the closest match. The exact list of points from Stats is used until you change a filter yourself."></span><span class="spacer"></span><button type="button" class="btn small gold" id="btnStatsAddAll">+ Add all to reel</button><button type="button" class="btn small" id="btnStatsClear">Clear Stats filter</button></div>
-      <div class="note" style="margin-bottom:4px;">Check a point, drag it into the reel, or click <b>+</b>. <b>Skip</b> greys out a point you do not want and moves it to the bottom. Click rows (Ctrl or Shift click for several) to select a group, then drag the group. Drag a reel clip back here to take it out.</div>
       <div class="plist" id="availList"><div class="empty">Load a match to see its points.</div></div>
     </div>
     <div class="card list-card">
       <div class="list-head">
-        <h2>Included &amp; Ordering</h2><span class="count" id="inclCount"></span>
+        <h2 title="Uncheck a clip to take it out. The reel plays these clips from top to bottom. Drag to reorder, or use the up / down arrows. Click rows (Ctrl or Shift click for several) to select a group and drag the group together. The X puts a point back in Available.">Included &amp; Ordering</h2><span class="count" id="inclCount"></span>
         <button type="button" class="btn small" id="btnSelVisIncl" title="Select every clip shown in this list">Select all shown</button>
         <span class="selinfo hidden" id="selInfoIncl"></span>
         <button type="button" class="btn small hidden" id="btnClearSelIncl">Clear</button>
@@ -863,15 +898,14 @@
       </div>
       <div class="pl-bar" id="plBar">
         <span class="pl-title">Playlists</span>
-        <select id="plSelect" title="Load a saved playlist into the reel, or keep working on an unsaved reel"><option value="">(Unsaved working reel)</option></select>
-        <button type="button" class="btn small" id="btnPlSave" title="Save the reel to the selected playlist (or ask for a name when the reel is unsaved)">Save Playlist</button>
+        <select id="plSelect" title="Load a saved playlist into the reel, or keep working on an unsaved reel. While a playlist is selected, points you add, remove, reorder or trim are saved to it automatically. To copy playlists into your Library file, open Library and click Save Library."><option value="">(Unsaved working reel)</option></select>
+        <button type="button" class="btn small" id="btnPlSave" title="Save the reel to the selected playlist (or ask for a name when the reel is unsaved). While a playlist is selected, changes to the reel are saved to it automatically.">Save Playlist</button>
         <button type="button" class="btn small" id="btnPlSaveAs" title="Save the reel as a brand-new playlist">New Playlist</button>
         <button type="button" class="btn small" id="btnPlRename" title="Rename the selected playlist">Rename Playlist</button>
         <button type="button" class="btn small" id="btnPlDelete" title="Delete the selected playlist (your reel stays as it is)">Delete Playlist</button>
         <span class="pl-status" id="plStatus"></span>
       </div>
       <div class="note pl-note" id="plNote"></div>
-      <div class="note" style="margin-bottom:4px;">Uncheck a clip to take it out. The reel plays these clips from top to bottom. Drag to reorder, or use &#9650; &#9660;. Click rows (Ctrl or Shift click for several) to select a group and drag the group together. &#10005; puts a point back in Available.</div>
       <div class="incl-split" id="inclList">
         <div class="sub-head" id="inclTopHead"><span>To Review <span class="count" id="inclTopCount"></span></span></div>
         <div class="plist sub" id="inclTop"><div class="empty">Your reel is empty. Add points from the left.</div></div>
@@ -925,7 +959,7 @@
           <div class="f"><span class="lbl">Seconds after point</span><input type="number" id="tailSec" value="0" min="0" step="0.1"></div>
           <div class="f" data-outonly38="ffmpeg"><span class="lbl">Frame rate</span><select id="reelFps" title="Output frame rate for the finished reel (constant across all clips)"><option value="auto" selected>Match source</option><option value="60">60 fps (SwingVision)</option><option value="30">30 fps</option></select></div>
         </div>
-        <label class="chk" id="skipLbl" style="margin-top:2px" title="For clips where a 2nd-serve time was tagged in Tagger, start the clip at the 2nd serve and cut out the missed 1st serve before it. Clips without a 2nd-serve time are not changed."><input type="checkbox" id="skipMissed"> <b>Skip missed 1st serves (start at 2nd serve)</b></label>
+        <label class="chk" id="skipLbl" style="margin-top:2px" title="Start at the 2nd serve. For clips where a 2nd-serve time was tagged in Tagger, start the clip at the 2nd serve and cut out the missed 1st serve before it. Clips without a 2nd-serve time are not changed."><input type="checkbox" id="skipMissed"> <b>Skip missed 1st serves</b></label>
         <div class="note" id="skipHint" style="margin:2px 0 6px 20px"></div>
         <!-- v0.41: Clip scope (shown only when a clip in the reel has usable shot times) -->
         <div class="scope-row41 hidden" id="scopeRow41">
@@ -2311,7 +2345,7 @@
     var h = '<div class="trimdrawer" data-key="' + p.key + '">';
     h += '<div class="trimhead"><span class="tpill' + (custom ? " custom" : "") + '" title="' + (custom ? "This clip has its own start and end offsets" : "This clip uses the whole point with the Seconds before / after padding") + '">' + (custom ? "Trimmed" : "Full point") + '</span>';
     h += '<span class="trimrange">' + fmtClock(cb.start, 1) + ' \u2192 ' + fmtClock(cb.end, 1) + ' \u00b7 ' + cb.dur.toFixed(1) + 's</span>';
-    h += '<button type="button" class="tbtn" data-tact="prev"' + (canPreviewPoint(p) ? "" : " disabled") + ' title="Play this clip exactly as it will end up in the reel">&#9654; Preview output</button>';
+    h += '<button type="button" class="tbtn" data-tact="prev"' + (canPreviewPoint(p) ? "" : " disabled") + ' title="Play this clip exactly as it will end up in the reel">&#9654; Preview clip</button>';
     h += '<button type="button" class="tbtn" data-tact="full"' + (custom ? "" : " disabled") + ' title="Use the whole point again (with the Seconds before / after padding)">Use full point</button>';
     if (isDone(p.key)) h += '<button type="button" class="tbtn" data-tact="close" title="Close this trim panel">Close</button></div>';
     else h += '<button type="button" class="tbtn donego" data-tact="done" title="Finished with this clip: move it to the Done list and close this panel. Its place in the reel does not change.">Done</button></div>';
@@ -2439,9 +2473,9 @@
     h += '</div><div class="pbtns">';
     if (canPreviewPoint(p)) h += '<button type="button" class="ib" data-act="play" title="Preview this clip">&#9654;</button>';
     h += '<button type="button" class="ib edit44" data-act="retag" title="Open this point in Tagger Point Entry">&#9998; Edit</button>'; // v0.16
-    h += '<button type="button" class="ib add" data-act="add" title="Add to reel">+</button>';
+    h += '<button type="button" class="ib add" data-act="add" title="Add to reel. You can also check the point, or drag it into the reel.">+</button>';
     if (skip) h += '<button type="button" class="ib skip" data-act="unskip" title="Unskip: show this point as a normal available point again">Unskip</button>';
-    else h += '<button type="button" class="ib skip" data-act="skip" title="Skip / hide this point from Available Points">Skip</button>';
+    else h += '<button type="button" class="ib skip" data-act="skip" title="Skip: greys out a point you do not want and moves it to the bottom">Skip</button>';
     h += '</div></div>';
     return h;
   }
@@ -2507,14 +2541,71 @@
   }
   function renderBadge() {
     var b = el("matchBadge");
-    if (!matches.length) { b.textContent = library ? "Check a match first" : "Load a match first"; b.className = "badge off"; el("btnAddMatching").disabled = true; el("btnReplaceMatching").disabled = true; updatePresetUi40(); return; }
+    if (!matches.length) { b.textContent = library ? "Check a match first" : "Load a match first"; b.className = "badge off"; el("btnAddMatching").disabled = true; el("btnReplaceMatching").disabled = true; updatePresetUi40(); renderFilterCollapse45(); return; }
     var n = matchingAvailable().length;
     if (filtersActive()) { b.textContent = n + " matching in Available"; b.className = "badge"; }
     else { b.textContent = "No filter chosen (" + n + " in Available)"; b.className = "badge off"; }
     el("btnAddMatching").disabled = n === 0;
     el("btnReplaceMatching").disabled = false;
     updatePresetUi40(); // v0.40
+    renderFilterCollapse45(); // v0.45
   }
+
+  /* ======================= v0.45: collapsible "2. Find points by category" ======================= */
+  var fcCollapsed45 = false;
+  function fcChip45(t) { return '<span class="fc-chip45">' + esc(t) + '</span>'; }
+  function fcSelText45(id) { var s = el(id); var o = s && s.options ? s.options[s.selectedIndex] : null; return o ? o.textContent : ""; }
+  function fcBadges45() {
+    var out = [];
+    if (statsFilter) out.push("From Stats: " + String(statsFilter.label || "Deep Dive"));
+    if (filters.player !== "") out.push("Player: " + filters.player + (filters.role ? " (" + fcSelText45("fRole") + ")" : ""));
+    if (filters.serve) out.push(fcSelText45("fServe"));
+    if (filters.outcome) out.push(fcSelText45("fOutcome"));
+    (filters.err || []).forEach(function (c) { out.push(choiceLabel(ERR_CHOICES, c)); });
+    if (filters.shots && filters.shots.length) out.push(filters.shots.map(shotChoiceLabel).join(filters.shotTypeMode === "all" && filters.shots.length > 1 ? " + " : " or "));
+    if (filters.miss && filters.miss.length) out.push(filters.miss.map(function (c) { return choiceLabel(MISS_CHOICES, c); }).join(filters.missDirMode === "all" && filters.miss.length > 1 ? " + " : " or "));
+    (filters.flags || []).forEach(function (c) { out.push(choiceLabel(FLAG_CHOICES, c)); });
+    if (filters.sq) out.push("Serve: " + fcSelText45("fSQ43"));
+    if (filters.rq) out.push("Return: " + fcSelText45("fRQ"));
+    if (filters.len) out.push("Rally: " + fcSelText45("fLen"));
+    (filters.sit || []).forEach(function (c) { out.push(choiceLabel(SIT_CHOICES, c)); });
+    if (netActive42()) out.push(fcSelText45("fNet42"));
+    if (String(filters.note || "").trim()) out.push('Note: "' + String(filters.note).trim() + '"');
+    if (filters.combine === "any" && activeGroupCount40() >= 2) out.push("Any filter group (OR)");
+    return out;
+  }
+  function renderFilterCollapse45() {
+    var card = el("filterCard45");
+    if (!card) return;
+    card.classList.toggle("fc-collapsed45", fcCollapsed45);
+    el("filterHead45").classList.toggle("hidden", fcCollapsed45);
+    el("filterBody45").classList.toggle("hidden", fcCollapsed45);
+    el("filterSummary45").classList.toggle("hidden", !fcCollapsed45);
+    el("btnHideFilters45").setAttribute("aria-expanded", fcCollapsed45 ? "false" : "true");
+    if (!fcCollapsed45) return;
+    var b = fcBadges45();
+    el("filterBadges45").innerHTML = b.length ? b.map(fcChip45).join("") : '<span class="fc-chip45 none">All points (no filters)</span>';
+    var c = el("filterCount45"), mb = el("matchBadge");
+    if (!matches.length) { c.textContent = mb.textContent; c.className = "fc-count45 off"; }
+    else { var n = matchingAvailable().length; c.textContent = n + " matching"; c.className = "fc-count45" + (filtersActive() ? "" : " off"); }
+    el("btnSumAdd45").disabled = el("btnAddMatching").disabled;
+    el("btnSumClear45").classList.toggle("hidden", !(filtersActive() || statsFilter));
+  }
+  function setFilterCollapsed45(v) {
+    fcCollapsed45 = Boolean(v);
+    renderFilterCollapse45();
+  }
+  el("btnHideFilters45").addEventListener("click", function () { setFilterCollapsed45(true); });
+  el("filterSummary45").addEventListener("click", function (ev) {
+    if (ev.target && ev.target.closest && ev.target.closest("button") && ev.target.closest("button") !== el("btnEditFilters45")) return;
+    setFilterCollapsed45(false);
+  });
+  el("filterSummary45").addEventListener("keydown", function (ev) {
+    if (ev.target !== this) return;
+    if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setFilterCollapsed45(false); }
+  });
+  el("btnSumAdd45").addEventListener("click", function (ev) { ev.stopPropagation(); el("btnAddMatching").click(); });
+  el("btnSumClear45").addEventListener("click", function (ev) { ev.stopPropagation(); el("btnClearFilters").click(); });
   function renderAll() {
     if (matches.length === 1) {
       var m1 = matches[0];
@@ -3256,7 +3347,8 @@
     var note = el("plNote");
     if (!hasLib) note.textContent = "Playlists are saved with the Library kept in this browser. Open Tagger or Library first, then they appear here.";
     else if (active && plMissingCount > 0) note.textContent = plMissingCount + (plMissingCount === 1 ? " point in this playlist is" : " points in this playlist are") + " from a match that is not in the loaded Library. " + (plMissingCount === 1 ? "It is" : "They are") + " not shown in the reel, but stay in the playlist.";
-    else note.textContent = "While a playlist is selected, points you add, remove, reorder or trim are saved to it automatically. To copy playlists into your Library file, open Library and click Save Library.";
+    else note.textContent = ""; // v0.45: the autosave explanation is hover text on Playlists / Save Playlist
+    note.classList.toggle("hidden", !note.textContent); // v0.45: warnings above still show
   }
   function plNameFromUser(title, def) {
     var v = window.prompt(title, def);
