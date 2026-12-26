@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.16
+  TennisTracker Tagger  v0.79.17
+  v0.79.17: Point Entry header shows (Deuce) or (Ad) right after the score on tiebreak points (TB7 and TB10),
+      for example S2 TB10 · 0-0, 9-8 (Ad), using the same court side the tagger already works out. Regular
+      games are unchanged, and Polish rows are unchanged.
   v0.79.16: Point Entry warns right away about Continuity time order problems on the active point (End not after Start,
       same start as the previous point, start before the previous point, or overlap with the previous point), using the
       same checks and wording as Continuity. It also warns when this point's Game has no server, the same server, or in
@@ -1819,7 +1822,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.16</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.17</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -4546,7 +4549,8 @@
     var info = infoForRow(p.id) || {};
     el("pePointNum").textContent = "Point " + (info.pointNo || "-");
     var sg632 = "S" + (info.setNo || 1) + (/^Game /.test(String(info.sectionLabel || "")) ? " G" + info.gameNo : (info.sectionLabel ? " " + info.sectionLabel : "")); // v0.63.2: compact like the scoreboard
-    el("peSetGame").textContent = sg632 + (info.scoreBefore ? " \u00b7 " + info.scoreBefore : "") + (isLetCode63(elCodeInput.value || p.code) ? "  \u00b7  Let (ignored in score, stats, and tight cuts)" : ""); // v0.63
+    var tbSide7917 = (info.inTb && info.scoreBefore) ? " (" + (info.court === "ad" ? "Ad" : "Deuce") + ")" : ""; // v0.79.17: tiebreak side after the score
+    el("peSetGame").textContent = sg632 + (info.scoreBefore ? " \u00b7 " + info.scoreBefore + tbSide7917 : "") + (isLetCode63(elCodeInput.value || p.code) ? "  \u00b7  Let (ignored in score, stats, and tight cuts)" : ""); // v0.63
     if (document.activeElement !== el("tsInput")) el("tsInput").value = tsBoxText779(p); // v0.77.9
     var idx = pts.indexOf(p);
     el("btnPrevPoint").disabled = idx <= 0;
