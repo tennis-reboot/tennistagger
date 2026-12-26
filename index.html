@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.6
+  TennisTracker Tagger  v0.79.7
+  v0.79.7: Point Entry eye-proximity cleanup.
+      Prev [ and Next ] moved from the top point header to a compact row directly above the point code box.
+      The server is on the top header line (Point 78  S2 G5 · 2-1, 15-30 · Srv: David L).
+      The separate bottom "s: <server>" roles line under the top card is removed.
   v0.79.6: Polish > Serve gaps card header cleaned up: row 1 is #<num> · <set/game/score> · Srv: <server>
       (plus · Double fault only on a double fault; the shot count / ending summary and the redundant 2nd serve label are gone),
       with Edit in Tag on the right of row 1. Row 2 is Gap: <X.Xs> (or No gap tagged / Gap incomplete), the warning badge,
@@ -980,7 +984,9 @@
   .pe-head .r1 { display: flex; align-items: center; gap: 6px; }
   .pe-head .pn { font-size: 16px; font-weight: 800; color: #174ea6; white-space: nowrap; }
   .pe-head .sg { font-size: 11.5px; font-weight: 700; color: #202124; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pe-head .nav { margin-left: auto; display: flex; gap: 3px; }
+  .pe-head .pe-srv797 { font-size: 11.5px; font-weight: 700; color: #202124; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* v0.79.7: server on the top header line */
+  .pe-code-nav797 { display: flex; align-items: center; gap: 4px; margin: 0 0 4px; } /* v0.79.7: Prev / Next directly above the code box */
+  .pe-code-nav797 .btn-small { height: 26px; white-space: nowrap; }
   .pe-head .r2 { display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap; } /* v0.39 */
   .pe-head .r2 .btn-small { height: 28px; padding: 0 7px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; line-height: 1; box-sizing: border-box; } /* v0.39: compact so all four fit one line; v0.45: level 28px */
   .pe-head .r2 .btn-small kbd { line-height: 1; } /* v0.45 */
@@ -1753,7 +1759,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.6</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.7</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1933,10 +1939,7 @@
             <div class="r1">
               <span class="pn" id="pePointNum">Point -</span>
               <span class="sg" id="peSetGame"></span>
-              <span class="nav">
-                <button type="button" class="btn-small kbcorner66" id="btnPrevPoint" title="Previous point (key [)">&#9664; Prev <kbd class="kbcap66">[</kbd></button>
-                <button type="button" class="btn-small kbcorner66" id="btnNextPoint" title="Next point (key ])">Next &#9654; <kbd class="kbcap66">]</kbd></button>
-              </span>
+              <span class="pe-srv797" id="peSrv797"></span>
             </div>
             <div class="se-row" id="peStartEnd"><span class="se-times"><span>Start <b id="peStartVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span><span class="se-sep">&middot;</span><span>End <b id="peEndVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span></span><span class="pe-twarn60 hidden" id="peTimeWarn60"></span><label class="tag2nd-inline" id="tag2ndWrap" title="When checked, after a 1st-serve fault, pressing T marks when the 2nd serve starts, so the dead time between serves can be cut. Space always adds a Rally Shot. On a finished 2nd-serve or double-fault point, F marks the 1st-serve fault and the next T marks the 2nd serve start, even when this is unchecked."><input type="checkbox" id="chkTag2nd"> Tag Serve Gaps</label><span class="pe-merge71" id="peMerge71"><button type="button" class="btn-small hidden" id="btnMergePrev71" title="Join the previous point and this point into one point. Keeps the previous point's Start and this point's End. Ctrl+Z splits them back.">Merge prev</button><button type="button" class="btn-small hidden" id="btnMergeNext71" title="Join this point and the next point into one point. Keeps this point's Start and the next point's End. Ctrl+Z splits them back.">Merge next</button></span></div>
             <div class="r2">
@@ -1946,12 +1949,15 @@
               <button type="button" class="btn-small kbcorner66" id="btnSetEnd" title="Set this point's End to the current video time (E when not typing in a box)">Tag End <kbd class="kbcap66">E</kbd></button>
             </div>
             <div class="s2-bar hidden" id="s2Bar"><div class="s2-text" id="s2Text"></div><div class="s2-ctx57 hidden" id="s2Ctx57"></div><div class="s2-actions778" id="s2Actions778"><div class="s2-btns" id="s2Btns"><button type="button" class="kbcorner66 s2-gap-btn" id="btnS2Gap" title="Replay this point from its Start, then press F at the 1st-serve fault and T or 2 at the 2nd serve"><span id="s2GapLbl">Replay</span><kbd class="s2-kbd kbcap66 kbwide691 hidden" id="s2GapKey">Esc</kbd></button><button class="kbcorner66" type="button" id="btnS2SetFault" title="Set the 1st-serve fault time to the current video time">Tag 1st fault<kbd class="s2-kbd kbcap66 hidden" id="s2FaultKey">F</kbd></button><button class="kbcorner66" type="button" id="btnS2Retag" title="Set the 2nd serve start to the current video time (or press 2)">Tag 2nd serve<kbd class="s2-kbd kbcap66" id="s2SecondKey">2</kbd></button></div><div class="s2-extra hidden" id="s2Extra"><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Go to 1st-serve fault</button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 1st-fault and 2nd-serve tags for this point (the point code stays as it is)">Clear tags</button></div></div></div>
-            <div class="roles" id="peRoles"></div>
           </div>
 
           <div class="jn-strip hidden" id="jnStrip"><div class="jn-text" id="jnText"></div><div class="jn-btns" id="jnBtns"></div><div class="jn-note hidden" id="jnNote"></div></div>
 
           <div class="card">
+            <div class="pe-code-nav797" id="peCodeNav797">
+              <button type="button" class="btn-small kbcorner66" id="btnPrevPoint" title="Previous point (key [)">&#9664; Prev <kbd class="kbcap66">[</kbd></button>
+              <button type="button" class="btn-small kbcorner66" id="btnNextPoint" title="Next point (key ])">Next &#9654; <kbd class="kbcap66">]</kbd></button>
+            </div>
             <div class="inline-row">
               <div class="code-input-wrap" id="codeInputWrap">
                 <input id="codeInput" class="code-input" type="text" autocomplete="off" spellcheck="false" placeholder="Tap buttons or type code">
@@ -4367,13 +4373,8 @@
     el("btnPrevPoint").disabled = idx <= 0;
     el("btnNextPoint").disabled = idx < 0 || idx >= pts.length - 1;
     mergeUpdateButtons71(); // v0.71
-    var roles = info.roles || [];
-    var bits = [];
-    for (var i = 0; i < playerCount(); i++) if (roles[i]) bits.push(roles[i] + ": " + playerName(i));
-    var extra = [];
-    if (isDoubles()) extra.push((info.court === "ad" ? "Ad" : "Deuce") + " court");
-    if (info.isNoAdSet) extra.push("No-Ad set");
-    el("peRoles").textContent = (bits.length ? bits.join(" \u00b7 ") : "No roles set on this Game row") + (extra.length ? "  \u00b7  " + extra.join(" \u00b7 ") : "");
+    var srv797 = srvName53(info); // v0.79.7: server on the top header line; the bottom roles line is gone
+    el("peSrv797").textContent = srv797 ? "\u00b7 Srv: " + srv797 : "";
     updateSaveNextLabel();
     updateJnStrip();
   }
