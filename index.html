@@ -5,13 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.13
-  v0.79.13: Dismissed Looks OK serve-gap warnings stay visible and reversible. When one or more serve-gap warnings are marked
-      Looks OK, a compact "Looks OK gaps:" strip appears on the Dead Zones bar under the video, with a removable badge for each
-      one (for example "#42 4:12 (24s)"). Clicking a badge opens that point in Polish > Serve gaps and jumps the video to it.
-      Clicking its x brings the warning back right away and updates the Apparent errors count. The strip is hidden when nothing is dismissed.
-      Uses the saved Looks OK mark (sgWarnOk), so existing matches work unchanged.
-      Point Entry bottom buttons (Delete Point, Insert Point, Next Point, Final point, Save) stay on one line each.
+  TennisTracker Tagger  v0.79.14
+  v0.79.14: Removed the "Looks OK gaps:" strip from the Dead Zones bar. Looks OK stays a simple warning dismiss.
+      The Dead Zones bar is the same as v0.79.12. Point Entry bottom buttons stay on one line (kept from v0.79.13).
+  v0.79.13: Point Entry bottom buttons (Delete Point, Insert Point, Next Point, Final point, Save) stay on one line each.
   v0.79.12: Insert a missed point in the middle of a match. Polish + Point asks where to put the new blank point when a point
       that is not the last one is selected: Insert before #N, Insert after #N, or Add at end. On the last point it still adds at the end.
       Point Entry has an Insert Point button (shown once the match has a point) that opens the same choice, also on the last point.
@@ -1138,12 +1135,6 @@
   .pe-footer { gap: 4px; }
   #btnSaveOnly { padding: 0 10px; }
   #btnSaveNext { padding-left: 6px; padding-right: 6px; }
-  /* v0.79.13: dismissed Looks OK serve gaps, shown like saved dead zones */
-  .lok-strip7913 { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-left: 6px; padding-left: 8px; border-left: 1px solid #dadce0; }
-  .lok-strip7913.hidden { display: none; }
-  .lok-strip7913 .lok-lbl7913 { font-size: 12px; font-weight: 700; color: #5f6368; white-space: nowrap; }
-  .lok-strip7913 .dz-chip { background: #fef7e0; border-color: #f9ab00; }
-  .lok-strip7913 .dz-chip .dz-go { color: #7a4b00; }
   button.mini.movechron7912 { flex: 0 0 auto; width: auto; padding: 0 7px; font-weight: 600; color: #174ea6; border-color: #aecbfa; background: #e8f0fe; white-space: nowrap; }
   .shortcut-help { font-size: 10.5px; color: #5f6368; line-height: 1.6; padding: 2px 4px 6px; }
   .shortcut-help summary { cursor: pointer; font-weight: 600; }
@@ -1811,7 +1802,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.13</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.14</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1964,7 +1955,6 @@
         <button type="button" class="dz-btn dz-cancel hidden" id="btnDzCancel" title="Stop editing this saved dead zone without changing it">Cancel</button>
         <label class="dz-skip" title="When checked, normal playback jumps past dead zones. Scrubbing while paused is never changed."><input type="checkbox" id="dzSkipChk" checked> Skip dead zones</label>
         <span class="dz-chips" id="dzChips"></span>
-        <span class="lok-strip7913 hidden" id="looksOkStrip7913"><span class="lok-lbl7913" title="Serve-gap warnings you marked Looks OK. Click one to open that point in Polish &gt; Serve gaps. Click its &times; to bring the warning back.">Looks OK gaps:</span><span class="dz-chips" id="looksOkChips7913"></span></span>
         <span class="dz-other" id="dzOther"></span>
         <span class="dz-msg" id="dzMsg" aria-live="polite"></span>
       </div>
@@ -4731,7 +4721,6 @@
     }
     list.innerHTML = html;
     markNowPlaying55(true);
-    try { looksOkRender7913(); } catch (eLok7913b) {} // v0.79.13
   }
 
   function deleteRow(id) {
@@ -15127,60 +15116,6 @@
     if (host.innerHTML !== html) host.innerHTML = html;
     var other = dzNormalize(M.deadZones).length - zones.length;
     el("dzOther").textContent = other > 0 ? ("+" + other + " on the " + (M.trimmedActive && M.originalTimeline ? "original" : "trimmed") + " timeline") : "";
-    try { looksOkRender7913(); } catch (eLok7913) {} // v0.79.13
-  }
-
-  /* v0.79.13: dismissed Looks OK serve-gap warnings, listed as removable badges on the Dead Zones bar. */
-  function looksOkList7913() {
-    var out = [];
-    var a;
-    try { a = analyze(); } catch (e) { return out; }
-    var list = sgList57(a);
-    for (var i = 0; i < list.length; i++) {
-      var q = list[i];
-      if (!q.markedOk) continue;
-      var r = q.info.row;
-      var f = sgVal57(r, "fault"), s2 = sgVal57(r, "s2");
-      var st = rowStart55(r);
-      var gap = (f != null && s2 != null && s2 > f) ? Math.round((s2 - f) * 10) / 10 : null;
-      out.push({ id: r.id, no: q.info.pointNo, t: st, gap: gap, issues: q.rawIssues || [] });
-    }
-    return out;
-  }
-  function looksOkRender7913() {
-    var strip = el("looksOkStrip7913"), host = el("looksOkChips7913");
-    if (!strip || !host) return;
-    var items = looksOkList7913();
-    strip.classList.toggle("hidden", items.length === 0);
-    var html = items.map(function (it) {
-      var id = String(it.id).replace(/"/g, "");
-      var lbl = "#" + it.no + (it.t != null ? " " + fmtTime(it.t) : "") + (it.gap != null ? " (" + it.gap + "s)" : "");
-      var why = it.issues.length ? it.issues.join(" \u00b7 ") : "serve-gap warning";
-      return '<span class="dz-chip" data-lok-id7913="' + id + '"><button type="button" class="dz-go" data-lok-go7913="' + id + '" title="Marked Looks OK: ' + escapeHtmlV6(why) + '. Click to open point #' + it.no + ' in Polish &gt; Serve gaps and jump the video to it.">' + escapeHtmlV6(lbl) + '</button><button type="button" class="dz-x" data-lok-x7913="' + id + '" title="Bring back this warning for point #' + it.no + '">&times;</button></span>';
-    }).join("");
-    if (host.innerHTML !== html) host.innerHTML = html;
-  }
-  function looksOkGo7913(id) {
-    var i = rowIndex(id);
-    if (i < 0) return;
-    showTab("points");
-    if (typeof tag2ndOn !== "undefined" && tag2ndOn) { auditFilter46 = "servegaps"; sgSub57 = "all"; }
-    sgKeep60 = "";
-    rapidJump46(id, false);
-    var node = el("pointsList").querySelector('[data-sgrow57="' + id + '"], [data-rapidrow="' + id + '"]');
-    if (node && node.scrollIntoView) { try { node.scrollIntoView({ block: "nearest" }); } catch (e) {} }
-    looksOkRender7913();
-  }
-  function looksOkRestore7913(id) {
-    var r = sgRow57(id);
-    if (!r || r.sgWarnOk !== true) return;
-    var before = sgSnap57(r);
-    delete r.sgWarnOk;
-    sgPushUndo57(id, before, r);
-    sgMsg57 = "Looks OK removed. This serve-gap warning is back.";
-    save();
-    renderPointsList();
-    looksOkRender7913();
   }
   // v0.33: Move Start / Move End on a selected saved dead zone.
   function dzOnEditMove(which, z) {
@@ -15274,14 +15209,6 @@
     el("btnDzEnd").addEventListener("click", function () { dzOnMark("end"); this.blur(); });
     if (el("btnDzCancel")) el("btnDzCancel").addEventListener("click", function () { dzClearEdit(); dzMsg(""); dzRender(); this.blur(); }); // v0.33
     el("dzChips").addEventListener("click", dzOnChipsClick);
-    if (el("looksOkChips7913")) el("looksOkChips7913").addEventListener("click", function (ev) { // v0.79.13
-      var t = ev.target && ev.target.closest ? ev.target.closest("[data-lok-x7913], [data-lok-go7913]") : null;
-      if (!t) return;
-      ev.preventDefault();
-      if (t.hasAttribute("data-lok-x7913")) looksOkRestore7913(t.getAttribute("data-lok-x7913"));
-      else looksOkGo7913(t.getAttribute("data-lok-go7913"));
-      t.blur();
-    });
     el("dzSkipChk").addEventListener("change", function () {
       try { localStorage.setItem(DZ_SKIP_KEY, this.checked ? "1" : "0"); } catch (e) {}
       dzRender();
