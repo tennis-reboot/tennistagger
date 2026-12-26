@@ -5,7 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.13.3
+  TennisTracker Library v0.13.4
+  - v0.13.4: The .json library file is the source of truth. Library now checks the real write permission of the remembered
+      linked file on load, focus and tab messages. When permission was dropped after a browser restart, a top banner says
+      "Not connected to <file>.json (edits are only in browser cache)" with a one-click Reconnect button, and the status no longer
+      claims the file is linked. With matches in browser storage and no linked file, a softer banner offers Link .json File.
+      Edits in Library auto-save to the linked file when it is connected. New setting "Warn when .json auto-backup is paused or not set up".
+      Reconnect compares the browser library with the file and never overwrites newer work silently.
   - v0.13.3: Baseline export: doubles tiebreak servers follow the set's serve order (the opposing team's first tiebreak server is the
       opponent picked in the set's serve order, not the Deuce-side returner). A library file whose matches have broken point lists is rejected
       when opened or merged, and the library open now stays.
@@ -310,7 +316,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.13.3</small></div>
+  <div class="brand">TennisTracker <small>Library v0.13.4</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -2130,8 +2136,8 @@
       var h = fileHandle, text = libText();
       return ensurePerm(h, "readwrite").then(function (ok) {
         if (!ok) throw new Error("Permission to save to that file was not given.");
-        return h.createWritable();
-      }).then(function (w) { return w.write(text).then(function () { return w.close(); }); })
+        return window.ttJsonFileWrite ? window.ttJsonFileWrite(h, text) : h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); }); // JSONFILE: locked write
+      })
         .then(function () { fileDirty = false; libDirtyWrite131(false); return true; })
         .catch(function (err) { msg("Could not save to " + fileName + ", so the other library was not opened. " + (err && err.message ? err.message : ""), true); return false; });
     }
@@ -2495,8 +2501,8 @@
       var text = libText();
       ensurePerm(fileHandle, "readwrite").then(function (ok) {
         if (!ok) throw new Error("Permission to save to that file was not given.");
-        return fileHandle.createWritable();
-      }).then(function (w) { return w.write(text).then(function () { return w.close(); }); })
+        return window.ttJsonFileWrite ? window.ttJsonFileWrite(fileHandle, text) : fileHandle.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); }); // JSONFILE: locked write
+      })
         .then(function () { writeStore(); fileDirty = false; libDirtyWrite131(false); renderStatus(); msg("Saved the library to " + fileName + "."); })
         .catch(function (err) { msg("Could not save to " + fileName + ". " + (err && err.message ? err.message : ""), true); });
       return;
@@ -2508,7 +2514,7 @@
           rememberHandle(h);
           if (!libSyncBeforeWrite122()) return; // v0.12.2
           var text = libText();
-          return h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); });
+          return window.ttJsonFileWrite ? window.ttJsonFileWrite(h, text) : h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); }); // JSONFILE: locked write
         })
         .then(function () { writeStore(); fileDirty = false; libDirtyWrite131(false); renderStatus(); msg("Saved the library to " + fileName + ". Next time, Save Library writes straight back to this file."); })
         .catch(function (err) { if (err && err.name === "AbortError") return; msg("Could not save the library file.", true); });
@@ -2537,7 +2543,7 @@
         if (!h) throw new Error("No file was chosen.");
         if (!libSyncBeforeWrite122()) return; // v0.12.2
         var text = libText();
-        return h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); });
+        return window.ttJsonFileWrite ? window.ttJsonFileWrite(h, text) : h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); }); // JSONFILE: locked write
       })
       .then(function () {
         return rememberHandleAsync(h);
@@ -4134,7 +4140,7 @@
   function renderStatus() {
     var n = el("saveNote");
     if (!LIB) { n.textContent = "No library loaded yet"; n.className = "save-note"; }
-    else if (fileHandle && fileDirty) { n.textContent = "Unsaved to linked file \u2014 click Save Library"; n.className = "save-note warn"; }
+    else if (fileHandle && fileDirty) { n.textContent = "Unsaved changes for " + fileName + ". Click Save Library."; n.className = "save-note warn"; }
     else if (fileHandle) { n.textContent = "Saved in this browser \u00b7 linked file: " + fileName; n.className = "save-note ok"; }
     else { n.textContent = "Saved in this browser automatically"; n.className = "save-note"; }
     el("fileNote").textContent = fileHandle ? ("Linked file: " + fileName) : (canFs() ? "Not linked to a file yet" : "Linking a file needs Chrome or Edge; Download Backup saves a copy instead");
@@ -4978,6 +4984,634 @@
     visible().forEach(function (e) { if (on) sel[e.id] = true; else delete sel[e.id]; });
     renderTable();
   });
+
+  /* =====================================================================
+     JSONFILE: the .json library file on disk is the source of truth; browser storage is only a working cache.
+     Checks the real write permission of the remembered linked-file handle (IndexedDB "tennisTrackerWebTagger.files",
+     key "libraryFile") on load, when the tab is shown or focused, and when another tab says so.
+     Permission dropped (browser restart): top banner "Not connected to <file>.json (edits are only in browser cache)"
+     with "Reconnect <file>.json". No file linked while the browser holds matches: softer banner with "Link .json File...".
+     Library setting tt_warn_unlinked_json (default on) turns both banners off; Library still shows the real status.
+     ===================================================================== */
+  var TTJ_PAGE = "library";
+  var TTJ_LIB_KEY = "tennisTrackerWebTagger.libraryV1";
+  var TTJ_NAME_KEY = "tt_linked_file_name";
+  var TTJ_WARN_KEY = "tt_warn_unlinked_json";
+  var TTJ_SIG_KEY = "tt_json_synced_sig";
+  var TTJ_DIRTY_KEY = "tt_lib_dirty_v1";
+  var TTJ_DISMISS_KEY = "tt_unlinked_banner_dismissed";
+  var ttj = { checked: false, handle: null, name: "", perm: "none", busy: false, syncing: false, timer: null, chan: null, lastSig: null };
+
+  function ttjLs(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function ttjLsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  function ttjWarnOn() { var v = ttjLs(TTJ_WARN_KEY); return !(v === "false" || v === "0" || v === "off"); }
+  function ttjCanFs() { return typeof window.showOpenFilePicker === "function"; }
+  function ttjIdb(mode, fn) {
+    return new Promise(function (resolve) {
+      if (!window.indexedDB) { resolve(null); return; }
+      var rq;
+      try { rq = indexedDB.open("tennisTrackerWebTagger.files", 1); } catch (e) { resolve(null); return; }
+      rq.onupgradeneeded = function () { try { rq.result.createObjectStore("handles"); } catch (e) {} };
+      rq.onerror = function () { resolve(null); };
+      rq.onsuccess = function () {
+        try {
+          var tx = rq.result.transaction("handles", mode), r = fn(tx.objectStore("handles"));
+          tx.oncomplete = function () { resolve(r && "result" in r ? r.result : null); };
+          tx.onerror = function () { resolve(null); };
+        } catch (e) { resolve(null); }
+      };
+    });
+  }
+  function ttjReadLib() {
+    var t = ttjLs(TTJ_LIB_KEY);
+    if (!t) return { text: "", obj: null };
+    try { var o = JSON.parse(t); return { text: t, obj: o && typeof o === "object" ? o : null }; } catch (e) { return { text: t, obj: null }; }
+  }
+  function ttjMatchCount() {
+    var o = ttjReadLib().obj;
+    if (!o || !Array.isArray(o.matches)) return 0;
+    return o.matches.filter(function (m) { return m && typeof m === "object"; }).length;
+  }
+  function ttjSig(o) {
+    try { var c = JSON.parse(JSON.stringify(o)); delete c.updatedAt; delete c.latestMatchId; return JSON.stringify(c); } catch (e) { return null; }
+  }
+  function ttjDirtyRec() { try { var o = JSON.parse(ttjLs(TTJ_DIRTY_KEY) || "null"); return o && typeof o === "object" ? o : null; } catch (e) { return null; } }
+  function ttjIsDirty() {
+    var r = ttjDirtyRec();
+    if (r && r.dirty === true) return true;
+    try { if (TTJ_PAGE === "library" && fileHandle && fileDirty) return true; } catch (e) {}
+    try { if (TTJ_PAGE === "tagger" && libFileHandle && libFileDirty64) return true; } catch (e2) {}
+    return false;
+  }
+  function ttjSetDirty(dirty, sig) {
+    var prev = ttjDirtyRec() || {};
+    var now = new Date().toISOString();
+    var rec = { dirty: Boolean(dirty), fileName: ttj.name || prev.fileName || "", changedAt: dirty ? now : (prev.changedAt || ""), savedAt: dirty ? (prev.savedAt || "") : now };
+    var s = sig || prev.savedSig;
+    if (typeof s === "string") rec.savedSig = s;
+    ttjLsSet(TTJ_DIRTY_KEY, JSON.stringify(rec));
+    if (!dirty && sig) ttjLsSet(TTJ_SIG_KEY, sig);
+  }
+  function ttjBaseline() {
+    var s = ttjLs(TTJ_SIG_KEY);
+    if (typeof s === "string" && s) return s;
+    var r = ttjDirtyRec();
+    if (r && typeof r.savedSig === "string" && r.savedSig) {
+      // Tagger's saved signature is only a safe baseline when the file is not behind.
+      if (r.dirty !== true) return r.savedSig;
+    }
+    return "";
+  }
+  function ttjRememberName(name) { if (name) ttjLsSet(TTJ_NAME_KEY, String(name)); }
+  function ttjPost(type, extra) {
+    try {
+      if (!ttj.chan && typeof BroadcastChannel === "function") ttj.chan = new BroadcastChannel("tt-sync");
+      if (ttj.chan) { var m = { type: type, from: "jsonfile-" + TTJ_PAGE, ts: Date.now() }; for (var k in (extra || {})) m[k] = extra[k]; ttj.chan.postMessage(m); }
+    } catch (e) {}
+  }
+  function ttjNote(text, bad) {
+    try {
+      if (TTJ_PAGE === "library" && typeof msg === "function") { msg(text, bad); return; }
+      if (TTJ_PAGE === "tagger" && typeof libStatus === "function") { libStatus(text, bad); return; }
+    } catch (e) {}
+    ttjToast(text, bad);
+  }
+  function ttjToast(text, bad) {
+    var t = document.getElementById("ttJsonToast");
+    if (!t) {
+      t = document.createElement("div");
+      t.id = "ttJsonToast";
+      t.setAttribute("role", "status");
+      t.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;max-width:min(760px,92vw);padding:10px 16px;border-radius:8px;font:600 14px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.25);";
+      document.body.appendChild(t);
+    }
+    t.style.background = bad ? "#b3261e" : "#174ea6";
+    t.style.color = "#fff";
+    t.textContent = text;
+    t.hidden = false;
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.hidden = true; }, 7000);
+  }
+
+  /* ---------- banner ---------- */
+  function ttjEnsureBanner() {
+    var b = document.getElementById("ttJsonBanner");
+    if (b) return b;
+    var st = document.createElement("style");
+    st.textContent = "#ttJsonBanner{flex:0 0 auto;display:flex;align-items:center;gap:12px;min-height:38px;box-sizing:border-box;padding:4px 14px;font:600 14px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;background:#b3261e;color:#fff;border-bottom:2px solid #7a1410;}"
+      + "#ttJsonBanner[hidden]{display:none !important;}"
+      + "#ttJsonBanner.ttj-soft{background:#fef7e0;color:#6b3e00;border-bottom:2px solid #f9ab00;}"
+      + "#ttJsonBanner .ttj-msg{flex:0 1 auto;min-width:0;}"
+      + "#ttJsonBanner .ttj-hint{font-weight:500;opacity:.92;white-space:nowrap;}"
+      + "#ttJsonBanner button{font:700 14px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;height:30px;padding:0 14px;border-radius:6px;cursor:pointer;white-space:nowrap;}"
+      + "#ttJsonBanner .ttj-primary{background:#fff;color:#8c1d18;border:1px solid #fff;}"
+      + "#ttJsonBanner.ttj-soft .ttj-primary{background:#fff;color:#6b3e00;border:1px solid #b06000;}"
+      + "#ttJsonBanner .ttj-dismiss{background:transparent;color:inherit;border:1px solid currentColor;font-weight:600;}"
+      + "#ttJsonChoice{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;}"
+      + "#ttJsonChoice[hidden]{display:none !important;}"
+      + "#ttJsonChoice .ttj-box{background:#fff;color:#202124;border-radius:10px;max-width:min(640px,94vw);padding:18px 20px;font:14px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.3);}"
+      + "#ttJsonChoice p{margin:0 0 14px;font-size:15px;line-height:1.45;white-space:pre-line;}"
+      + "#ttJsonChoice .ttj-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;}"
+      + "#ttJsonChoice button{font:600 14px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;min-height:34px;padding:4px 14px;border-radius:6px;border:1px solid #bdc1c6;background:#fff;cursor:pointer;}"
+      + "#ttJsonChoice button.ttj-main{background:#174ea6;color:#fff;border-color:#174ea6;}"
+      + ".ttj-warn-label{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#3c4043;white-space:nowrap;cursor:pointer;}"
+      + ".ttj-warn-label input{width:16px;height:16px;margin:0;}";
+    document.head.appendChild(st);
+    b = document.createElement("div");
+    b.id = "ttJsonBanner";
+    b.hidden = true;
+    b.setAttribute("role", "alert");
+    b.innerHTML = '<span class="ttj-msg" id="ttJsonBannerMsg"></span><button type="button" class="ttj-primary" id="ttJsonBannerBtn"></button><span class="ttj-hint">(Turn off reminder in Library)</span><button type="button" class="ttj-dismiss" id="ttJsonBannerDismiss" hidden>Hide for now</button>';
+    var bar = document.querySelector(".app-bar");
+    if (bar && bar.parentNode) bar.parentNode.insertBefore(b, bar.nextSibling); else document.body.insertBefore(b, document.body.firstChild);
+    document.getElementById("ttJsonBannerBtn").addEventListener("click", function () {
+      if (b.getAttribute("data-mode") === "reconnect") ttjReconnect(); else ttjLinkFile();
+    });
+    document.getElementById("ttJsonBannerDismiss").addEventListener("click", function () {
+      try { sessionStorage.setItem(TTJ_DISMISS_KEY, "1"); } catch (e) {}
+      ttjRender();
+    });
+    return b;
+  }
+  function ttjLayout() { try { if (typeof layoutVideo === "function") setTimeout(layoutVideo, 0); } catch (e) {} }
+  function ttjRender() {
+    var b = ttjEnsureBanner();
+    var was = !b.hidden;
+    var mode = "";
+    if (ttj.checked && ttjWarnOn()) {
+      if (ttj.handle && ttj.perm !== "granted") mode = "reconnect";
+      else if (!ttj.handle && ttjCanFs() && ttjMatchCount() > 0) {
+        var dis = false;
+        try { dis = sessionStorage.getItem(TTJ_DISMISS_KEY) === "1"; } catch (e) {}
+        if (!dis) mode = "unlinked";
+      }
+    }
+    if (!mode) { b.hidden = true; b.removeAttribute("data-mode"); }
+    else {
+      var name = ttj.name || ttjLs(TTJ_NAME_KEY) || "your library file";
+      b.hidden = false;
+      b.setAttribute("data-mode", mode);
+      b.classList.toggle("ttj-soft", mode === "unlinked");
+      document.getElementById("ttJsonBannerMsg").textContent = mode === "reconnect"
+        ? "Auto-backup to " + name + " is paused."
+        : "Auto-backup to a .json file is not set up yet.";
+      document.getElementById("ttJsonBannerBtn").textContent = mode === "reconnect" ? "Re-enable auto-backup" : "Set up auto-backup...";
+      document.getElementById("ttJsonBannerDismiss").hidden = mode !== "unlinked";
+    }
+    if (was !== !b.hidden) ttjLayout();
+    ttjPageStatus();
+  }
+  function ttjPageStatus() {
+    try {
+      if (TTJ_PAGE === "library") { renderStatus(); ttjLibraryExtras(); }
+      if (TTJ_PAGE === "stats" && ttj.checked && typeof updateOwnerUI === "function") {
+        var li = document.getElementById("linkedInfo");
+        if (li) {
+          if (ttj.handle) li.textContent = ttj.perm === "granted" ? "Linked file: " + ttj.name : "Auto-backup paused: " + ttj.name;
+          // no shared handle: leave the text Stats already shows
+        }
+      }
+      if (TTJ_PAGE === "tagger" && typeof libRenderFileNote === "function") {
+        var n = document.getElementById("libFileNote");
+        if (n && libFileHandle && ttj.checked && ttj.perm !== "granted") n.textContent = "Auto-backup to " + libFileName + " is paused.";
+      }
+    } catch (e) {}
+  }
+  function ttjLibraryExtras() {
+    if (TTJ_PAGE !== "library") return;
+    var note = document.getElementById("fileNote");
+    if (!note) return;
+    var remembered = ttjLs(TTJ_NAME_KEY) || "";
+    var label = document.getElementById("ttjLastLinked");
+    if (!label) {
+      label = document.createElement("span");
+      label.id = "ttjLastLinked";
+      label.className = "file-note";
+      label.style.fontSize = "13px";
+      note.parentNode.insertBefore(label, note.nextSibling);
+      var cb = document.createElement("label");
+      cb.className = "ttj-warn-label";
+      cb.title = "When on, a top banner on Library, Tagger and Builder warns whenever the .json library file is not connected. Turn it off if you prefer to work in browser storage and save the file yourself.";
+      cb.innerHTML = '<input type="checkbox" id="ttjWarnChk"> Warn when .json auto-backup is paused or not set up';
+      label.parentNode.insertBefore(cb, label.nextSibling);
+      cb.querySelector("input").addEventListener("change", function () {
+        ttjLsSet(TTJ_WARN_KEY, this.checked ? "true" : "false");
+        ttjPost("json-warn-setting", { on: this.checked });
+        ttjRender();
+      });
+    }
+    var shown = (fileHandle && fileName) || remembered;
+    label.textContent = shown ? "Last linked file: " + shown : "";
+    var chk = document.getElementById("ttjWarnChk");
+    if (chk) chk.checked = ttjWarnOn();
+  }
+
+  /* ---------- permission check ---------- */
+  function ttjCheck(opts) {
+    opts = opts || {};
+    return ttjIdb("readonly", function (st) { return st.get("libraryFile"); }).then(function (h) {
+      ttj.handle = h && typeof h === "object" ? h : null;
+      if (ttj.handle) {
+        ttj.name = ttj.handle.name || ttjLs(TTJ_NAME_KEY) || "tennistracker-library.json";
+        ttjRememberName(ttj.name);
+        try {
+          if (TTJ_PAGE === "library" && !fileHandle) { fileHandle = ttj.handle; fileName = ttj.name; }
+          if (TTJ_PAGE === "tagger" && !libFileHandle) { libFileHandle = ttj.handle; libFileName = ttj.name; }
+        } catch (e) {}
+      } else {
+        ttj.name = "";
+      }
+      if (!ttj.handle) { ttj.perm = "none"; ttj.checked = true; ttjRender(); return; }
+      if (typeof ttj.handle.queryPermission !== "function") { ttj.perm = "granted"; ttj.checked = true; ttjRender(); return; }
+      return Promise.resolve().then(function () { return ttj.handle.queryPermission({ mode: "readwrite" }); }).then(function (p) {
+        var was = ttj.perm;
+        ttj.perm = p === "granted" ? "granted" : (p === "denied" ? "denied" : "prompt");
+        ttj.checked = true;
+        ttjRender();
+        void was;
+        if (ttj.perm === "granted" && opts.flush && ttjIsDirty()) return ttjAutoFlush();
+      }, function () { ttj.perm = "prompt"; ttj.checked = true; ttjRender(); });
+    });
+  }
+  function ttjScheduleCheck(flush) {
+    clearTimeout(ttj.timer);
+    ttj.timer = setTimeout(function () { ttjCheck({ flush: flush }); }, 60);
+  }
+
+  /* ---------- cross-tab write lock: only one tab writes the .json file at a time ---------- */
+  var ttjLockChain = Promise.resolve();
+  function ttjWithLock(fn) {
+    try {
+      if (navigator.locks && typeof navigator.locks.request === "function") {
+        return navigator.locks.request("tt-library-file-write", function () { return fn(); });
+      }
+    } catch (e) {}
+    var run = ttjLockChain.then(fn, fn);
+    ttjLockChain = run.then(function () {}, function () {});
+    return run;
+  }
+  /* Freshest canonical library text from browser storage, pretty printed like the other saves. */
+  function ttjFreshText(fallback) {
+    var br = ttjReadLib();
+    if (br.obj && Array.isArray(br.obj.matches)) return { text: JSON.stringify(br.obj, null, 2), obj: br.obj };
+    if (typeof fallback === "string") { try { return { text: fallback, obj: JSON.parse(fallback) }; } catch (e) { return { text: fallback, obj: null }; } }
+    return null;
+  }
+  /* Shared by the existing Save Library paths on every page. fallback() runs before the lock (it may save this tab first). */
+  window.ttJsonFileWrite = function (h, fallback) {
+    var fb;
+    try { fb = typeof fallback === "function" ? fallback() : fallback; } catch (e) { fb = undefined; }
+    return ttjWithLock(function () {
+      var f = ttjFreshText(fb);
+      if (!f) throw new Error("There is no library to save.");
+      return h.createWritable().then(function (w) { return w.write(f.text).then(function () { return w.close(); }); }).then(function () {
+        if (f.obj) ttjSetDirty(false, ttjSig(f.obj));
+        return f.text;
+      });
+    });
+  };
+
+  /* ---------- safe sync between browser cache and the .json file ---------- */
+  function ttjReadDisk(h) {
+    return h.getFile().then(function (f) { return f.text().then(function (t) { return { text: t, name: f.name || h.name || "" }; }); });
+  }
+  function ttjWriteDisk(h, obj) {
+    return ttjWithLock(function () {
+    var f = ttjFreshText(null);
+    if (f && f.obj) obj = f.obj; // freshest library from browser storage, read inside the lock
+    var text = JSON.stringify(obj, null, 2);
+    return h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); });
+    }).then(function () {
+      var sig = ttjSig(obj);
+      ttjSetDirty(false, sig);
+      try { if (TTJ_PAGE === "library") { fileDirty = false; } } catch (e) {}
+      try { if (TTJ_PAGE === "tagger" && typeof libMarkFileSaved64 === "function") libMarkFileSaved64(); } catch (e2) {}
+      return sig;
+    });
+  }
+  function ttjAdoptDisk(diskText, diskObj) {
+    var text = JSON.stringify(diskObj);
+    ttjLsSet(TTJ_LIB_KEY, text);
+    var sig = ttjSig(diskObj);
+    ttjSetDirty(false, sig);
+    if (TTJ_PAGE === "library") {
+      try { lastWritten = text; libTrackReset122(text); adoptDoc(JSON.parse(text), null, true); sel = {}; renderTable(); fileDirty = false; renderStatus(); return; } catch (e) {}
+    }
+    // Tagger and Builder: reload so the page shows the file's library (the video is picked again in Tagger).
+    try { if (TTJ_PAGE === "tagger" && typeof saveActivePoint === "function") saveActivePoint(); } catch (e2) {}
+    location.reload();
+  }
+  function ttjChoice(text, buttons) {
+    return new Promise(function (resolve) {
+      var d = document.getElementById("ttJsonChoice");
+      if (!d) {
+        d = document.createElement("div");
+        d.id = "ttJsonChoice";
+        d.setAttribute("role", "dialog");
+        d.setAttribute("aria-modal", "true");
+        document.body.appendChild(d);
+      }
+      d.innerHTML = "";
+      var box = document.createElement("div");
+      box.className = "ttj-box";
+      var p = document.createElement("p");
+      p.textContent = text;
+      var row = document.createElement("div");
+      row.className = "ttj-row";
+      buttons.forEach(function (bt, i) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = bt.label;
+        if (i === 0) b.className = "ttj-main";
+        b.addEventListener("click", function () { d.hidden = true; resolve(bt.value); });
+        row.appendChild(b);
+      });
+      box.appendChild(p); box.appendChild(row); d.appendChild(box);
+      d.hidden = false;
+    });
+  }
+  /* Returns a promise. Never overwrites newer work silently. */
+  function ttjSync(h, reason) {
+    if (ttj.syncing) return Promise.resolve("busy");
+    ttj.syncing = true;
+    var name = h.name || ttj.name || "the .json file";
+    return ttjReadDisk(h).then(function (disk) {
+      var dObj = null;
+      try { dObj = disk.text.trim() ? JSON.parse(disk.text) : null; } catch (e) { dObj = undefined; }
+      var br = ttjReadLib();
+      var bObj = br.obj;
+      var bHas = Boolean(bObj && Array.isArray(bObj.matches) && bObj.matches.length);
+      if (dObj === undefined || (dObj && !(Array.isArray(dObj.matches)))) {
+        if (disk.text.trim()) { ttjNote(name + " is not a TennisTracker library file that can be read, so nothing was copied either way. The file is connected again.", true); return "bad-disk"; }
+        dObj = null;
+      }
+      if (!dObj || !Array.isArray(dObj.matches) || !dObj.matches.length) {
+        if (bHas) return ttjWriteDisk(h, bObj).then(function () { ttjNote("Connected to " + name + ". The browser library was saved to it."); return "wrote"; });
+        ttjSetDirty(false, dObj ? ttjSig(dObj) : null);
+        return "clean";
+      }
+      if (!bObj || !Array.isArray(bObj.matches)) { ttjAdoptDisk(disk.text, dObj); return "loaded"; }
+      var bSig = ttjSig(bObj), dSig = ttjSig(dObj);
+      if (bSig != null && bSig === dSig) { ttjSetDirty(false, dSig); try { if (TTJ_PAGE === "library") fileDirty = false; } catch (e) {} return "same"; }
+      var base = ttjBaseline();
+      var dirty = ttjIsDirty();
+      var action = "ask";
+      if (base) {
+        var bChanged = dirty || bSig !== base;
+        var dChanged = dSig !== base;
+        if (bChanged && !dChanged) action = "write";
+        else if (!bChanged && dChanged) action = "load";
+        else action = "ask";
+      } else if (!dirty) {
+        var bT = String(bObj.updatedAt || ""), dT = String(dObj.updatedAt || "");
+        if (bT && dT && dT > bT) action = "load";
+        else if (bT && dT && bT > dT) action = "ask"; // browser looks newer, but Builder playlist edits do not change updatedAt, so ask
+        else action = "ask";
+      }
+      var doWrite = function () { return ttjWriteDisk(h, bObj).then(function () { ttjNote("Connected to " + name + ". The newer library in this browser was saved to it."); return "wrote"; }); };
+      var doLoad = function () { ttjNote("Connected to " + name + ". The newer library from the file was loaded."); ttjAdoptDisk(disk.text, dObj); return "loaded"; };
+      if (action === "write") return doWrite();
+      if (action === "load") return doLoad();
+      if (reason === "auto") {
+        ttjSetDirty(true);
+        ttjNote("The library in this browser and " + name + " are different. Nothing was overwritten. Click Save Library to save the browser library to the file, or open the file to load it.", true);
+        return "later";
+      }
+      return ttjChoice("The library in this browser and " + name + " are different, and it is not clear which one is newer.\n\nNothing has been overwritten. Choose which one to keep. The other one is replaced.", [
+        { label: "Keep browser library (save it to " + name + ")", value: "write" },
+        { label: "Keep file (load " + name + " into browser)", value: "load" },
+        { label: "Decide later (change nothing)", value: "later" }
+      ]).then(function (v) {
+        if (v === "write") return doWrite();
+        if (v === "load") return doLoad();
+        ttjSetDirty(true);
+        ttjNote("Connected to " + name + ", but the browser library and the file are still different. Nothing was overwritten. Use Save Library when you know which one to keep.", true);
+        return "later";
+      });
+    }).catch(function (err) {
+      if (err && (err.name === "NotAllowedError" || err.name === "SecurityError")) { ttj.perm = "prompt"; ttjRender(); }
+      ttjNote("Connected, but " + name + " could not be checked. " + (err && err.message ? err.message : ""), true);
+      return "error";
+    }).then(function (r) { ttj.syncing = false; ttjRender(); return r; }, function (e) { ttj.syncing = false; throw e; });
+  }
+  /* When permission is already granted (for example "Allow on every visit"), quietly bring the file up to date if it is behind. */
+  function ttjAutoFlush() {
+    if (!ttj.handle || ttj.perm !== "granted") return Promise.resolve();
+    var br = ttjReadLib();
+    var sig = br.obj ? ttjSig(br.obj) : null;
+    if (!ttjIsDirty()) {
+      var base = ttjBaseline();
+      if (!base || !sig || sig === base) return Promise.resolve();
+    }
+    return ttjSync(ttj.handle, "auto");
+  }
+
+  function ttjAfterConnected(h, broadcast) {
+    ttj.handle = h;
+    ttj.name = h.name || ttj.name;
+    ttjRememberName(ttj.name);
+    ttj.perm = "granted";
+    try {
+      if (TTJ_PAGE === "library") { fileHandle = h; fileName = ttj.name; }
+      if (TTJ_PAGE === "tagger") { libFileHandle = h; libFileName = ttj.name; if (typeof libRenderFileNote === "function") libRenderFileNote(); }
+    } catch (e) {}
+    try {
+      if (TTJ_PAGE === "stats" && typeof libHandle !== "undefined") { libHandle = h; libFileName = ttj.name; }
+    } catch (e3) {}
+    ttjRender(); // permission is granted now, so hide the banner even if the sync question is still open
+    if (broadcast !== false) ttjPost("file-reconnected", { fileName: ttj.name }); // other tabs only re-check permission
+    return ttjIdb("readwrite", function (st) { return st.put(h, "libraryFile"); }).then(function () {
+      return ttjSync(h, "reconnect");
+    }).then(function (r) {
+      ttjRender();
+      return r;
+    });
+  }
+  function ttjReconnect() {
+    var h = ttj.handle;
+    if (!h || ttj.busy) return;
+    ttj.busy = true;
+    var req;
+    try { req = typeof h.requestPermission === "function" ? h.requestPermission({ mode: "readwrite" }) : Promise.resolve("granted"); }
+    catch (e) { req = Promise.reject(e); }
+    Promise.resolve(req).then(function (p) {
+      if (p !== "granted") { ttj.perm = p === "denied" ? "denied" : "prompt"; ttjRender(); ttjNote("Permission to use " + (h.name || "the file") + " was not given, so edits are still only in browser cache.", true); return; }
+      return ttjAfterConnected(h, true);
+    }).catch(function (err) {
+      ttjNote("Could not reconnect " + (h.name || "the file") + ". " + (err && err.message ? err.message : ""), true);
+    }).then(function () { ttj.busy = false; });
+  }
+  function ttjLinkFile() {
+    if (!ttjCanFs() || ttj.busy) return;
+    ttj.busy = true;
+    window.showOpenFilePicker({ id: "tennistracker-library", multiple: false, types: [{ description: "Library JSON file", accept: { "application/json": [".json"] } }] })
+      .then(function (hs) {
+        var h = hs && hs[0];
+        if (!h) return;
+        var req = typeof h.requestPermission === "function" ? h.requestPermission({ mode: "readwrite" }) : Promise.resolve("granted");
+        return Promise.resolve(req).then(function (p) {
+          if (p !== "granted") { ttjNote("Permission to save to " + (h.name || "that file") + " was not given, so it was not linked.", true); return; }
+          return h.getFile().then(function (f) { return f.text(); }).then(function (t) {
+            var o = null;
+            try { o = JSON.parse(t); } catch (e) { o = null; }
+            if (!o || !Array.isArray(o.matches)) { ttjNote((h.name || "That file") + " is not a TennisTracker library .json file, so it was not linked.", true); return; }
+            return ttjAfterConnected(h, true).then(function () { ttjPost("library-updated"); });
+          });
+        });
+      })
+      .catch(function (err) { if (err && err.name === "AbortError") return; ttjNote("That file could not be linked. " + (err && err.message ? err.message : ""), true); })
+      .then(function () { ttj.busy = false; });
+  }
+
+  /* ---------- quiet auto-save used by Library and Builder ---------- */
+  function ttjQuietSave() {
+    var h = ttj.handle;
+    if (!h) return Promise.resolve(false);
+    if (typeof h.queryPermission !== "function") return Promise.resolve(false);
+    return Promise.resolve().then(function () { return h.queryPermission({ mode: "readwrite" }); }).then(function (p) {
+      if (p !== "granted") {
+        if (ttj.perm === "granted" || !ttj.checked) { ttj.perm = p === "denied" ? "denied" : "prompt"; ttj.checked = true; }
+        ttjSetDirty(true);
+        ttjRender();
+        return false;
+      }
+      ttj.perm = "granted";
+      var br = ttjReadLib();
+      if (!br.obj || !Array.isArray(br.obj.matches)) return false;
+      var sig = ttjSig(br.obj);
+      return ttjWithLock(function () {
+        if (!ttjIsDirty()) return null; // another tab already saved it while this tab waited for the lock
+        var f = ttjFreshText(null);
+        if (!f || !f.obj) return null;
+        sig = ttjSig(f.obj);
+        return h.createWritable().then(function (w) { return w.write(f.text).then(function () { return w.close(); }); }).then(function () { return true; });
+      }).then(function () {
+        ttjSetDirty(false, sig);
+        try { if (TTJ_PAGE === "library") { fileDirty = false; } } catch (e) {}
+        ttjRender();
+        return true;
+      }, function (err) {
+        ttjSetDirty(true);
+        if (err && (err.name === "NotAllowedError" || err.name === "SecurityError")) ttj.perm = "prompt";
+        ttjRender();
+        return false;
+      });
+    }).catch(function () { return false; });
+  }
+  var ttjSaveTimer = null;
+  function ttjScheduleSave() {
+    clearTimeout(ttjSaveTimer);
+    ttjSaveTimer = setTimeout(function () { ttjQuietSave(); }, 500);
+  }
+
+  /* ---------- page hooks ---------- */
+  if (TTJ_PAGE === "library") {
+    var ttjLibChanged = changed;
+    changed = function (fileAlso) {
+      var r = ttjLibChanged.apply(this, arguments);
+      if (fileHandle) ttjScheduleSave();
+      return r;
+    };
+    var ttjLibRemember = rememberHandle;
+    rememberHandle = function (h) {
+      var r = ttjLibRemember.apply(this, arguments);
+      if (h) { ttjRememberName(h.name); ttjScheduleCheck(false); }
+      else { ttjLsSet(TTJ_NAME_KEY, null); ttjScheduleCheck(false); }
+      return r;
+    };
+    var ttjLibRememberAsync = rememberHandleAsync;
+    rememberHandleAsync = function (h) {
+      var r = ttjLibRememberAsync.apply(this, arguments);
+      if (h) ttjRememberName(h.name); else ttjLsSet(TTJ_NAME_KEY, null);
+      Promise.resolve(r).then(function () { ttjScheduleCheck(false); }, function () {});
+      return r;
+    };
+    var ttjLibRenderStatus = renderStatus;
+    renderStatus = function () {
+      ttjLibRenderStatus.apply(this, arguments);
+      var n = document.getElementById("saveNote");
+      if (!n) return;
+      if (LIB && fileHandle && ttj.checked) {
+        if (ttj.perm !== "granted") { n.textContent = "Auto-backup to " + fileName + " is paused."; n.className = "save-note warn"; }
+        else if (fileDirty) { n.textContent = "Unsaved changes for " + fileName + ". Click Save Library."; n.className = "save-note warn"; }
+        else { n.textContent = "Connected & auto-saving to " + fileName; n.className = "save-note ok"; }
+      } else if (LIB && fileHandle && !ttj.checked) {
+        n.textContent = "Checking connection to " + fileName + "..."; n.className = "save-note";
+      }
+      var fn = document.getElementById("fileNote");
+      if (fn && fileHandle) fn.textContent = (ttj.checked && ttj.perm !== "granted" ? "Last linked file: " : "Linked file: ") + fileName;
+      else if (fn && !fileHandle && ttjLs(TTJ_NAME_KEY)) fn.textContent = "Not linked to a file right now";
+    };
+  }
+  if (TTJ_PAGE === "tagger") {
+    var ttjTagRemember = libRememberHandle;
+    libRememberHandle = function (h) {
+      var r = ttjTagRemember.apply(this, arguments);
+      if (h) ttjRememberName(h.name); else ttjLsSet(TTJ_NAME_KEY, null);
+      ttjScheduleCheck(false);
+      return r;
+    };
+    var ttjTagQuiet = lib16QuietFileSave;
+    lib16QuietFileSave = function () {
+      var r = ttjTagQuiet.apply(this, arguments);
+      var h = libFileHandle;
+      if (h && typeof h.queryPermission === "function") {
+        Promise.resolve().then(function () { return h.queryPermission({ mode: "readwrite" }); }).then(function (p) {
+          ttj.handle = h; ttj.name = h.name || ttj.name;
+          ttj.perm = p === "granted" ? "granted" : (p === "denied" ? "denied" : "prompt");
+          ttj.checked = true;
+          if (ttj.perm === "granted") setTimeout(function () { if (!libFileDirty64) { try { var s = libSig64(LIB); if (s) { ttjLsSet(TTJ_SIG_KEY, s); } } catch (e) {} } }, 800);
+          ttjRender();
+        }).catch(function () {});
+      } else if (!h) {
+        ttjScheduleCheck(false);
+      }
+      return r;
+    };
+  }
+  if (TTJ_PAGE === "builder") {
+    // Builder saves playlists into the browser library. Keep the .json file in step when it is connected, and mark it behind when not.
+    var ttjSeen = ttjLs(TTJ_LIB_KEY);
+    var ttjBuilderChanged = function () {
+      var now = ttjLs(TTJ_LIB_KEY);
+      if (now === ttjSeen) return;
+      ttjSeen = now;
+      if (!ttj.handle) { ttjRender(); return; }
+      ttjSetDirty(true);
+      ttjQuietSave();
+    };
+    window.addEventListener("storage", function (ev) { if (ev && ev.key === TTJ_LIB_KEY) { ttjSeen = ttjLs(TTJ_LIB_KEY); ttjScheduleCheck(false); } });
+    setInterval(ttjBuilderChanged, 1500);
+  }
+
+  if (TTJ_PAGE === "stats" && typeof updateOwnerUI === "function") {
+    var ttjStatsOwnerUI = updateOwnerUI;
+    updateOwnerUI = function () { var r = ttjStatsOwnerUI.apply(this, arguments); ttjPageStatus(); return r; };
+  }
+
+  /* ---------- listeners ---------- */
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) ttjScheduleCheck(true); });
+  window.addEventListener("focus", function () { ttjScheduleCheck(true); });
+  window.addEventListener("pageshow", function () { ttjScheduleCheck(true); });
+  window.addEventListener("storage", function (ev) {
+    if (!ev) return;
+    if (ev.key === TTJ_WARN_KEY || ev.key === TTJ_NAME_KEY) ttjRender();
+    if (ev.key === TTJ_LIB_KEY && TTJ_PAGE !== "builder") ttjRender();
+  });
+  try {
+    if (typeof BroadcastChannel === "function") {
+      if (!ttj.chan) ttj.chan = new BroadcastChannel("tt-sync");
+      ttj.chan.addEventListener("message", function (ev) {
+        var d = ev && ev.data;
+        if (!d || typeof d !== "object") return;
+        if (d.type === "file-reconnected") { ttjScheduleCheck(false); return; } // UI only, never a second disk write
+        if (d.type === "json-warn-setting" || d.type === "library-switched") ttjScheduleCheck(false);
+      });
+    }
+  } catch (e) {}
+  ttjEnsureBanner();
+  setTimeout(function () { ttjCheck({ flush: true }); }, 300);
+  setTimeout(function () { ttjCheck({ flush: false }); }, 1800);
 
   restoreHandle();
   loadFromStorage(true);
