@@ -5,7 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.7
+  TennisTracker Tagger  v0.79.8
+  v0.79.8: Naming consistency, shortcut-banner removal and Polish eye-proximity cleanup.
+      Labels unified: Cut serve gaps, (off), Long gap (>20s), Clear gap, Replay serves, Edit in Point Entry / Edit, Replay, Save Library,
+      Open Local Video, Save & Next, Save -tight copy, Apply & switch video, Relink video, New match for this video, Import timestamps, Blank codes + SV check.
+      Shortcut-hint banners removed from Polish > Serve gaps, Polish > Continuity and Resolve Link Mismatches (Undo and the Resolve controls stay).
+      Serve gaps list rows show #, time, set/game/score and gap status only. Srv: dropped from the Continuity, Final shot details and Missing hitter action bars.
+      Polish trimming header is compact (#76 S2 G4 3-2, 0-15). The duplicate All Point Clips fold-out is hidden (kept in the page so its code still runs).
   v0.79.7: Point Entry eye-proximity cleanup.
       Prev [ and Next ] moved from the top point header to a compact row directly above the point code box.
       The server is on the top header line (Point 78  S2 G5 · 2-1, 15-30 · Srv: David L).
@@ -1759,7 +1765,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.7</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.8</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1773,7 +1779,7 @@
   <button type="button" class="btn-small" id="btnLibOpenFile" title="Open one of your library files. The library in that file replaces the one open now (nothing in the other library's file is changed). An older single-match JSON is added to the current library. A Google Sheets Excel file (.xlsx) adds all its match tabs. In Chrome or Edge, Save Library can then write straight back to a library file.">Open Library File&hellip;</button>
   <button type="button" class="btn-small" id="btnLibExport" title="Download a copy of the library file with all matches">Download Backup</button>
   <span class="lib-sep"></span>
-  <button type="button" class="btn-small" id="btnImportCsv67" title="Load point start times (or start and end times) from a .csv or .txt file, or from a DaVinci Resolve .edl file (timeline cuts or exported timeline markers). Tagger creates one blank point per timestamp, so you can step through the points and enter codes without tagging Start and End by hand.">Import timestamps (CSV / EDL)&hellip;</button>
+  <button type="button" class="btn-small" id="btnImportCsv67" title="Load point start times (or start and end times) from a .csv or .txt file, or from a DaVinci Resolve .edl file (timeline cuts or exported timeline markers). Tagger creates one blank point per timestamp, so you can step through the points and enter codes without tagging Start and End by hand.">Import timestamps&hellip;</button>
   <button type="button" class="btn-small" id="btnImportSv74" title="Import a SwingVision match export (.xlsx or .csv). Reconstructs sets, games, points, timestamps, 2nd-serve gaps, and optional rough point-code guesses.">Import SwingVision&hellip;</button>
   <input type="file" id="svFileInput74" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" class="hidden">
   <input type="file" id="csvFileInput67" accept=".csv,.edl,.txt,text/csv,text/plain" class="hidden">
@@ -1786,7 +1792,7 @@
 </div>
 <div class="lib-sync-banner hidden" id="libSyncBanner"><span id="libSyncText"></span><button type="button" class="btn-small" id="btnLibSyncReload">Reload latest</button><button type="button" class="btn-small" id="btnLibSyncHide" title="Hide this notice for now">Hide</button></div>
 
-<div class="resume-banner hidden" id="libVideoPrompt"><span id="libVideoPromptText"></span><span id="libVideoPromptOpens"></span><button type="button" id="btnLibAlias" title="Remember this file name for the match that is open now">Add as alias</button><button type="button" id="btnLibNewForVideo" title="Keep the current match saved and start a new match for this video">Start new match for this video</button><button type="button" class="x" id="btnLibPromptClose" title="Do nothing">&times;</button></div>
+<div class="resume-banner hidden" id="libVideoPrompt"><span id="libVideoPromptText"></span><span id="libVideoPromptOpens"></span><button type="button" id="btnLibAlias" title="Remember this file name for the match that is open now">Add as alias</button><button type="button" id="btnLibNewForVideo" title="Keep the current match saved and start a new match for this video">New match for this video</button><button type="button" class="x" id="btnLibPromptClose" title="Do nothing">&times;</button></div>
 
 <div class="trim-banner hidden" id="trimBanner"><span id="trimBannerText"></span><button type="button" id="btnTrimToggle">Switch back to original</button><button type="button" class="x" id="btnTrimClear" title="Forget the saved original / trimmed timestamps">&times;</button></div>
 
@@ -1799,7 +1805,7 @@
     <label for="setupMatchDate" class="setup-date-lbl772">Match date</label>
     <input type="date" id="setupMatchDate" title="The date this match was played. Shown next to the match name in the Match Library list.">
     <div class="hint" id="nickHint">Match name becomes the sheet tab name.</div>
-    <button type="button" class="btn setup-save-lib772" id="btnLibSaveFile" title="Save this match in the Match Library and show it in the Match Library list up top. If a library file is linked, also writes all matches to that file.">Save To Library</button>
+    <button type="button" class="btn setup-save-lib772" id="btnLibSaveFile" title="Save this match in the Match Library and show it in the Match Library list up top. If a library file is linked, also writes all matches to that file.">Save Library</button>
   </div>
   <div class="grp">
     <span class="glbl">Match Type</span>
@@ -1933,7 +1939,7 @@
       <!-- ================= Point Entry ================= -->
       <div class="pane" id="paneEntry">
         <div class="audit-back53 hidden" id="auditBack53"><button type="button" id="btnBackAudit53" title="Go back to the Polish list, at the same mode and the same point you left">&larr; Back to Polish</button><span id="auditBackNote53">Opened from Polish. Fix the point, then go back to where you were.</span></div>
-        <div class="empty-note" id="entryEmpty">No point selected yet.<br>Play the video and click <b>+ Point</b> at the top of the <b>Points</b> tab when a point starts.<br>Missing <b>Set</b> and <b>Game</b> rows are added for you.</div>
+        <div class="empty-note" id="entryEmpty">No point selected yet.<br>Play the video and click <b>+ Point</b> at the top of the <b>Polish</b> tab when a point starts.<br>Missing <b>Set</b> and <b>Game</b> rows are added for you.</div>
         <div id="entryBody" class="hidden">
           <div class="card pe-head" id="peHeadCard">
             <div class="r1">
@@ -1944,11 +1950,11 @@
             <div class="se-row" id="peStartEnd"><span class="se-times"><span>Start <b id="peStartVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span><span class="se-sep">&middot;</span><span>End <b id="peEndVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span></span><span class="pe-twarn60 hidden" id="peTimeWarn60"></span><label class="tag2nd-inline" id="tag2ndWrap" title="When checked, after a 1st-serve fault, pressing T marks when the 2nd serve starts, so the dead time between serves can be cut. Space always adds a Rally Shot. On a finished 2nd-serve or double-fault point, F marks the 1st-serve fault and the next T marks the 2nd serve start, even when this is unchecked."><input type="checkbox" id="chkTag2nd"> Tag Serve Gaps</label><span class="pe-merge71" id="peMerge71"><button type="button" class="btn-small hidden" id="btnMergePrev71" title="Join the previous point and this point into one point. Keeps the previous point's Start and this point's End. Ctrl+Z splits them back.">Merge prev</button><button type="button" class="btn-small hidden" id="btnMergeNext71" title="Join this point and the next point into one point. Keeps this point's Start and the next point's End. Ctrl+Z splits them back.">Merge next</button></span></div>
             <div class="r2">
               <input id="tsInput" class="ts-input" type="text" autocomplete="off" spellcheck="false" placeholder="m:ss" title="Point timestamp (whole seconds)">
-              <button type="button" class="btn-small" id="btnSeekPoint" title="Jump the video to this point's timestamp and play">Replay Point</button>
+              <button type="button" class="btn-small" id="btnSeekPoint" title="Jump the video to this point's timestamp and play">&#9654; Replay</button>
               <button type="button" class="btn-small kbcorner66" id="btnStampNow" title="Set this point's timestamp to the current video time (T when not typing in a box)">Tag Start <kbd class="kbcap66 kbst761 hidden" id="kbStartS761">S</kbd><kbd class="kbcap66" id="kbStartT761">T</kbd></button>
               <button type="button" class="btn-small kbcorner66" id="btnSetEnd" title="Set this point's End to the current video time (E when not typing in a box)">Tag End <kbd class="kbcap66">E</kbd></button>
             </div>
-            <div class="s2-bar hidden" id="s2Bar"><div class="s2-text" id="s2Text"></div><div class="s2-ctx57 hidden" id="s2Ctx57"></div><div class="s2-actions778" id="s2Actions778"><div class="s2-btns" id="s2Btns"><button type="button" class="kbcorner66 s2-gap-btn" id="btnS2Gap" title="Replay this point from its Start, then press F at the 1st-serve fault and T or 2 at the 2nd serve"><span id="s2GapLbl">Replay</span><kbd class="s2-kbd kbcap66 kbwide691 hidden" id="s2GapKey">Esc</kbd></button><button class="kbcorner66" type="button" id="btnS2SetFault" title="Set the 1st-serve fault time to the current video time">Tag 1st fault<kbd class="s2-kbd kbcap66 hidden" id="s2FaultKey">F</kbd></button><button class="kbcorner66" type="button" id="btnS2Retag" title="Set the 2nd serve start to the current video time (or press 2)">Tag 2nd serve<kbd class="s2-kbd kbcap66" id="s2SecondKey">2</kbd></button></div><div class="s2-extra hidden" id="s2Extra"><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Go to 1st-serve fault</button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 1st-fault and 2nd-serve tags for this point (the point code stays as it is)">Clear tags</button></div></div></div>
+            <div class="s2-bar hidden" id="s2Bar"><div class="s2-text" id="s2Text"></div><div class="s2-ctx57 hidden" id="s2Ctx57"></div><div class="s2-actions778" id="s2Actions778"><div class="s2-btns" id="s2Btns"><button type="button" class="kbcorner66 s2-gap-btn" id="btnS2Gap" title="Replay this point from its Start, then press F at the 1st-serve fault and T or 2 at the 2nd serve"><span id="s2GapLbl">Replay serves</span><kbd class="s2-kbd kbcap66 kbwide691 hidden" id="s2GapKey">Esc</kbd></button><button class="kbcorner66" type="button" id="btnS2SetFault" title="Set the 1st-serve fault time to the current video time">Tag 1st fault<kbd class="s2-kbd kbcap66 hidden" id="s2FaultKey">F</kbd></button><button class="kbcorner66" type="button" id="btnS2Retag" title="Set the 2nd serve start to the current video time (or press 2)">Tag 2nd serve<kbd class="s2-kbd kbcap66" id="s2SecondKey">2</kbd></button></div><div class="s2-extra hidden" id="s2Extra"><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Go to 1st-serve fault</button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 1st-fault and 2nd-serve tags for this point (the point code stays as it is)">Clear gap</button></div></div></div>
           </div>
 
           <div class="jn-strip hidden" id="jnStrip"><div class="jn-text" id="jnText"></div><div class="jn-btns" id="jnBtns"></div><div class="jn-note hidden" id="jnNote"></div></div>
@@ -2074,7 +2080,7 @@
             <summary>Keyboard shortcuts</summary>
             Before the point ends: <kbd>2</kbd> 2nd serve, <kbd>3</kbd> double fault (<kbd>123</kbd>), <kbd>F</kbd> Fault (1st-serve fault, press again for double fault), <kbd>A</kbd> Ace, <kbd>Space</kbd> Rally Shot, <span class="dbl-only76"><kbd>M</kbd> Rally Shot hit by me / <kbd>P</kbd> Rally Shot hit by my partner (doubles only), </span><kbd>X</kbd> Error, <kbd>S</kbd> Srv Winner, <kbd>R</kbd> Ret Winner. During the rally: <kbd>W</kbd>/<kbd>A</kbd>/<kbd>G</kbd> Weak/Avg/Good return. After an ending: <kbd>F</kbd> FH, <kbd>B</kbd> BH, <kbd>A</kbd> Approach, <kbd>V</kbd> Volley, <kbd>H</kbd> Half Vol, <kbd>O</kbd> Overhead, <kbd>L</kbd> Lob, <kbd>D</kbd> Dropshot; after an Error, <kbd>W</kbd> Wide, <kbd>N</kbd> Net, <kbd>G</kbd> Long, <kbd>C</kbd> COD.<br>
             Video: <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 5s, <kbd>J</kbd> back 5s, <kbd>K</kbd> / <kbd>Z</kbd> or a quick tap of <kbd>Left Shift</kbd> Play/Pause, <kbd>Shift</kbd> + <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 2s, <kbd>Backspace</kbd> Go back 1 shot after an Error, once per Error (otherwise deletes the last character).<br>
-            Points: <kbd>Enter</kbd> Save &amp; Next / New Point, <kbd>E</kbd> sets the point's End to the current video time (the End is also set automatically when a final shot is entered), <kbd>S</kbd> Tag Start on an empty point or a finished point (<kbd>S</kbd> is Srv Winner during an unfinished rally), <kbd>T</kbd> Tag Start (on a new point, and on a point that already has a code, where it resets the Start without changing the code), <kbd>1</kbd> Tag Start on a new point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>, and puts <kbd>1</kbd> in the code box if it is empty); after a 1st-serve fault, when "Tag Serve Gaps" is checked, <kbd>T</kbd> or <kbd>2</kbd> marks when the 2nd serve starts. On a finished point, <kbd>F</kbd> is Forehand as usual. To add serve times to a finished 2nd-serve or double-fault point, click <b>Replay</b>: the point replays from its Start, then <kbd>F</kbd> at the 1st-serve fault and <kbd>T</kbd> (or <kbd>2</kbd>) at the 2nd serve start. After the 2nd serve is marked, <kbd>F</kbd> is Forehand again. <kbd>Esc</kbd> or <b>Cancel</b> stops serve-gap tagging. On that point <kbd>1</kbd> or <kbd>T</kbd> sets the Start, <kbd>2</kbd> marks the 2nd serve start, and <kbd>E</kbd> sets the End. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay Point</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
+            Points: <kbd>Enter</kbd> Save &amp; Next / New Point, <kbd>E</kbd> sets the point's End to the current video time (the End is also set automatically when a final shot is entered), <kbd>S</kbd> Tag Start on an empty point or a finished point (<kbd>S</kbd> is Srv Winner during an unfinished rally), <kbd>T</kbd> Tag Start (on a new point, and on a point that already has a code, where it resets the Start without changing the code), <kbd>1</kbd> Tag Start on a new point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>, and puts <kbd>1</kbd> in the code box if it is empty); after a 1st-serve fault, when "Tag Serve Gaps" is checked, <kbd>T</kbd> or <kbd>2</kbd> marks when the 2nd serve starts. On a finished point, <kbd>F</kbd> is Forehand as usual. To add serve times to a finished 2nd-serve or double-fault point, click <b>Replay</b>: the point replays from its Start, then <kbd>F</kbd> at the 1st-serve fault and <kbd>T</kbd> (or <kbd>2</kbd>) at the 2nd serve start. After the 2nd serve is marked, <kbd>F</kbd> is Forehand again. <kbd>Esc</kbd> or <b>Cancel</b> stops serve-gap tagging. On that point <kbd>1</kbd> or <kbd>T</kbd> sets the Start, <kbd>2</kbd> marks the 2nd serve start, and <kbd>E</kbd> sets the End. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
           </details>
           <button type="button" id="btnBackToBuilder" class="btn-back-builder hidden" title="Save this point and jump back to Builder">&larr; Back to Builder</button>
           </div>
@@ -2107,7 +2113,7 @@
           <span class="aud-seg" id="audContSeg55"></span><span id="contJumpWrap621" style="display:inline-flex; align-items:center; gap:4px;"><span class="lbl" style="margin-left:14px" title="Where the video jumps when you pick or move to a point in Continuity">Jump to:</span>
           <span class="aud-seg" id="contJumpSeg60"><button type="button" data-cjump60="prevEnd" title="Jump to the End of the previous point (or its Start if it has no End), so you see the lead-in to this point">Prev point end</button><button type="button" data-cjump60="thisStart" title="Jump to this point's own Start">This point start</button></span></span></div>
           <div class="aud-row hidden" id="audSgRow57"><span class="lbl" title="Show only the serve gaps that look wrong, or every 2nd-serve point">Serve gaps:</span>
-          <span class="aud-seg" id="audSgSeg57"></span><label class="trim-opt sub sg-cutopt59" id="cutBetweenWrapSg59" title="When checked, Preview Tight-Cut and FFmpeg Export cut out the dead time between a 1st-serve fault and the 2nd serve (saved per match in the JSON). The same checkbox is also on the Generate tab. Unchecking keeps the point as one continuous clip without erasing your saved marks."><input type="checkbox" id="chkCutBetweenServesSg59" checked> Cut space between 1st &amp; 2nd serve</label><span class="sg-cutoff59 hidden" id="cutBetweenOffNote59" title="Tight-cut previews and exports keep each 2nd-serve point as one continuous clip. You can still add and nudge serve gaps here.">(cutting off for this match)</span></div>
+          <span class="aud-seg" id="audSgSeg57"></span><label class="trim-opt sub sg-cutopt59" id="cutBetweenWrapSg59" title="When checked, Preview Tight-Cut and FFmpeg Export cut out the dead time between a 1st-serve fault and the 2nd serve (saved per match in the JSON). The same checkbox is also on the Generate tab. Unchecking keeps the point as one continuous clip without erasing your saved marks."><input type="checkbox" id="chkCutBetweenServesSg59" checked> Cut serve gaps</label><span class="sg-cutoff59 hidden" id="cutBetweenOffNote59" title="Tight-cut previews and exports keep each 2nd-serve point as one continuous clip. You can still add and nudge serve gaps here.">(off)</span></div>
           <div class="aud-row aud-endwrap hidden" id="audEndWrap"><span class="lbl" title="Narrow the list to errors or winners">Ending:</span>
           <span class="aud-seg" id="audEndSeg"></span></div>
           <div class="aud-row aud-linkrow" id="audLinkRow51"><span class="lbl" title="Link a tight-cut match to its full-length original so Stats counts them once">Tight cuts:</span>
@@ -2136,9 +2142,9 @@
                   </span>
                 </div>
                 <div class="trim-code-row">
-                  <span class="trim-code-lock" title="What happened on this point, in plain English. Use Edit Code to change it in Point Entry.">Point</span>
+                  <span class="trim-code-lock" title="What happened on this point, in plain English. Use Edit to change it in Point Entry.">Point</span>
                   <span class="trim-code-pill" id="trimFrozenCode">(no code)</span>
-                  <button type="button" class="btn-small" id="btnTrimEditCode" title="Jump to Point Entry to edit this point. A Back to Polish button brings you straight back here (key G).">Edit Code</button>
+                  <button type="button" class="btn-small" id="btnTrimEditCode" title="Jump to Point Entry to edit this point. A Back to Polish button brings you straight back here (key G).">Edit</button>
                 </div>
                 <div class="trim-nudge-row">
                   <span class="trim-nudge-lbl">Start</span>
@@ -2200,7 +2206,7 @@
                 </div>
                 <div class="trim-play-row trim-play-row70 trim-play-grid794">
                   <div class="trim-play-col794">
-                    <button type="button" class="btn" id="btnTrimPlayClip" title="Play this point as it will appear in the tight-cut video: from the Start cut (Start minus the seconds before each point) to the End cut (End plus the seconds after each point), skipping the serve gap when serve-gap cutting is on">&#9654; Play This Clip</button>
+                    <button type="button" class="btn" id="btnTrimPlayClip" title="Play this point as it will appear in the tight-cut video: from the Start cut (Start minus the seconds before each point) to the End cut (End plus the seconds after each point), skipping the serve gap when serve-gap cutting is on">&#9654; Replay</button>
                     <button type="button" class="btn hidden" id="btnRetime75" title="Replay this point and tap Space at the return, each rally shot and the ending. Serves are skipped: START and Serve gaps handle them. The code is not changed.">Re-time rally shots</button>
                   </div>
                   <div class="trim-play-col794">
@@ -2211,7 +2217,7 @@
                 <div id="retimeBar75" class="hidden retime-bar794"></div>
               </div>
 
-            <details class="card trim-cliplist70" id="trimClipListCard70">
+            <details class="card trim-cliplist70 hidden" id="trimClipListCard70" hidden>
               <summary class="section-label"><span>All Point Clips</span><span class="hint-pill" id="trimListHint">Click a point to jump &middot; click a time to check that cut</span></summary>
               <div class="trim-list" id="trimClipList"></div>
             </details>
@@ -2246,7 +2252,7 @@
           <div class="ff-missing hidden" id="ffMissing"></div>
           <label class="trim-opt sub" id="skip1stWrap" style="margin:2px 0 2px;" title="When checked, every 2nd-serve or double-fault point that has a 2nd-serve time starts right at that 2nd serve. The missed 1st serve and the gap before the 2nd serve are cut out. Saved per match in the JSON."><input type="checkbox" id="chkSkipMissed1st"> Skip missed 1st serves</label>
           <div class="skip1st-note" id="skip1stNote"></div>
-          <label class="trim-opt sub" id="cutBetweenWrapGen59" style="margin:2px 0 2px;" title="When checked, Preview Tight-Cut and FFmpeg Export cut out the dead time between a 1st-serve fault and the 2nd serve (saved per match in the JSON). The same checkbox is also in Polish > Serve gaps. Skip missed 1st serves, when on, replaces this for those points."><input type="checkbox" id="chkCutBetweenServesGen59" checked> Cut space between 1st &amp; 2nd serve</label>
+          <label class="trim-opt sub" id="cutBetweenWrapGen59" style="margin:2px 0 2px;" title="When checked, Preview Tight-Cut and FFmpeg Export cut out the dead time between a 1st-serve fault and the 2nd serve (saved per match in the JSON). The same checkbox is also in Polish > Serve gaps. Skip missed 1st serves, when on, replaces this for those points."><input type="checkbox" id="chkCutBetweenServesGen59" checked> Cut serve gaps</label>
           <div class="skip1st-note" id="ffLinkNote51"></div>
           <!-- v0.72: Output type -->
           <div class="outtype72" id="outTypeRow72"><span class="ot-lbl">Output type:</span><span class="ot-seg" id="outTypeSeg72" role="group" aria-label="Output type"><button type="button" data-out="mp4" aria-pressed="false">MP4 in Browser</button><button type="button" data-out="ffmpeg" class="on" aria-pressed="true">FFmpeg</button><button type="button" data-out="llc" aria-pressed="false">LosslessCut CSV</button><button type="button" data-out="edl" aria-pressed="false">DaVinci / Premiere (.edl)</button><button type="button" data-out="fcp" aria-pressed="false">Final Cut Pro (.fcpxml)</button></span></div>
@@ -2276,7 +2282,7 @@
               <label class="trim-opt sub" style="margin:2px 0 6px;" title="Draws a broadcast-style TennisTracker scoreboard (player names, score, server dot, and plain-English point summary) onto the bottom-left of the exported video."><input type="checkbox" id="chkMp4Scoreboard73"> Burn in scoreboard overlay</label>
               <div id="mp4NoVideo73" class="mp4-warn-box hidden">
                 <div>Load your local match video first to export an MP4 in the browser.</div>
-                <button type="button" class="btn" id="btnMp4LoadVideo73" style="margin-top:5px;">Load Local Video</button>
+                <button type="button" class="btn" id="btnMp4LoadVideo73" style="margin-top:5px;">Open Local Video&hellip;</button>
               </div>
               <div class="mp4-actions">
                 <button type="button" class="btn primary" id="btnMp4Export73">Export MP4</button>
@@ -2317,7 +2323,7 @@
           <button type="button" class="btn primary" id="btnFcpExport72" title="Downloads the tight-cut clips as a Final Cut Pro timeline (.fcpxml, version 1.10), with the same cuts as the FFmpeg script">Download Final Cut Pro .fcpxml</button>
           <div class="exp-msg" id="fcpMsg72"></div>
           </div>
-          <button type="button" class="btn" id="btnSaveLinkedTight" title="Save (or update) a separate library match called &quot;&lt;Match Name&gt; -tight&quot; with every tag copied and the timestamps moved to the tight-cut video. Export FFmpeg Script does this too. This match is not changed.">Save / Update Linked -tight Entry</button>
+          <button type="button" class="btn" id="btnSaveLinkedTight" title="Save (or update) a separate library match called &quot;&lt;Match Name&gt; -tight&quot; with every tag copied and the timestamps moved to the tight-cut video. Export FFmpeg Script does this too. This match is not changed.">Save -tight copy</button>
           <div class="exp-msg" id="ffCardMsg"></div>
           <div class="ff-toggle-box hidden" id="ffToggleBox"><span id="ffToggleText"></span><button type="button" class="btn" id="btnFfToggle">Switch back to original</button></div>
         </div>
@@ -2334,7 +2340,7 @@
 
     <div class="pe-footer" id="peFooter">
       <button type="button" id="btnDeletePoint" title="Delete this point">Delete Point</button>
-      <button type="button" id="btnSaveNext">Save &amp; New Point</button>
+      <button type="button" id="btnSaveNext">Save &amp; Next</button>
       <label class="fp-wrap" id="fpWrap" title="Check this on the last point you want to tag (for example to stop early after Set 1). The main button then just saves, with no new blank point. Tagger checks it for you when the last game or set ends at the end of the video."><input type="checkbox" id="chkFinalPoint"> Final point</label>
       <button type="button" id="btnSaveOnly" title="Save this point without adding a new point">Save</button>
     </div>
@@ -2353,7 +2359,7 @@
     <div class="ff-row"><span>Option A:</span><button type="button" class="btn" id="btnFfPickTrimmed">Open Trimmed Local Video&hellip;</button><span class="hint" id="ffPickedName"></span><input type="file" id="ffTrimmedFile" accept="video/mp4,video/quicktime,video/webm,video/*" class="hidden"></div>
     <div class="ff-row"><span>Option B:</span><input type="text" id="ffYtInput" placeholder="New YouTube URL or code" autocomplete="off" spellcheck="false"></div>
     <div class="ff-note">You can also apply the new timestamps now and load the trimmed video later.</div>
-    <div class="ff-row"><button type="button" class="btn primary" id="btnFfApply">Apply New Timestamps &amp; Switch Video</button><span class="exp-msg" id="ffModalMsg"></span></div>
+    <div class="ff-row"><button type="button" class="btn primary" id="btnFfApply">Apply &amp; switch video</button><span class="exp-msg" id="ffModalMsg"></span></div>
   </div>
 </div>
 
@@ -2376,7 +2382,7 @@
       <li>Serve times in order: <kbd>T</kbd> Start, <kbd>F</kbd> 1st Fault, <kbd>T</kbd> 2nd Serve, <kbd>E</kbd> End (or use <kbd>1</kbd> for Start and <kbd>2</kbd> for 2nd Serve)</li>
       <li><kbd>Ctrl+Z</kbd>: Undo</li>
     </ul>
-    <div class="ff-note">Setting the End to the current time (<kbd>E</kbd> or End <b>Use current time</b>) moves on to the next point and jumps the video to about 1 second before that next point's Start, so <kbd>T</kbd> / <kbd>S</kbd> then set that next point's Start. <kbd>E</kbd> keeps playing from there; the button leaves the video paused there. On the last point it stays put. The +/- End buttons stay on the same point.</div>
+    <div class="ff-note">Setting the End to the current time (<kbd>E</kbd> or End <b>Tag here</b>) moves on to the next point and jumps the video to about 1 second before that next point's Start, so <kbd>T</kbd> / <kbd>S</kbd> then set that next point's Start. <kbd>E</kbd> keeps playing from there; the button leaves the video paused there. On the last point it stays put. The +/- End buttons stay on the same point.</div>
     <div class="ff-note">Each End always stays after its Start, and each Start stays at or after the previous point's End. If a change would break this, the old End is cleared, the next Start is moved up, or the change is stopped with a short message.</div>
     <div class="ff-note">Pausing keeps Preview Tight-Cut running so you can resume.</div>
     <h3>Countdowns on the video</h3>
@@ -2397,7 +2403,7 @@
     <div class="v23-btns">
       <button type="button" class="btn" id="btnReopenMissingCancel">Cancel</button>
       <button type="button" class="btn" id="btnReopenMissingNew">Open a new video</button>
-      <button type="button" class="btn primary" id="btnReopenMissingRelink">Relink to renamed file (same match)</button>
+      <button type="button" class="btn primary" id="btnReopenMissingRelink">Relink video</button>
     </div>
   </div>
 </div>
@@ -2435,7 +2441,7 @@
     <div class="sv74-sec">
       <div class="sv74-sec-lbl">Import mode</div>
       <div class="sv74-seg" id="svPrefillSeg74" role="group" aria-label="SwingVision import mode">
-        <button type="button" data-svmode="blank-sv" class="on">Blank codes with SV verification</button>
+        <button type="button" data-svmode="blank-sv" class="on" title="Points come in with blank codes. SwingVision&rsquo;s guesses are kept quietly as a check while you tag.">Blank codes + SV check</button>
         <button type="button" data-svmode="blank-only">Timestamps only</button>
       </div>
       <div class="sv74-hint" id="svPrefillHint74"></div>
@@ -2473,7 +2479,7 @@
 <!-- v0.67 import timestamps choice -->
 <div class="ff-modal hidden" id="csvAskModal67">
   <div class="ff-dialog" role="dialog" aria-modal="true" style="max-width:560px;">
-    <div class="ff-head"><h2>Import timestamps (CSV / EDL)</h2><button type="button" class="x" id="btnCsvAskX" title="Close">&times;</button></div>
+    <div class="ff-head"><h2>Import timestamps</h2><button type="button" class="x" id="btnCsvAskX" title="Close">&times;</button></div>
     <div class="ff-note" id="csvAskText67" style="font-size:13px; white-space:pre-line;"></div>
     <div class="ff-note" id="csvAskWarn67" style="font-size:13px; margin-top:8px;"></div>
     <div class="ff-note" style="font-size:12px; color:#5f6368; margin-top:4px;">Replace removes every point in this match and puts the imported points in their place (Match Setup and the video stay). Start a new match keeps this match saved in the Match Library and imports into a new match with the same video.</div>
@@ -4269,7 +4275,7 @@
     if (el("btnSaveOnly")) el("btnSaveOnly").classList.toggle("hidden", fin); // the main button is the Save button now
     if (fin) { btn.textContent = "Save"; return; }
     btn.textContent = pointDirty
-      ? (isLast ? "Save & New Point" : "Save & Next Point")
+      ? (isLast ? "Save & Next" : "Save & Next")
       : (isLast ? "New Point" : "Next Point");
   }
   function markPointDirty() {
@@ -6456,7 +6462,7 @@
     var tagged = t2 != null;
     var gapOn43 = s2GapOn43(p);
     // v0.45: one short status line. Default: both times (em dash when not set). Tagging: what to press next.
-    var times45 = "1st fault: " + (fault != null ? fmtTime(Math.floor(fault)) : "—") + " · 2nd serve: " + (tagged ? fmtTime(Math.floor(t2)) : "—");
+    var times45 = "1st Fault: " + (fault != null ? fmtTime(Math.floor(fault)) : "—") + " · 2nd Serve: " + (tagged ? fmtTime(Math.floor(t2)) : "—");
     var status45 = times45;
     if (gapOn43) status45 = s2TArmed42(p, "entry") ? "Now press T at 2nd serve" : "Press F at 1st fault, then T at 2nd serve";
     if (gapOn43) { // v0.77.8: instruction, then the timestamps on their own visible line
@@ -6469,7 +6475,7 @@
     var gapBtn43 = el("btnS2Gap");
     if (gapBtn43) {
       gapBtn43.classList.toggle("hidden", !(endedBar42 || gapOn43));
-      el("s2GapLbl").textContent = gapOn43 ? "Cancel" : "Replay"; // v0.69.1: renamed from "Tag 1st serve" // v0.45
+      el("s2GapLbl").textContent = gapOn43 ? "Cancel" : "Replay serves"; // v0.69.1: renamed from "Tag 1st serve" // v0.45
       el("s2GapKey").classList.toggle("hidden", !gapOn43); // v0.45: Esc badge while tagging
       gapBtn43.title = gapOn43 ? "Stop tagging the serve gap (Esc). F goes back to Forehand" : (rsGapHasMarks776(p) ? "Replay this point from its Start, skipping the marked gap between the 1st-serve fault and the 2nd serve; press F / 2 to re-tag the marks" : "Replay this point from its Start, then press F at the 1st-serve fault and T or 2 at the 2nd serve"); /* v0.77.6 */
     }
@@ -6505,7 +6511,7 @@
     var gapSec74 = (fault != null && t2 != null && t2 > fault) ? (t2 - fault) : null;
     var gap = gapSec74 != null ? (Math.round(gapSec74 * 10) / 10) + "s" : "\u2014";
     var longGap74 = gapSec74 != null && gapSec74 > 20;
-    var h = '<span>Start <b>' + v(st) + '</b></span><span>1st Fault <b>' + v(fault) + '</b></span><span>2nd Serve <b>' + v(t2) + '</b></span><span>End <b>' + v(en) + '</b></span><span class="gaplen' + (longGap74 ? ' sg-long74' : '') + '">Gap <b>' + gap + '</b>' + (longGap74 ? ' <span class="sg-long-badge74" title="Check that 1st fault and 2nd serve belong to the same point">Unusually long serve gap (&gt;20s)</span>' : '') + '</span>';
+    var h = '<span>Start <b>' + v(st) + '</b></span><span>1st Fault <b>' + v(fault) + '</b></span><span>2nd Serve <b>' + v(t2) + '</b></span><span>End <b>' + v(en) + '</b></span><span class="gaplen' + (longGap74 ? ' sg-long74' : '') + '">Gap <b>' + gap + '</b>' + (longGap74 ? ' <span class="sg-long-badge74" title="Check that 1st fault and 2nd serve belong to the same point">Long gap (&gt;20s)</span>' : '') + '</span>';
     if (st != null) {
       var info = null, a = [];
       try { a = analyze(); } catch (e) { a = []; }
@@ -7147,7 +7153,7 @@
     if (!n) return;
     var on = M.skipMissedFirstServes === true;
     var t = on
-      ? "On: each 2nd-serve or double-fault point that has a 2nd-serve time starts right at its 2nd serve, so the missed 1st serve and the gap before it are both cut. This replaces \"Cut space between 1st & 2nd serve\" (Trim tab) for those points."
+      ? "On: each 2nd-serve or double-fault point that has a 2nd-serve time starts right at its 2nd serve, so the missed 1st serve and the gap before it are both cut. This replaces \"Cut serve gaps\" for those points."
       : "Off: every point starts at its Start time, so missed 1st serves stay in the video. Turn this on to begin each 2nd-serve point right at its 2nd serve.";
     if (on && plan) {
       t += " Skipping " + (plan.skipCount || 0) + " now.";
@@ -8470,7 +8476,8 @@
     if (!p) { p = pts[0]; M.activeId = p.id; }
     var idx = pts.indexOf(p);
     var info = infoForRow(p.id) || {};
-    el("trimPtMeta").textContent = "Point " + (info.pointNo || (idx + 1)) + " \u00b7 Set " + (info.setNo || 1) + " \u00b7 " + (info.sectionLabel || "") + (info.scoreBefore ? (" \u00b7 " + info.scoreBefore) : "");
+    var trimSec798 = String(info.sectionLabel || ""); // v0.79.8: compact header, e.g. #76 \u00b7 S2 G4 \u00b7 3-2, 0-15
+    el("trimPtMeta").textContent = "#" + (info.pointNo || (idx + 1)) + " \u00b7 S" + (info.setNo || 1) + (/^Game /.test(trimSec798) ? " G" + info.gameNo : (trimSec798 ? " " + trimSec798 : "")) + (info.scoreBefore ? (" \u00b7 " + info.scoreBefore) : "");
     el("btnTrimPrev").disabled = idx <= 0;
     el("btnTrimNext").disabled = idx < 0 || idx >= pts.length - 1;
     if (rstActive794()) { // v0.79.4: Prev / Next step through the Rally shot timing list
@@ -8499,7 +8506,8 @@
     if (pInfo && el("btnTrimPlayClip")) {
       var ws = Math.max(0, round3(pInfo.start - ti.lead));
       var we = round3(pInfo.end + ti.tail);
-      el("btnTrimPlayClip").textContent = "\u25b6 Play This Clip (" + fmtTenth(ws) + " \u2192 " + fmtTenth(we) + ")";
+      el("btnTrimPlayClip").textContent = "\u25b6 Replay"; // v0.79.8: the clip range moved to the tooltip
+      el("btnTrimPlayClip").title = "Replay this point as it will appear in the tight-cut video (" + fmtTenth(ws) + " \u2192 " + fmtTenth(we) + "): from the Start cut (Start minus the seconds before each point) to the End cut (End plus the seconds after each point), skipping the serve gap when serve-gap cutting is on";
     }
     renderTrimServeGap(p, ti, pInfo); // v0.18
     var list = el("trimClipList");
@@ -9846,7 +9854,7 @@
     }
     el("btnLibAlias").textContent = shared ? "Use for this match" : "Add as alias";
     el("btnLibAlias").title = shared ? "Link this video to the match that is open now" : "Remember this file name for the match that is open now";
-    el("btnLibNewForVideo").textContent = shared ? "Start a new match with this video" : "Start new match for this video";
+    el("btnLibNewForVideo").textContent = shared ? "Start a new match with this video" : "New match for this video";
     el("btnLibNewForVideo").classList.toggle("hidden", Boolean(shared && !curHasContent));
     p.classList.remove("hidden");
     setTimeout(layoutVideo, 0);
@@ -10090,7 +10098,7 @@
     if (!n) return;
     n.textContent = libFileHandle ? ("Linked file: " + libFileName) : (libCanFs() ? "No linked file yet" : "Direct file saving needs Chrome or Edge");
     var b = el("btnLibSaveFile");
-    if (b) b.textContent = "Save To Library"; // v0.77.2
+    if (b) b.textContent = "Save Library"; // v0.79.8
   }
   function libCanFs() { return typeof window.showOpenFilePicker === "function" && typeof window.showSaveFilePicker === "function"; }
   function libEnsurePermission(h) {
@@ -10519,7 +10527,7 @@
       var cur = libEntry(libCurId), kid = t51Children(libCurId)[0];
       if (kid) t = "Linked tight cut: " + (kid.title || "") + " (" + t51EntryPts(kid).length + " points" + (kid.linkVerified === true ? ", verified 1:1" : ", NOT verified \u2014 use Link / Compare on the Polish tab to fix") + ").";
       else if (t51IsChild(cur)) { var par = libEntry(cur.linkedParentId); t = "This match is a linked tight cut of " + (par ? par.title : "a match that is no longer in the library") + (cur.linkVerified === true ? "." : " (NOT verified)."); }
-      else t = "Export FFmpeg Script, or Save / Update Linked -tight Entry, also saves a linked \"" + t51TightName(cur ? cur.title : "") + "\" match in your library with every tag copied and the timestamps moved to the tight-cut video. This match is not changed.";
+      else t = "Export FFmpeg Script, or Save -tight copy, also saves a linked \"" + t51TightName(cur ? cur.title : "") + "\" match in your library with every tag copied and the timestamps moved to the tight-cut video. This match is not changed.";
     }
     ln.textContent = t;
   }
@@ -10607,8 +10615,7 @@
     var undoBtn = linkRes51.undo.length ? '<button type="button" data-lundo="1" title="Put back the last choice you made (Ctrl+Z)">Undo</button>' : "";
     var vw = '<span class="aud-seg" title="Which timestamps the play and replay buttons use. Open that video file with Open Video if it is not showing."><button type="button" data-lview="orig" class="' + (linkRes51.view === "orig" ? "on" : "") + '" title="Play each point at its Original timestamp">Play: Original</button><button type="button" data-lview="tight" class="' + (linkRes51.view === "tight" ? "on" : "") + '" title="Play each point at its Tight Cut timestamp">Play: Tight Cut</button></span>';
     if (rb) {
-      rb.innerHTML = '<span class="rb-text"><b>Resolve Link Mismatches:</b> ' + escapeHtmlV6(st.P.title || "Original") + ' vs ' + escapeHtmlV6(st.C.title || "Tight Cut") +
-        ' \u00b7 <kbd>1</kbd> keep Original \u00b7 <kbd>2</kbd> keep Tight Cut \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 ' + diffs.length + ' left</span>' +
+      rb.innerHTML = '<span class="rb-text"><b>Resolve Link Mismatches:</b> ' + escapeHtmlV6(st.P.title || "Original") + ' vs ' + escapeHtmlV6(st.C.title || "Tight Cut") + ' \u00b7 ' + diffs.length + ' left</span>' + // v0.79.8: shortcut hints removed; view, Undo and Exit stay
         vw + undoBtn + '<button type="button" data-lexit="1" title="Leave Resolve mode">Exit</button>';
       rb.classList.remove("hidden");
     }
@@ -11206,7 +11213,7 @@
       b += '<button type="button" class="rbtn sb' + (on ? ' on' : '') + '" data-rerr="' + id + '" data-letter="' + ek[0] + '" title="The error went into the ' + ek[1].toLowerCase() + '. Turns it on or off for this point (key ' + (ek[0] === "g" ? "L" : ek[0].toUpperCase()) + '); Enter (or Save &amp; Next) saves."' + (on ? ' aria-pressed="true"' : '') + '>' + ek[1] + '<kbd class="kbcap66">' + ek[2] + '</kbd>' + '</button>';
     }
     b += '<button type="button" class="rbtn ssave" data-rerrsave="' + id + '"' + (pend.length ? '' : ' disabled') + ' title="' + (pend.length ? 'Save the chosen error detail and jump to the next point (Enter)' : 'Choose Net, Long or Wide first, then press Enter or this button') + '">Save &amp; Next</button>';
-    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Tag</button>';
+    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Point Entry</button>';
     if (rapidUndoStack46.length) b += '<button type="button" class="rbtn" data-rapidundo="1" title="Put back the last error detail you saved (Ctrl+Z)">Undo</button>';
     return sum + '<div class="ra-btns">' + b + '</div>';
   }
@@ -11407,7 +11414,7 @@
     var p = finalPendFor66(id);
     var isErr = finalIsErrRow66(id);
     var prev = finalPreview66(id);
-    var sum = '<div class="ra-sum" title="The point you are working on">#' + selQ.info.pointNo + ' \u00b7 ' + escapeHtmlV6(ctx46(selQ.info)) + (srvName53(selQ.info) ? ' \u00b7 Srv: ' + escapeHtmlV6(srvName53(selQ.info)) : '') + ' \u00b7 <span class="ra-eng632">' + escapeHtmlV6(engPolish632(selQ.info, r.code)) + '</span>' +
+    var sum = '<div class="ra-sum" title="The point you are working on">#' + selQ.info.pointNo + ' \u00b7 ' + escapeHtmlV6(ctx46(selQ.info)) + ' \u00b7 <span class="ra-eng632">' + escapeHtmlV6(engPolish632(selQ.info, r.code)) + '</span>' +
       (prev ? '<span class="sprev" title="What Enter will save">&rarr; ' + escapeHtmlV6(engPolish632(Object.assign({}, selQ.info, { row: Object.assign({}, r, { code: prev, notes: "" }) }), prev)) + '</span>' : '') + letBadgeHtml63(r.code) + '</div>';
     var b = '<span class="fs-lbl66" title="What the last shot was">Shot type:</span>';
     for (var k = 0; k < SHOT_KEYS49.length; k++) {
@@ -11422,7 +11429,7 @@
       }
     }
     b += '<button type="button" class="rbtn ssave" data-fsave66="' + id + '"' + (prev ? '' : ' disabled') + ' title="' + (prev ? 'Save the shot type and error detail and jump to the next point (Enter)' : 'Change or add a shot type' + (isErr ? ' or error detail' : '') + ' first, then press Enter or this button') + '">Save &amp; Next</button>';
-    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Tag</button>';
+    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Point Entry</button>';
     if (rapidUndoStack46.length) b += '<button type="button" class="rbtn" data-rapidundo="1" title="Put back the last final shot details you saved (Ctrl+Z)">Undo</button>';
     return '<div class="ra-btns">' + b + (prev ? '<span class="sprev" title="What Enter will save">&rarr; ' + escapeHtmlV6(engPolish632(Object.assign({}, selQ.info, { row: Object.assign({}, r, { code: prev, notes: "" }) }), prev)) + '</span>' : '') + '</div>';
   }
@@ -11453,7 +11460,7 @@
   function actionBarHtml52(shot, verify, selQ) {
     var r = selQ.info.row, id = r.id;
     var pend = shot ? pendLetters50(id) : [];
-    var sum = '<div class="ra-sum" title="The point you are working on">#' + selQ.info.pointNo + ' \u00b7 ' + escapeHtmlV6(ctx46(selQ.info)) + (srvName53(selQ.info) ? ' \u00b7 Srv: ' + escapeHtmlV6(srvName53(selQ.info)) : '') + ' \u00b7 <span class="ra-eng632">' + escapeHtmlV6(engPolish632(selQ.info, r.code)) + '</span>' +
+    var sum = '<div class="ra-sum" title="The point you are working on">#' + selQ.info.pointNo + ' \u00b7 ' + escapeHtmlV6(ctx46(selQ.info)) + ' \u00b7 <span class="ra-eng632">' + escapeHtmlV6(engPolish632(selQ.info, r.code)) + '</span>' +
       (pend.length ? '<span class="sprev" title="What Enter will save">&rarr; ' + escapeHtmlV6(engPolish632(Object.assign({}, selQ.info, { row: Object.assign({}, r, { code: stampShotsCode50(r.code, pend), notes: "" }) }), stampShotsCode50(r.code, pend))) + '</span>' : '') // v0.63.2 + letBadgeHtml63(r.code) + '</div>';
     var b = "";
     if (shot) {
@@ -11472,7 +11479,7 @@
         b += '<button type="button" class="rbtn kbcorner66" data-rstamp="' + id + '" data-which="' + w + '" title="' + escapeHtmlV6(nm) + ' hit the last shot. Saves it and jumps to the next point (key ' + (w + 1) + ')">' + escapeHtmlV6(short46(nm, 16)) + '<kbd class="kbcap66">' + (w + 1) + '</kbd>' + '</button>';
       }
     }
-    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Tag</button>';
+    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Point Entry</button>';
     return '<div class="ra-btns">' + b + '</div>';
   }
   function rapidSelectedInfo46() {
@@ -14874,7 +14881,7 @@
   function contActionBarHtml55(selQ) {
     var r = selQ.info.row, id = r.id;
     var en = rowEnd55(r);
-    var sum = '<div class="ra-sum" title="The point you are working on">#' + selQ.info.pointNo + ' \u00b7 ' + escapeHtmlV6(ctx46(selQ.info)) + (srvName53(selQ.info) ? ' \u00b7 Srv: ' + escapeHtmlV6(srvName53(selQ.info)) : '') + ' \u00b7 <span class="ra-eng632">' + escapeHtmlV6(engPolish632(selQ.info, r.code)) + '</span>' + letBadgeHtml63(r.code) +
+    var sum = '<div class="ra-sum" title="The point you are working on">#' + selQ.info.pointNo + ' \u00b7 ' + escapeHtmlV6(ctx46(selQ.info)) + ' \u00b7 <span class="ra-eng632">' + escapeHtmlV6(engPolish632(selQ.info, r.code)) + '</span>' + letBadgeHtml63(r.code) +
       ' \u00b7 Start <b>' + (contHasStart55(r) ? fmtT55(rowStart55(r)) : "\u2014") + '</b> \u00b7 End <b>' + (en != null ? fmtT55(en) : "\u2014") + '</b>' +
       (selQ.issues.length ? '<span class="cissue55 bar' + (selQ.order ? "" : " miss") + '">' + escapeHtmlV6(contIssueText55(selQ)) + '</span>' : '<span class="cissue55 fixed60" title="No problems left on this one. It stays here until you press Next (Enter) or pick another row.">Fixed</span>') + '</div>'; // v0.60
     var hasS = contHasStart55(r) && rowStart55(r) != null;
@@ -14886,7 +14893,7 @@
       '<span class="sg-nudges57">' + contNudgeBtns58(id, "end", en != null) + '</span>' +
       '<button type="button" class="rbtn sgset57 kbcorner66" data-cend55="' + id + '" title="Set this point\'s End to the current video time and save (key E)">Tag here <kbd class="kbcap66">E</kbd></button>' +
       '<button type="button" class="rbtn sglook57" data-clook58="end" data-cid58="' + id + '"' + (en == null ? " disabled" : "") + ' title="Play from 1.5 seconds before this point\'s End to 0.3 seconds after it">&#9654; Look at end</button></div>';
-    var b = '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Tag</button>' +
+    var b = '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Point Entry</button>' +
       '<button type="button" class="rbtn cdel55" data-cdel55="' + id + '" title="Delete this point, for example a point that was tagged twice. Asks first; Ctrl+Z puts it back.">Delete point</button>' +
       '<button type="button" class="rbtn sgnext57 kbcorner66" data-cnext60="1" title="Go on to the next item in this list (Enter)">Next <kbd class="kbcap66 kbwide691">Enter</kbd></button>'; // v0.60
     return sum + rowS + rowE + '<div class="ra-btns" style="margin-top:6px">' + b + '</div>';
@@ -14916,9 +14923,8 @@
     var undoBtn = contUndo55.length ? '<button type="button" data-cundo55="1" title="Put back the last time change, server change or deleted point (Ctrl+Z)">Undo</button>' : "";
     rd.classList.add("hidden");
     if (selQ) {
-      rb.innerHTML = (selQ.info.row.type === "game") ? ('<span class="rb-text"><b>Continuity \u00b7 Server rotation:</b> click the player who served this Game \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay the 1st point \u00b7 <kbd>Enter</kbd> next \u00b7 <kbd>Ctrl+Z</kbd> undo \u00b7 ' + queue.length + ' in list</span>' + undoBtn) :
-        '<span class="rb-text"><b>Continuity:</b> <kbd>T</kbd> set Start here \u00b7 <kbd>E</kbd> set End here \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay' + (contPrevEndRowOn621(selQ) ? ' \u00b7 <kbd>P</kbd> prev end' : '') + ' \u00b7 <kbd>G</kbd> edit in Tag \u00b7 <kbd>Enter</kbd> next \u00b7 <kbd>Ctrl+Z</kbd> undo \u00b7 ' + queue.length + ' in list</span>' + undoBtn; // v0.60
-      rb.classList.remove("hidden");
+      rb.innerHTML = undoBtn; // v0.79.8: shortcut-hint banner removed (both Continuity versions); Undo stays
+      rb.classList.toggle("hidden", !undoBtn);
       if (ab) { ab.innerHTML = selQ.info.row.type === "game" ? contGameBarHtml58(selQ) : contActionBarHtml55(selQ); ab.classList.remove("hidden"); }
     } else {
       rb.innerHTML = undoBtn ? ('<span class="rb-text">Changed a wrong one?</span>' + undoBtn) : "";
@@ -15336,7 +15342,7 @@
     if (f != null && s != null) {
       if (s <= f + 0.05) out.push("2nd serve (" + fmtT55(s) + ") is not after the 1st fault (" + fmtT55(f) + ")");
       else if (s - f < SG_TINY57) out.push("Gap is only " + (Math.round((s - f) * 10) / 10) + "s");
-      else if (s - f > 20) out.push("Unusually long serve gap (>20s)");
+      else if (s - f > 20) out.push("Long gap (>20s)");
     }
     if (s != null && en != null && s >= en - 0.05) out.push("2nd serve (" + fmtT55(s) + ") is at or after the End (" + fmtT55(en) + ")");
     if (f != null && en != null && f >= en - 0.05) out.push("1st fault (" + fmtT55(f) + ") is at or after the End (" + fmtT55(en) + ")");
@@ -15403,8 +15409,8 @@
         '<span class="num">' + q.info.pointNo + '</span>' +
         '<span class="pts" title="Start time">' + (st != null ? fmtT55(st) : "\u2014") + '</span>' +
         '<button type="button" class="mini"' + playDis621() + ' data-sgplay57="' + id + '" title="Jump the video to this point and play it">&#9654;</button>' +
-        '<span class="rctx" title="Set, game and score before this point">' + escapeHtmlV6(ctx46(q.info)) + '</span>' + srvHtml53(q.info) +
-        '<span class="peng">' + escapeHtmlV6(engPolish632(q.info, r.code)) + '</span>' + letBadgeHtml63(r.code) + // v0.63.2
+        '<span class="rctx" title="Set, game and score before this point">' + escapeHtmlV6(ctx46(q.info)) + '</span>' + // v0.79.8: no repeated server or point summary
+        letBadgeHtml63(r.code) +
         (!q.bad && q.info.row.id === sgKeep60 && sgEffSub57(sgList57(analyze())) === "errors" ? '<span class="cissue55 fixed60" title="No problems left on this one. It stays here until you press Next (Enter) or pick another row.">Fixed</span>' + " " : "") + (q.markedOk ? '<span class="sgsum57 markedok796" title="You marked this serve-gap warning as Looks OK: ' + escapeHtmlV6((q.rawIssues || []).join(" \u00b7 ")) + '">Marked OK</span> ' : "") + '<span class="sgsum57' + (sm.bad ? " bad" : "") + '" title="' + (sm.bad ? "Apparent error in this point's serve gap" : "Serve gap: 1st fault to 2nd serve") + '">' + escapeHtmlV6(sm.text) + '</span></div>'; // v0.60
     }
     return html;
@@ -15414,7 +15420,7 @@
   function sgTimelineHtml57(q) {
     var r = q.info.row, id = r.id;
     var st = rowStart55(r);
-    if (st == null) return '<div class="sg-tl57 none">No Start time on this point, so the timeline cannot be drawn. Use Edit in Tag to set the Start.</div>';
+    if (st == null) return '<div class="sg-tl57 none">No Start time on this point, so the timeline cannot be drawn. Use Edit in Point Entry to set the Start.</div>';
     var en = sgEnd57(r);
     if (en == null || en <= st) en = st + 15;
     var span = en - st;
@@ -15516,18 +15522,18 @@
     var canOk796 = sm.bad && sgAdvisoryOnly796(selQ.issues);
     var sum = '<div class="ra-sum sg-sum57 sg-head796" title="The point you are working on">' +
       '<div class="sg-h1-796"><span class="sg-id796">#' + selQ.info.pointNo + ' \u00b7 ' + escapeHtmlV6(ctx46(selQ.info)) + (srvName53(selQ.info) ? ' \u00b7 Srv: ' + escapeHtmlV6(srvName53(selQ.info)) : '') + (serveKindOf(r.code) === "df" ? ' \u00b7 Double fault' : '') + '</span>' +
-      '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Tag</button></div>' +
+      '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Point Entry</button></div>' +
       '<div class="sg-h2-796"><span class="sg-gap796">' + gapTxt + '</span>' +
       (sm.bad ? '<span class="sgsum57 bad bar">' + escapeHtmlV6(selQ.issues.join(" \u00b7 ")) + '</span>' : (id === sgKeep60 && sgEffSub57(sgList57(analyze())) === "errors" ? '<span class="cissue55 fixed60" title="No problems left on this one. It stays here until you press Next (Enter) or pick another row.">Fixed</span>' : '')) +
       (canOk796 ? '<button type="button" class="sgok796" data-sgok796="' + id + '" title="This serve gap is fine as it is (for example a let or a long rest). Hide this warning. It comes back if you change the 1st Fault or 2nd Serve time. Ctrl+Z undoes it.">Looks OK</button>' : '') +
       (selQ.markedOk ? '<span class="sgsum57 markedok796 bar" title="You marked this serve-gap warning as Looks OK: ' + escapeHtmlV6((selQ.rawIssues || []).join(" \u00b7 ")) + '">Marked OK</span>' : '') +
       '</div></div>';
     var tl = sgTimelineHtml57(selQ);
-    var row1 = '<div class="sg-row57"><span class="sg-lbl57">Gap start</span><span class="sg-val57' + (f == null ? " none" : "") + '">1st Fault: <b>' + (f != null ? fmtT55(f) : "\u2014") + '</b></span>' +
+    var row1 = '<div class="sg-row57"><span class="sg-val57' + (f == null ? " none" : "") + '">1st Fault: <b>' + (f != null ? fmtT55(f) : "\u2014") + '</b></span>' +
       '<span class="sg-nudges57">' + sgNudgeBtns57(id, "fault", f != null) + '</span>' +
       '<button type="button" class="rbtn sgset57 kbcorner66" data-sgset57="fault" data-sgid57="' + id + '" title="Set the 1st Fault (start of the gap) to the current video time (key F)">Tag here <kbd class="kbcap66">F</kbd></button>' +
       '<button type="button" class="rbtn sglook57" data-sglook57="fault" data-sgid57="' + id + '"' + (f == null ? " disabled" : "") + ' title="Play about 2 seconds around the 1st Fault, the start of the gap">&#9654; Look at start</button></div>';
-    var row2 = '<div class="sg-row57"><span class="sg-lbl57">Gap end</span><span class="sg-val57' + (s == null ? " none" : "") + '">2nd Serve: <b>' + (s != null ? fmtT55(s) : "\u2014") + '</b></span>' +
+    var row2 = '<div class="sg-row57"><span class="sg-val57' + (s == null ? " none" : "") + '">2nd Serve: <b>' + (s != null ? fmtT55(s) : "\u2014") + '</b></span>' +
       '<span class="sg-nudges57">' + sgNudgeBtns57(id, "s2", s != null) + '</span>' +
       '<button type="button" class="rbtn sgset57 kbcorner66" data-sgset57="s2" data-sgid57="' + id + '" title="Set the 2nd Serve (end of the gap) to the current video time (key T or 2)">Tag here <kbd class="kbcap66">T</kbd></button>' +
       '<button type="button" class="rbtn sglook57" data-sglook57="s2" data-sgid57="' + id + '"' + (s == null ? " disabled" : "") + ' title="Play about 2 seconds around the 2nd Serve, the end of the gap">&#9654; Look at end</button></div>';
@@ -15560,8 +15566,8 @@
     var undoBtn = sgUndo57.length ? '<button type="button" data-sgundo57="1" title="Put back the last serve-gap change (Ctrl+Z)">Undo</button>' : "";
     rd.classList.add("hidden");
     if (selQ) {
-      rb.innerHTML = '<span class="rb-text"><b>Serve gaps:</b> <kbd>F</kbd> set 1st Fault here \u00b7 <kbd>T</kbd> / <kbd>2</kbd> set 2nd Serve here \u00b7 <kbd>Space</kbd> play / pause \u00b7 <kbd>R</kbd> replay \u00b7 <kbd>Enter</kbd> next \u00b7 <kbd>G</kbd> edit in Tag \u00b7 <kbd>Ctrl+Z</kbd> undo \u00b7 ' + queue.length + ' in list</span>' + undoBtn;
-      rb.classList.remove("hidden");
+      rb.innerHTML = undoBtn; // v0.79.8: shortcut-hint banner removed; Undo stays
+      rb.classList.toggle("hidden", !undoBtn);
       if (ab) { ab.innerHTML = sgActionBarHtml57(selQ); ab.classList.remove("hidden"); sgSeparateLabels691(ab.querySelector(".sg-tl57")); } // v0.69.1
       setTimeout(sgUpdateTimeline57, 0);
     } else {
@@ -16017,7 +16023,7 @@
     updateJnStrip();
     if (first && (VP.mode === "yt" || VP.mode === "local")) { playerSeek(first.tRaw); playerPause(); }
     var n = res.points.length;
-    try { libToast("Imported " + n + " point" + (n === 1 ? "" : "s") + ". Point 1 is open: enter its code, then Save & Next Point goes to Point 2."); } catch (eT) {}
+    try { libToast("Imported " + n + " point" + (n === 1 ? "" : "s") + ". Point 1 is open: enter its code, then Save & Next goes to Point 2."); } catch (eT) {}
   }
   /* Same as + New Match, but the open video stays loaded so the imported points can be stepped through right away. */
   function csv67StartNewKeepVideo() {
@@ -19299,7 +19305,7 @@ var TTBrowserMp4Exporter = (function () {
     rd.onload = function () {
       var text = String(rd.result || "");
       if (!sv74LooksLikeSwingVisionCsv(text)) {
-        alert(f.name + " does not look like a SwingVision CSV export (expected Shots or Points headers). For plain timestamps, use Import timestamps (CSV / EDL).");
+        alert(f.name + " does not look like a SwingVision CSV export (expected Shots or Points headers). For plain timestamps, use Import timestamps.");
         return;
       }
       sv74OpenCsvDialog(text, f.name);
