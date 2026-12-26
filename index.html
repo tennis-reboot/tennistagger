@@ -5,7 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.11
+  TennisTracker Tagger  v0.79.12
+  v0.79.12: Insert a missed point in the middle of a match. Polish + Point asks where to put the new blank point when a point
+      that is not the last one is selected: Insert before #N, Insert after #N, or Add at end. On the last point it still adds at the end.
+      Point Entry has an Insert Point button (shown once the match has a point) that opens the same choice, also on the last point.
+      The inserted point gets a start time between its neighbors, is selected in Point Entry, and Ctrl+Z removes it.
+      An out-of-order point whose times fit cleanly between two other points (or before the first point) shows a
+      Move between #A & #B button in Point Entry, on its Polish row, and in Continuity. The check runs on every refresh,
+      so it also appears when editing a neighbor opens a clean slot. Clicking it moves the point there and recalculates the score. Ctrl+Z moves it back.
+  v0.79.11: Doubles tiebreak servers follow the set's serve order (the opposing team's first tiebreak server
   v0.79.11: Doubles tiebreak servers follow the set's serve order (the opposing team's first tiebreak server
       is the opponent picked in Team 1 / Team 2 serve order, not the Deuce-side returner). Polish + Set and + TB10 start the new set
       or 10-point tiebreak at the selected point (or right after a point that finished the set), so points
@@ -1114,6 +1122,11 @@
   .fp-wrap.on { color: #137333; }
   .lib-open-btn { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #btnDeletePoint { flex: 0 0 auto; padding: 0 10px; background: #fff; color: #c5221f; border-color: #f6aea9; }
+  #btnInsertPoint7912 { flex: 0 0 auto; padding: 0 10px; background: #fff; color: #1a73e8; border-color: #aecbfa; }
+  #btnInsertPoint7912.hidden { display: none; }
+  #btnMoveChron7912 { flex: 0 0 auto; padding: 0 10px; background: #e8f0fe; color: #174ea6; border-color: #aecbfa; }
+  #btnMoveChron7912.hidden { display: none; }
+  button.mini.movechron7912 { flex: 0 0 auto; width: auto; padding: 0 7px; font-weight: 600; color: #174ea6; border-color: #aecbfa; background: #e8f0fe; white-space: nowrap; }
   .shortcut-help { font-size: 10.5px; color: #5f6368; line-height: 1.6; padding: 2px 4px 6px; }
   .shortcut-help summary { cursor: pointer; font-weight: 600; }
 
@@ -1780,7 +1793,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.11</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.12</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2106,7 +2119,7 @@
       <div class="pane hidden" id="panePoints">
         <div class="pts-tools" id="ptsTools">
           <span class="lbl" title="Games, tiebreaks and sets are added for you. Use these only to fix something by hand.">Add by hand:</span>
-          <button type="button" id="btnNewPoint" title="Add a new point at the end">+ Point</button>
+          <button type="button" id="btnNewPoint" title="Add a new blank point. If a point that is not the last one is selected, choose Insert before it, Insert after it, or Add at end. On the last point, the new point is added at the end.">+ Point</button>
           <button type="button" id="btnNewGame" title="Add a new Game row at the end">+ Game</button>
           <button type="button" id="btnNewSet" title="Start a new set at the selected point: that point and the points after it move into the new set. If the selected point finished a set, the new set starts right after it. If the selected point already starts a set, or is the last point, the new set is added at the end.">+ Set</button>
           <button type="button" id="btnTb7" title="Add a 7-point tiebreak at the end">+ TB7</button>
@@ -2355,6 +2368,8 @@
 
     <div class="pe-footer" id="peFooter">
       <button type="button" id="btnDeletePoint" title="Delete this point">Delete Point</button>
+      <button type="button" id="btnInsertPoint7912" class="hidden" title="Add a missed blank point before or after this point, or at the end of the match. Ctrl+Z removes it.">Insert Point</button>
+      <button type="button" id="btnMoveChron7912" class="hidden" title="Move this point to its chronological spot and recalculate the score. Ctrl+Z moves it back.">Move between</button>
       <button type="button" id="btnSaveNext">Save &amp; Next</button>
       <label class="fp-wrap" id="fpWrap" title="Check this on the final point of the match (the last point you want to tag in this match). It does not end a set. The main button then just saves, with no new blank point. Tagger checks it for you when the match ends at the end of the video."><input type="checkbox" id="chkFinalPoint"> Final point</label>
       <button type="button" id="btnSaveOnly" title="Save this point without adding a new point">Save</button>
@@ -2507,6 +2522,19 @@
 </div>
 
 <div id="clipFallbackHost" style="position:fixed; left:-9999px; top:0;"></div>
+<!-- v0.79.12: insert a missed point -->
+<div class="ff-modal hidden" id="ptInsertModal7912">
+  <div class="ff-dialog" role="dialog" aria-modal="true" aria-labelledby="ptInsertTitle7912" style="max-width:560px;">
+    <div class="ff-head"><h2 id="ptInsertTitle7912">Insert a point</h2><button type="button" class="x" id="btnPtInsertX7912" title="Close without changing anything">&times;</button></div>
+    <div class="ff-note" id="ptInsertBody7912" style="font-size:13px; line-height:1.5; margin-bottom:14px;"></div>
+    <div class="v23-btns" style="flex-wrap:wrap;">
+      <button type="button" class="btn" id="btnPtInsertCancel7912">Cancel</button>
+      <button type="button" class="btn" id="btnPtInsertEnd7912" title="Add a new blank point after the last point of the match.">Add at end</button>
+      <button type="button" class="btn" id="btnPtInsertAfter7912" title="Add a new blank point right after the selected point.">Insert after #N</button>
+      <button type="button" class="btn primary" id="btnPtInsertBefore7912" title="Add a new blank point right before the selected point, in the same game or tiebreak.">Insert before #N</button>
+    </div>
+  </div>
+</div>
 <!-- v0.79.11: Polish + TB7 / + TB10 choice -->
 <div class="ff-modal hidden" id="tbChoiceModal7911">
   <div class="ff-dialog" role="dialog" aria-modal="true" aria-labelledby="tbChoiceTitle7911" style="max-width:520px;">
@@ -4469,6 +4497,8 @@
   function refreshEntryHeader() {
     var p = activeRow();
     var pts = pointRows();
+    try { var ib7912 = el("btnInsertPoint7912"); if (ib7912) ib7912.classList.toggle("hidden", pts.length < 1); } catch (eIb7912) {} // v0.79.12
+    try { syncMoveChronBtn7912(); } catch (eMc7912) {} // v0.79.12
     el("tabPoints").textContent = "Polish (" + pts.length + ")";
     el("entryEmpty").classList.toggle("hidden", Boolean(p));
     el("entryBody").classList.toggle("hidden", !p);
@@ -4666,7 +4696,7 @@
           '<span class="pts pts70">' + allPtsSpanHtml70(r) + '</span>' +
           '<button type="button" class="mini"' + playDis621() + ' data-seekpt="' + r.id + '" title="Jump the video to this point\'s Start and play it">&#9654;</button>' + timeWarnHtml55(r.id) +
           '<span class="peng' + (r.code ? "" : " blank") + '">' + escapeHtmlV6(eng13) + '</span>' + letBadgeHtml63(r.code) +
-          '<button type="button" class="mini edit53" data-edit53="' + r.id + '" title="Open this point in Point Entry to fix its time or code (key G for the highlighted point)">Edit</button>' +
+          moveChronBtnHtml7912(r.id) + '<button type="button" class="mini edit53" data-edit53="' + r.id + '" title="Open this point in Point Entry to fix its time or code (key G for the highlighted point)">Edit</button>' +
           '<button type="button" class="mini del" data-del="' + r.id + '" title="Delete this point">&times;</button></div>';
       } else {
         html += '<div class="prow point' + (r.id === M.activeId ? " active" : "") + '" data-id="' + r.id + '" data-point="' + r.id + '">' +
@@ -4675,7 +4705,7 @@
           '<button type="button" class="mini"' + playDis621() + ' data-seekpt="' + r.id + '" title="Jump the video to this point\'s Start and play it">&#9654;</button>' + srvHtml53(info) + timeWarnHtml55(r.id) +
           '<span class="pcode' + (r.code ? "" : " blank") + '">' + escapeHtmlV6(r.code || "(no code)") + '</span>' + letBadgeHtml63(r.code) +
           (r.notes ? '<span class="pnote" title="' + escapeHtmlV6(r.notes) + '">' + escapeHtmlV6(r.notes) + '</span>' : "") +
-          '<button type="button" class="mini edit53" data-edit53="' + r.id + '" title="Open this point in Point Entry to fix its time or code (key G for the highlighted point)">Edit</button>' +
+          moveChronBtnHtml7912(r.id) + '<button type="button" class="mini edit53" data-edit53="' + r.id + '" title="Open this point in Point Entry to fix its time or code (key G for the highlighted point)">Edit</button>' +
           '<button type="button" class="mini del" data-del="' + r.id + '" title="Delete this point">&times;</button></div>';
       }
       if (setDone651[i]) html += setDoneBannerHtml651(setDone651[i]); // v0.65.1: set finished on this point
@@ -5119,7 +5149,7 @@
   el("seekBar").addEventListener("input", function () { seeking = true; playerSeek(Number(el("seekBar").value)); });
   el("seekBar").addEventListener("change", function () { seeking = false; el("seekBar").blur(); });
 
-  el("btnNewPoint").addEventListener("click", function () {
+  function appendPointAtEnd7912() {
     saveActivePoint();
     // v0.07: if a Game row is still missing after a finished game (a question was not answered), add it first.
     var pend = pendingAdvance();
@@ -5127,8 +5157,269 @@
       var at = rowIndex(pend.id);
       if (at >= 0) M.rows.splice(at + 1, 0, { id: uid(), type: "game", roles: rolesForMarkerAfter(pend.id), auto: true });
     }
-    newPoint(playerTime()); showTab("entry"); this.blur();
+    newPoint(playerTime()); showTab("entry");
+  }
+  /* v0.79.12: insert a missed blank point before or after the selected point. */
+  function ptNo7912(id) {
+    var pts = pointRows();
+    for (var i = 0; i < pts.length; i++) if (pts[i].id === id) return i + 1;
+    return 0;
+  }
+  function insertPointTime7912(at) {
+    var prev = null, next = null;
+    for (var i = at - 1; i >= 0; i--) if (M.rows[i].type === "point") { prev = M.rows[i]; break; }
+    for (var j = at; j < M.rows.length; j++) if (M.rows[j].type === "point") { next = M.rows[j]; break; }
+    var videoOn = VP.mode === "local" || (VP.mode === "yt" && VP.ytReady);
+    var now = Math.max(0, Number(playerTime()) || 0);
+    var lo = prev ? v25EndOf(prev) : null;
+    if (prev && lo == null) lo = v25StartOf(prev);
+    var hi = next ? v25StartOf(next) : null;
+    if (videoOn) {
+      var okLo = lo == null || now + 0.05 >= lo;
+      var okHi = hi == null || now <= hi + 0.05;
+      if (okLo && okHi && (lo != null || hi != null || now > 0)) return now;
+    }
+    if (prev) {
+      var pe = v25EndOf(prev);
+      if (pe == null) pe = v25StartOf(prev);
+      if (pe != null) return pe;
+    }
+    if (next) {
+      var ns = v25StartOf(next);
+      if (ns != null) return ns;
+    }
+    return now;
+  }
+  function insertBlankPoint7912(where) {
+    var sel = activeRow();
+    if (!sel) { appendPointAtEnd7912(); return; }
+    saveActivePoint();
+    var pi = rowIndex(sel.id);
+    if (pi < 0) { appendPointAtEnd7912(); return; }
+    var at = where === "before" ? pi : pi + 1;
+    var t = insertPointTime7912(at);
+    var rawT = Math.max(0, Number(t) || 0);
+    var np = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: Math.round(rawT * 10) / 10, code: "", notes: "" };
+    var activeBefore = sel.id;
+    M.rows.splice(at, 0, np);
+    recalculateAutoMarkers();
+    selectPoint(np.id, true);
+    save();
+    renderPointsList();
+    refreshEntryHeader();
+    updateJnStrip();
+    showTab("entry");
+    try { shotPushUndo75({ insPoint7912: true, id: np.id, index: rowIndex(np.id), activeBefore: activeBefore, matchId: libCurId }); } catch (xU) {}
+    var no = ptNo7912(np.id);
+    try { setStatus("ok", "Inserted blank point #" + no + (where === "before" ? " before" : " after") + " the selected point. Tag it now. (Ctrl+Z to undo)"); } catch (xS) {}
+  }
+  var ptInsertPending7912 = null;
+  function ptInsertClose7912() {
+    var m = el("ptInsertModal7912");
+    if (m) m.classList.add("hidden");
+    ptInsertPending7912 = null;
+  }
+  function ptInsertOpen7912(sel) {
+    ptInsertPending7912 = { id: sel.id };
+    var n = ptNo7912(sel.id);
+    el("ptInsertTitle7912").textContent = "Insert a point";
+    el("ptInsertBody7912").textContent = "Point #" + n + " is selected. Choose where the new blank point goes.";
+    el("btnPtInsertBefore7912").textContent = "Insert before #" + n;
+    el("btnPtInsertAfter7912").textContent = "Insert after #" + n;
+    el("ptInsertModal7912").classList.remove("hidden");
+    el("btnPtInsertBefore7912").focus();
+  }
+  function ptInsertChosen7912(where) {
+    var pend = ptInsertPending7912;
+    ptInsertClose7912();
+    if (!pend) return;
+    if (rowIndex(pend.id) < 0) return;
+    if (M.activeId !== pend.id) selectPoint(pend.id, true);
+    if (where === "end") { appendPointAtEnd7912(); return; }
+    insertBlankPoint7912(where);
+  }
+  el("btnPtInsertBefore7912").addEventListener("click", function () { ptInsertChosen7912("before"); this.blur(); });
+  el("btnPtInsertAfter7912").addEventListener("click", function () { ptInsertChosen7912("after"); this.blur(); });
+  el("btnPtInsertEnd7912").addEventListener("click", function () { ptInsertChosen7912("end"); this.blur(); });
+  el("btnPtInsertCancel7912").addEventListener("click", function () { ptInsertClose7912(); this.blur(); });
+  el("btnPtInsertX7912").addEventListener("click", function () { ptInsertClose7912(); this.blur(); });
+  document.addEventListener("keydown", function (ev) {
+    var m = el("ptInsertModal7912");
+    if (!m || m.classList.contains("hidden")) return;
+    if (ev.key === "Escape") { ev.preventDefault(); ev.stopImmediatePropagation(); ptInsertClose7912(); }
+  }, true);
+  el("btnNewPoint").addEventListener("click", function () {
+    var pts = pointRows();
+    var sel = activeRow();
+    if (pts.length && sel && pts[pts.length - 1].id !== sel.id) {
+      saveActivePoint();
+      ptInsertOpen7912(activeRow() || sel);
+      this.blur();
+      return;
+    }
+    appendPointAtEnd7912();
+    this.blur();
   });
+  el("btnInsertPoint7912").addEventListener("click", function () {
+    var pts = pointRows();
+    if (!pts.length) { this.blur(); return; }
+    saveActivePoint();
+    var sel = activeRow() || pts[pts.length - 1];
+    if (M.activeId !== sel.id) selectPoint(sel.id, true);
+    ptInsertOpen7912(sel);
+    this.blur();
+  });
+
+  /* v0.79.12: an out-of-order point that fits cleanly in a different chronological slot can be moved there. */
+  function chronNo7912(id) { return ptNo7912(id); }
+  function chronFit7912(p) {
+    if (!p || p.type !== "point") return null;
+    var S = v25StartOf(p);
+    if (S == null) return null;
+    var E = v25EndOf(p);
+    if (E == null || E < S) E = S;
+    var pts = pointRows();
+    var idx = -1;
+    for (var i = 0; i < pts.length; i++) if (pts[i].id === p.id) { idx = i; break; }
+    if (idx < 0) return null;
+    var others = [];
+    for (var j = 0; j < pts.length; j++) {
+      if (pts[j].id === p.id) continue;
+      var st = v25StartOf(pts[j]);
+      if (st == null) continue;
+      others.push({ p: pts[j], st: st, li: j });
+    }
+    if (others.length < 1) return null;
+    others.sort(function (a, b) { return a.st - b.st || a.li - b.li; });
+    function endOf(o) { var e = v25EndOf(o.p); return (e != null && e >= o.st) ? e : o.st; }
+    var slots = [];
+    if (E <= others[0].st + 0.05) slots.push({ kind: "before", beforeId: others[0].p.id });
+    for (var k = 0; k < others.length - 1; k++) {
+      var A = others[k], B = others[k + 1];
+      if (endOf(A) <= S + 0.05 && E <= B.st + 0.05) slots.push({ kind: "between", aId: A.p.id, bId: B.p.id });
+    }
+    var lastO = others[others.length - 1];
+    if (S + 0.05 >= endOf(lastO)) slots.push({ kind: "after", afterId: lastO.p.id });
+    if (!slots.length) return null;
+    function listIndex(id) { for (var n = 0; n < pts.length; n++) if (pts[n].id === id) return n; return -1; }
+    function already(slot) {
+      if (slot.kind === "before") return idx === listIndex(slot.beforeId) - 1;
+      if (slot.kind === "after") return idx === listIndex(slot.afterId) + 1;
+      var ai = listIndex(slot.aId), bi = listIndex(slot.bId);
+      var lo = Math.min(ai, bi), hi = Math.max(ai, bi);
+      return idx > lo && idx < hi;
+    }
+    // Already sitting in a slot that fits: nothing to move.
+    for (var q = 0; q < slots.length; q++) if (already(slots[q])) return null;
+    // Out of order only: previous list neighbor starts later, or this starts before previous ends, or next starts earlier.
+    var prev = idx > 0 ? pts[idx - 1] : null;
+    var next = idx < pts.length - 1 ? pts[idx + 1] : null;
+    // Only a point that is itself out of order with the point before it (or sits before an earlier-timed point that follows it).
+    var out = false;
+    if (prev) {
+      var ps = v25StartOf(prev), pe = v25EndOf(prev);
+      if (ps != null && S < ps - 0.05) out = true;
+      if (pe != null && S < pe - 0.05) out = true;
+    }
+    if (next) {
+      var ns = v25StartOf(next);
+      if (ns != null && S > ns + 0.05) out = true;
+    }
+    if (!out) return null;
+    var pick = slots[0];
+    // Prefer a between/before slot over "after" when both exist.
+    for (var t = 0; t < slots.length; t++) if (slots[t].kind !== "after") { pick = slots[t]; break; }
+    var label, title;
+    if (pick.kind === "before") {
+      var bn = chronNo7912(pick.beforeId);
+      label = "Move before #" + bn;
+      title = "This point's times fit before #" + bn + ". Move it there and recalculate the score. Ctrl+Z moves it back.";
+    } else if (pick.kind === "after") {
+      var an = chronNo7912(pick.afterId);
+      label = "Move after #" + an;
+      title = "This point's times fit after #" + an + ". Move it there and recalculate the score. Ctrl+Z moves it back.";
+    } else {
+      var aN = chronNo7912(pick.aId), bN = chronNo7912(pick.bId);
+      label = "Move between #" + aN + " & #" + bN;
+      title = "This point's times fit between #" + aN + " and #" + bN + ". Move it there and recalculate the score. Ctrl+Z moves it back.";
+    }
+    return { slot: pick, label: label, title: title };
+  }
+  function moveChronBtnHtml7912(id, bar) {
+    var i = rowIndex(id);
+    if (i < 0) return "";
+    var fit = chronFit7912(M.rows[i]);
+    if (!fit) return "";
+    var cls = bar ? "rbtn movechron7912" : "mini movechron7912";
+    return '<button type="button" class="' + cls + '" data-movechron7912="' + id + '" title="' + escapeHtmlV6(fit.title) + '">' + escapeHtmlV6(fit.label) + '</button>';
+  }
+  function syncMoveChronBtn7912() {
+    var b = el("btnMoveChron7912");
+    if (!b) return;
+    var p = activeRow();
+    var fit = p ? chronFit7912(p) : null;
+    if (!fit) { b.classList.add("hidden"); return; }
+    b.classList.remove("hidden");
+    b.textContent = fit.label;
+    b.title = fit.title;
+    b.setAttribute("data-movechron7912", p.id);
+  }
+  function moveChronApply7912(id) {
+    var i = rowIndex(id);
+    if (i < 0 || M.rows[i].type !== "point") return false;
+    var fit = chronFit7912(M.rows[i]);
+    if (!fit) return false;
+    saveActivePoint();
+    i = rowIndex(id);
+    var row = M.rows[i];
+    var from = i;
+    M.rows.splice(i, 1);
+    var slot = fit.slot;
+    var at = M.rows.length;
+    if (slot.kind === "before") {
+      at = rowIndex(slot.beforeId);
+    } else if (slot.kind === "between") {
+      at = rowIndex(slot.bId);
+    } else if (slot.kind === "after") {
+      at = rowIndex(slot.afterId) + 1;
+      while (at < M.rows.length && M.rows[at].type !== "point" && M.rows[at].type !== "set") at++;
+    }
+    if (at < 0) at = M.rows.length;
+    M.rows.splice(at, 0, row);
+    recalculateAutoMarkers();
+    selectPoint(id, true);
+    save();
+    renderPointsList();
+    refreshEntryHeader();
+    updateJnStrip();
+    try { shotPushUndo75({ movePoint7912: true, id: id, from: from, matchId: libCurId }); } catch (x) {}
+    try { contUndo55.push({ kind: "move7912", id: id, from: from }); } catch (x2) {}
+    var no = chronNo7912(id);
+    try { setStatus("ok", "Moved point to #" + no + ", its chronological spot. Score recalculated. (Ctrl+Z to undo)"); } catch (x3) {}
+    return true;
+  }
+  function moveChronBack7912(id, from) {
+    var i = rowIndex(id);
+    if (i < 0) return false;
+    var row = M.rows.splice(i, 1)[0];
+    var at = Math.max(0, Math.min(from, M.rows.length));
+    M.rows.splice(at, 0, row);
+    recalculateAutoMarkers();
+    selectPoint(id, true);
+    save();
+    renderPointsList();
+    refreshEntryHeader();
+    updateJnStrip();
+    return true;
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest("[data-movechron7912]") : null;
+    if (!b) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    moveChronApply7912(b.getAttribute("data-movechron7912"));
+    if (b.blur) b.blur();
+  }, true);
   el("btnNewGame").addEventListener("click", function () { saveActivePoint(); addGameRow(); save(); renderPointsList(); refreshEntryHeader(); updateJnStrip(); this.blur(); });
   /* v0.79.11: where Polish + Set / + TB10 start the new set.
      Returns { at, moved } (row index to insert before, and whether existing points move into the new set),
@@ -15313,7 +15604,15 @@
     var out = [], prev = null;
     for (var i = 0; i < a.length; i++) {
       var info = a[i], r = info.row;
-      if (!contFinished55(r)) continue;
+      if (!contFinished55(r)) {
+        // v0.79.12: an unfinished point with a start still counts as the previous point for order checks,
+        // so a later finished point that starts before it is flagged.
+        if (r && r.type === "point" && contHasStart55(r) && rowStart55(r) != null) {
+          var enU = rowEnd55(r), stU = rowStart55(r);
+          prev = { no: info.pointNo, st: stU, en: (enU != null && enU > stU) ? enU : null };
+        }
+        continue;
+      }
       var issues = [];
       var hasS = contHasStart55(r), st = hasS ? rowStart55(r) : null;
       var en = rowEnd55(r);
@@ -15386,7 +15685,7 @@
         '<button type="button" class="mini"' + playDis621() + ' data-rapidplay="' + id + '" title="Jump the video to this point and play it">&#9654;</button>' +
         '<span class="rctx" title="Set, game and score before this point">' + escapeHtmlV6(ctx46(q.info)) + '</span>' + srvHtml53(q.info) +
         '<span class="peng">' + escapeHtmlV6(engPolish632(q.info, r.code)) + '</span>' + letBadgeHtml63(r.code) + // v0.63.2
-        '<span class="cissue55' + (q.fixed && !q.issues.length ? " fixed60" : (q.order ? "" : " miss")) + '" title="What is wrong with this point\'s times">' + (q.fixed && !q.issues.length ? "Fixed" : escapeHtmlV6(contIssueText55(q))) + '</span></div>';
+        '<span class="cissue55' + (q.fixed && !q.issues.length ? " fixed60" : (q.order ? "" : " miss")) + '" title="What is wrong with this point\'s times">' + (q.fixed && !q.issues.length ? "Fixed" : escapeHtmlV6(contIssueText55(q))) + '</span>' + moveChronBtnHtml7912(id) + '</div>';
     }
     return html;
   }
@@ -15408,6 +15707,7 @@
     var b = '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Point Entry</button>' +
       '<button type="button" class="rbtn cdel55" data-cdel55="' + id + '" title="Delete this point, for example a point that was tagged twice. Asks first; Ctrl+Z puts it back.">Delete point</button>' +
       '<button type="button" class="rbtn sgnext57 kbcorner66" data-cnext60="1" title="Go on to the next item in this list (Enter)">Next <kbd class="kbcap66 kbwide691">Enter</kbd></button>'; // v0.60
+    b = moveChronBtnHtml7912(id, true) + b; // v0.79.12
     return sum + rowS + rowE + '<div class="ra-btns" style="margin-top:6px">' + b + '</div>';
   }
 
@@ -15505,6 +15805,15 @@
   function contUndoLast55() {
     while (contUndo55.length) {
       var u = contUndo55.pop();
+      if (u.kind === "move7912") { // v0.79.12
+        if (rowIndex(u.id) < 0) continue;
+        moveChronBack7912(u.id, u.from);
+        auditFilter46 = "continuity";
+        rapidSelId46 = u.id;
+        contMsg55 = "Move undone.";
+        renderPointsList();
+        return true;
+      }
       if (u.kind === "roles") { // v0.58
         var gi58 = rowIndex(u.id);
         if (gi58 < 0 || !srvSame58(M.rows[gi58], u.after)) continue;
@@ -20175,9 +20484,9 @@ var TTBrowserMp4Exporter = (function () {
     } finally { shotApplying75 = false; }
   }
   function shotUndoLast75() {
-    if (shotUndo75.length && shotUndo75[shotUndo75.length - 1].delPoint799) return false; // v0.79.9: handled by the Delete Point undo
+    if (shotUndo75.length && (shotUndo75[shotUndo75.length - 1].delPoint799 || shotUndo75[shotUndo75.length - 1].insPoint7912 || shotUndo75[shotUndo75.length - 1].movePoint7912)) return false; // v0.79.9: handled by the Delete Point undo; v0.79.12: insert undo
     while (shotUndo75.length) {
-      if (shotUndo75[shotUndo75.length - 1].delPoint799) return false;
+      if (shotUndo75[shotUndo75.length - 1].delPoint799 || shotUndo75[shotUndo75.length - 1].insPoint7912 || shotUndo75[shotUndo75.length - 1].movePoint7912) return false;
       var u = shotUndo75.pop();
       var idx = rowIndex(u.id);
       if (idx < 0) continue;
@@ -20190,9 +20499,9 @@ var TTBrowserMp4Exporter = (function () {
     return false;
   }
   function shotRedoLast75() {
-    if (shotRedo75.length && shotRedo75[shotRedo75.length - 1].delPoint799) return false; // v0.79.9
+    if (shotRedo75.length && (shotRedo75[shotRedo75.length - 1].delPoint799 || shotRedo75[shotRedo75.length - 1].insPoint7912 || shotRedo75[shotRedo75.length - 1].movePoint7912)) return false; // v0.79.9; v0.79.12
     while (shotRedo75.length) {
-      if (shotRedo75[shotRedo75.length - 1].delPoint799) return false;
+      if (shotRedo75[shotRedo75.length - 1].delPoint799 || shotRedo75[shotRedo75.length - 1].insPoint7912 || shotRedo75[shotRedo75.length - 1].movePoint7912) return false;
       var u = shotRedo75.pop();
       var idx = rowIndex(u.id);
       if (idx < 0) continue;
@@ -20219,6 +20528,75 @@ var TTBrowserMp4Exporter = (function () {
   function delPointTop799() {
     var u = shotUndo75.length ? shotUndo75[shotUndo75.length - 1] : null;
     return u && u.delPoint799 ? u : null;
+  }
+  function movePointTop7912(stack) {
+    var u = stack.length ? stack[stack.length - 1] : null;
+    return u && u.movePoint7912 ? u : null;
+  }
+  function movePointUndo7912() {
+    var u = movePointTop7912(shotUndo75);
+    if (!u) return false;
+    shotUndo75.pop();
+    if (!(u.matchId && libCurId && u.matchId !== libCurId)) moveChronBack7912(u.id, u.from);
+    shotRedo75.push(u);
+    try { setStatus("ok", "Move undone."); } catch (x) {}
+    return true;
+  }
+  function movePointRedo7912() {
+    var u = movePointTop7912(shotRedo75);
+    if (!u) return false;
+    shotRedo75.pop();
+    if (!(u.matchId && libCurId && u.matchId !== libCurId)) moveChronApply7912(u.id);
+    shotUndo75.push(u);
+    return true;
+  }
+  // v0.79.12: Ctrl+Z removes a point that was just inserted (Insert Point / Polish + Point).
+  function insPointTop7912(stack) {
+    var u = stack.length ? stack[stack.length - 1] : null;
+    return u && u.insPoint7912 ? u : null;
+  }
+  function insPointUndo7912() {
+    var u = insPointTop7912(shotUndo75);
+    if (!u) return false;
+    shotUndo75.pop();
+    if (u.matchId && libCurId && u.matchId !== libCurId) return true;
+    var i = rowIndex(u.id);
+    if (i >= 0) {
+      u.row = JSON.parse(JSON.stringify(M.rows[i]));
+      u.index = i;
+      M.rows.splice(i, 1);
+      recalculateAutoMarkers();
+      var back = u.activeBefore && rowIndex(u.activeBefore) >= 0 ? u.activeBefore : "";
+      if (!back) {
+        var pts = pointRows();
+        back = pts.length ? pts[Math.min(i, pts.length - 1)].id : "";
+      }
+      M.activeId = "";
+      if (back) selectPoint(back, true);
+      save();
+      renderPointsList();
+      refreshEntryHeader();
+    }
+    shotRedo75.push(u);
+    try { setStatus("ok", "Inserted point removed."); } catch (x) {}
+    return true;
+  }
+  function insPointRedo7912() {
+    var u = insPointTop7912(shotRedo75);
+    if (!u) return false;
+    shotRedo75.pop();
+    if (!(u.matchId && libCurId && u.matchId !== libCurId) && rowIndex(u.id) < 0 && u.row) {
+      var at = Math.max(0, Math.min(u.index, M.rows.length));
+      M.rows.splice(at, 0, JSON.parse(JSON.stringify(u.row)));
+      recalculateAutoMarkers();
+      selectPoint(u.id, true);
+      save();
+      renderPointsList();
+      refreshEntryHeader();
+    }
+    shotUndo75.push(u);
+    try { setStatus("ok", "Inserted point put back."); } catch (x) {}
+    return true;
   }
   function delPointUndo799() {
     var u = delPointTop799();
@@ -20266,7 +20644,7 @@ var TTBrowserMp4Exporter = (function () {
     var tgt = ev.target;
     if (isTextEntryTargetV35(tgt) && tgt !== elCodeInput) return;
     if (document.querySelector(".ff-modal:not(.hidden)")) return;
-    var handled = isUndo ? (delPointTop799() ? delPointUndo799() : false) : delPointRedo799();
+    var handled = isUndo ? (movePointTop7912(shotUndo75) ? movePointUndo7912() : (insPointTop7912(shotUndo75) ? insPointUndo7912() : (delPointTop799() ? delPointUndo799() : false))) : (movePointTop7912(shotRedo75) ? movePointRedo7912() : (insPointTop7912(shotRedo75) ? insPointRedo7912() : delPointRedo799()));
     if (handled) { ev.preventDefault(); ev.stopImmediatePropagation(); }
   }, true);
 
