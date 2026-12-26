@@ -5,7 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.2
+  TennisTracker Tagger  v0.79.3
+  v0.79.3: Split sets and the 10-point match tiebreak (TB10).
+      When Set 2 ends with the sets tied 1-1, Point Entry now asks "Sets tied 1-1. How are you playing Set 3?" and offers
+      10-pt Match TB (TB10) (before, the set that just finished was not counted, so it only offered Start Set 3).
+      Polish: every Set header row that is a regular set shows Convert to 10-pt TB, so any set can be changed into a 10-point
+      tiebreak at any time. It keeps every point in that set in order and replaces its Game rows with one TB10 row,
+      the same rows the Point Entry button creates.
+      A set that is already a TB10 shows Convert to Full Set, which puts back a Game 1 row and rebuilds the game rows.
+      Polish "+ TB10": when the last set is a regular set that is still being played, it changes that set into a TB10
+      (instead of adding a TB10 row after its games). When the last set is complete, it adds a new Set row plus a TB10 row
+      at the end. When the last set is already a TB10, it adds nothing and says so.
+      Polish: a regular Game row that starts at 6-6 shows Convert to 7-pt TB. It turns that Game row into one TB7 row,
+      removes later Game rows in that set, and keeps every point. A TB7 row at 6-6 shows Convert to Game to switch back.
+      Polish "+ TB7": when the latest Game row in the last set starts at 6-6, it changes that game into a TB7
+      instead of adding another row after it.
+      Match Setup, Player Names & Roles: a Set format choice (Full Set / 10-pt TB) for the set shown there switches that set
+      between a regular set and a 10-point tiebreak, keeping every point. When that set is at 6-6, a 7-pt TB choice shows too.
   v0.79.2: Shot times: the serves and the return now stamp the exact video time, whether the video is playing or paused.
       On a 1st-serve point that is the 1st serve and the return; on a 2nd-serve point (12..., df / 123) that is the 1st-serve fault,
       the 2nd serve and the return. Later rally shots and endings still subtract 0.3s x playback speed when the video is playing
@@ -1055,6 +1071,7 @@
   .prow { display: flex; align-items: center; gap: 5px; padding: 3px 5px; border-radius: 6px; background: #fff; border: 1px solid #e8eaed; cursor: pointer; min-height: 28px; }
   .prow:hover { border-color: #bdc1c6; }
   .prow.active { border-color: #1a73e8; box-shadow: 0 0 0 2px rgba(26,115,232,0.18); }
+  .prow .mini.set-tb793, .prow .set-tb793 { flex: 0 0 auto; width: auto; min-width: max-content; margin-left: auto; padding: 0 8px; font-weight: 600; white-space: nowrap; border-color: #7b1fa2; color: #6a1b9a; background: #fff; } /* v0.79.3 */
   .prow.set { background: #f3e8fd; border-color: #e2cdf7; font-weight: 700; cursor: default; }
   .prow.game, .prow.tb { background: #e6f4ea; border-color: #ceead6; font-weight: 700; cursor: default; }
   .prow .tag { flex: 0 0 auto; min-width: 58px; font-size: 12px; }
@@ -1697,7 +1714,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.2</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.3</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1760,6 +1777,7 @@
       </div>
       <div class="rline" id="nameLine1"><span class="team-lbl" id="teamLbl1">Team 1</span><input type="text" class="pname" data-i="0" autocomplete="off" list="libPlayersList"><input type="text" class="pname" data-i="1" autocomplete="off" list="libPlayersList"><span class="names" id="namesGrid" hidden></span></div>
       <div class="rline" id="nameLine2"><span class="team-lbl" id="teamLbl2">Team 2</span><input type="text" class="pname" data-i="2" autocomplete="off" list="libPlayersList"><input type="text" class="pname" data-i="3" autocomplete="off" list="libPlayersList"><datalist id="libPlayersList"></datalist></div>
+      <div class="rline" id="setFmtLine793"><span class="rl" title="Change how the set shown above is played. Every point in that set stays.">Set format</span><div class="seg" id="segSetFmt793"><button type="button" data-fmt="full" title="Play this set as a regular set. Every point stays.">Full Set</button><button type="button" data-fmt="tb7" class="hidden" title="This set reached 6-6. Play the 6-6 game as a 7-point tiebreak (TB7). Every point stays.">7-pt TB</button><button type="button" data-fmt="tb10" title="Play this set as a 10-point tiebreak (TB10). Every point stays.">10-pt TB</button></div></div>
       <div class="rline"><span class="rl" id="lblServeFirst">Which team serves first?</span><div class="seg" id="segServeFirst"><button type="button" data-v="1">Team 1</button><button type="button" data-v="2">Team 2</button></div></div>
       <div class="dbl-roles-grid dbl-only" id="dblRolesGrid"> <!-- v0.65.2: aligns both teams' Return sides -->
       <div class="rline dbl-only"><span class="rl">Team 1 serve order</span><div class="seg" id="segT1"><button type="button" data-v="0">P1 serves 1st</button><button type="button" data-v="1">P1 serves 2nd</button></div>
@@ -2028,7 +2046,7 @@
           <button type="button" id="btnNewGame" title="Add a new Game row at the end">+ Game</button>
           <button type="button" id="btnNewSet" title="Add a new Set row and Game 1 at the end">+ Set</button>
           <button type="button" id="btnTb7" title="Add a 7-point tiebreak at the end">+ TB7</button>
-          <button type="button" id="btnTb10" title="Add a 10-point tiebreak at the end">+ TB10</button>
+          <button type="button" id="btnTb10" title="Make the last set a 10-point tiebreak if it is still being played, or add a new 10-point tiebreak set at the end if the last set is complete">+ TB10</button>
           
         </div>
         <div class="aud-filter hidden" id="audFilterBar" role="group" aria-label="Show only points that still need a shot type or a hitter, or check who hit the ones already tagged">
@@ -4462,6 +4480,7 @@
       if (r.type === "set") {
         html += '<div class="prow set" data-id="' + r.id + '"><span class="tag">' + escapeHtmlV6(info.label) + '</span>' +
           '<label class="ads" title="Checked = Ads scoring, unchecked = No-Ad. Same as Scoring in Match Setup."><input type="checkbox" data-ads="' + r.id + '"' + (M.ads !== false ? " checked" : "") + '> Ads?</label>' +
+          set3TbBtnHtml793(r.id) +
           '<button type="button" class="mini del" data-del="' + r.id + '" title="Delete this Set row">&times;</button></div>';
       } else if (r.type === "game" || r.type === "tb") {
         var sels = '<button type="button" class="rolesel-btn79" data-role-edit79="' + r.id + '" data-role-set="' + (info.setNo || 1) + '" title="Serve order and return sides are set once per set. Click to change Set ' + (info.setNo || 1) + ' roles at the top.">';
@@ -4472,6 +4491,7 @@
         sels += '</button>';
         var gs13 = info.gamesAtStart ? '<span class="gscore" title="Set score in games when this ' + (r.type === "tb" ? "tiebreak" : "game") + ' started (Team 1\u2013Team 2)">\u00b7 ' + escapeHtmlV6(info.gamesAtStart) + '</span>' : ""; // v0.13
         html += '<div class="prow ' + r.type + '" data-id="' + r.id + '"><span class="tag">' + escapeHtmlV6(info.label) + '</span>' + gs13 + (r.auto ? '<span class="auto-tag" title="Added automatically">auto</span>' : "") + sels + (r.type === "game" ? srvWarnHtml58(r.id) : "") +
+          tb7BtnHtml793(r, info) +
           '<button type="button" class="mini del" data-del="' + r.id + '" title="Delete this row">&times;</button></div>';
       } else if (true) { // v0.63.2: All points always shows plain English, never the raw code
         // v0.13: plain-English view. The saved code is unchanged and shown on hover.
@@ -4945,9 +4965,66 @@
     M.rows.push({ id: uid(), type: "game", roles: rolesForNewMarkerAtEnd() });
     save(); renderPointsList(); refreshEntryHeader(); updateRolesUi(); updateJnStrip(); this.blur();
   });
+  /* v0.79.3: has this set (rows from..to-1) been won, with no later points kept going in it (Pro Set)? */
+  function setFinished793(from, to) {
+    var ids = {};
+    for (var i = from; i < to; i++) if (M.rows[i].type === "point") ids[M.rows[i].id] = i;
+    var evs = advanceEvents();
+    for (var k = 0; k < evs.length; k++) {
+      var e = evs[k];
+      if (e.done && e.kind === "setEnd" && ids[e.id] !== undefined) {
+        for (var j = ids[e.id] + 1; j < to; j++) if (M.rows[j].type === "point" && String(M.rows[j].code || "").trim()) return false;
+        return true;
+      }
+    }
+    return false;
+  }
   function addTbByHand(len) {
     saveActivePoint();
     if (!hasSet()) addSetRow();
+    if (len === "TB7") {
+      // v0.79.3: if the latest Game row in the last set starts at 6-6, change that game into a TB7 instead of adding a row.
+      var lastSet7 = -1;
+      for (var q = M.rows.length - 1; q >= 0; q--) if (M.rows[q].type === "set") { lastSet7 = q; break; }
+      var lastMarker = null;
+      for (var q2 = M.rows.length - 1; q2 > lastSet7; q2--) if (M.rows[q2].type === "game" || M.rows[q2].type === "tb") { lastMarker = M.rows[q2]; break; }
+      if (lastMarker && gamesAtStartOf793(lastMarker.id) === "6–6") {
+        if (lastMarker.type === "game") { convert66Tb7793(lastMarker.id, true); return; }
+        if (lastMarker.type === "tb" && lastMarker.tb !== "TB10") {
+          save(); renderPointsList(); refreshEntryHeader(); updateJnStrip();
+          setStatus("info", "The game at 6-6 is already a 7-point tiebreak (TB7). Nothing was added.");
+          return;
+        }
+      }
+    }
+    if (len === "TB10") {
+      // v0.79.3: never leave a TB10 row dangling after the games of a set.
+      var lastSet = -1;
+      for (var i = M.rows.length - 1; i >= 0; i--) if (M.rows[i].type === "set") { lastSet = i; break; }
+      var info = lastSet >= 0 ? set3TbInfo793(M.rows[lastSet].id) : null;
+      if (info && info.isTb10) {
+        save(); renderPointsList(); refreshEntryHeader(); updateJnStrip();
+        setStatus("info", "Set " + info.setNo + " is already a 10-point tiebreak (TB10). Nothing was added.");
+        return;
+      }
+      if (info && !setFinished793(info.at, info.end)) {
+        convertSet3Tb793(M.rows[lastSet].id, true);
+        return;
+      }
+      if (info) {
+        // Last set is complete: start a new set that is a 10-point tiebreak, the same rows the Point Entry button creates.
+        var srNew = newSetRowAfter(M.rows.length - 1);
+        var tbRow = { id: uid(), type: "tb", tb: "TB10", roles: rolesFromCfg(srNew.cfg, 0) };
+        var tail = M.rows.length;
+        while (tail > info.at && M.rows[tail - 1].type === "point" && !String(M.rows[tail - 1].code || "").trim()) tail--;
+        M.rows.splice(tail, 0, srNew, tbRow);
+        if (tail === M.rows.length - 2) appendFreshPoint();
+        else if (M.rows[tail + 2] && M.rows[tail + 2].type === "point") M.activeId = M.rows[tail + 2].id;
+        save(); renderPointsList(); refreshEntryHeader(); updateRolesUi(); updateJnStrip();
+        setStatus("ok", "Added a new set played as a 10-point tiebreak (TB10).");
+        return;
+      }
+    }
     M.rows.push({ id: uid(), type: "tb", tb: len, roles: rolesForNewMarkerAtEnd() });
     save(); renderPointsList(); refreshEntryHeader(); updateJnStrip();
   }
@@ -5292,12 +5369,143 @@
   });
   el("btnDeletePoint").addEventListener("click", function () { var p = activeRow(); if (p) deleteRow(p.id); });
 
+  /* v0.79.3: Any set can be played as a 10-point tiebreak. Report the set's range and whether it already is a TB10. */
+  function set3TbInfo793(setId) {
+    var at = rowIndex(setId);
+    if (at < 0 || M.rows[at].type !== "set") return null;
+    var setNo = 0;
+    for (var i = 0; i <= at; i++) if (M.rows[i].type === "set") setNo++;
+    var end = M.rows.length;
+    for (var j = at + 1; j < M.rows.length; j++) if (M.rows[j].type === "set") { end = j; break; }
+    var isTb10 = false;
+    for (var k = at + 1; k < end; k++) if (M.rows[k].type === "tb" && M.rows[k].tb === "TB10") isTb10 = true;
+    return { at: at, end: end, setNo: setNo, isTb10: isTb10 };
+  }
+  function set3TbBtnHtml793(setId) {
+    var st = set3TbInfo793(setId);
+    if (st.isTb10) return '<button type="button" class="mini set-tb793" data-set3full793="' + setId + '" title="Set ' + st.setNo + ' is a 10-point match tiebreak. Change it back to a regular set. Every point stays.">Convert to Full Set</button>';
+    return '<button type="button" class="mini set-tb793" data-set3tb793="' + setId + '" title="Play Set ' + st.setNo + ' as a 10-point match tiebreak instead of a regular set. Every point in Set ' + st.setNo + ' stays, in order.">Convert to 10-pt TB</button>';
+  }
+  function convertSet3Tb793(setId, toTb) {
+    var st = set3TbInfo793(setId);
+    if (!st) return;
+    if (toTb === st.isTb10) return;
+    saveActivePoint();
+    var sr = M.rows[st.at];
+    var kept = [];
+    for (var i = st.at + 1; i < st.end; i++) if (M.rows[i].type !== "game" && M.rows[i].type !== "tb") kept.push(M.rows[i]);
+    // Same rows the Point Entry "10-pt Match TB (TB10)" button creates: Set row, then one TB10 row.
+    var marker = toTb
+      ? { id: uid(), type: "tb", tb: "TB10", roles: rolesFromCfg(sr.cfg, 0) }
+      : { id: uid(), type: "game", roles: rolesFromCfg(sr.cfg, 0) };
+    M.rows.splice.apply(M.rows, [st.at + 1, st.end - st.at - 1, marker].concat(kept));
+    recalculateAutoMarkers();
+    save();
+    renderPointsList();
+    refreshEntryHeader();
+    if (typeof updateRolesUi === "function") updateRolesUi();
+    updateJnStrip();
+    setStatus("ok", toTb
+      ? "Set " + st.setNo + " is now a 10-point match tiebreak (TB10). Every point in it was kept, in order."
+      : "Set " + st.setNo + " is now a regular set. Every point in it was kept, in order.");
+  }
+
+  /* v0.79.3: a regular game that starts at 6-6 can be changed into a 7-point tiebreak (TB7), and back. */
+  function tb7BtnHtml793(r, info) {
+    if (info.gamesAtStart !== "6\u20136") return "";
+    if (r.type === "game") return '<button type="button" class="mini set-tb793" data-tb7on793="' + r.id + '" title="This game started at 6-6. Play it as a 7-point tiebreak (TB7). Every point stays, in order.">Convert to 7-pt TB</button>';
+    if (r.type === "tb" && r.tb !== "TB10") return '<button type="button" class="mini set-tb793" data-tb7off793="' + r.id + '" title="This is a 7-point tiebreak at 6-6. Change it back to regular games. Every point stays.">Convert to Game</button>';
+    return "";
+  }
+  function gamesAtStartOf793(id) {
+    var a = analyze();
+    for (var i = 0; i < a.length; i++) if (a[i].row.id === id) return a[i].gamesAtStart || "";
+    return "";
+  }
+  function convert66Tb7793(markerId, toTb) {
+    var at = rowIndex(markerId);
+    if (at < 0) return false;
+    var m = M.rows[at];
+    if (gamesAtStartOf793(markerId) !== "6\u20136") return false;
+    if (toTb && m.type !== "game") return false;
+    if (!toTb && !(m.type === "tb" && m.tb !== "TB10")) return false;
+    saveActivePoint();
+    var end = M.rows.length;
+    for (var j = at + 1; j < M.rows.length; j++) if (M.rows[j].type === "set") { end = j; break; }
+    var roles = (m.roles || []).slice();
+    if (toTb) {
+      var kept = [];
+      for (var i = at + 1; i < end; i++) if (M.rows[i].type !== "game" && M.rows[i].type !== "tb") kept.push(M.rows[i]);
+      M.rows.splice.apply(M.rows, [at, end - at, { id: m.id, type: "tb", tb: "TB7", roles: roles, auto: false }].concat(kept));
+    } else {
+      m.type = "game"; delete m.tb; m.auto = false;
+    }
+    recalculateAutoMarkers();
+    save();
+    renderPointsList();
+    refreshEntryHeader();
+    if (typeof updateRolesUi === "function") updateRolesUi();
+    updateJnStrip();
+    setStatus("ok", toTb ? "The game at 6-6 is now a 7-point tiebreak (TB7). Every point was kept, in order." : "The tiebreak at 6-6 is now a regular game. Every point was kept, in order.");
+    return true;
+  }
+  /* The 6-6 marker of the set shown in Player Names & Roles, if that set reached 6-6. */
+  function set66Marker793(sr) {
+    if (!sr) return null;
+    var st = set3TbInfo793(sr.id);
+    if (!st) return null;
+    var a = analyze();
+    for (var i = st.at + 1; i < st.end; i++) {
+      var r = M.rows[i];
+      if ((r.type === "game" || (r.type === "tb" && r.tb !== "TB10")) && a[i] && a[i].gamesAtStart === "6\u20136") return r;
+    }
+    return null;
+  }
+  function updateSetFmt793() {
+    var seg = el("segSetFmt793");
+    if (!seg) return;
+    var sr = currentSetRow();
+    var line = el("setFmtLine793");
+    line.classList.toggle("hidden", !sr);
+    if (!sr) return;
+    var st = set3TbInfo793(sr.id);
+    var m66 = set66Marker793(sr);
+    var b7 = seg.querySelector('[data-fmt="tb7"]');
+    b7.classList.toggle("hidden", !m66 || st.isTb10);
+    var cur = st.isTb10 ? "tb10" : (m66 && m66.type === "tb" ? "tb7" : "full");
+    Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) { b.classList.toggle("on", b.getAttribute("data-fmt") === cur); });
+  }
+
+  el("segSetFmt793").addEventListener("click", function (ev) {
+    var b = closestEl(ev.target, "button[data-fmt]");
+    if (!b) return;
+    b.blur();
+    var sr = currentSetRow();
+    if (!sr) return;
+    var fmt = b.getAttribute("data-fmt");
+    var st = set3TbInfo793(sr.id);
+    var m66 = set66Marker793(sr);
+    if (fmt === "tb10") { if (!st.isTb10) convertSet3Tb793(sr.id, true); return; }
+    if (st.isTb10) convertSet3Tb793(sr.id, false);
+    m66 = set66Marker793(currentSetRow() || sr);
+    if (fmt === "tb7") { if (m66 && m66.type === "game") convert66Tb7793(m66.id, true); return; }
+    if (fmt === "full" && m66 && m66.type === "tb") convert66Tb7793(m66.id, false);
+  });
+
   /* Points list events */
   el("pointsList").addEventListener("click", function (ev) {
     if (linkRes51 && linkRes51.active) { linkHandleClick51(ev); return; } // v0.51
     if (contActive55()) return; // v0.55: Continuity clicks are handled by its own listener
     if (sgActive57()) return; // v0.57: Serve gaps clicks are handled by its own listener
     if (rapidActive46()) { if (closestEl(ev.target, "[data-rapidundo]")) { rapidUndo46(); return; } rapidHandleClick46(ev); return; } // v0.46; v0.66 inline Undo
+    var t7on = closestEl(ev.target, "[data-tb7on793]"); // v0.79.3
+    if (t7on) { convert66Tb7793(t7on.getAttribute("data-tb7on793"), true); return; }
+    var t7off = closestEl(ev.target, "[data-tb7off793]"); // v0.79.3
+    if (t7off) { convert66Tb7793(t7off.getAttribute("data-tb7off793"), false); return; }
+    var ctb793 = closestEl(ev.target, "[data-set3tb793]"); // v0.79.3
+    if (ctb793) { convertSet3Tb793(ctb793.getAttribute("data-set3tb793"), true); return; }
+    var cfs793 = closestEl(ev.target, "[data-set3full793]"); // v0.79.3
+    if (cfs793) { convertSet3Tb793(cfs793.getAttribute("data-set3full793"), false); return; }
     var d = closestEl(ev.target, "[data-del]");
     if (d) { deleteRow(d.getAttribute("data-del")); return; }
     var re79 = closestEl(ev.target, "[data-role-edit79]");
@@ -7436,6 +7644,7 @@
     var pill = el("btnConfirmRoles");
     pill.classList.toggle("hidden", !need);
     pill.textContent = "Confirm Set " + n + " serving order";
+    updateSetFmt793(); // v0.79.3
     if (need && M.setupCollapsed) {
       M.setupCollapsed = false;
       el("setupStrip").classList.remove("collapsed");
@@ -7672,7 +7881,11 @@
     } else {
       var hi = Math.max(e.g1, e.g2), lo = Math.min(e.g1, e.g2);
       var score = e.tbDone ? (hi + "&ndash;" + lo + " tiebreak") : (hi + "&ndash;" + lo);
-      var split = e.sw1 === 1 && e.sw2 === 1;
+      // v0.79.3: a Set end that is still waiting for an answer has no Set row after it yet, so sw1 / sw2 do not count
+      // the set that just finished. Count it here, so a 1-1 split after Set 2 offers the 10-pt match tiebreak.
+      var sw1v793 = e.sw1, sw2v793 = e.sw2;
+      if (!e.resolved || !e.hasSetAfter) { if (e.setWinner === 1) sw1v793++; else if (e.setWinner === 2) sw2v793++; }
+      var split = e.setNo === 2 && sw1v793 === 1 && sw2v793 === 1;
       var proBtn = e.tbDone ? "" : '<button type="button" data-jn="proKeep">Keep going (Pro Set)</button>';
       if (split) {
         text = "Set " + e.setNo + " complete (" + score + "). Sets tied 1&ndash;1. How are you playing Set 3?";
@@ -7787,8 +8000,26 @@
   /* Rebuild automatic Game rows after the Ads / No-Ad setting changes. Every point row is kept as is. */
   function recalculateAutoMarkers() {
     var keepActive = M.activeId;
+    // v0.79.3: keep the Game row added by "Keep going" at 6-6 (it is auto, but no automatic rule puts it back).
+    var keep66 = {};
+    (function () {
+      var evs = advanceEvents();
+      for (var k = 0; k < evs.length; k++) {
+        var e = evs[k];
+        if (!e.done || e.kind !== "tie") continue;
+        var at = rowIndex(e.id);
+        for (var j = at + 1; j < M.rows.length; j++) {
+          var t = M.rows[j].type;
+          if (t === "point") break;
+          if (t === "set") break;
+          if (t === "game") { keep66[M.rows[j].id] = true; break; }
+          if (t === "tb") break;
+        }
+      }
+    })();
     M.rows = M.rows.filter(function (r, idx, arr) {
       if (!(r.type === "game" && r.auto === true && !r.manualRoles)) return true;
+      if (keep66[r.id]) return true;
       // v0.79: never delete the opening Game 1 row immediately after a Set row
       if (idx > 0 && arr[idx - 1] && arr[idx - 1].type === "set") { delete r.auto; return true; }
       return false;
