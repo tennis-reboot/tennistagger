@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.3
+  TennisTracker Tagger  v0.79.4
+  v0.79.4: Re-time point shots moved from Point Entry to Polish > All points, under Play This Clip.
+      The playback buttons there are now two stacked columns: Play This Clip over Re-time point shots, and Look at start over Look at end.
+      Re-time point shots skips the 1st-serve fault on 2nd-serve points (Serve gaps handles the fault and the 2nd serve);
+      every Space tap is a live shot, starting from the 2nd serve. On a 2nd-serve point with a saved 2nd-serve mark, it starts
+      about 0.7s before that 2nd serve. The saved 1st-fault shot time is kept. Double faults and Let points do not show it.
+      Polish Show bar: new Rally shot timing (N) choice after Serve gaps, listing points whose live shots are missing shot times.
+      It uses the same per-point panel, and Prev / Next / Enter / [ / ] step only through those points.
   v0.79.3: Split sets and the 10-point match tiebreak (TB10).
       When Set 2 ends with the sets tied 1-1, Point Entry now asks "Sets tied 1-1. How are you playing Set 3?" and offers
       10-pt Match TB (TB10) (before, the set that just finished was not counted, so it only offered Start Set 3).
@@ -1597,6 +1604,12 @@
   .trim-nudge-btns button.set-now.kbcorner66 { position: relative; padding-right: 18px; padding-left: 4px; }
   .trim-play-row70 { flex-wrap: wrap; }
   .trim-play-row70 .btn { flex: 1 1 auto; white-space: nowrap; font-size: 12px; padding: 0 6px; }
+  /* v0.79.4: two stacked columns: Play This Clip / Re-time point shots | Look at start / Look at end */
+  .trim-play-row70.trim-play-grid794 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: start; }
+  .trim-play-grid794 .trim-play-col794 { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .trim-play-grid794 .trim-play-col794 .btn { width: 100%; flex: 0 0 auto; }
+  .retime-bar794 { margin-top: 6px; padding: 4px 8px; font-size: 12px; border: 1px solid #f9ab00; border-radius: 6px; background: #fef7e0; }
+  .retime-bar794 .btn-small { font-size: 11px; padding: 1px 6px; }
   details.trim-cliplist70 > summary { cursor: pointer; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; list-style-position: inside; }
   details.trim-cliplist70 > summary .hint-pill { font-weight: 500; }
   details.trim-cliplist70[open] > summary { margin-bottom: 6px; }
@@ -1714,7 +1727,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.3</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.4</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1905,8 +1918,6 @@
               <button type="button" class="btn-small" id="btnSeekPoint" title="Jump the video to this point's timestamp and play">Replay Point</button>
               <button type="button" class="btn-small kbcorner66" id="btnStampNow" title="Set this point's timestamp to the current video time (T when not typing in a box)">Tag Start <kbd class="kbcap66 kbst761 hidden" id="kbStartS761">S</kbd><kbd class="kbcap66" id="kbStartT761">T</kbd></button>
               <button type="button" class="btn-small kbcorner66" id="btnSetEnd" title="Set this point's End to the current video time (E when not typing in a box)">Tag End <kbd class="kbcap66">E</kbd></button>
-              <button type="button" class="btn-small hidden" id="btnRetime75" title="Replay this point and tap Space at each shot to save shot times. The code is not changed." style="font-size:11px;padding:1px 6px;opacity:.75">Re-time shots</button>
-              <span id="retimeBar75" class="hidden" style="font-size:11px;opacity:.85"></span>
             </div>
             <div class="s2-bar hidden" id="s2Bar"><div class="s2-text" id="s2Text"></div><div class="s2-ctx57 hidden" id="s2Ctx57"></div><div class="s2-actions778" id="s2Actions778"><div class="s2-btns" id="s2Btns"><button type="button" class="kbcorner66 s2-gap-btn" id="btnS2Gap" title="Replay this point from its Start, then press F at the 1st-serve fault and T or 2 at the 2nd serve"><span id="s2GapLbl">Replay</span><kbd class="s2-kbd kbcap66 kbwide691 hidden" id="s2GapKey">Esc</kbd></button><button class="kbcorner66" type="button" id="btnS2SetFault" title="Set the 1st-serve fault time to the current video time">Tag 1st fault<kbd class="s2-kbd kbcap66 hidden" id="s2FaultKey">F</kbd></button><button class="kbcorner66" type="button" id="btnS2Retag" title="Set the 2nd serve start to the current video time (or press 2)">Tag 2nd serve<kbd class="s2-kbd kbcap66" id="s2SecondKey">2</kbd></button></div><div class="s2-extra hidden" id="s2Extra"><button type="button" id="btnS2Seek" title="Jump the video back to the 1st-serve fault">Go to 1st-serve fault</button><button type="button" class="hidden" id="btnS2Clear" title="Remove the 1st-fault and 2nd-serve tags for this point (the point code stays as it is)">Clear tags</button></div></div></div>
             <div class="roles" id="peRoles"></div>
@@ -2155,11 +2166,17 @@
                     </div>
                   </div>
                 </div>
-                <div class="trim-play-row trim-play-row70">
-                  <button type="button" class="btn" id="btnTrimPlayClip" title="Play this point as it will appear in the tight-cut video: from the Start cut (Start minus the seconds before each point) to the End cut (End plus the seconds after each point), skipping the serve gap when serve-gap cutting is on">&#9654; Play This Clip</button>
-                  <button type="button" class="btn" id="btnTrimLookStart70" data-trim-look70="start" title="Play about 2 seconds from this point's Start">&#9654; Look at start</button>
-                  <button type="button" class="btn" id="btnTrimLookEnd70" data-trim-look70="end" title="Play from 1.5 seconds before this point's End to 0.3 seconds after it">&#9654; Look at end</button>
+                <div class="trim-play-row trim-play-row70 trim-play-grid794">
+                  <div class="trim-play-col794">
+                    <button type="button" class="btn" id="btnTrimPlayClip" title="Play this point as it will appear in the tight-cut video: from the Start cut (Start minus the seconds before each point) to the End cut (End plus the seconds after each point), skipping the serve gap when serve-gap cutting is on">&#9654; Play This Clip</button>
+                    <button type="button" class="btn hidden" id="btnRetime75" title="Replay this point and tap Space at each live shot (the serve in play, the return, rally shots and the ending). The 1st-serve fault is skipped; Serve gaps handles that. The code is not changed.">Re-time point shots</button>
+                  </div>
+                  <div class="trim-play-col794">
+                    <button type="button" class="btn" id="btnTrimLookStart70" data-trim-look70="start" title="Play about 2 seconds from this point's Start">&#9654; Look at start</button>
+                    <button type="button" class="btn" id="btnTrimLookEnd70" data-trim-look70="end" title="Play from 1.5 seconds before this point's End to 0.3 seconds after it">&#9654; Look at end</button>
+                  </div>
                 </div>
+                <div id="retimeBar75" class="hidden retime-bar794"></div>
               </div>
 
             <details class="card trim-cliplist70" id="trimClipListCard70">
@@ -4281,7 +4298,7 @@
   var currentTab = "entry";
   /* v0.70: the old Trim tab is gone. Its per-point trimming lives in Polish > All points, and its Preview Tight-Cut lives on Generate. */
   function polishTrim70() {
-    return currentTab === "points" && typeof auditFilter46 !== "undefined" && auditFilter46 === "all" && !(typeof linkRes51 !== "undefined" && linkRes51 && linkRes51.active);
+    return currentTab === "points" && typeof auditFilter46 !== "undefined" && (auditFilter46 === "all" || auditFilter46 === "rallytiming") && !(typeof linkRes51 !== "undefined" && linkRes51 && linkRes51.active); // v0.79.4: Rally shot timing uses the same panel
   }
   function showTab(name) {
     if (typeof s2NextT42 !== "undefined" && name !== currentTab) s2NextT42 = null; // v0.38 / v0.42
@@ -4475,8 +4492,15 @@
     if (rap46 && rap46.cont) { list.innerHTML = contRowsHtml55(rap46.queue); updateScoreboard55(false); return; }
     if (rap46 && rap46.sg) { list.innerHTML = sgRowsHtml57(rap46.queue); updateScoreboard55(false); return; } // v0.57
     if (rap46) { list.innerHTML = rapidRowsHtml46(rap46); updateScoreboard55(false); return; }
+    var rstOn794 = auditFilter46 === "rallytiming"; // v0.79.4
+    if (rstOn794 && !rstNavRows794().length) {
+      list.innerHTML = '<div class="empty-note">Every point already has rally shot timing.</div>';
+      markNowPlaying55(true);
+      return;
+    }
     for (var i = 0; i < a.length; i++) {
       var info = a[i], r = info.row;
+      if (rstOn794 && r.type !== "point") continue; // v0.79.4: Rally shot timing lists points only
       if (r.type === "set") {
         html += '<div class="prow set" data-id="' + r.id + '"><span class="tag">' + escapeHtmlV6(info.label) + '</span>' +
           '<label class="ads" title="Checked = Ads scoring, unchecked = No-Ad. Same as Scoring in Match Setup."><input type="checkbox" data-ads="' + r.id + '"' + (M.ads !== false ? " checked" : "") + '> Ads?</label>' +
@@ -4493,6 +4517,8 @@
         html += '<div class="prow ' + r.type + '" data-id="' + r.id + '"><span class="tag">' + escapeHtmlV6(info.label) + '</span>' + gs13 + (r.auto ? '<span class="auto-tag" title="Added automatically">auto</span>' : "") + sels + (r.type === "game" ? srvWarnHtml58(r.id) : "") +
           tb7BtnHtml793(r, info) +
           '<button type="button" class="mini del" data-del="' + r.id + '" title="Delete this row">&times;</button></div>';
+      } else if (rstOn794 && !rstInNav794(r)) { // v0.79.4: Rally shot timing lists only points missing live shot times
+        continue;
       } else if (true) { // v0.63.2: All points always shows plain English, never the raw code
         // v0.13: plain-English view. The saved code is unchanged and shown on hover.
         var eng13 = engPolish632(info, r.code); // v0.63.2: no Note in Polish
@@ -5825,6 +5851,7 @@
     if (document.querySelector(".ff-modal:not(.hidden)")) return;
     ev.preventDefault();
     if (ev.repeat) return;
+    if (polishTrim70() && rstActive794()) { rstStep794(ev.key === "[" ? -1 : 1); return; } // v0.79.4
     gotoNeighbor(ev.key === "[" ? -1 : 1);
   });
 
@@ -8392,11 +8419,19 @@
     ensureTrimActiveVisible(); // v0.12
     var pts = trimPointRows(); // v0.12
     var hasPts = pts.length > 0;
-    if (el("trimEmpty")) el("trimEmpty").classList.toggle("hidden", hasPts);
+    var rstEmpty794 = false;
+    if (rstActive794()) { // v0.79.4: Rally shot timing
+      if (hasPts && !rstNavRows794().length) { hasPts = false; rstEmpty794 = true; }
+      else if (hasPts) rstEnsureActive794();
+    }
+    if (el("trimEmpty")) {
+      el("trimEmpty").innerHTML = rstEmpty794 ? "Every point already has rally shot timing." : 'No points yet. Tag points in <b>Point Entry</b> first.';
+      el("trimEmpty").classList.toggle("hidden", hasPts);
+    }
     if (el("trimEditorWrap")) el("trimEditorWrap").classList.toggle("hidden", !hasPts);
     updatePreviewUi();
     syncCutBetweenCheckbox(); // v0.18
-    if (!hasPts) return;
+    if (!hasPts) { try { retimeUpdateUi75(); } catch (eR794) {} return; }
     var p = activeRow();
     if (!p) { p = pts[0]; M.activeId = p.id; }
     var idx = pts.indexOf(p);
@@ -8404,6 +8439,12 @@
     el("trimPtMeta").textContent = "Point " + (info.pointNo || (idx + 1)) + " \u00b7 Set " + (info.setNo || 1) + " \u00b7 " + (info.sectionLabel || "") + (info.scoreBefore ? (" \u00b7 " + info.scoreBefore) : "");
     el("btnTrimPrev").disabled = idx <= 0;
     el("btnTrimNext").disabled = idx < 0 || idx >= pts.length - 1;
+    if (rstActive794()) { // v0.79.4: Prev / Next step through the Rally shot timing list
+      var nav794 = rstNavRows794(), ni794 = rstNavIndex794(nav794, p);
+      el("btnTrimPrev").disabled = ni794 <= 0;
+      el("btnTrimNext").disabled = ni794 < 0 ? !nav794.length : ni794 >= nav794.length - 1;
+    }
+    try { retimeUpdateUi75(); } catch (eR794b) {} // v0.79.4
     if (typeof updateRolesUi === "function") updateRolesUi(); // v0.79: keep #rolesBox synced in Polish Trim
     mergeUpdateButtons71(); // v0.71
     var codeTxt = (p.code || "").trim();
@@ -8438,6 +8479,7 @@
       var qEnd = qHasEnd ? (isNum(q.endTimeRaw) ? q.endTimeRaw : q.endTime) : (qi ? qi.end : qStart + 1);
       var dur = Math.max(0, round1(qEnd - qStart));
       var qCode = (q.code || "").trim() || "(no code)";
+      if (rstActive794() && !rstInNav794(q)) continue; // v0.79.4
       var qLet63 = isLetCode63(q.code); // v0.63
       var cls = "trim-row" + (q.id === p.id ? " active" : "") + (!qHasEnd && !qLet63 ? " missing-end" : "") + (qLet63 ? " letrow63" : "");
       // v0.12: Start / End times are individually clickable (jump to that cut time without changing the selected point).
@@ -8824,6 +8866,7 @@
 
   function trimGoNextPoint() {
     stopTightPreview();
+    if (rstActive794()) { rstStep794(1); return; } // v0.79.4
     var pts = trimPointRows(), p = activeRow(), idx = pts.indexOf(p);
     if (idx < 0 && pts.length) idx = -1;
     if (idx < pts.length - 1) {
@@ -8835,6 +8878,7 @@
   }
   if (el("btnTrimPrev")) el("btnTrimPrev").addEventListener("click", function () {
     stopTightPreview();
+    if (rstActive794()) { rstStep794(-1); this.blur(); return; } // v0.79.4
     var pts = trimPointRows(), p = activeRow(), idx = pts.indexOf(p);
     if (idx > 0) {
       var prevPt = pts[idx - 1];
@@ -11403,7 +11447,7 @@
     var dbl = isDoubles();
     if (!dbl) {
       // v0.49: Singles keeps only All points and Missing shot type; Doubles-only filters reset to All points
-      if (auditFilter46 !== "all" && auditFilter46 !== "final-shot" && auditFilter46 !== "continuity" && auditFilter46 !== "servegaps") { auditFilter46 = "all"; rapidSelId46 = ""; } // v0.55: Continuity works in Singles too; v0.57: Serve gaps too
+      if (auditFilter46 !== "all" && auditFilter46 !== "final-shot" && auditFilter46 !== "continuity" && auditFilter46 !== "servegaps" && auditFilter46 !== "rallytiming") { auditFilter46 = "all"; rapidSelId46 = ""; } // v0.55; v0.79.4: Continuity works in Singles too; v0.57: Serve gaps too
       if (auditFilter46 === "all") auditEnding48 = "all";
       verifyChecked48 = {}; setVerifyMsg48("");
       rapidUndoStack46 = rapidUndoStack46.filter(function (u) { return u.kind === "shot" || u.kind === "err"; });
@@ -11434,6 +11478,8 @@
     if (auditFilter46 === "servegaps" && !tag2ndOn) { auditFilter46 = "all"; rapidSelId46 = ""; } // v0.65.3: Serve gaps only while Tag Serve Gaps is on
     if (tag2ndOn) { var sgN57 = sgList57(a).length; defs.push(["servegaps", "Serve gaps (" + sgN57 + ")", "Every 2nd-serve (12) and double-fault (df) point: check the gap between the 1st fault and the 2nd serve, and nudge its start and end", auditFilter46 === "servegaps"]); } // v0.57
     else defs.push(["servegaps", "Serve gaps", "Serve gaps is off for this match — click to turn on Tag Serve Gaps", false, true]); // v0.65.3: grayed out, no count
+    var rstN794 = rstCount794(); // v0.79.4
+    defs.push(["rallytiming", "Rally shot timing (" + rstN794 + ")", "Points whose live shots (the serve in play, the return, rally shots and the ending) are missing shot times. The 1st-serve fault is not counted; Serve gaps handles it. Double faults and Let points are left out.", auditFilter46 === "rallytiming"]);
     var h = "";
     for (var d = 0; d < defs.length; d++) {
       if (defs[d][4]) { h += '<button type="button" data-afilter="' + defs[d][0] + '" data-sgoff653="1" class="sgdis653" title="' + defs[d][2] + '">' + defs[d][1] + '</button>'; continue; } // v0.65.3: muted but clickable (asks to turn Tag Serve Gaps on)
@@ -11497,6 +11543,7 @@
     var ab52 = el("rapidAct52");
     if (auditFilter46 === "continuity") return renderContinuity55(a, rb, rd);
     if (auditFilter46 === "servegaps") return renderServeGaps57(a, rb, rd); // v0.57
+    if (auditFilter46 === "rallytiming") { rb.classList.add("hidden"); rd.classList.add("hidden"); if (ab52) { ab52.innerHTML = ""; ab52.classList.add("hidden"); } return null; } // v0.79.4: same panel as All points
     if (auditFilter46 === "all") { rb.classList.add("hidden"); rd.classList.add("hidden"); if (ab52) { ab52.innerHTML = ""; ab52.classList.add("hidden"); } return null; }
     var verify = verifyActive48() ? verifySlot48() : "";
     var queue = activeQueue48(a);
@@ -11803,7 +11850,7 @@
       var b = closestEl(ev.target, "[data-afilter]");
       if (!b) return;
       var f = b.getAttribute("data-afilter");
-      if (["all", "missing-all", "verify", "final-shot", "continuity", "servegaps"].indexOf(f) < 0) return;
+      if (["all", "missing-all", "verify", "final-shot", "continuity", "servegaps", "rallytiming"].indexOf(f) < 0) return; // v0.79.4
       if (f === "servegaps" && !tag2ndOn) { // v0.65.3: muted Serve gaps asks to turn Tag Serve Gaps on for this match
         if (!window.confirm("Turn on Tag Serve Gaps for this match?")) { b.blur(); return; }
         tag2ndOn = true; M.tagServeGaps = true;
@@ -11811,7 +11858,7 @@
         syncButtonHighlights(); renderSecondServeBar();
         sgSub57 = "";
       } else if (f === "servegaps") { sgSub57 = ""; } // v0.57
-      if (!isDoubles() && f !== "all" && f !== "final-shot" && f !== "servegaps" && f !== "continuity") return; // v0.49: Doubles-only filters; v0.58: Continuity opens in Singles too
+      if (!isDoubles() && f !== "all" && f !== "final-shot" && f !== "servegaps" && f !== "continuity" && f !== "rallytiming") return; // v0.79.4 // v0.49: Doubles-only filters; v0.58: Continuity opens in Singles too
       if (f === "missing-all" && (auditFilter46 === "missing-t1" || auditFilter46 === "missing-t2")) return; // v0.52: already in Missing hitter; the Team row picks the team
       if (f === "verify") { // v0.52: open Verify hitter on the first player who has tagged endings (Player 1 if nobody has)
         if (auditFilter46.indexOf("verify-") === 0) return;
@@ -11828,6 +11875,8 @@
       if (sgActive57()) sgKeep60 = ""; // v0.60
       var keepId53 = (f === "all" && rapidSelId46 && rowIndex(rapidSelId46) >= 0) ? rapidSelId46 : ""; // v0.53: the point you were on stays selected in All points
       auditFilter46 = f; auditPlayer49 = "all";
+      rstKeep794 = ""; // v0.79.4
+      if (f === "rallytiming") rstEnsureActive794(); // v0.79.4: land on a point that is in the list
       if (f === "final-shot") { finalSub66 = "all"; finalClearPend66(); } // v0.66: Final shot details starts on All
       rapidSelId46 = ""; setVerifyMsg48("");
       if (keepId53) { selectPoint(keepId53, true); renderPointsList(); auditScrollActive53(); return; }
@@ -19766,22 +19815,37 @@ var TTBrowserMp4Exporter = (function () {
     return true;
   }
 
-  /* ---- Re-time shots (quiet, optional) ---- */
-  var retime75 = null; // { id, code, times, count, hitters }
+  /* ---- Re-time point shots (v0.79.4: in Polish, under Play This Clip) ----
+     Steps only through the live shots: on a 2nd-serve point the 1st-serve fault (slot f1) is skipped,
+     because Serve gaps owns the fault and the 2nd serve. shotTimes stays aligned with shotSlots75(code). */
+  var retime75 = null; // { id, code, times, count, hitters, slots, start }
+  function retimeIsDf794(code) {
+    var core = splitCode(code).core.toLowerCase();
+    return /^(?:df|123d?|12d)$/.test(core);
+  }
+  /* Index of the first live slot: 1 when the slots start with the 1st-serve fault, else 0. */
+  function retimeStartIdx794(slots) { return (Array.isArray(slots) && slots.length && slots[0] === "f1") ? 1 : 0; }
+  /* How many live shots Re-time point shots steps through for this code. 0 = not offered. */
+  function retimeLiveCount794(p) {
+    if (!p || !String(p.code || "").trim() || isLetRow63(p) || retimeIsDf794(p.code)) return 0;
+    var slots = shotSlots75(p.code);
+    return Math.max(0, slots.length - retimeStartIdx794(slots));
+  }
+  function retimePanel794() { return typeof polishTrim70 === "function" && polishTrim70(); }
   function retimeCanShow75() {
     var p = activeRow();
-    return Boolean(p && currentTab === "entry" && (VP.mode === "local" || VP.mode === "yt") && String(p.code || "").trim() && !retime75);
+    return Boolean(p && retimePanel794() && (VP.mode === "local" || VP.mode === "yt") && retimeLiveCount794(p) > 0 && !retime75);
   }
   function retimeUpdateUi75() {
     var b = el("btnRetime75"), bar = el("retimeBar75");
     if (!b || !bar) return;
     if (retime75) {
       var p = activeRow();
-      if (!p || p.id !== retime75.id || currentTab !== "entry" || String(p.code || "").trim() !== retime75.code) { retime75 = null; }
+      if (!p || p.id !== retime75.id || !retimePanel794() || String(p.code || "").trim() !== retime75.code || !(VP.mode === "local" || VP.mode === "yt")) { retime75 = null; }
       else {
         b.classList.add("hidden");
         bar.classList.remove("hidden");
-        bar.innerHTML = 'Re-time shots: ' + retime75.times.length + ' of ' + retime75.count + ' &middot; Space = shot' + (isDoubles() ? ' &middot; M = my shot &middot; P = partner shot' : '') + ' &middot; <button type="button" class="btn-small" id="btnRetimeDone75" style="font-size:11px;padding:1px 6px">Done</button> <button type="button" class="btn-small" id="btnRetimeCancel75" style="font-size:11px;padding:1px 6px">Cancel</button>';
+        bar.innerHTML = 'Re-time shots: ' + retime75.times.length + ' of ' + retime75.count + ' &middot; Space = shot' + (isDoubles() ? ' &middot; M = my shot &middot; P = partner shot' : '') + ' &middot; <button type="button" class="btn-small" id="btnRetimeDone75">Done</button> <button type="button" class="btn-small" id="btnRetimeCancel75">Cancel</button>';
         return;
       }
     }
@@ -19801,16 +19865,28 @@ var TTBrowserMp4Exporter = (function () {
   function retimeStart75() {
     if (!retimeCanShow75()) return;
     var p = activeRow();
-    var n = shotSlots75(p.code).length || 1;
-    retime75 = { id: p.id, code: String(p.code || "").trim(), times: [], count: n, hitters: [], slots: shotSlots75(p.code) }; // v0.76
-    var st = v25StartOf(p);
-    try { playerSeek(st != null ? st : 0); playerPlay(); } catch (e) {}
+    var slots = shotSlots75(p.code);
+    var start = retimeStartIdx794(slots);
+    var n = slots.length - start;
+    if (n <= 0) return;
+    retime75 = { id: p.id, code: String(p.code || "").trim(), times: [], count: n, hitters: [], slots: slots, start: start }; // v0.76; v0.79.4
+    try { if (typeof stopTightPreview === "function") stopTightPreview(); } catch (eS794) {}
+    var seek = null;
+    var s2 = isNum(p.secondServeStartRaw) ? p.secondServeStartRaw : (isNum(p.secondServeStart) ? p.secondServeStart : null);
+    if (start === 1 && s2 != null) seek = Math.max(0, s2 - 0.7); // v0.79.4: start just before the 2nd serve
+    else {
+      var st = v25StartOf(p);
+      var lead = 1.5;
+      try { lead = tightInputs().lead; } catch (eL794) {}
+      seek = st != null ? Math.max(0, round3(st - lead)) : 0; // clip start, same as Play This Clip
+    }
+    try { playerSeek(seek); playerPlay(); } catch (e) {}
     retimeUpdateUi75();
   }
   function retimeTap75() {
     if (!retime75 || !shotVideoOk75()) return;
     if (retime75.times.length >= retime75.count) return;
-    var slotIdx76 = retime75.times.length; // v0.76
+    var slotIdx76 = (retime75.start || 0) + retime75.times.length; // v0.79.4: absolute slot index (f1 skipped on 2nd-serve points)
     retime75.times.push(shotTimeForSlot792(retime75.slots && retime75.slots.length ? retime75.slots : shotSlots75(retime75.code), slotIdx76, playerTime())); // v0.79.2
     try { retime75.hitters.push(retimeMeHit76(slotIdx76, arguments[0] || null)); } catch (eH76) { retime75.hitters.push(null); }
     if (retime75.times.length >= retime75.count) { retimeDone75(); return; }
@@ -19820,13 +19896,35 @@ var TTBrowserMp4Exporter = (function () {
     if (!retime75) return;
     var idx = rowIndex(retime75.id);
     if (idx >= 0 && retime75.times.length && String(M.rows[idx].code || "").trim() === retime75.code) {
-      M.rows[idx].shotTimes = retime75.times.slice().sort(function (a, b) { return a - b; });
-      M.rows[idx].shotTimesRetimed7712 = true; // v0.77.12: manual Re-time shots wins over SwingVision shot times
-      if (isDoubles() && Array.isArray(retime75.hitters)) hitSet76(M.rows[idx], retime75.hitters); // v0.76: re-stamp who hit each shot
+      var p = M.rows[idx];
+      // sort tapped times, keeping each doubles hitter with its tap
+      var order = retime75.times.map(function (t, i) { return i; }).sort(function (a, b) { return retime75.times[a] - retime75.times[b] || a - b; });
+      var live = order.map(function (i) { return retime75.times[i]; });
+      var liveH = order.map(function (i) { return Array.isArray(retime75.hitters) && i < retime75.hitters.length ? retime75.hitters[i] : null; });
+      if (retime75.start === 1) {
+        // v0.79.4: keep the 1st-serve fault time at index 0
+        var old = Array.isArray(p.shotTimes) ? p.shotTimes : [];
+        var f1 = (typeof old[0] === "number" && isFinite(old[0])) ? old[0] : null;
+        if (f1 == null) {
+          var ft = isNum(p.faultTimeRaw) ? p.faultTimeRaw : (isNum(p.faultTime) ? p.faultTime : null);
+          if (ft != null) f1 = shotRound75(ft);
+        }
+        p.shotTimes = [f1].concat(live);
+        if (isDoubles() && Array.isArray(retime75.hitters)) {
+          var oldH = Array.isArray(p.shotHitters) ? p.shotHitters : [];
+          hitSet76(p, [oldH.length ? (oldH[0] || null) : null].concat(liveH));
+        }
+      } else {
+        p.shotTimes = live;
+        if (isDoubles() && Array.isArray(retime75.hitters)) hitSet76(p, liveH); // v0.76: re-stamp who hit each shot
+      }
+      p.shotTimesRetimed7712 = true; // v0.77.12: manual Re-time shots wins over SwingVision shot times
+      if (typeof rstActive794 === "function" && rstActive794() && !needsRallyShotTiming794(p)) rstKeep794 = p.id; // v0.79.4: stays listed until you move on
       save();
     }
     retime75 = null;
     retimeUpdateUi75();
+    try { renderPointsList(); } catch (eR794) {} // v0.79.4: refresh Polish and the Rally shot timing count
   }
   function retimeCancel75() { retime75 = null; retimeUpdateUi75(); }
   (function () {
@@ -19841,6 +19939,7 @@ var TTBrowserMp4Exporter = (function () {
   })();
   document.addEventListener("keydown", function (ev) {
     if (!retime75) return;
+    if (!retimePanel794()) { retime75 = null; retimeUpdateUi75(); return; }
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     var typing = isTextEntryTargetV35(ev.target) || isTextEntryTargetV35(document.activeElement);
     if (ev.code === "Space" || ev.key === " " || ev.key === "Spacebar") {
@@ -19864,14 +19963,73 @@ var TTBrowserMp4Exporter = (function () {
     var origTab = showTab;
     showTab = function () { var r = origTab.apply(this, arguments); try { retimeUpdateUi75(); } catch (e) {} return r; };
     try { retimeUpdateUi75(); } catch (e) {}
-    // Video open / close does not always re-sync the buttons: refresh the quiet Re-time shots button when the video state changes.
+    // Video open / close, tab, filter, point or code changes refresh the Re-time point shots button.
     var lastVid75 = null;
     setInterval(function () {
-      var v = VP.mode + "|" + currentTab + "|" + M.activeId;
+      var ar = activeRow();
+      var v = VP.mode + "|" + currentTab + "|" + M.activeId + "|" + (typeof auditFilter46 !== "undefined" ? auditFilter46 : "") + "|" + (ar ? String(ar.code || "") : "");
       if (v !== lastVid75) { lastVid75 = v; try { retimeUpdateUi75(); } catch (e) {} }
     }, 400);
   })();
 
+  /* ---- v0.79.4: Polish > Rally shot timing (N) ---- */
+  var rstKeep794 = ""; // a point just re-timed in this list stays listed until you move to another point or leave the list
+  function rstActive794() { return typeof auditFilter46 !== "undefined" && auditFilter46 === "rallytiming"; }
+  function needsRallyShotTiming794(p) {
+    if (!p || (p.type && p.type !== "point")) return false;
+    if (isLetRow63(p) || !String(p.code || "").trim() || retimeIsDf794(p.code)) return false;
+    var allSlots = shotSlots75(p.code);
+    var startIdx = retimeStartIdx794(allSlots);
+    if (allSlots.length - startIdx <= 0) return false;
+    if (!Array.isArray(p.shotTimes)) return true;
+    for (var i = startIdx; i < allSlots.length; i++) {
+      var t = p.shotTimes[i];
+      if (typeof t !== "number" || !isFinite(t)) return true;
+    }
+    return false;
+  }
+  function rstCount794() {
+    var n = 0, rows = trimPointRows();
+    for (var i = 0; i < rows.length; i++) if (needsRallyShotTiming794(rows[i])) n++;
+    return n;
+  }
+  function rstNavRows794() {
+    return trimPointRows().filter(function (r) { return needsRallyShotTiming794(r) || (rstKeep794 && r.id === rstKeep794); });
+  }
+  function rstInNav794(r) { return Boolean(r) && (needsRallyShotTiming794(r) || (rstKeep794 && r.id === rstKeep794)); }
+  function rstNavIndex794(nav, p) {
+    if (!p) return -1;
+    for (var i = 0; i < nav.length; i++) if (nav[i].id === p.id) return i;
+    return -1;
+  }
+  function rstEnsureActive794() {
+    if (!rstActive794()) return;
+    var nav = rstNavRows794();
+    if (!nav.length) return;
+    var p = activeRow();
+    if (rstNavIndex794(nav, p) >= 0) return;
+    // nearest listed point at or after the current one, else the last listed point
+    var all = trimPointRows(), at = p ? all.indexOf(p) : 0, pick = nav[nav.length - 1];
+    for (var i = 0; i < nav.length; i++) if (all.indexOf(nav[i]) >= at) { pick = nav[i]; break; }
+    M.activeId = pick.id;
+  }
+  function rstStep794(dir) {
+    stopTightPreview();
+    var nav = rstNavRows794(), p = activeRow();
+    if (!nav.length) return;
+    var idx = rstNavIndex794(nav, p), target = null;
+    if (idx >= 0) target = nav[idx + dir] || null;
+    else {
+      var all = trimPointRows(), at = p ? all.indexOf(p) : -1;
+      if (dir > 0) { for (var i = 0; i < nav.length; i++) if (all.indexOf(nav[i]) > at) { target = nav[i]; break; } }
+      else { for (var j = nav.length - 1; j >= 0; j--) if (all.indexOf(nav[j]) < at) { target = nav[j]; break; } }
+    }
+    if (!target) return;
+    if (rstKeep794 && target.id !== rstKeep794) rstKeep794 = "";
+    M.activeId = target.id; save(); renderPointsList();
+    var st = isNum(target.tRaw) ? target.tRaw : (Number(target.t) || 0);
+    if (VP.mode === "yt" || VP.mode === "local") playerSeek(st);
+  }
 
   /* =====================================================================
      v0.76.1: S stamps Start on empty / finished points, dynamic S / T badges,
