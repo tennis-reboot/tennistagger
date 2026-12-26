@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.8
+  TennisTracker Tagger  v0.79.9
+  v0.79.9: Data-loss hardening. Startup never copies Tagger's cached match into a different or newer Library match;
+      the "unsaved to linked file" state survives a browser restart and opening a library file asks before replacing
+      different browser work; Point Entry Delete Point can be undone with Ctrl+Z; SwingVision Replace existing match asks
+      first and a title alone is not a duplicate when the dates differ; browser storage full shows a clear warning;
+      an unplayable video shows a message; Clear All Points is renamed New Blank Match; the save status says when the linked file is behind.
   v0.79.8: Naming consistency, shortcut-banner removal and Polish eye-proximity cleanup.
       Labels unified: Cut serve gaps, (off), Long gap (>20s), Clear gap, Replay serves, Edit in Point Entry / Edit, Replay, Save Library,
       Open Local Video, Save & Next, Save -tight copy, Apply & switch video, Relink video, New match for this video, Import timestamps, Blank codes + SV check.
@@ -1765,7 +1770,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.8</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.9</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1861,7 +1866,7 @@
     </div>
     <div class="src-toggle-row hidden" id="srcToggleRow"><span class="src-toggle-lbl">Show:</span><span class="src-toggle" id="srcToggle" role="group" aria-label="Local or YouTube video"><button type="button" data-src="local" title="Show the local video file (default when a match has both)">Local</button><button type="button" data-src="yt" title="Show the YouTube video">YouTube</button></span></div>
     <div class="grp reset-grp" id="resetGrp" style="margin-left:auto; align-self:flex-end; display:flex; flex-direction:row; gap:8px; flex-wrap:wrap; align-items:center;">
-      <button type="button" class="btn danger" id="btnReset" title="Clears all marked points, codes, and notes for this match. Match Setup stays as it is.">Clear All Points</button>
+      <button type="button" class="btn danger" id="btnReset" title="Starts a new blank match. The match open now stays saved in the Match Library.">New Blank Match</button>
     </div>
   </div>
 
@@ -2544,10 +2549,52 @@
       try { localStorage.setItem("tennisTrackerWebTagger.latestMatchJson", exportJson()); } catch (e2) {}
       libSyncCurrent(); // v0.13: keep this match's library entry up to date
       var d = new Date();
-      el("saveNote").textContent = "Saved in this browser " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      ttSaveNoteTime799 = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      ttRenderSaveNote799();
+      if (ttLibSaveFailed799) ttStorageFull799("library"); else ttStorageOk799("browser");
     } catch (e) {
-      el("saveNote").textContent = "Could not auto-save in this browser";
+      el("saveNote").textContent = "NOT SAVED: browser storage is full";
+      ttStorageFull799("browser");
     }
+  }
+  /* v0.79.9: honest save status + prominent warning when browser storage is full. */
+  var ttSaveNoteTime799 = "";
+  var ttLibSaveFailed799 = false;
+  var ttFullShown799 = { browser: false, library: false };
+  function ttLinkedBehind799() {
+    try {
+      if (!libFileHandle) return false;
+      return !!libFileDirty64;
+    } catch (e) { return false; }
+  }
+  function ttRenderSaveNote799() {
+    var n = el("saveNote");
+    if (!n) return;
+    if (ttFullShown799.browser || ttFullShown799.library) { n.textContent = "NOT SAVED: browser storage is full"; n.style.color = "#b3261e"; n.style.fontWeight = "700"; return; }
+    n.style.color = ""; n.style.fontWeight = "";
+    var base = ttSaveNoteTime799 ? "Saved in this browser " + ttSaveNoteTime799 : "Saved in this browser automatically";
+    if (ttLinkedBehind799()) { n.textContent = "Saved in browser · Linked file needs Save"; n.style.color = "#b06000"; n.style.fontWeight = "600"; }
+    else n.textContent = base;
+  }
+  function ttStorageFull799(which) {
+    ttFullShown799[which === "library" ? "library" : "browser"] = true;
+    var b = el("ttStorageFull799");
+    if (!b) {
+      b = document.createElement("div");
+      b.id = "ttStorageFull799";
+      b.setAttribute("role", "alert");
+      b.style.cssText = "background:#b3261e;color:#fff;font-weight:700;font-size:14px;padding:10px 14px;margin:0;border-bottom:3px solid #7a1410;";
+      var bar = document.querySelector(".app-bar");
+      if (bar && bar.parentNode) bar.parentNode.insertBefore(b, bar.nextSibling); else document.body.insertBefore(b, document.body.firstChild);
+    }
+    b.textContent = "Browser storage is full, so your latest changes are NOT being auto-saved" + (ttFullShown799.library ? " to the Match Library in this browser" : "") + ". Click Save Library (or Download Backup) now and keep the file, so you don't lose work.";
+    b.classList.remove("hidden");
+    ttRenderSaveNote799();
+  }
+  function ttStorageOk799(which) {
+    ttFullShown799[which === "library" ? "library" : "browser"] = false;
+    if (!ttFullShown799.browser && !ttFullShown799.library) { var b = el("ttStorageFull799"); if (b) b.classList.add("hidden"); }
+    ttRenderSaveNote799();
   }
   var YT_PREFIX = "tt_webtagger_yt_";
   function normalizeMatch(o) {
@@ -3241,6 +3288,27 @@
   }
   setInterval(updateTimeUi, 250);
   setInterval(function () { if (rsGap776) { try { rsGapTick776(); } catch (eG776) {} } }, 50); /* v0.77.6: tight timing for the Replay serves gap jump */
+  localVideo.addEventListener("error", function () { // v0.79.9: say why a video will not play instead of sitting at 0:00 / 0:00
+    try {
+      if (!localVideo.getAttribute("src") && !localVideo.src) return;
+      if (VP.mode !== "local") return;
+      var nm = VP.localFileName || M.localName || "this video";
+      var msg = "This browser can't play '" + nm + "'. The file may be damaged, or it may use a format this browser can't decode (for example HEVC / H.265 video from an iPhone .mov). Try an MP4 (H.264) copy of the video, or open Tagger in Chrome or Edge.";
+      try { setStatus("warn", msg); } catch (x) {}
+      var b = el("ttVideoErr799");
+      if (!b) {
+        b = document.createElement("div");
+        b.id = "ttVideoErr799";
+        b.setAttribute("role", "alert");
+        b.style.cssText = "background:#fdecea;color:#7a1410;border:2px solid #d93025;font-weight:600;font-size:13px;padding:8px 12px;margin:6px 0;";
+        var host = localVideo.parentNode;
+        if (host) host.insertBefore(b, localVideo.nextSibling);
+      }
+      b.textContent = msg;
+      b.classList.remove("hidden");
+    } catch (e) {}
+  });
+  localVideo.addEventListener("loadeddata", function () { var b = el("ttVideoErr799"); if (b) b.classList.add("hidden"); });
   localVideo.addEventListener("play", updatePlayBtn);
   localVideo.addEventListener("pause", updatePlayBtn);
 
@@ -4585,6 +4653,8 @@
     var r = M.rows[i];
     var what = r.type === "point" ? "this point" : (r.type === "set" ? "this Set row (the games and points under it stay)" : "this Game / Tiebreak row (its points stay and join the game above)");
     if (!confirm("Delete " + what + "?")) return;
+    var delSnap799 = null; // v0.79.9: Point Entry Delete Point can be undone with Ctrl+Z
+    if (r.type === "point") { try { delSnap799 = { delPoint799: true, id: id, index: i, row: JSON.parse(JSON.stringify(r)), activeBefore: M.activeId, matchId: libCurId }; } catch (xD799) { delSnap799 = null; } }
     M.rows.splice(i, 1);
     if (M.activeId === id) {
       var pts = pointRows();
@@ -4597,6 +4667,10 @@
       selectPoint(M.activeId, true);
     }
     save();
+    if (delSnap799) {
+      try { shotPushUndo75(delSnap799); } catch (xP799) {}
+      try { setStatus("ok", "Point deleted. (Ctrl+Z to undo)"); } catch (xS799) {}
+    }
   }
 
   /* =====================================================================
@@ -9218,6 +9292,7 @@
     vf.forEach(function (v) { libAddVideoName(out, v); });
     if (e.state && typeof e.state === "object") out.state = e.state;
     if (e.dateManual === true) out.dateManual = true; // v0.21: date typed in Match Info / Library
+    if (typeof e.svSourceFile === "string" && e.svSourceFile) out.svSourceFile = e.svSourceFile; // v0.79.9
     if (typeof e.linkedParentId === "string" && e.linkedParentId) { out.linkedParentId = e.linkedParentId; out.linkType = "tight"; out.linkVerified = e.linkVerified === true; if (typeof e.linkSyncAt === "string" && e.linkSyncAt) out.linkSyncAt = e.linkSyncAt; } // v0.51
     if (!out.title.trim()) out.title = String(m.matchNickname || "").trim() || (out.videoFiles[0] ? out.videoFiles[0].replace(/\.[^.]+$/, "") : "") || (out.matchDate + " Match");
     return out;
@@ -9355,8 +9430,21 @@
     return o ? o.split(/\s+/)[0] : "";
   }
   function libMarkFileSaved64() {
+    try { libFileSavedSig64 = libSig64(libExportObject()); } catch (e) { libFileSavedSig64 = null; } // v0.79.9: compute first (it saves, which can re-mark dirty)
     libFileDirty64 = false;
-    try { libFileSavedSig64 = libSig64(libExportObject()); } catch (e) { libFileSavedSig64 = null; }
+    ttPersistDirty799(); // v0.79.9
+    try { ttRenderSaveNote799(); } catch (x) {}
+  }
+  /* v0.79.9: the "linked file is behind" state survives a browser restart (shared key tt_lib_dirty_v1). */
+  var TT_DIRTY_KEY799 = "tt_lib_dirty_v1";
+  function ttPersistDirty799() {
+    try {
+      if (!libFileHandle && libFileSavedSig64 == null) return;
+      localStorage.setItem(TT_DIRTY_KEY799, JSON.stringify({ dirty: !!libFileDirty64, savedSig: libFileSavedSig64, fileName: libFileName || "", savedAt: libNow() }));
+    } catch (e) {}
+  }
+  function ttReadDirty799() {
+    try { var o = JSON.parse(localStorage.getItem(TT_DIRTY_KEY799) || "null"); return o && typeof o === "object" ? o : null; } catch (e) { return null; }
   }
   function libSwitchMark64() {
     libGenSeen64 = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -9416,10 +9504,13 @@
     LIB.updatedAt = libNow();
     var libText16 = JSON.stringify(LIB);
     if (lib16DeletedPending777()) libText16 = lib16TextWithoutDeleted777(libText16); // v0.77.7: auto-save does not undo the deletion
-    try { localStorage.setItem(LIB_KEY, libText16); } catch (e) {}
+    try { localStorage.setItem(LIB_KEY, libText16); ttLibSaveFailed799 = false; if (ttFullShown799.library) ttStorageOk799("library"); }
+    catch (eLib799) { ttLibSaveFailed799 = true; try { ttStorageFull799("library"); } catch (xF799) {} } // v0.79.9
     if (libFileHandle && libFileSavedSig64 != null && libSig64(LIB) !== libFileSavedSig64) libFileDirty64 = true; // v0.64
+    try { ttPersistDirty799(); ttRenderSaveNote799(); } catch (eD799) {} // v0.79.9
     lib16AfterStoreWrite(libText16); // v0.16
     try { if (ttSync16) ttSync16.postMessage({ type: "library-updated", from: "tagger", ts: Date.now() }); } catch (eUp79) {}
+    try { if (libReady) ttRememberOpen799(); } catch (eO799) {} // v0.79.9
   }
   /* v0.77.7: while "This match was deleted in another tab." is showing, saves from this tab leave that match out of the
      stored library (it stays open here until Accept deletion or Keep). */
@@ -9511,6 +9602,46 @@
     e.title = libAutoTitle(e);
     return e;
   }
+  /* v0.79.9: remember which Library match Tagger has open, and what that entry looked like when Tagger last saved it,
+     so startup can tell "same match, Library changed it" from "that match was deleted in Library". */
+  var TT_OPEN_KEY799 = "tennisTrackerWebTagger.openMatch799";
+  var ttOpen799 = (function () { try { var o = JSON.parse(localStorage.getItem(TT_OPEN_KEY799) || "null"); return o && typeof o === "object" ? o : null; } catch (e) { return null; } })();
+  function ttEntrySig799(e) {
+    if (!e) return "";
+    try { var c = JSON.parse(JSON.stringify(e)); delete c.updatedAt; return JSON.stringify(c); } catch (x) { return ""; }
+  }
+  function ttRememberOpen799() {
+    if (!libCurId) return;
+    var e = libEntry(libCurId);
+    if (!e) return;
+    var rec = { id: libCurId, sig: ttEntrySig799(e), savedAt: libNow() };
+    ttOpen799 = rec;
+    try { localStorage.setItem(TT_OPEN_KEY799, JSON.stringify(rec)); } catch (x) {}
+  }
+  function ttRowsKey799(rows, isMatch) {
+    return (Array.isArray(rows) ? rows : []).filter(function (r) { return r && r.type === "point"; }).map(function (r) {
+      var t = isMatch ? String(r.timestamp || "") : String(r.t != null ? r.t : "");
+      if (isMatch) { var sec = parseTime(t); t = sec == null ? t : String(sec); }
+      return t + "=" + String(r.code || "").trim();
+    }).join("|");
+  }
+  function ttCacheMatchesEntry799(e) {
+    if (!e) return false;
+    var nick = String(M.matchNickname || "").trim();
+    var key = ttRowsKey799(M.rows, false);
+    if (e.state && Array.isArray(e.state.rows)) {
+      return ttRowsKey799(e.state.rows, false) === key && String(e.state.matchNickname || "").trim() === nick;
+    }
+    if (e.match && Array.isArray(e.match.rows)) {
+      return ttRowsKey799(e.match.rows, true) === key && String(e.match.matchNickname || "").trim() === nick;
+    }
+    return false;
+  }
+  function ttPersistOpenMatch799() {
+    // Store the loaded match as Tagger's cached match without copying it into any other Library entry.
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(M)); } catch (x) { try { ttStorageFull799("browser"); } catch (x2) {} }
+  }
+
   function libInit() {
     var raw = null;
     try { raw = localStorage.getItem(LIB_KEY); } catch (e) {}
@@ -9530,9 +9661,37 @@
         if (!cur) cur = libSorted()[0] || null;
       }
       if (!cur) { cur = libEntryNew(); LIB.matches.push(cur); }
+      // v0.79.9: never copy Tagger's cached match into a different Library match, and never revert a newer Library version.
+      var loadFromLib799 = false;
+      var lastId799 = ttOpen799 && typeof ttOpen799.id === "string" ? ttOpen799.id : "";
+      var lastEntry799 = lastId799 ? libEntry(lastId799) : null;
+      if (!lastId799) {
+        // Older session without the saved pointer: find the entry that holds Tagger's cached match, if any.
+        if (ttCacheMatchesEntry799(cur)) lastEntry799 = cur;
+        else { for (var j799 = 0; j799 < LIB.matches.length && !lastEntry799; j799++) if (ttCacheMatchesEntry799(LIB.matches[j799])) lastEntry799 = LIB.matches[j799]; }
+        if (lastEntry799) lastId799 = lastEntry799.id;
+        else lastId799 = "?"; // cached match is not in the Library as it is now
+      }
+      if (!lastEntry799) {
+        // Tagger's last-open match was deleted in the Library (or is no longer there): open the Library's latest match as it is.
+        loadFromLib799 = true;
+      } else if (lastEntry799.id !== cur.id) {
+        // The Library's latest match is a different match (e.g. opened from Library): open it as it is.
+        loadFromLib799 = true;
+      } else if (!ttCacheMatchesEntry799(cur)) {
+        var changedInLib799;
+        if (ttOpen799 && ttOpen799.id === cur.id && typeof ttOpen799.sig === "string" && ttOpen799.sig) changedInLib799 = ttEntrySig799(cur) !== ttOpen799.sig;
+        else changedInLib799 = true;
+        if (changedInLib799) loadFromLib799 = true; // replaced / edited in Library since Tagger last saved it
+      }
       libCurId = cur.id;
-      // Keep the open match (already restored from v1) as the current entry.
-      try { cur.state = JSON.parse(JSON.stringify(M)); } catch (e5) {}
+      if (loadFromLib799) {
+        libLoadEntry(cur);
+        ttPersistOpenMatch799();
+      } else {
+        // Keep the open match (already restored from v1) as the current entry.
+        try { cur.state = JSON.parse(JSON.stringify(M)); } catch (e5) {}
+      }
     } else {
       // First load in v0.13: bring the existing saved match into the library as its first entry.
       LIB = libFresh();
@@ -9892,6 +10051,7 @@
       if (e.titleAuto) o.titleAuto = true;
       if (e.state) o.state = e.state;
       if (e.dateManual === true) o.dateManual = true; // v0.21
+      if (typeof e.svSourceFile === "string" && e.svSourceFile) o.svSourceFile = e.svSourceFile; // v0.79.9
       if (e.linkedParentId) { o.linkedParentId = e.linkedParentId; o.linkType = e.linkType === "tight" ? "tight" : "tight"; o.linkVerified = e.linkVerified === true; if (e.linkSyncAt) o.linkSyncAt = e.linkSyncAt; } // v0.51
       out.matches.push(o);
     });
@@ -10002,9 +10162,39 @@
     }
     return Promise.resolve(true);
   }
+  /* v0.79.9: signature of a library document's content (ignores updatedAt / latestMatchId), comparable with libSig64(LIB). */
+  function ttDocSig799(o) {
+    try {
+      var lib = libFresh();
+      var keep = LIB;
+      LIB = lib;
+      try {
+        libAdoptTopLevel(o);
+        if (!("owner" in o)) delete lib.owner;
+        if (!Array.isArray(o.players)) delete lib.players;
+        (o.matches || []).forEach(function (x) { var n = libNormEntry(x); if (n) lib.matches.push(n); });
+        libEnsurePlayers64(lib);
+      } finally { LIB = keep; }
+      return libSig64(lib);
+    } catch (e) { return null; }
+  }
+  function ttConfirmOpenFile799(o, fname) {
+    if (!LIB || !Array.isArray(o.matches)) return true;
+    var inSig = ttDocSig799(o);
+    var curSig = null;
+    try { curSig = libSig64(LIB); } catch (e) {}
+    if (inSig == null || curSig == null || inSig === curSig) return true; // same content: nothing to lose
+    var behind = ttLinkedBehind799() || (function () { var r = ttReadDirty799(); return Boolean(r && r.dirty === true && libFileHandle); })();
+    var msg = behind
+      ? 'The library in this browser has changes that are not saved to "' + (libFileName || fname) + '".\n\n'
+      : 'The library in this browser is different from "' + fname + '".\n\n';
+    msg += 'Opening "' + fname + '" replaces the library in this browser with the file.\n\nOK = open the file and replace the library in this browser.\nCancel = keep the library in this browser (nothing changes). If you want to keep it, use Save Library or Download Backup first.';
+    return confirm(msg);
+  }
   function libOpenLibraryDoc64(o, fname, handle) {
     if (!Array.isArray(o.matches)) throw new Error("bad library");
     return libConfirmSwitchAway64(fname).then(function (go) {
+      if (go && !ttConfirmOpenFile799(o, fname)) go = false; // v0.79.9: never silently replace different browser work with the file
       if (!go) return "Stayed with the library open now. Nothing was changed.";
       try { saveActivePoint(); } catch (x) {}
       var oldName = libFileHandle ? libFileName : "";
@@ -10084,12 +10274,21 @@
   function libRestoreHandle() {
     libIdb("readonly", function (st) { return st.get("libraryFile"); }).then(function (h) {
       if (h) { libFileHandle = h; libFileName = h.name || "tennistracker-library.json"; libRenderFileNote(); }
-      if (h && libFileSavedSig64 == null) { try { libFileSavedSig64 = libSig64(LIB); } catch (e64) {} } // v0.64
+      if (h && libFileSavedSig64 == null) {
+        var rec799 = ttReadDirty799(); // v0.79.9: keep the last saved-to-file signature across restarts
+        if (rec799 && typeof rec799.savedSig === "string") {
+          libFileSavedSig64 = rec799.savedSig;
+          try { libFileDirty64 = rec799.dirty === true; } catch (x799) { libFileDirty64 = rec799.dirty === true; }
+        } else {
+          try { libFileSavedSig64 = libSig64(LIB); } catch (e64) {} // v0.64
+        }
+      }
+      try { ttRenderSaveNote799(); } catch (xN799) {}
     });
   }
   function libRememberHandle(h) {
     libFileHandle = h; libFileName = h && h.name ? h.name : "";
-    if (!h) libFileDirty64 = false;
+    if (!h) { libFileDirty64 = false; try { localStorage.removeItem(TT_DIRTY_KEY799); } catch (xR799) {} }
     libIdb("readwrite", function (st) { return h ? st.put(h, "libraryFile") : st.delete("libraryFile"); });
     libRenderFileNote();
   }
@@ -19118,7 +19317,7 @@ var TTBrowserMp4Exporter = (function () {
     var destNote = el("svDestNote772");
     if (dup79) {
       if (warnEl) {
-        warnEl.textContent = 'A match from this file already exists in your library ("' + (dup79.title || "Match") + '"). Choose whether to replace it or import as a new match.';
+        warnEl.textContent = 'A match from this file may already exist in your library ("' + (dup79.title || "Match") + '", ' + sv79PointCount799(dup79) + ' points; matched by ' + (dup79._sv79Why || "same match title") + '). Choose whether to replace it or import as a new match.';
         warnEl.classList.remove("hidden");
       }
       if (repBtn) repBtn.classList.remove("hidden");
@@ -19135,13 +19334,28 @@ var TTBrowserMp4Exporter = (function () {
     if (!parsed || !LIB || !Array.isArray(LIB.matches)) return null;
     var fn = String(parsed.fileName || "").trim().toLowerCase();
     var ct = sv74CleanTitle(parsed.fileName || "").trim().toLowerCase();
+    var fd = extractExplicitDateFromText(parsed.fileName || "");
+    var titleHit = null;
     for (var i = 0; i < LIB.matches.length; i++) {
       var m = LIB.matches[i];
       if (!m) continue;
-      if (fn && String(m.svSourceFile || "").trim().toLowerCase() === fn) return m;
-      if (ct && String(m.title || "").trim().toLowerCase() === ct) return m;
+      if (fn && String(m.svSourceFile || "").trim().toLowerCase() === fn) { m._sv79Why = "same SwingVision file name"; return m; }
+      if (!titleHit && ct && String(m.title || "").trim().toLowerCase() === ct) {
+        // v0.79.9: a matching title alone is not a duplicate when the dates differ.
+        var md = String(m.matchDate || "");
+        if (fd && md && fd !== md) continue;
+        var src = String(m.svSourceFile || "").trim().toLowerCase();
+        if (fn && src && src !== fn) continue;
+        m._sv79Why = "same match title" + (fd && md === fd ? " and same date" : "");
+        titleHit = m;
+      }
     }
-    return null;
+    return titleHit;
+  }
+  function sv79PointCount799(m) {
+    if (!m) return 0;
+    if (m.state && Array.isArray(m.state.rows)) return m.state.rows.filter(function (r) { return r && r.type === "point"; }).length;
+    return libPointCount(m.match);
   }
 
   function sv74OpenDialog(parsed, done) {
@@ -19193,6 +19407,10 @@ var TTBrowserMp4Exporter = (function () {
     var mode = sv74PrefillGet();
     var dupEntry79 = replaceExisting === true ? sv79FindDuplicate(parsed) : null;
     var replaceCur = Boolean(dupEntry79);
+    if (replaceCur && dupEntry79) { // v0.79.9: confirm before overwriting an existing match
+      var dn799 = sv79PointCount799(dupEntry79);
+      if (!confirm('Replace the existing match "' + (dupEntry79.title || "Match") + '" (' + dn799 + (dn799 === 1 ? " point" : " points") + ')?\n\nIts points, codes and notes will be overwritten by this SwingVision import (' + parsed.points.length + (parsed.points.length === 1 ? " point" : " points") + '). This cannot be undone.\n\nCancel = keep the existing match unchanged.')) return;
+    }
     var matchName = String(el("svMatchName74").value || "").trim().replace(BAD_TAB_CHARS, "").slice(0, 100) || sv74CleanTitle(parsed.fileName);
 
     saveActivePoint();
@@ -19644,7 +19862,9 @@ var TTBrowserMp4Exporter = (function () {
     } finally { shotApplying75 = false; }
   }
   function shotUndoLast75() {
+    if (shotUndo75.length && shotUndo75[shotUndo75.length - 1].delPoint799) return false; // v0.79.9: handled by the Delete Point undo
     while (shotUndo75.length) {
+      if (shotUndo75[shotUndo75.length - 1].delPoint799) return false;
       var u = shotUndo75.pop();
       var idx = rowIndex(u.id);
       if (idx < 0) continue;
@@ -19657,7 +19877,9 @@ var TTBrowserMp4Exporter = (function () {
     return false;
   }
   function shotRedoLast75() {
+    if (shotRedo75.length && shotRedo75[shotRedo75.length - 1].delPoint799) return false; // v0.79.9
     while (shotRedo75.length) {
+      if (shotRedo75[shotRedo75.length - 1].delPoint799) return false;
       var u = shotRedo75.pop();
       var idx = rowIndex(u.id);
       if (idx < 0) continue;
@@ -19679,6 +19901,60 @@ var TTBrowserMp4Exporter = (function () {
     if (isTextEntryTargetV35(tgt) && tgt !== elCodeInput) return;
     if (document.querySelector(".ff-modal:not(.hidden)")) return;
     if (isUndo ? shotUndoLast75() : shotRedoLast75()) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+  }, true);
+  // v0.79.9: Ctrl+Z in Point Entry puts back a point deleted with Delete Point (works even when no point is left).
+  function delPointTop799() {
+    var u = shotUndo75.length ? shotUndo75[shotUndo75.length - 1] : null;
+    return u && u.delPoint799 ? u : null;
+  }
+  function delPointUndo799() {
+    var u = delPointTop799();
+    if (!u) return false;
+    shotUndo75.pop();
+    if (u.matchId && libCurId && u.matchId !== libCurId) return true; // deleted in another match: drop it
+    if (rowIndex(u.id) < 0) {
+      var at = Math.max(0, Math.min(u.index, M.rows.length));
+      M.rows.splice(at, 0, JSON.parse(JSON.stringify(u.row)));
+    }
+    shotRedo75.push(u);
+    save();
+    selectPoint(u.id, true);
+    renderPointsList();
+    try { setStatus("ok", "Deleted point restored."); } catch (x) {}
+    return true;
+  }
+  function delPointRedo799() {
+    var u = shotRedo75.length ? shotRedo75[shotRedo75.length - 1] : null;
+    if (!u || !u.delPoint799) return false;
+    shotRedo75.pop();
+    var i = rowIndex(u.id);
+    if (i >= 0) {
+      M.rows.splice(i, 1);
+      if (M.activeId === u.id) {
+        var pts = pointRows();
+        M.activeId = "";
+        for (var j = Math.min(i, M.rows.length) - 1; j >= 0; j--) if (M.rows[j].type === "point") { M.activeId = M.rows[j].id; break; }
+        if (!M.activeId && pts.length) M.activeId = pts[0].id;
+      }
+      save();
+      selectPoint(M.activeId, true);
+      renderPointsList();
+    }
+    shotUndo75.push(u);
+    try { setStatus("ok", "Point deleted again. (Ctrl+Z to undo)"); } catch (x) {}
+    return true;
+  }
+  document.addEventListener("keydown", function (ev) {
+    if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || typeof ev.key !== "string") return;
+    var k = ev.key.toLowerCase();
+    var isUndo = k === "z" && !ev.shiftKey, isRedo = (k === "y" && !ev.shiftKey) || (k === "z" && ev.shiftKey);
+    if (!isUndo && !isRedo) return;
+    if (currentTab !== "entry" || retime75) return;
+    var tgt = ev.target;
+    if (isTextEntryTargetV35(tgt) && tgt !== elCodeInput) return;
+    if (document.querySelector(".ff-modal:not(.hidden)")) return;
+    var handled = isUndo ? (delPointTop799() ? delPointUndo799() : false) : delPointRedo799();
+    if (handled) { ev.preventDefault(); ev.stopImmediatePropagation(); }
   }, true);
 
   /* Trimmed / original timelines */
