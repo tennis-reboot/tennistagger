@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.17
+  TennisTracker Tagger  v0.79.18
+  v0.79.18: Point Entry header shows the receiver in Doubles, as · Rcv: Name right after Srv: Name, in regular games
+      and tiebreaks. It is left out in Singles, and on a Doubles No-Ad deciding point until the returner is picked.
+      When the header line is too narrow for it, Rcv hides by itself so the line stays clean, and it comes back
+      when there is room again (for example after resizing the window).
   v0.79.17: Point Entry header shows (Deuce) or (Ad) right after the score on tiebreak points (TB7 and TB10),
       for example S2 TB10 · 0-0, 9-8 (Ad), using the same court side the tagger already works out. Regular
       games are unchanged, and Polish rows are unchanged.
@@ -1036,6 +1040,7 @@
   .pe-head .r1 { display: flex; align-items: center; gap: 6px; }
   .pe-head .pn { font-size: 16px; font-weight: 800; color: #174ea6; white-space: nowrap; }
   .pe-head .sg { font-size: 11.5px; font-weight: 700; color: #202124; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pe-head .pe-rcv7918 { flex: 0 0 auto; } /* v0.79.18: receiver never shrinks; it hides instead */
   .pe-head .pe-srv797 { font-size: 11.5px; font-weight: 700; color: #202124; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* v0.79.7: server on the top header line */
   .pe-code-nav797 { display: flex; align-items: center; gap: 4px; margin: 0 0 4px; } /* v0.79.7: Prev / Next directly above the code box */
   .pe-code-nav797 .btn-small { height: 26px; white-space: nowrap; }
@@ -1822,7 +1827,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.17</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.18</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2003,6 +2008,7 @@
               <span class="pn" id="pePointNum">Point -</span>
               <span class="sg" id="peSetGame"></span>
               <span class="pe-srv797" id="peSrv797"></span>
+              <span class="pe-srv797 pe-rcv7918" id="peRcv7918"></span>
             </div>
             <div class="se-row" id="peStartEnd"><span class="se-times"><span>Start <b id="peStartVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span><span class="se-sep">&middot;</span><span>End <b id="peEndVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span></span><span class="pe-twarn60 hidden" id="peTimeWarn60"></span><span class="pe-gap7915 hidden" id="peGap7915"></span><label class="tag2nd-inline" id="tag2ndWrap" title="When checked, after a 1st-serve fault, pressing T marks when the 2nd serve starts, so the dead time between serves can be cut. Space always adds a Rally Shot. On a finished 2nd-serve or double-fault point, F marks the 1st-serve fault and the next T marks the 2nd serve start, even when this is unchecked."><input type="checkbox" id="chkTag2nd"> Tag Serve Gaps</label><span class="pe-merge71" id="peMerge71"><button type="button" class="btn-small hidden" id="btnMergePrev71" title="Join the previous point and this point into one point. Keeps the previous point's Start and this point's End. Ctrl+Z splits them back.">Merge prev</button><button type="button" class="btn-small hidden" id="btnMergeNext71" title="Join this point and the next point into one point. Keeps this point's Start and the next point's End. Ctrl+Z splits them back.">Merge next</button></span></div>
             <div class="r2">
@@ -4558,6 +4564,7 @@
     mergeUpdateButtons71(); // v0.71
     var srv797 = srvName53(info); // v0.79.7: server on the top header line; the bottom roles line is gone
     el("peSrv797").textContent = srv797 ? "\u00b7 Srv: " + srv797 : "";
+    updateRcv7918(info, p); // v0.79.18
     updateSaveNextLabel();
     updateJnStrip();
   }
@@ -12326,6 +12333,57 @@
   }
 
   /* v0.52: every scrub row (Missing hitter, Verify hitter, Missing shot type) is one clean line: # time play S# G# score who code. Buttons live in the action bar. */
+  /* v0.79.18: doubles receiver. Deuce side is rd, ad side is ra (same rule as engReturnerName). */
+  function rcvName7918(info, p) {
+    if (!isDoubles() || !info) return "";
+    var roles = info.roles || [], court = info.court;
+    if (info.isNoAdDeciding) {
+      var fl = splitCode((elCodeInput && elCodeInput.value) || (p && p.code) || "").flags;
+      if (fl.indexOf("-ad") >= 0) court = "ad";
+      else if (fl.indexOf("-deuce") >= 0) court = "deuce";
+      else return ""; // returner not picked yet
+    }
+    var k = roles.indexOf(court === "ad" ? "ra" : "rd");
+    return k >= 0 ? playerName(k) : "";
+  }
+  function peHeaderClipped7918(row) {
+    if (row.scrollWidth > row.clientWidth + 1) return true;
+    var kids = row.children, right = row.getBoundingClientRect().right;
+    for (var i = 0; i < kids.length; i++) {
+      var k = kids[i];
+      if (k.offsetParent === null && k.style.display === "none") continue;
+      if (k.scrollWidth > k.clientWidth + 1) return true;
+      if (k.getBoundingClientRect().right > right + 1) return true;
+    }
+    return false;
+  }
+  function fitRcv7918() {
+    var span = el("peRcv7918");
+    if (!span) return;
+    if (!span.textContent) { span.style.display = "none"; return; }
+    var row = span.parentElement;
+    if (!row || row.clientWidth === 0) return; // header not visible; checked again when it shows
+    span.style.display = "";
+    if (peHeaderClipped7918(row)) span.style.display = "none";
+  }
+  function updateRcv7918(info, p) {
+    var span = el("peRcv7918");
+    if (!span) return;
+    var n = "";
+    try { n = rcvName7918(info, p); } catch (eR7918) { n = ""; }
+    span.textContent = n ? "\u00b7 Rcv: " + n : "";
+    span.title = n ? "Who received this point: " + n : "";
+    fitRcv7918();
+  }
+  (function () {
+    var row = document.querySelector("#peHeadCard .r1");
+    if (!row) return;
+    if (typeof ResizeObserver === "function") {
+      try { new ResizeObserver(function () { fitRcv7918(); }).observe(row); } catch (eO7918) {}
+    }
+    var t7918 = null;
+    window.addEventListener("resize", function () { clearTimeout(t7918); t7918 = setTimeout(fitRcv7918, 60); });
+  })();
   function srvName53(info) { var rl = (info && info.roles) || [], k = rl.indexOf("s"); return k >= 0 ? playerName(k) : ""; } // v0.53: who served (the Game row's server)
   function srvHtml53(info) { var n = srvName53(info); return n ? '<span class="rsrv" title="Who served this point: ' + escapeHtmlV6(n) + '">Srv: ' + escapeHtmlV6(short46(n, 12)) + '</span>' : ""; }
   function scrubRowsHtml52(rap) {
