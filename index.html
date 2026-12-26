@@ -5,7 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.14
+  TennisTracker Tagger  v0.79.15
+  v0.79.15: Continuity flags a gap of 30 seconds or more between the end of one point and the start of the next, after taking out
+      any Dead Zones already marked there. Each long gap has Mark Dead Time (adds that gap as a Dead Zone) and Looks OK (hides the
+      warning for that point, saved with the match, comes back if the point's Start is changed). Both are undoable with Ctrl+Z.
+      A long gap before the first point of a new set says (likely set break), and before the first point of Game 2, 4, 6 and so on
+      says (likely changeover). New Long gaps filter in Continuity. Point Entry shows the same compact long gap notice next to
+      Start / End, with Mark Dead Time only on the first point of a game or set, and Looks OK on every long gap notice.
   v0.79.14: Removed the "Looks OK gaps:" strip from the Dead Zones bar. Looks OK stays a simple warning dismiss.
       The Dead Zones bar is the same as v0.79.12. Point Entry bottom buttons stay on one line (kept from v0.79.13).
   v0.79.13: Point Entry bottom buttons (Delete Point, Insert Point, Next Point, Final point, Save) stay on one line each.
@@ -965,6 +971,10 @@
   .twarn55 { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; border-radius: 5px; padding: 0 5px; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
   .cissue55 { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; border-radius: 5px; padding: 0 6px; font-size: 11px; font-weight: 700; }
   .cissue55.miss { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+  .pe-gap7915 { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; font-size: 11.5px; color: #6b5b2a; } /* v0.79.15: long gap notice */
+  .pe-gap7915 .pe-gapbtn7915 { height: 20px; padding: 0 7px; font-size: 11px; border: 1px solid #d6c58a; border-radius: 4px; background: #fffbeb; color: #6b5b2a; cursor: pointer; }
+  .mini.gapdead7915, .mini.gapok7915 { margin-left: 4px; font-size: 11px; padding: 0 6px; } /* v0.79.15 */
+  .rbtn.gapdead7915, .rbtn.gapok7915 { margin-right: 4px; } /* v0.79.15 */
   .pe-twarn60 { display: inline-block; background: #fee2e2; color: #991b1b; border: 1px solid #ef4444; border-radius: 5px; padding: 1px 7px; font-size: 12px; font-weight: 700; margin-left: 8px; }
   .cissue55.fixed60 { background: #ecfdf5; color: #065f46; border-color: #6ee7b7; } /* v0.60: kept row with no remaining problems */
   .ra-sum .cissue55.bar { margin-left: 8px; font-size: 12px; }
@@ -1802,7 +1812,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.14</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.15</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1984,7 +1994,7 @@
               <span class="sg" id="peSetGame"></span>
               <span class="pe-srv797" id="peSrv797"></span>
             </div>
-            <div class="se-row" id="peStartEnd"><span class="se-times"><span>Start <b id="peStartVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span><span class="se-sep">&middot;</span><span>End <b id="peEndVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span></span><span class="pe-twarn60 hidden" id="peTimeWarn60"></span><label class="tag2nd-inline" id="tag2ndWrap" title="When checked, after a 1st-serve fault, pressing T marks when the 2nd serve starts, so the dead time between serves can be cut. Space always adds a Rally Shot. On a finished 2nd-serve or double-fault point, F marks the 1st-serve fault and the next T marks the 2nd serve start, even when this is unchecked."><input type="checkbox" id="chkTag2nd"> Tag Serve Gaps</label><span class="pe-merge71" id="peMerge71"><button type="button" class="btn-small hidden" id="btnMergePrev71" title="Join the previous point and this point into one point. Keeps the previous point's Start and this point's End. Ctrl+Z splits them back.">Merge prev</button><button type="button" class="btn-small hidden" id="btnMergeNext71" title="Join this point and the next point into one point. Keeps this point's Start and the next point's End. Ctrl+Z splits them back.">Merge next</button></span></div>
+            <div class="se-row" id="peStartEnd"><span class="se-times"><span>Start <b id="peStartVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span><span class="se-sep">&middot;</span><span>End <b id="peEndVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span></span><span class="pe-twarn60 hidden" id="peTimeWarn60"></span><span class="pe-gap7915 hidden" id="peGap7915"></span><label class="tag2nd-inline" id="tag2ndWrap" title="When checked, after a 1st-serve fault, pressing T marks when the 2nd serve starts, so the dead time between serves can be cut. Space always adds a Rally Shot. On a finished 2nd-serve or double-fault point, F marks the 1st-serve fault and the next T marks the 2nd serve start, even when this is unchecked."><input type="checkbox" id="chkTag2nd"> Tag Serve Gaps</label><span class="pe-merge71" id="peMerge71"><button type="button" class="btn-small hidden" id="btnMergePrev71" title="Join the previous point and this point into one point. Keeps the previous point's Start and this point's End. Ctrl+Z splits them back.">Merge prev</button><button type="button" class="btn-small hidden" id="btnMergeNext71" title="Join this point and the next point into one point. Keeps this point's Start and the next point's End. Ctrl+Z splits them back.">Merge next</button></span></div>
             <div class="r2">
               <input id="tsInput" class="ts-input" type="text" autocomplete="off" spellcheck="false" placeholder="m:ss" title="Point timestamp (whole seconds)">
               <button type="button" class="btn-small" id="btnSeekPoint" title="Jump the video to this point's timestamp and play">&#9654; Replay</button>
@@ -2146,7 +2156,7 @@
           <span class="aud-seg" id="audFinalSeg66"></span></div>
           <div class="aud-row hidden" id="audPlayerRow"><span class="lbl" title="Show only the final shot details that belong to one player">Player:</span>
           <span class="aud-seg" id="audPlayerSeg"></span></div>
-          <div class="aud-row hidden" id="audContRow55"><span class="lbl" title="Pick which time problems to list">Problem:</span>
+          <div class="aud-row hidden" id="audContRow55"><span class="lbl" title="Pick which problems to list: order and overlaps, missing start or end, server rotation, or long gaps of 30 seconds or more between points">Problem:</span>
           <span class="aud-seg" id="audContSeg55"></span><span id="contJumpWrap621" style="display:inline-flex; align-items:center; gap:4px;"><span class="lbl" style="margin-left:14px" title="Where the video jumps when you pick or move to a point in Continuity">Jump to:</span>
           <span class="aud-seg" id="contJumpSeg60"><button type="button" data-cjump60="prevEnd" title="Jump to the End of the previous point (or its Start if it has no End), so you see the lead-in to this point">Prev point end</button><button type="button" data-cjump60="thisStart" title="Jump to this point's own Start">This point start</button></span></span></div>
           <div class="aud-row hidden" id="audSgRow57"><span class="lbl" title="Show only the serve gaps that look wrong, or every 2nd-serve point">Serve gaps:</span>
@@ -2730,6 +2740,7 @@
               if (typeof r.svGuessedCode === "string" && r.svGuessedCode.trim()) row.svGuessedCode = r.svGuessedCode.trim();
               if (r.shotTimesRetimed7712 === true) row.shotTimesRetimed7712 = true; // v0.77.12
               if (r.sgWarnOk === true) row.sgWarnOk = true; // v0.79.6: serve-gap advisory warning marked Looks OK
+              if (r.gapWarnOk === true) { row.gapWarnOk = true; if (typeof r.gapWarnOkStart === "number" && isFinite(r.gapWarnOkStart)) row.gapWarnOkStart = r.gapWarnOkStart; } // v0.79.15: long gap before this point marked Looks OK
               if (r.finalPoint === true) row.finalPoint = true; // v0.79.11: Final point checked by hand
             }
             return row;
@@ -8116,6 +8127,7 @@
       if (typeof r.svGuessedCode === "string" && r.svGuessedCode.trim()) o.svGuessedCode = r.svGuessedCode.trim();
       if (r.shotTimesRetimed7712 === true) o.shotTimesRetimed7712 = true; // v0.77.12
       if (r.sgWarnOk === true) o.sgWarnOk = true; // v0.79.6
+      if (r.gapWarnOk === true) { o.gapWarnOk = true; if (typeof r.gapWarnOkStart === "number" && isFinite(r.gapWarnOkStart)) o.gapWarnOkStart = r.gapWarnOkStart; } // v0.79.15
       return o;
     });
     var tiJ = tightInputs();
@@ -10360,6 +10372,7 @@
       if (r && typeof r.svGuessedCode === "string" && r.svGuessedCode.trim()) lp.svGuessedCode = r.svGuessedCode.trim();
       if (r && r.shotTimesRetimed7712 === true) lp.shotTimesRetimed7712 = true; // v0.77.12
       if (r && r.sgWarnOk === true) lp.sgWarnOk = true; // v0.79.6
+      if (r && r.gapWarnOk === true) { lp.gapWarnOk = true; if (typeof r.gapWarnOkStart === "number" && isFinite(r.gapWarnOkStart)) lp.gapWarnOkStart = r.gapWarnOkStart; } // v0.79.15
       if (r && typeof r === "object") {
         ["tRaw", "endTime", "endTimeRaw", "faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (k) {
           if (typeof r[k] === "number" && isFinite(r[k])) lp[k] = r[k];
@@ -15608,7 +15621,156 @@
   function contRestore55(r, o) { ["t", "tRaw", "endTime", "endTimeRaw", "timestamp"].forEach(function (k) { if (k in o) r[k] = o[k]; else delete r[k]; }); }
   function contSame55(r, o) { var s = contSnap55(r); var ks = ["t", "tRaw", "endTime", "endTimeRaw", "timestamp"]; for (var i = 0; i < ks.length; i++) if (s[ks[i]] !== o[ks[i]]) return false; return true; }
 
-  /* Returns [{ info, issues:[{kind:"order"|"missing", text}], order:bool, missing:bool }] in match order */
+  /* v0.79.15: long gaps between points (30 seconds or more not covered by a Dead Zone). */
+  var GAP_LONG7915 = 30;
+  function gapFmtDur7915(sec) {
+    var s = Math.round(sec);
+    if (s < 60) return s + "s";
+    var m = Math.floor(s / 60), r = s % 60;
+    return m + "m " + (r < 10 ? "0" : "") + r + "s";
+  }
+  // Seconds of [start, end] not covered by the Dead Zones on the timeline now showing.
+  function gapUncovered7915(start, end) {
+    var total = end - start;
+    if (!(total > 0)) return 0;
+    var zones = [];
+    try { zones = dzZones(); } catch (eZ) { zones = []; }
+    var covered = 0;
+    for (var i = 0; i < zones.length; i++) {
+      var a = Math.max(start, zones[i].start), b = Math.min(end, zones[i].end);
+      if (b > a) covered += b - a;
+    }
+    return Math.max(0, total - covered);
+  }
+  // Looks OK on the point after the gap. It stops applying once that point's Start is changed.
+  function gapDismissed7915(r, st) {
+    if (!r || r.gapWarnOk !== true) return false;
+    if (typeof r.gapWarnOkStart === "number" && st != null && Math.abs(r.gapWarnOkStart - st) > 0.05) return false;
+    return true;
+  }
+  // True when this point is the first point row of its game, tiebreak or set.
+  function gapFirstInSection7915(row) {
+    var i = rowIndex(row.id);
+    if (i < 0) return false;
+    for (var j = i - 1; j >= 0; j--) {
+      var t = M.rows[j].type;
+      if (t === "point") return false;
+      if (t === "game" || t === "tb" || t === "set") return true;
+    }
+    return true;
+  }
+  function gapHint7915(info, prevSetNo) {
+    if (!info) return "";
+    if (prevSetNo != null && info.setNo != null && info.setNo !== prevSetNo) return gapFirstInSection7915(info.row) ? " (likely set break)" : "";
+    if (!info.inTb && /^Game /.test(String(info.sectionLabel || "")) && info.gameNo >= 2 && info.gameNo % 2 === 0 && gapFirstInSection7915(info.row)) return " (likely changeover)";
+    return "";
+  }
+  // Previous point row (any point row before this one) and its info.
+  function gapPrevPoint7915(row) {
+    var i = rowIndex(row.id);
+    for (var j = i - 1; j >= 0; j--) if (M.rows[j].type === "point") return M.rows[j];
+    return null;
+  }
+  function gapCloneDz7915(list) {
+    return dzNormalize(list).map(function (z) { var o = { id: z.id, start: z.start, end: z.end }; if (z.tl === "trim") o.tl = "trim"; return o; });
+  }
+  function gapDzKey7915(list) { return JSON.stringify(gapCloneDz7915(list).map(function (z) { return [z.id, z.start, z.end, z.tl || ""]; })); }
+  // Remove [start, end] from the Dead Zones of one timeline (used by undo when the Dead Zones changed since).
+  function gapDzCut7915(list, start, end, trimmed) {
+    var out = [];
+    dzNormalize(list).forEach(function (z) {
+      var same = (z.tl === "trim") === Boolean(trimmed);
+      if (!same || z.end <= start || z.start >= end) { out.push(z); return; }
+      if (z.start < start) { var l = { id: z.id, start: z.start, end: start }; if (z.tl === "trim") l.tl = "trim"; out.push(l); }
+      if (z.end > end) { var rr = { id: z.start < start ? dzUid() : z.id, start: end, end: z.end }; if (z.tl === "trim") rr.tl = "trim"; out.push(rr); }
+    });
+    return dzNormalize(out);
+  }
+  function gapRefresh7915() {
+    save();
+    try { dzRender(); } catch (e1) {}
+    try { buildScoreCache55(); } catch (e2) {}
+    renderPointsList();
+    try { refreshEntryHeader(); } catch (e3) {}
+    try { peRenderGap7915(); } catch (e4) {}
+    try { updateScoreboard55(true); } catch (e5) {}
+  }
+  // Mark [start, end] as a Dead Zone. where = "cont" | "entry".
+  function gapMarkDead7915(id, start, end, where) {
+    var i = rowIndex(id);
+    if (i < 0 || !(end > start)) return false;
+    var trimmed = dzTrimmedNow();
+    var before = gapCloneDz7915(M.deadZones);
+    var res = dzAdd(M.deadZones, start, end, trimmed);
+    if (!res.ok) return false;
+    M.deadZones = res.list;
+    try { dzDefaultMark(M); } catch (eD) {}
+    var u = { kind: "dead7915", dead7915: true, id: id, match: M, before: before, after: gapCloneDz7915(M.deadZones), start: start, end: end, trimmed: trimmed, undone: false };
+    contUndo55.push(u); if (contUndo55.length > 50) contUndo55.shift();
+    try { shotPushUndo75(u); } catch (eU) {}
+    var msg = "Marked dead time " + fmtT55(start) + " to " + fmtT55(end) + ". Ctrl+Z or the x on the Dead Zones bar removes it.";
+    if (where === "cont") {
+      var oldQ = contQueue55(analyze());
+      contMsg55 = msg;
+      contKeep58 = "";
+      gapRefresh7915();
+      contAfterChange55(id, oldQ);
+    } else {
+      gapRefresh7915();
+      try { setStatus("ok", msg); } catch (eS) {}
+    }
+    return true;
+  }
+  function gapLooksOk7915(id, where) {
+    var i = rowIndex(id);
+    if (i < 0) return false;
+    var r = M.rows[i];
+    var st = rowStart55(r);
+    var had = r.gapWarnOk === true, hadStart = r.gapWarnOkStart;
+    r.gapWarnOk = true;
+    if (st != null) r.gapWarnOkStart = st; else delete r.gapWarnOkStart;
+    var u = { kind: "gapok7915", gapok7915: true, id: id, match: M, had: had, hadStart: hadStart, undone: false };
+    contUndo55.push(u); if (contUndo55.length > 50) contUndo55.shift();
+    try { shotPushUndo75(u); } catch (eU) {}
+    var msg = "Long gap marked Looks OK. Ctrl+Z brings the warning back.";
+    if (where === "cont") {
+      var oldQ = contQueue55(analyze());
+      contMsg55 = msg;
+      contKeep58 = "";
+      gapRefresh7915();
+      contAfterChange55(id, oldQ);
+    } else {
+      gapRefresh7915();
+      try { setStatus("ok", msg); } catch (eS) {}
+    }
+    return true;
+  }
+  function gapUndoEntry7915(u) {
+    if (!u || u.match !== M) return false;
+    if (u.kind === "dead7915") {
+      if (gapDzKey7915(M.deadZones) === gapDzKey7915(u.after)) M.deadZones = gapCloneDz7915(u.before);
+      else M.deadZones = gapDzCut7915(M.deadZones, u.start, u.end, u.trimmed);
+      return true;
+    }
+    if (u.kind === "gapok7915") {
+      var i = rowIndex(u.id);
+      if (i < 0) return false;
+      var r = M.rows[i];
+      if (u.had) { r.gapWarnOk = true; if (typeof u.hadStart === "number") r.gapWarnOkStart = u.hadStart; }
+      else { delete r.gapWarnOk; delete r.gapWarnOkStart; }
+      return true;
+    }
+    return false;
+  }
+  function gapBtnHtml7915(q, bar) {
+    if (!q || !q.gap || !q.gapInfo) return "";
+    var id = q.info.row.id;
+    var cls = bar ? "rbtn" : "mini";
+    return '<button type="button" class="' + cls + ' gapdead7915" data-gapdead7915="' + id + '" title="Mark the long gap after #' + q.gapInfo.prevNo + ' (' + fmtT55(q.gapInfo.start) + ' to ' + fmtT55(q.gapInfo.end) + ') as a Dead Zone, for example a changeover or set break. It shows on the Dead Zones bar. Ctrl+Z or the x on that bar removes it.">Mark Dead Time</button>' +
+      '<button type="button" class="' + cls + ' gapok7915" data-gapok7915="' + id + '" title="This long gap is fine as it is. Hide this warning. It comes back if this point\'s Start is changed. Ctrl+Z undoes it.">Looks OK</button>';
+  }
+
+  /* Returns [{ info, issues:[{kind:"order"|"missing"|"gap", text}], order:bool, missing:bool, gap:bool }] in match order */
   function continuityList55(a) {
     var out = [], prev = null;
     for (var i = 0; i < a.length; i++) {
@@ -15618,7 +15780,7 @@
         // so a later finished point that starts before it is flagged.
         if (r && r.type === "point" && contHasStart55(r) && rowStart55(r) != null) {
           var enU = rowEnd55(r), stU = rowStart55(r);
-          prev = { no: info.pointNo, st: stU, en: (enU != null && enU > stU) ? enU : null };
+          prev = { no: info.pointNo, st: stU, en: (enU != null && enU > stU) ? enU : null, setNo: info.setNo };
         }
         continue;
       }
@@ -15633,8 +15795,20 @@
         else if (st < prev.st) issues.push({ kind: "order", text: "Starts at " + fmtT55(st) + ", before #" + prev.no + " (" + fmtT55(prev.st) + ")" });
         else if (prev.en != null && st < prev.en - 0.05) issues.push({ kind: "order", text: "Starts at " + fmtT55(st) + ", before #" + prev.no + " ends (" + fmtT55(prev.en) + ")" });
       }
-      if (issues.length) out.push({ info: info, issues: issues, order: issues.some(function (x) { return x.kind === "order"; }), missing: issues.some(function (x) { return x.kind === "missing"; }) });
-      prev = { no: info.pointNo, st: st, en: (en != null && (st == null || en > st)) ? en : null };
+      var gapInfo7915 = null; // v0.79.15
+      if (prev && prev.en != null && st != null && st >= prev.en && !gapDismissed7915(r, st)) {
+        var unc7915 = gapUncovered7915(prev.en, st);
+        if (unc7915 >= GAP_LONG7915 - 1e-6) {
+          gapInfo7915 = { start: prev.en, end: st, prevNo: prev.no, uncovered: unc7915 };
+          issues.push({ kind: "gap", text: "Long gap (" + gapFmtDur7915(unc7915) + ") after #" + prev.no + " (" + fmtT55(prev.en) + " to " + fmtT55(st) + ")" + gapHint7915(info, prev.setNo), gapStart: prev.en, gapEnd: st, prevNo: prev.no });
+        }
+      }
+      if (issues.length) {
+        var item7915 = { info: info, issues: issues, order: issues.some(function (x) { return x.kind === "order"; }), missing: issues.some(function (x) { return x.kind === "missing"; }), gap: Boolean(gapInfo7915) };
+        if (gapInfo7915) item7915.gapInfo = gapInfo7915;
+        out.push(item7915);
+      }
+      prev = { no: info.pointNo, st: st, en: (en != null && (st == null || en > st)) ? en : null, setNo: info.setNo };
     }
     return out;
   }
@@ -15649,9 +15823,9 @@
     }
     return out;
   }
-  function contCounts55(list) { return { all: list.length, order: list.filter(function (q) { return q.order; }).length, missing: list.filter(function (q) { return q.missing; }).length, server: list.filter(function (q) { return q.srv; }).length }; }
+  function contCounts55(list) { return { all: list.length, order: list.filter(function (q) { return q.order; }).length, missing: list.filter(function (q) { return q.missing; }).length, server: list.filter(function (q) { return q.srv; }).length, gap: list.filter(function (q) { return q.gap; }).length }; } // v0.79.15: gap
   function contEffSub55(list) {
-    if (contSub55 === "all" || contSub55 === "order" || contSub55 === "missing" || contSub55 === "server") return contSub55;
+    if (contSub55 === "all" || contSub55 === "order" || contSub55 === "missing" || contSub55 === "server" || contSub55 === "gap") return contSub55;
     var c = contCounts55(list);
     if (c.order > 0) return "order";
     if (c.server > 0) return "server"; // v0.58
@@ -15661,6 +15835,7 @@
     if (sub === "order") return Boolean(q.order);
     if (sub === "missing") return Boolean(q.missing);
     if (sub === "server") return Boolean(q.srv);
+    if (sub === "gap") return Boolean(q.gap); // v0.79.15
     return true;
   }
   function contQueue55(a) {
@@ -15694,7 +15869,7 @@
         '<button type="button" class="mini"' + playDis621() + ' data-rapidplay="' + id + '" title="Jump the video to this point and play it">&#9654;</button>' +
         '<span class="rctx" title="Set, game and score before this point">' + escapeHtmlV6(ctx46(q.info)) + '</span>' + srvHtml53(q.info) +
         '<span class="peng">' + escapeHtmlV6(engPolish632(q.info, r.code)) + '</span>' + letBadgeHtml63(r.code) + // v0.63.2
-        '<span class="cissue55' + (q.fixed && !q.issues.length ? " fixed60" : (q.order ? "" : " miss")) + '" title="What is wrong with this point\'s times">' + (q.fixed && !q.issues.length ? "Fixed" : escapeHtmlV6(contIssueText55(q))) + '</span>' + moveChronBtnHtml7912(id) + '</div>';
+        '<span class="cissue55' + (q.fixed && !q.issues.length ? " fixed60" : (q.order ? "" : " miss")) + '" title="What is wrong with this point\'s times">' + (q.fixed && !q.issues.length ? "Fixed" : escapeHtmlV6(contIssueText55(q))) + '</span>' + moveChronBtnHtml7912(id) + gapBtnHtml7915(q, false) + '</div>';
     }
     return html;
   }
@@ -15716,7 +15891,7 @@
     var b = '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Point Entry</button>' +
       '<button type="button" class="rbtn cdel55" data-cdel55="' + id + '" title="Delete this point, for example a point that was tagged twice. Asks first; Ctrl+Z puts it back.">Delete point</button>' +
       '<button type="button" class="rbtn sgnext57 kbcorner66" data-cnext60="1" title="Go on to the next item in this list (Enter)">Next <kbd class="kbcap66 kbwide691">Enter</kbd></button>'; // v0.60
-    b = moveChronBtnHtml7912(id, true) + b; // v0.79.12
+    b = moveChronBtnHtml7912(id, true) + gapBtnHtml7915(selQ, true) + b; // v0.79.12; v0.79.15
     return sum + rowS + rowE + '<div class="ra-btns" style="margin-top:6px">' + b + '</div>';
   }
 
@@ -15728,8 +15903,8 @@
     var crow = el("audContRow55");
     if (crow) {
       crow.classList.remove("hidden");
-      var defs = [["all", "All (" + cnt.all + ")", "Every finished point with a start or end time problem"], ["order", "Order &amp; overlaps (" + cnt.order + ")", "Starts that go backward, repeat the previous start, overlap the previous end, or Ends that are not after the Start"], ["missing", "Missing start/end (" + cnt.missing + ")", "Finished points with no Start time or no End time"], ["server", "Server rotation (" + cnt.server + ")", "Game rows with no server, or the same server (or in Doubles the same team serving) as the Game before in the same Set"]];
-      defs[0][2] = "Every finished point with a start or end time problem, and every Game row with a server problem";
+      var defs = [["all", "All (" + cnt.all + ")", "Every finished point with a start or end time problem"], ["order", "Order &amp; overlaps (" + cnt.order + ")", "Starts that go backward, repeat the previous start, overlap the previous end, or Ends that are not after the Start"], ["missing", "Missing start/end (" + cnt.missing + ")", "Finished points with no Start time or no End time"], ["server", "Server rotation (" + cnt.server + ")", "Game rows with no server, or the same server (or in Doubles the same team serving) as the Game before in the same Set"], ["gap", "Long gaps (" + (cnt.gap || 0) + ")", "Gaps of 30 seconds or more between the end of one point and the start of the next, not counting time already marked as a Dead Zone"]];
+      defs[0][2] = "Every finished point with a start or end time problem or a long gap of 30 seconds or more after the point before, and every Game row with a server problem";
       var h = "";
       for (var d = 0; d < defs.length; d++) h += '<button type="button" data-csub55="' + defs[d][0] + '" class="' + (sub === defs[d][0] ? "on" : "") + '" title="' + defs[d][2] + '">' + defs[d][1] + '</button>';
       el("audContSeg55").innerHTML = h;
@@ -15811,9 +15986,69 @@
     contAfterChange55("", oldQ);
     return true;
   }
+
+  /* v0.79.15: Point Entry long gap notice. */
+  var peGapShown7915 = null;
+  function peGapInfo7915() {
+    var p = activeRow();
+    if (!p || p.type !== "point" || currentTab !== "entry") return null;
+    var st = contHasStart55(p) ? rowStart55(p) : null;
+    if (st == null) return null;
+    var prev = gapPrevPoint7915(p);
+    if (!prev) return null;
+    var pe = rowEnd55(prev), ps = rowStart55(prev);
+    if (pe == null || (ps != null && pe <= ps)) return null;
+    if (st < pe) return null;
+    if (gapDismissed7915(p, st)) return null;
+    var unc = gapUncovered7915(pe, st);
+    if (unc < GAP_LONG7915 - 1e-6) return null;
+    var info = infoForRow(p.id) || {};
+    var pinfo = infoForRow(prev.id) || {};
+    return { id: p.id, start: pe, end: st, prevNo: pinfo.pointNo != null ? pinfo.pointNo : "?", uncovered: unc, hint: gapHint7915(info, pinfo.setNo), first: gapFirstInSection7915(p) };
+  }
+  function peRenderGap7915() {
+    var box = el("peGap7915");
+    if (!box) return;
+    var g = null;
+    try { g = peGapInfo7915(); } catch (e) { g = null; }
+    var key = g ? JSON.stringify(g) : "";
+    if (key === peGapShown7915) return;
+    peGapShown7915 = key;
+    if (!g) { box.innerHTML = ""; box.classList.add("hidden"); return; }
+    var txt = "Long gap (" + gapFmtDur7915(g.uncovered) + ") since #" + g.prevNo + g.hint;
+    var h = '<span title="From the end of the previous point (' + fmtT55(g.start) + ') to this point\'s Start (' + fmtT55(g.end) + '), not counting Dead Zones. Check whether a point was missed.">' + escapeHtmlV6(txt) + '</span>';
+    if (g.first) h += '<button type="button" class="pe-gapbtn7915" data-pegapdead7915="' + g.id + '" title="Mark this gap (' + fmtT55(g.start) + ' to ' + fmtT55(g.end) + ') as a Dead Zone, for example a changeover or set break. It shows on the Dead Zones bar. Ctrl+Z or the x on that bar removes it.">Mark Dead Time</button>';
+    h += '<button type="button" class="pe-gapbtn7915" data-pegapok7915="' + g.id + '" title="This long gap is fine as it is. Hide this notice. It comes back if this point\'s Start is changed. Ctrl+Z undoes it.">Looks OK</button>';
+    box.innerHTML = h;
+    box.classList.remove("hidden");
+  }
+  setInterval(peRenderGap7915, 300);
+  (function () {
+    var box = el("peGap7915");
+    if (!box) return;
+    box.addEventListener("click", function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+      if (!b) return;
+      var d = b.getAttribute("data-pegapdead7915"), o = b.getAttribute("data-pegapok7915");
+      if (d) { var g = peGapInfo7915(); if (g && g.id === d) gapMarkDead7915(d, g.start, g.end, "entry"); }
+      else if (o) gapLooksOk7915(o, "entry");
+      b.blur();
+    });
+  })();
+
   function contUndoLast55() {
     while (contUndo55.length) {
       var u = contUndo55.pop();
+      if (u.kind === "dead7915" || u.kind === "gapok7915") { // v0.79.15
+        if (u.undone || !gapUndoEntry7915(u)) continue;
+        u.undone = true;
+        try { var sx = shotUndo75.indexOf(u); if (sx >= 0) shotUndo75.splice(sx, 1); } catch (eX) {}
+        auditFilter46 = "continuity";
+        contMsg55 = u.kind === "dead7915" ? "Dead time removed." : "Looks OK undone.";
+        rapidSelId46 = rowIndex(u.id) >= 0 ? u.id : rapidSelId46;
+        gapRefresh7915();
+        return true;
+      }
       if (u.kind === "move7912") { // v0.79.12
         if (rowIndex(u.id) < 0) continue;
         moveChronBack7912(u.id, u.from);
@@ -15859,6 +16094,8 @@
   }
   function contHandleClick55(ev) {
     var t;
+    if ((t = closestEl(ev.target, "[data-gapdead7915]"))) { var gd = t.getAttribute("data-gapdead7915"); var gq = contList58(analyze()).filter(function (x) { return x.info.row.id === gd && x.gap; })[0]; if (gq) gapMarkDead7915(gd, gq.gapInfo.start, gq.gapInfo.end, "cont"); if (t.blur) t.blur(); return; } // v0.79.15
+    if ((t = closestEl(ev.target, "[data-gapok7915]"))) { gapLooksOk7915(t.getAttribute("data-gapok7915"), "cont"); if (t.blur) t.blur(); return; } // v0.79.15
     if ((t = closestEl(ev.target, "[data-cnudge58]"))) { contNudge58(t.getAttribute("data-cid58"), t.getAttribute("data-cnudge58"), Number(t.getAttribute("data-delta"))); return; }
     if ((t = closestEl(ev.target, "[data-clook58]"))) { contLook58(t.getAttribute("data-cid58"), t.getAttribute("data-clook58")); return; }
     if ((t = closestEl(ev.target, "[data-srvpick58]"))) { srvPick58(t.getAttribute("data-gid58"), Number(t.getAttribute("data-srvpick58"))); return; }
@@ -20493,9 +20730,9 @@ var TTBrowserMp4Exporter = (function () {
     } finally { shotApplying75 = false; }
   }
   function shotUndoLast75() {
-    if (shotUndo75.length && (shotUndo75[shotUndo75.length - 1].delPoint799 || shotUndo75[shotUndo75.length - 1].insPoint7912 || shotUndo75[shotUndo75.length - 1].movePoint7912)) return false; // v0.79.9: handled by the Delete Point undo; v0.79.12: insert undo
+    if (shotUndo75.length && (shotUndo75[shotUndo75.length - 1].delPoint799 || shotUndo75[shotUndo75.length - 1].insPoint7912 || shotUndo75[shotUndo75.length - 1].movePoint7912 || shotUndo75[shotUndo75.length - 1].dead7915 || shotUndo75[shotUndo75.length - 1].gapok7915)) return false; // v0.79.9: handled by the Delete Point undo; v0.79.12: insert undo; v0.79.15: long gap undo
     while (shotUndo75.length) {
-      if (shotUndo75[shotUndo75.length - 1].delPoint799 || shotUndo75[shotUndo75.length - 1].insPoint7912 || shotUndo75[shotUndo75.length - 1].movePoint7912) return false;
+      if (shotUndo75[shotUndo75.length - 1].delPoint799 || shotUndo75[shotUndo75.length - 1].insPoint7912 || shotUndo75[shotUndo75.length - 1].movePoint7912 || shotUndo75[shotUndo75.length - 1].dead7915 || shotUndo75[shotUndo75.length - 1].gapok7915) return false;
       var u = shotUndo75.pop();
       var idx = rowIndex(u.id);
       if (idx < 0) continue;
@@ -20653,6 +20890,17 @@ var TTBrowserMp4Exporter = (function () {
     var tgt = ev.target;
     if (isTextEntryTargetV35(tgt) && tgt !== elCodeInput) return;
     if (document.querySelector(".ff-modal:not(.hidden)")) return;
+    if (isUndo && shotUndo75.length && (shotUndo75[shotUndo75.length - 1].dead7915 || shotUndo75[shotUndo75.length - 1].gapok7915)) { // v0.79.15
+      var gu7915 = shotUndo75.pop();
+      try { var cx7915 = contUndo55.indexOf(gu7915); if (cx7915 >= 0) contUndo55.splice(cx7915, 1); } catch (eC) {}
+      if (!gu7915.undone && gapUndoEntry7915(gu7915)) {
+        gu7915.undone = true;
+        gapRefresh7915();
+        try { setStatus("ok", gu7915.kind === "dead7915" ? "Dead time removed." : "Looks OK undone."); } catch (eG) {}
+      }
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      return;
+    }
     var handled = isUndo ? (movePointTop7912(shotUndo75) ? movePointUndo7912() : (insPointTop7912(shotUndo75) ? insPointUndo7912() : (delPointTop799() ? delPointUndo799() : false))) : (movePointTop7912(shotRedo75) ? movePointRedo7912() : (insPointTop7912(shotRedo75) ? insPointRedo7912() : delPointRedo799()));
     if (handled) { ev.preventDefault(); ev.stopImmediatePropagation(); }
   }, true);
