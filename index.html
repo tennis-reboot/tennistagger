@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.15
+  TennisTracker Tagger  v0.79.16
+  v0.79.16: Point Entry warns right away about Continuity time order problems on the active point (End not after Start,
+      same start as the previous point, start before the previous point, or overlap with the previous point), using the
+      same checks and wording as Continuity. It also warns when this point's Game has no server, the same server, or in
+      Doubles the same team serving, as the Game before it in the set (not in tiebreaks). Both show in the existing
+      compact time warning next to Start / End and clear as soon as the problem is fixed. The Move button is unchanged.
+      + Set now flips the first serving team only when the previous set had an odd number of games (a tiebreak counts
+      as 1 game). After an even number of games, such as 6-4 or 7-5, the same team serves first again.
   v0.79.15: Continuity flags a gap of 30 seconds or more between the end of one point and the start of the next, after taking out
       any Dead Zones already marked there. Each long gap has Mark Dead Time (adds that gap as a Dead Zone) and Looks OK (hides the
       warning for that point, saved with the match, comes back if the point's Start is changed). Both are undoable with Ctrl+Z.
@@ -1812,7 +1819,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.15</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.16</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -3761,14 +3768,26 @@
     d.singlesFirst = Number(c.singlesFirst) === 1 ? 1 : 0;
     return d;
   }
+  /* v0.79.16: games (a tiebreak counts as 1 game) of the set that starts at set row prev, up to row index upto. */
+  function gamesInSetBefore7916(prev, upto) {
+    var start = prev ? rowIndex(prev.id) : -1;
+    var n = 0;
+    for (var i = start + 1; i <= upto && i < M.rows.length; i++) {
+      if (M.rows[i].type === "set") break;
+      if (M.rows[i].type === "game" || M.rows[i].type === "tb") n++;
+    }
+    return n;
+  }
+  /* v0.79.16: the first serving team of the next set flips only after an odd number of games in the previous set. */
+  function nextSetFlips7916(games) { return games % 2 === 1; }
   function addSetRow() {
     // Carry the previous set's serving picks forward as a starting point; the user confirms them.
     var prev = null;
     for (var i = M.rows.length - 1; i >= 0; i--) if (M.rows[i].type === "set") { prev = M.rows[i]; break; }
     var cfg = normCfg(prev && prev.cfg);
     var hadMarkers = M.rows.some(function (r) { return r.type === "game" || r.type === "tb"; });
-    if (prev && hadMarkers) {
-      // Whoever received first in the previous set's tiebreak / last game serves first next set: flip teams.
+    if (prev && hadMarkers && nextSetFlips7916(gamesInSetBefore7916(prev, M.rows.length - 1))) { // v0.79.16: odd game count only
+      // Odd number of games in the previous set: whoever received first in its last game / tiebreak serves first next set.
       cfg.firstTeam = cfg.firstTeam === 1 ? 2 : 1;
       cfg.singlesFirst = cfg.singlesFirst === 1 ? 0 : 1;
     }
@@ -5892,29 +5911,71 @@
     });
   })();
   setInterval(v25RenderStartEnd, 250);
-  /* v0.60: Point Entry time-order warning for the active point (coded or not). */
+  /* v0.60: Point Entry time-order warning for the active point (coded or not).
+     v0.79.16: the checks against the previous point use the same previous point, rules and wording as continuityList55. */
+  function peContPrev7916(p) {
+    var i = rowIndex(p.id), prev = null;
+    for (var j = i - 1; j >= 0 && !prev; j--) {
+      var r = M.rows[j];
+      if (!r || r.type !== "point") continue;
+      if (!contFinished55(r)) {
+        // Unfinished point with a start still counts as the previous point; one without a start is skipped.
+        if (contHasStart55(r) && rowStart55(r) != null) {
+          var enU = rowEnd55(r), stU = rowStart55(r);
+          prev = { row: r, st: stU, en: (enU != null && enU > stU) ? enU : null };
+        }
+        continue;
+      }
+      var st = contHasStart55(r) ? rowStart55(r) : null, en = rowEnd55(r);
+      prev = { row: r, st: st, en: (en != null && (st == null || en > st)) ? en : null };
+    }
+    if (prev) { var inf = infoForRow(prev.row.id); prev.no = inf && inf.pointNo != null ? inf.pointNo : "?"; }
+    return prev;
+  }
   function peTimeIssues60(p) {
     var out = [];
     if (!p || p.type !== "point") return out;
     var st = rowStart55(p);
     if (st == null) return out;
     var en = rowEnd55(p);
-    var i = rowIndex(p.id), prev = null, next = null, j;
-    for (j = i - 1; j >= 0; j--) if (M.rows[j].type === "point" && rowStart55(M.rows[j]) != null) { prev = M.rows[j]; break; }
+    var i = rowIndex(p.id), next = null, j;
     for (j = i + 1; j < M.rows.length; j++) if (M.rows[j].type === "point" && rowStart55(M.rows[j]) != null) { next = M.rows[j]; break; }
-    function noOf(r) { var a = analyze(); for (var k = 0; k < a.length; k++) if (a[k].row.id === r.id) return a[k].pointNo; return "?"; }
-    if (prev) {
-      var ps = rowStart55(prev), pe = rowEnd55(prev);
-      if (pe != null && pe <= ps) pe = null;
-      if (st < ps - 0.05) out.push("Start is before Pt " + noOf(prev) + " start (" + v25FmtTenths(ps) + ")");
-      else if (pe != null && st < pe - 0.05) out.push("Overlaps Pt " + noOf(prev) + " end (" + v25FmtTenths(pe) + ")");
-      else if (Math.abs(st - ps) < 0.05) out.push("Same start as Pt " + noOf(prev) + " (" + v25FmtTenths(ps) + ")");
+    function noOf(r) { var inf = infoForRow(r.id); return inf && inf.pointNo != null ? inf.pointNo : "?"; }
+    if (en != null && en <= st + 0.05) out.push("End (" + fmtT55(en) + ") is not after Start (" + fmtT55(st) + ")");
+    var prev = peContPrev7916(p);
+    if (prev && prev.st != null) {
+      if (Math.abs(st - prev.st) < 0.05) out.push("Same start as #" + prev.no + " (" + fmtT55(prev.st) + ")");
+      else if (st < prev.st) out.push("Starts at " + fmtT55(st) + ", before #" + prev.no + " (" + fmtT55(prev.st) + ")");
+      else if (prev.en != null && st < prev.en - 0.05) out.push("Starts at " + fmtT55(st) + ", before #" + prev.no + " ends (" + fmtT55(prev.en) + ")");
     }
-    if (en != null && en <= st + 0.05) out.push("End (" + v25FmtTenths(en) + ") is not after Start (" + v25FmtTenths(st) + ")");
     if (next) {
       var ns = rowStart55(next);
       if (st > ns + 0.05) out.push("Start is after Pt " + noOf(next) + " start (" + v25FmtTenths(ns) + ")");
       else if (en != null && en > ns + 0.05) out.push("End (" + v25FmtTenths(en) + ") is after Pt " + noOf(next) + " start (" + v25FmtTenths(ns) + ")");
+    }
+    return out;
+  }
+  /* v0.79.16: server rotation warning for the Game row that contains the active point (same check as serverIssueList58). */
+  function peServerIssues7916(p) {
+    var out = [];
+    if (!p || p.type !== "point" || currentTab !== "entry") return out;
+    var i = rowIndex(p.id), g = null;
+    for (var j = i - 1; j >= 0; j--) {
+      var t = M.rows[j].type;
+      if (t === "game") { g = M.rows[j]; break; }
+      if (t === "tb" || t === "set") return out;
+    }
+    if (!g) return out;
+    var list = serverGames58(analyze());
+    for (var k = 0; k < list.length; k++) {
+      if (list[k].info.row.id !== g.id) continue;
+      list[k].issues.forEach(function (x) {
+        if (x.kind === "none") out.push("No server set for this game");
+        else if (x.kind === "same") out.push("Same server as previous game (" + playerName(list[k].sIdx) + ")");
+        else if (x.kind === "team") out.push("Same team serving as previous game");
+        else out.push(x.text);
+      });
+      break;
     }
     return out;
   }
@@ -5923,6 +5984,7 @@
     var box = el("peTimeWarn60");
     if (!box) return;
     var iss = peTimeIssues60(activeRow());
+    try { iss = iss.concat(peServerIssues7916(activeRow())); } catch (eSrv7916) {} // v0.79.16
     var txt = iss.map(function (x) { return "\u26a0 " + x; }).join(" \u00b7 ");
     if (txt === peTwShown60) return;
     peTwShown60 = txt;
@@ -8576,7 +8638,7 @@
     var prev = null;
     for (var i = at; i >= 0; i--) if (M.rows[i].type === "set") { prev = M.rows[i]; break; }
     var cfg = normCfg(prev && prev.cfg);
-    if (prev) {
+    if (prev && nextSetFlips7916(gamesInSetBefore7916(prev, at))) { // v0.79.16: odd game count only
       cfg.firstTeam = cfg.firstTeam === 1 ? 2 : 1;
       cfg.singlesFirst = cfg.singlesFirst === 1 ? 0 : 1;
     }
