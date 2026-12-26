@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.13.1
+  TennisTracker Library v0.13.2
+  - v0.13.2: Baseline export scoring fix. Singles: Player 2's serve is scored for Player 2 (aces / server winners go to Player 2,
+      double faults / server losses go to Player 1), so "Score before" and won / lost are right on Player 2's serve. Doubles unchanged.
   - v0.13.1: Data-loss and onboarding fixes.
       Undo after deleting a match: a banner above the match list offers "Undo Delete", which puts the match back at its
       original place (and re-links tight cuts that became standalone when their full cut was deleted). The delete confirmation stays.
@@ -305,7 +307,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.13.1</small></div>
+  <div class="brand">TennisTracker <small>Library v0.13.2</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -2875,7 +2877,7 @@
     }
     return hits;
   }
-  function bl11TeamOf(i) { return i < 2 ? 1 : 2; }
+  function bl11TeamOf(i, dbl) { return dbl === false ? (i === 1 ? 2 : 1) : (i < 2 ? 1 : 2); } // v0.13.2: Singles Player 2 (index 1) is Team 2
   function bl11Partner(i) { return i < 2 ? (1 - i) : (5 - i); }
   function bl11GameScoreText(a, b, noAd) {
     var names = ["0", "15", "30", "40"];
@@ -2896,7 +2898,7 @@
     }
     var s = roles.indexOf("s");
     if (s < 0) return 0;
-    var serverTeam = bl11TeamOf(s);
+    var serverTeam = bl11TeamOf(s, dbl);
     return serverWon ? serverTeam : (serverTeam === 1 ? 2 : 1);
   }
   /* Tagger analyze(): per-row roles, court, score before, Let flag. */
@@ -2927,7 +2929,7 @@
       var roles = ["", "", "", ""];
       roles[srv] = "s";
       roles[bl11Partner(srv)] = "sp";
-      var opp = [0, 1, 2, 3].filter(function (i) { return bl11TeamOf(i) !== bl11TeamOf(srv); });
+      var opp = [0, 1, 2, 3].filter(function (i) { return bl11TeamOf(i, dbl) !== bl11TeamOf(srv, dbl); });
       var rdIdx = -1, raIdx = -1;
       opp.forEach(function (i) { if (startRoles[i] === "rd") rdIdx = i; if (startRoles[i] === "ra") raIdx = i; });
       if (rdIdx < 0 || raIdx < 0) { var prev = lastReturnSides(opp); rdIdx = prev ? prev.rd : opp[0]; raIdx = prev ? prev.ra : opp[1]; }
@@ -3020,7 +3022,7 @@
       if (seen[kk]) { var t = 2; while (seen[bl11Norm(names[j] + " " + t)]) t++; names[j] = names[j] + " " + t; }
       seen[bl11Norm(names[j])] = true;
     }
-    var youTeam = bl11TeamOf(you.idx);
+    var youTeam = bl11TeamOf(you.idx, dbl);
     var date = /^\d{4}-\d{2}-\d{2}$/.test(String(e.matchDate || "")) ? e.matchDate : "";
     if (!date) { var d0 = new Date(); date = d0.getFullYear() + "-" + String(d0.getMonth() + 1).padStart(2, "0") + "-" + String(d0.getDate()).padStart(2, "0"); }
     var matchKey = bl11MatchKey(e, M);
@@ -3028,7 +3030,7 @@
     if (!dbl) setup.opponent = names[1 - you.idx];
     else {
       var mate = bl11Partner(you.idx);
-      var opp = [0, 1, 2, 3].filter(function (i) { return bl11TeamOf(i) !== youTeam; });
+      var opp = [0, 1, 2, 3].filter(function (i) { return bl11TeamOf(i, dbl) !== youTeam; });
       setup.partner = names[mate];
       setup.opponent = names[opp[0]];
       setup.opponentPartner = names[opp[1]];

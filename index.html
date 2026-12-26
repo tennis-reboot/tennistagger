@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.9
+  TennisTracker Tagger  v0.79.10
+  v0.79.10: Scoring fixes. Singles: Player 2's serve is scored for Player 2 (aces / server winners go to Player 2, double faults /
+      server losses go to Player 1), so Player 2 service games, set scores and tiebreaks are right. Doubles unchanged.
+      "Keep going (Pro Set)" after a completed set (e.g. 6-3) keeps its Game row across Save & Next and reloads, and later
+      games in that set no longer ask "Set complete" again.
   v0.79.9: Data-loss hardening. Startup never copies Tagger's cached match into a different or newer Library match;
       the "unsaved to linked file" state survives a browser restart and opening a library file asks before replacing
       different browser work; Point Entry Delete Point can be undone with Ctrl+Z; SwingVision Replace existing match asks
@@ -1770,7 +1774,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.9</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.10</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -3409,7 +3413,7 @@
   /* =====================================================================
      Match structure: labels, roles, courts, No-Ad deciding point, score
      ===================================================================== */
-  function teamOfIdx(i) { return i < 2 ? 1 : 2; }
+  function teamOfIdx(i) { return isDoubles() ? (i < 2 ? 1 : 2) : (i === 1 ? 2 : 1); } // v0.79.10: Singles Player 2 (index 1) is Team 2
   function partnerIdx(i) { return i < 2 ? (1 - i) : (5 - i); }
 
   /* Walks all rows once and returns per-row derived info. */
@@ -7892,9 +7896,10 @@
     var markerRoles = [], tbFirstServer = -1, tbOrder = [];
     var ads = M.ads !== false;
     var sw1 = 0, sw2 = 0;
+    var proSet7910 = false; // v0.79.10: this set kept going after it was won ("Keep going (Pro Set)")
     for (var i = 0; i < M.rows.length; i++) {
       var r = M.rows[i];
-      if (r.type === "set") { setNo++; gameNo = 0; marker = null; markerRoles = r.cfg ? rolesFromCfg(r.cfg, 0) : []; inTb = false; g1 = 0; g2 = 0; p1 = 0; p2 = 0; continue; }
+      if (r.type === "set") { proSet7910 = false; setNo++; gameNo = 0; marker = null; markerRoles = r.cfg ? rolesFromCfg(r.cfg, 0) : []; inTb = false; g1 = 0; g2 = 0; p1 = 0; p2 = 0; continue; }
       if (r.type === "game" || r.type === "tb") {
         if (setNo === 0) setNo = 1;
         if (r.type === "game") gameNo++;
@@ -7925,6 +7930,15 @@
           if (inTb || (Math.max(g1, g2) >= 6 && Math.abs(g1 - g2) >= 2)) { ev.kind = "setEnd"; ev.setWinner = gw; }
           else if (g1 === g2 && g1 >= 6) ev.kind = "tie";
           else ev.kind = "normal";
+          // v0.79.10: in a Pro Set, later games that reach 6+ with a lead of 2 are normal games (no "Set complete" question).
+          if (proSet7910 && ev.kind === "setEnd" && !inTb) ev.kind = "normal";
+          if (!proSet7910 && ev.kind === "setEnd" && !inTb) {
+            for (var jp = i + 1; jp < M.rows.length; jp++) {
+              var tp = M.rows[jp].type;
+              if (tp === "point" || tp === "set" || tp === "tb") break;
+              if (tp === "game") { proSet7910 = true; break; }
+            }
+          }
           var hasMarkerAfter = false, hasSetAfter = false, nextPointIdx = -1;
           for (var j = i + 1; j < M.rows.length; j++) {
             if (M.rows[j].type === "point") { nextPointIdx = j; break; }
@@ -8147,7 +8161,8 @@
       var evs = advanceEvents();
       for (var k = 0; k < evs.length; k++) {
         var e = evs[k];
-        if (!e.done || e.kind !== "tie") continue;
+        // v0.79.10: also keep the Game row added by "Keep going (Pro Set)" after a completed set (e.g. 6-3).
+        if (!e.done || (e.kind !== "tie" && !(e.kind === "setEnd" && !e.tbDone))) continue;
         var at = rowIndex(e.id);
         for (var j = at + 1; j < M.rows.length; j++) {
           var t = M.rows[j].type;

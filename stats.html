@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.26.1
+  TennisTracker Stats v0.26.2
+  - v0.26.2: Deep Dive fixes. When Serve = Double Fault / Ace (or an Ending detail) auto-switched All / Winners / Errors,
+      setting that filter back to All puts the switch back to what it was before (All, unless Winners / Errors was picked by hand).
+      The "of N coded points" count no longer includes Let points (same as Overview), unless Flags: Let is picked.
   - v0.26.1: Deep Dive filters can be tucked away. Expanded: a full-sized "Hide filters" button in the Deep Dive Filters header.
       Collapsed: one compact summary bar (click anywhere on it to expand) with the active filters, the filtered point count,
       Clear (when filters are active) and a full-sized "Edit filters" button. Starts expanded on every load.
@@ -523,7 +526,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.26.1</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.26.2</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -2103,7 +2106,7 @@
   var DD_DEFAULTS = { matchType: "all", role: "all", serve: "all", serveQuality: "all", returnQuality: "all", rallyLength: "all", situations: [], outcome: "all",
     ending: "all", detail: "all", attribution: "all", shotTypes: [], missDirs: [], flags: [], shotTypeMode: "any", missDirMode: "any", search: "", noteSearch: "", netInvolved: "all" }; // v0.19.1: noteSearch = Note contains; v0.23: netInvolved
   // v0.15: Deep Dive state always starts from fresh arrays (never share the arrays inside DD_DEFAULTS)
-  function ddFresh() { var o = Object.assign({}, DD_DEFAULTS); o.shotTypes = []; o.missDirs = []; o.flags = []; o.situations = []; return o; }
+  function ddFresh() { ddEndAuto262 = false; ddEndBefore262 = "all"; var o = Object.assign({}, DD_DEFAULTS); o.shotTypes = []; o.missDirs = []; o.flags = []; o.situations = []; return o; }
   function ddCopy(d) { var o = Object.assign({}, d); o.shotTypes = (d.shotTypes || []).slice(); o.missDirs = (d.missDirs || []).slice(); o.flags = (d.flags || []).slice(); o.situations = (d.situations || []).slice(); return o; }
   // v0.22: Score situation (same choices' meaning as Builder v0.40, plus Deuce & Ad from the v0.21 Pressure Points card)
   var DD_SITS = [["bp", "Break point"], ["gp", "Game point"], ["da", "Deuce & Ad"]];
@@ -2153,21 +2156,36 @@
     if (dd.ending === "errors") return [["all", "All errors"]].concat(E);
     return [["all", "Any ending"]].concat(W, E);
   }
+  // v0.26.2: remember when Serve / Ending detail auto-switched All / Winners / Errors, so clearing that filter puts the switch back
+  // to what it was before (All, unless the user picked Winners / Errors themselves).
+  var ddEndAuto262 = false, ddEndBefore262 = "all";
+  function ddForceEnding262(v) {
+    if (!ddEndAuto262) { ddEndBefore262 = dd.ending; ddEndAuto262 = true; }
+    dd.ending = v;
+  }
+  function ddEndingForced262() {
+    return dd.serve === "ace" || dd.serve === "df" || dd.detail === "winner" || dd.detail === "ace" || dd.detail === "ue" || dd.detail === "fe" || dd.detail === "df";
+  }
+  function ddRestoreEnding262() {
+    if (ddEndAuto262 && !ddEndingForced262()) { dd.ending = ddEndBefore262; ddEndAuto262 = false; }
+  }
   // Keeps the top switch, Ending detail and the Serve dropdown from ever contradicting each other. src = which control just changed.
   function ddReconcile(src) {
     if (src === "serve") {
-      if (dd.serve === "ace") { dd.ending = "winner"; dd.detail = "ace"; }
-      else if (dd.serve === "df") { dd.ending = "errors"; dd.detail = "df"; }
+      if (dd.serve === "ace") { ddForceEnding262("winner"); dd.detail = "ace"; }
+      else if (dd.serve === "df") { ddForceEnding262("errors"); dd.detail = "df"; }
       else {
         if (dd.detail === "df") dd.detail = "all";
         if (dd.detail === "ace" && dd.serve === "all") dd.detail = "all";
+        ddRestoreEnding262();
       }
     } else if (src === "detail") {
-      if (dd.detail === "winner" || dd.detail === "ace") dd.ending = "winner";
-      else if (dd.detail !== "all") dd.ending = "errors";
+      if (dd.detail === "winner" || dd.detail === "ace") ddForceEnding262("winner");
+      else if (dd.detail !== "all") ddForceEnding262("errors");
       if (dd.detail === "ace") { if (dd.serve !== "first" && dd.serve !== "second") dd.serve = "ace"; }
       else if (dd.detail === "df") dd.serve = "df";
       else if (dd.serve === "ace" || dd.serve === "df") dd.serve = "all";
+      if (dd.detail === "all") ddRestoreEnding262();
     } else if (src === "ending") {
       var isW = dd.detail === "winner" || dd.detail === "ace", isE = dd.detail === "ue" || dd.detail === "fe" || dd.detail === "df";
       if ((dd.ending === "winner" && isE) || (dd.ending === "errors" && isW)) dd.detail = "all";
@@ -2197,9 +2215,11 @@
       } else if (k === "shotTypeMode" || k === "missDirMode") { dd[k] = v === "all" ? "all" : "any";
       } else if (typeof v === "string" && k !== "ending" && k !== "shotType" && k !== "missDirection" && Object.prototype.hasOwnProperty.call(DD_DEFAULTS, k) && !Array.isArray(DD_DEFAULTS[k])) dd[k] = v;
     });
+    var endSet262 = src && typeof src.ending === "string"; // v0.26.2
     if (hadDetail) ddReconcile("detail");
     else if (dd.serve === "ace" || dd.serve === "df") ddReconcile("serve");
     ddReconcile("ending");
+    if (endSet262) ddEndAuto262 = false; // v0.26.2: an applied view chose the switch itself
   }
   // Same rules as Builder's shot-type filter (any picked choice may fit). Forehand / Backhand mean not a volley or half volley.
   function ddShotHit(rec, c) {
@@ -2291,6 +2311,7 @@
   }
   function ddTopSet(top) {
     dd.ending = top;
+    ddEndAuto262 = false; // v0.26.2: the user picked the switch themselves
     ddReconcile("ending");
     ddShowAll = false; renderDeepDive();
   }
@@ -2396,7 +2417,8 @@
       var sitMap22 = {}; // v0.22: score before each point, from the v0.21 Pressure Points walk
       pressurePoints21(e).forEach(function (pr) { sitMap22[pr.pt.pointIndex] = pr; });
       m.points.forEach(function (pt) {
-        total++;
+        // v0.26.2: Let points are not coded points (same as Overview), unless Flags: Let is picked to show them
+        if ((dd.flags || []).indexOf("let") >= 0 ? pt.isLet : !pt.isLet) total++;
         var p = pt.p;
         var role = pt.roles[pi] || "";
         if (!dbl && role === "r") role = pt.court === "ad" ? "ra" : "rd";
