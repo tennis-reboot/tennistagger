@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.18
+  TennisTracker Tagger  v0.79.19
+  v0.79.19: The Match Setup button in the Match Library bar is bigger and easier to click, and says Hide or Show.
+      Collapsing Match Setup gives the freed height to the video, and the player controls stay on screen.
+      Moving to a different set whose serving order is not confirmed yet opens Match Setup if it was collapsed.
+      Moving between points in the same set does not reopen it after you collapse it.
+      Clicking the roles on a Game or tiebreak row in Polish > All points opens Match Setup if it was collapsed.
   v0.79.18: Point Entry header shows the receiver in Doubles, as · Rcv: Name right after Srv: Name, in regular games
       and tiebreaks. It is left out in Singles, and on a Doubles No-Ad deciding point until the returner is picked.
       When the header line is too narrow for it, Rcv hides by itself so the line stays clean, and it comes back
@@ -1544,7 +1549,8 @@
   .tool-nav a.active { background: #174ea6; color: #fff; }
 
   /* v0.15: compact Match Setup toggle + Owner on the Match Library row */
-  .lib-bar .lib-setup-toggle { height: 26px; padding: 2px 10px; background: #fff; }
+  .lib-bar .lib-setup-toggle { height: 32px; padding: 4px 14px; background: #fff; font-size: 13px; font-weight: 700; border-color: #bdc1c6; } /* v0.79.19: bigger, easier to click */
+  .lib-bar .lib-setup-toggle .setup-verb7919 { font-size: 11px; font-weight: 700; color: #174ea6; background: #e8f0fe; border-radius: 999px; padding: 1px 7px; }
   .lib-bar .lib-setup-toggle .sum { max-width: 360px; }
   .lib-bar .lib-owner { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: #5f6368; white-space: nowrap; }
   .lib-bar .lib-owner input { width: 96px; height: 24px; padding: 1px 6px; font-size: 12px; border: 1px solid #bdc1c6; border-radius: 6px; background: #fff; color: #202124; }
@@ -1827,7 +1833,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.18</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.19</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1849,7 +1855,7 @@
   <span class="lib-file-note" id="libFileNote"></span>
   <span class="lib-msg" id="libMsg"></span>
   <span class="lib-sep"></span>
-  <button type="button" class="setup-toggle lib-setup-toggle" id="btnSetupToggle" title="Show or hide Match Setup"><span id="setupCaret">&#9662;</span> <span>Match Setup</span> <span class="sum" id="setupSummary"></span></button>
+  <button type="button" class="setup-toggle lib-setup-toggle" id="btnSetupToggle" title="Show or hide Match Setup" aria-expanded="true" aria-controls="setupStrip"><span id="setupCaret">&#9662;</span> <span>Match Setup</span> <span class="setup-verb7919" id="setupVerb7919">Hide</span> <span class="sum" id="setupSummary"></span></button>
   <label class="lib-owner" title="Optional: whose library this is. Used for the suggested library file name, for example ken-n-library.json.">Library owner <input type="text" id="libOwnerInput" maxlength="60" placeholder="e.g. Ken N" autocomplete="off" spellcheck="false"></label>
 </div>
 <div class="lib-sync-banner hidden" id="libSyncBanner"><span id="libSyncText"></span><button type="button" class="btn-small" id="btnLibSyncReload">Reload latest</button><button type="button" class="btn-small" id="btnLibSyncHide" title="Hide this notice for now">Hide</button></div>
@@ -4807,6 +4813,7 @@
     });
     el("setupStrip").classList.toggle("collapsed", M.setupCollapsed);
     el("setupCaret").innerHTML = M.setupCollapsed ? "&#9656;" : "&#9662;";
+    try { var vb7919 = el("setupVerb7919"); if (vb7919) vb7919.textContent = M.setupCollapsed ? "Show" : "Hide"; el("btnSetupToggle").setAttribute("aria-expanded", M.setupCollapsed ? "false" : "true"); } catch (eV7919) {} // v0.79.19
     renderYtBadge();
     if (M.localName && VP.mode !== "local") el("localName").textContent = "Last local file: " + M.localName + " (open it again after refreshing)";
     else if (VP.mode !== "local") el("localName").textContent = ""; // v0.77.2: do not keep showing the previous match's local file name
@@ -6307,7 +6314,7 @@
     var d = closestEl(ev.target, "[data-del]");
     if (d) { deleteRow(d.getAttribute("data-del")); return; }
     var re79 = closestEl(ev.target, "[data-role-edit79]");
-    if (re79) { openSetRoleAsk79(re79.getAttribute("data-role-edit79"), Number(re79.getAttribute("data-role-set")) || 1); return; }
+    if (re79) { expandSetup7919(true); openSetRoleAsk79(re79.getAttribute("data-role-edit79"), Number(re79.getAttribute("data-role-set")) || 1); return; } // v0.79.19: open Match Setup
     var s = closestEl(ev.target, "[data-seekpt]");
     if (s) {
       var sid54 = s.getAttribute("data-seekpt");
@@ -8456,11 +8463,27 @@
     pill.classList.toggle("hidden", !need);
     pill.textContent = "Confirm Set " + n + " serving order";
     updateSetFmt793(); // v0.79.3
-    if (need && M.setupCollapsed) {
+    autoOpenSetupOnSetChange7919(sr, need); // v0.79.19
+  }
+  /* v0.79.19: open Match Setup only when the active point moves into a different set whose serving order is not confirmed yet. */
+  var lastSetupSetId7919 = null;
+  function autoOpenSetupOnSetChange7919(sr, need) {
+    var id = sr ? sr.id : "";
+    if (lastSetupSetId7919 === null) { lastSetupSetId7919 = id; return; }
+    if (id === lastSetupSetId7919) return;
+    lastSetupSetId7919 = id;
+    if (need && M.setupCollapsed) expandSetup7919(false);
+  }
+  function expandSetup7919(scrollToRoles) {
+    if (M.setupCollapsed) {
       M.setupCollapsed = false;
-      el("setupStrip").classList.remove("collapsed");
-      el("setupCaret").innerHTML = "&#9662;";
+      save();
+      renderSetup();
       setTimeout(layoutVideo, 0);
+    }
+    if (scrollToRoles) {
+      var box = el("rolesBox");
+      if (box && box.scrollIntoView) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
   }
   function confirmCurrentSet() {
