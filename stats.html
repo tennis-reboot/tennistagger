@@ -5,7 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.25
+  TennisTracker Stats v0.26
+  - v0.26: Doubles Deuce vs Ad Return. Inside the Return card on Overview, a compact "Deuce vs Ad Return" table compares the
+      chosen player's doubles returns on the Deuce side and the Ad side: Return points, Return points won, Returns in play,
+      Returns in play vs 1st / 2nd serve, Return points won vs 1st / 2nd serve, Missed returns, Return winners, Return errors,
+      and Return quality (Weak / Average / Good / Putaway, only when one of those returns has a quality tag). Same counting rules
+      as the Return table (only the actual returner; Returns in play leaves out aces and double faults; Let points ignored).
+      Works in one match (for example the player returned Deuce in Set 1 and Ad in Set 2) and across several matches.
+      Shown only when the chosen player has at least 1 doubles return on the Deuce side and at least 1 on the Ad side; hidden in
+      Singles and for doubles players who returned on only one side. In Compare All Players it shows for the chosen player only.
+  - v0.25: Deep Dive: a hidden filter (such as Server's Partner while no doubles match is chosen) is reset to All, so a stale choice never traps the filters.
   - v0.24: Serve Quality (Tagger v0.78: -sw Weak, -sa Avg, -sg Good). Overview: a "Serve quality" section at the bottom of the
       Serve table (Weak / Average / Good serve, Tagged serves), counted for the player's own serves, with the share of tagged
       serves and the serving side's win %. It is hidden when no point in the current view has a serve quality tag. Clicking a row
@@ -233,7 +242,10 @@
   .kpi .s { font-size: 11px; color: #5f6368; }
   .kpi .v .kpi-pct { font-size: 12px; font-weight: 600; color: #5f6368; margin-left: 4px; white-space: nowrap; } /* v0.13 */
   .tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 10px; }
-  .tables .span2 { grid-column: 1 / -1; } /* v0.14: Rally Length sits full width in row 3 */
+  .tables .span2 { grid-column: 1 / -1; }
+  /* v0.26: Deuce vs Ad Return inside the Return card */
+  .rs26 { margin-top: 8px; border-top: 1px solid #e3e6ea; padding-top: 6px; }
+  .rs26 h3 { margin: 0 0 4px; font-size: 12.5px; } /* v0.14: Rally Length sits full width in row 3 */
   td .rk-sub { display: block; font-size: 10.5px; font-weight: 500; color: #80868b; }
   /* v0.20: Not marked -> Tagger Polish, Missing error detail */
   button.nm-link20 { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted #8ab4f8; text-underline-offset: 2px; }
@@ -494,7 +506,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.24</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.26</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -1098,7 +1110,8 @@
       sq: { weak: { n: 0, w: 0 }, avg: { n: 0, w: 0 }, good: { n: 0, w: 0 } }, sqTagged: 0,
       rally: [ { p: 0, w: 0 }, { p: 0, w: 0 }, { p: 0, w: 0 }, { p: 0, w: 0 } ],
       shots: {}, winners: 0, errors: 0, ue: 0, fe: 0, miss: { net: 0, long: 0, wide: 0, unmarked: 0 },
-      untaggedTeam: 0, errB: {}
+      untaggedTeam: 0, errB: {},
+      retSide26: { deuce: newRetSide26(), ad: newRetSide26() } // v0.26: doubles returns by court side
     };
   }
   // v0.14: error buckets, same names and priority as the Sheet's Error Buckets (MultiMatch coachHw_bucketForCodedError_).
@@ -1117,6 +1130,12 @@
     if (n === 3 || n === 4) return ERR_BUCKETS[8];
     return ERR_BUCKETS[9];
   }
+  // v0.26: one court side's doubles return counts
+  function newRetSide26() {
+    return { pts: 0, won: 0, inPlay: 0, playable: 0, missed: 0, f1: 0, in1: 0, f2: 0, in2: 0, w1: 0, p1: 0, w2: 0, p2: 0,
+      winners: 0, errors: 0, rq: { weak: { n: 0, w: 0 }, avg: { n: 0, w: 0 }, good: { n: 0, w: 0 }, putaway: { n: 0, w: 0 } }, rqTagged: 0 };
+  }
+
   function shotRow(st, t) { if (!st.shots[t]) st.shots[t] = { w: 0, e: 0 }; return st.shots[t]; }
 
   // Adds one match's coded points to stats for the player at index pi.
@@ -1168,6 +1187,26 @@
         if (p.returnQual && !p.ace && !p.df && st.rq[p.returnQual]) {
           st.rq[p.returnQual].n++; st.rqTagged++;
           if (!p.serverWon) st.rq[p.returnQual].w++;
+        }
+        if (dbl) { // v0.26: same return counts, split by the side the player returned from
+          var rs26 = st.retSide26[pt.court === "ad" ? "ad" : "deuce"];
+          var playable26 = !p.ace && !p.df;
+          var missed26 = playable26 && p.shotCount === 2 && p.ending === "Error";
+          rs26.pts++;
+          if (!p.serverWon) rs26.won++;
+          if (playable26) { rs26.playable++; if (missed26) rs26.missed++; else rs26.inPlay++; }
+          if (firstPt) {
+            rs26.p1++; if (p.returnerWon) rs26.w1++;
+            if (!p.ace) { rs26.f1++; if (!missed26) rs26.in1++; }
+          } else if (secondPt) {
+            rs26.p2++; if (p.secondIn && !p.df && p.returnerWon) rs26.w2++;
+            if (!p.df) { rs26.f2++; if (!missed26) rs26.in2++; }
+          }
+          if (playable26 && p.shotCount === 2) { if (p.ending === "Winner" && p.returnerWon) rs26.winners++; else if (missed26) rs26.errors++; }
+          if (p.returnQual && playable26 && rs26.rq[p.returnQual]) {
+            rs26.rq[p.returnQual].n++; rs26.rqTagged++;
+            if (!p.serverWon) rs26.rq[p.returnQual].w++;
+          }
         }
       }
       // Rally length (player's team, all coded points)
@@ -1294,6 +1333,39 @@
       taggedPts + (taggedPts === 1 ? " point" : " points") + " across " + nm + (nm === 1 ? " match" : " matches") + ". Doubles points without M/P tags are left out. " +
       "Involved = the server's partner is named on any M/P tagged shot or is the named final-shot hitter (-t1p1, -t1p2, -t2p1, -t2p2).";
     return table("Server's Partner Involvement", cols23, rows, foot).replace('<section class="card">', '<section class="card span2" id="netCard23">');
+  }
+
+
+  /* ======================= v0.26: Doubles Deuce vs Ad Return ======================= */
+  // Shown only when the chosen player has at least 1 doubles return on the Deuce side and at least 1 on the Ad side.
+  function retSidesHtml26(sel, comparing) {
+    if (!sel.some(function (e) { return e.m.dbl && playerIndex(e, player) >= 0; })) return "";
+    var st = statsFor(sel, player).st;
+    var D = st.retSide26.deuce, A = st.retSide26.ad;
+    if (!(D.pts >= 1 && A.pts >= 1)) return "";
+    function cell(txt) { return '<td>' + esc(txt) + '</td>'; }
+    function row(label, fn, sub) { return '<tr><td' + (sub ? ' class="sub"' : "") + '>' + esc(label) + '</td>' + cell(fn(D)) + cell(fn(A)) + '</tr>'; }
+    var h = '<div class="rs26" id="retSides26"><h3>Deuce vs Ad Return</h3><div class="tscroll"><table><thead><tr><th>Stat</th><th>Deuce Side</th><th>Ad Side</th></tr></thead><tbody>';
+    h += row("Return points", function (o) { return String(o.pts); });
+    h += row("Return points won", function (o) { return cp(o.won, o.pts); });
+    h += row("Returns in play", function (o) { return cp(o.inPlay, o.playable); });
+    h += row("Returns in play vs 1st serve", function (o) { return cp(o.in1, o.f1); });
+    h += row("Returns in play vs 2nd serve", function (o) { return cp(o.in2, o.f2); });
+    h += row("Return points won vs 1st serve", function (o) { return cp(o.w1, o.p1); });
+    h += row("Return points won vs 2nd serve", function (o) { return cp(o.w2, o.p2); });
+    h += row("Missed returns", function (o) { return String(o.missed); });
+    h += row("Return winners", function (o) { return String(o.winners); });
+    h += row("Return errors", function (o) { return String(o.errors); });
+    if (D.rqTagged + A.rqTagged > 0) {
+      h += '<tr class="sec"><td colspan="3">Return quality</td></tr>';
+      RQ.forEach(function (q) {
+        h += row(q[1], function (o) { var x = o.rq[q[0]]; return x.n + (o.rqTagged ? " (" + (100 * x.n / o.rqTagged).toFixed(0) + "% of tagged)" : "") + (x.n ? " \u00b7 won " + pct(x.w, x.n) : ""); }, true);
+      });
+      h += '<tr class="total"><td class="sub">Tagged returns</td>' + cell(String(D.rqTagged)) + cell(String(A.rqTagged)) + '</tr>';
+    }
+    h += '</tbody></table></div><div class="foot">Doubles returns by ' + esc(player) + ' on each side, counted only when ' + esc(player) +
+      ' was the actual returner. Returns in play leaves out aces and double faults. Let points are left out. Shown only when the player returned on both sides.</div></div>';
+    return h;
   }
 
   /* ======================= Rendering ======================= */
@@ -1949,7 +2021,7 @@
     // v0.14 layout: row 1 Serve | Return, row 2 Top Error Ranking | Shot Types, row 3 Rally Length (full width), row 4 Match by Match (below)
     html += '<div class="tables">' +
       table("Serve", columns, serveRows, "In doubles, serve stats count only when the player is the server, not the server's partner. Double faults (df or 123) count as 2nd serve attempts and 2nd serve points lost.") +
-      table("Return", columns, retRows, "In doubles, return stats count only for the actual returner: deuce-court returner on even points, ad-court returner on odd points, or the -ad / -deuce choice on No-Ad deciding points. Returns in play leaves out aces and double faults.") +
+      table("Return", columns, retRows, "In doubles, return stats count only for the actual returner: deuce-court returner on even points, ad-court returner on odd points, or the -ad / -deuce choice on No-Ad deciding points. Returns in play leaves out aces and double faults.") .replace(/<\/section>$/, retSidesHtml26(sel, comparing) + "</section>")+
       table("Top Error Ranking", columns, rankRows, rankFoot) +
       table("Shot Types: Winners vs Errors", columns, shotRows, shotFoot) +
       netCard23(sel, comparing) + // v0.23
