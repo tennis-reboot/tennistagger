@@ -5,7 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79
+  TennisTracker Tagger  v0.79.1
+  v0.79.1: Point Entry: small "Replay serve & grade" button (loop arrow) at the right end of the Serve quality row.
+      It opens a 2-step Serve quality / Return quality grader (W / A / G, or click) that covers the Hit By, Shot Type and
+      Miss / Error Details cards, so those keys cannot change the final shot while it is open. With a video loaded, the video
+      loops the serve and return: it starts 0.5s before the serve that went in (the 2nd serve on a 2nd-serve point when tagged,
+      otherwise the Start), never before 0, the previous point's end, or the 1st-serve fault; it ends 3s after the return shot
+      when that shot time is known, otherwise 4.5s after the loop start, and never past the point's End (at least 1.5s long).
+      Aces have only the Serve quality step. Skip (or S) moves on without changing a grade. The x button, Esc, changing points,
+      saving, or switching tabs closes it and pauses the video. Hidden on Double Faults, Lets, and when no point is open.
   v0.78: Point Entry: new "Serve quality" row right above Return quality, with Weak (-sw), Avg (-sa) and Good (-sg).
       One choice at a time; clicking the active choice clears it (same as Return quality). Serve quality is disabled on a
       Double Fault (df / 123) and on a Let (-let), and -sw / -sa / -sg are removed when the point becomes a Double Fault or a Let.
@@ -1661,12 +1669,31 @@
   .rolesel-btn79 .rb79 { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px; border-radius: 4px; background: #f1f3f4; color: #202124; }
   .rolesel-btn79 .rb79.is-s { background: #e8f0fe; color: #174ea6; font-weight: 700; }
   .roles-box.flash79 { box-shadow: 0 0 0 3px rgba(26,115,232,0.45); border-color: #1a73e8; transition: box-shadow 0.25s ease; }
+  /* v0.79.1: Replay serve & grade Serve / Return quality overlay */
+  #btnSrReplay791 { flex: 0 0 auto; width: 34px; height: 36px; padding: 0; margin-left: 2px; border: 1px solid #dadce0; border-radius: 999px; background: #ffffff; color: #3c4043; font-size: 17px; line-height: 1; cursor: pointer; }
+  #btnSrReplay791:hover { background: #f1f3f4; border-color: #1a73e8; }
+  #btnSrReplay791.hidden { display: none; }
+  #srWrap791 { position: relative; }
+  #srWrap791 > .card:last-child { margin-bottom: 5px; }
+  #srOverlay791 { position: absolute; inset: 0 0 5px 0; z-index: 20; display: flex; flex-direction: column; justify-content: center; gap: 6px; box-sizing: border-box; padding: 8px 10px; border: 2px solid #1a73e8; border-radius: 7px; background: #f8fbff; box-shadow: 0 2px 8px rgba(26,115,232,0.25); }
+  #srOverlay791.hidden { display: none; }
+  #srOverlay791 .sr-head791 { display: flex; align-items: center; gap: 6px; min-height: 20px; padding-right: 22px; }
+  #srOverlay791 .sr-title791 { font-size: 12.5px; font-weight: 700; color: #174ea6; }
+  #srOverlay791 .sr-replay791 { margin-left: auto; border: none; background: none; color: #1a73e8; font-size: 11px; font-weight: 600; cursor: pointer; padding: 0 2px; }
+  #srOverlay791 .sr-close791 { position: absolute; top: 3px; right: 4px; width: 20px; height: 20px; padding: 0; border: none; border-radius: 50%; background: transparent; color: #5f6368; font-size: 16px; line-height: 20px; cursor: pointer; }
+  #srOverlay791 .sr-close791:hover { background: #e8eaed; color: #202124; }
+  #srOverlay791 .sr-btns791 { display: flex; gap: 6px; align-items: stretch; }
+  #srOverlay791 .sr-grade791 { position: relative; flex: 1 1 0; min-height: 38px; border: 1px solid #bdc1c6; border-radius: 999px; background: #ffffff; color: #202124; font-size: 13px; font-weight: 600; cursor: pointer; }
+  #srOverlay791 .sr-grade791:hover { background: #f1f3f4; }
+  #srOverlay791 .sr-grade791.active { background: #174ea6; border-color: #0d3c8a; color: #ffffff; }
+  #srOverlay791 .sr-grade791.active > .kbcap66 { border-color: rgba(255,255,255,0.55); background: rgba(255,255,255,0.16); color: #fff; }
+  #srOverlay791 .sr-skip791 { position: relative; align-self: center; border: none; background: none; color: #80868b; font-size: 11px; cursor: pointer; padding: 2px 17px 2px 4px; text-decoration: underline; }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.1</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1904,6 +1931,7 @@
             <div id="winnerPrompt" class="winner-prompt hidden"></div>
           </div>
 
+          <div id="srWrap791">
           <div class="card hitter-card muted" id="finalShotCard">
             <div class="inline-row">
               <span class="inline-lbl" title="Final Shot By">Hit By<span id="finalShotStatus" class="hitter-status hidden"></span></span>
@@ -1936,6 +1964,8 @@
               <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="c"><span class="lbl">Change Direction</span><kbd class="kbcap66">C</kbd></button>
             </div>
           </div>
+          <div id="srOverlay791" class="hidden" role="dialog" aria-label="Grade Serve and Return quality"></div>
+          </div>
 
           <div class="card">
             <div class="inline-row" id="serveQualRow78">
@@ -1943,6 +1973,7 @@
               <button type="button" class="pill-btn" data-action="flag-sq" data-val="-sw" title="Weak serve (-sw)">Weak</button>
               <button type="button" class="pill-btn" data-action="flag-sq" data-val="-sa" title="Average serve (-sa)">Avg</button>
               <button type="button" class="pill-btn" data-action="flag-sq" data-val="-sg" title="Good serve (-sg)">Good</button>
+              <button type="button" id="btnSrReplay791" class="hidden" title="Replay serve &amp; grade Serve / Return quality (W / A / G)" aria-label="Replay serve &amp; grade Serve / Return quality (W / A / G)">&#8634;</button>
             </div>
             <div class="inline-row">
               <span class="inline-lbl mockwide">Return quality</span>
@@ -19730,6 +19761,197 @@ var TTBrowserMp4Exporter = (function () {
     var ci = elCodeInput;
     if (ci) ci.addEventListener("input", function () { try { st761UpdateBadges(); } catch (e) {} });
     try { st761UpdateBadges(); } catch (e) {}
+  })();
+
+  /* =====================================================================
+     v0.79.1: Replay serve & grade Serve / Return quality (opt-in, 2 steps)
+     ===================================================================== */
+  var srOpen791 = false, srStep791 = 1, srPointId791 = "", srTimer791 = null, srLoop791 = null;
+
+  function srVideoLoaded791() { return VP.mode === "yt" || VP.mode === "local"; }
+  function srIsAce791(code) { return /^(?:1a|2a|12a)$/i.test(splitCode(code || "").core); }
+  function srAvailable791() {
+    var p = activeRow();
+    if (!p || currentTab !== "entry") return false;
+    return !serveQualNA78(elCodeInput.value || p.code || "");
+  }
+  function srUpdateButton791() {
+    var b = el("btnSrReplay791");
+    if (!b) return;
+    var ok = srAvailable791();
+    b.classList.toggle("hidden", !ok);
+    b.disabled = !ok;
+    if (srOpen791 && (!ok || !activeRow() || activeRow().id !== srPointId791)) srClose791(false);
+  }
+  function srPrevPointFloor791(p) {
+    var rows = M.rows, idx = rows.indexOf(p), best = null;
+    for (var i = idx - 1; i >= 0; i--) {
+      var r = rows[i];
+      if (!r || r.type !== "point") continue;
+      var en = v25EndOf(r);
+      if (en == null) en = v25StartOf(r);
+      if (en != null) best = en;
+      break;
+    }
+    return best;
+  }
+  // Raw serve time that went in, then 0.5s earlier, clamped.
+  function srLoopBounds791(p) {
+    var code = elCodeInput.value || p.code || "";
+    var raw = null, second = false;
+    if (serveKindOf(code) === "12" && hasSecondMark(p)) {
+      raw = isNum(p.secondServeStartRaw) ? p.secondServeStartRaw : (isNum(p.secondServeStart) ? p.secondServeStart : null);
+      second = raw != null;
+    }
+    if (raw == null) raw = v25StartOf(p);
+    if (raw == null) raw = 0;
+    var start = Math.max(0, raw - 0.5);
+    var prevEnd = srPrevPointFloor791(p);
+    if (prevEnd != null && prevEnd <= raw && start < prevEnd) start = prevEnd;
+    if (second) {
+      var ft = isNum(p.faultTimeRaw) ? p.faultTimeRaw : (isNum(p.faultTime) ? p.faultTime : null);
+      if (ft != null && ft <= raw && start < ft) start = ft;
+    }
+    // Return shot time from shotTimes, using the shot slots implied by the code.
+    var ret = null;
+    if (!srIsAce791(code) && Array.isArray(p.shotTimes)) {
+      var slots = shotSlots75(code), si = -1;
+      for (var k = 0; k < slots.length; k++) if (slots[k] === "srv" || slots[k] === "s2") si = k;
+      if (si >= 0 && si + 1 < slots.length && (slots[si + 1] === "r" || slots[si + 1] === "e")) {
+        var rt = p.shotTimes[si + 1];
+        if (typeof rt === "number" && isFinite(rt) && rt > start) ret = rt;
+      }
+    }
+    var end = ret != null ? ret + 3.0 : start + 4.5;
+    var pe = v25EndOf(p);
+    if (pe != null && pe > start && pe < end) end = pe;
+    if (end < start + 1.5) end = start + 1.5;
+    return { start: start, end: end, raw: raw, ret: ret };
+  }
+  function srPlay791() { try { var pr = VP.mode === "local" ? localVideo.play() : null; if (pr && pr.catch) pr.catch(function () {}); if (VP.mode === "yt") playerPlay(); } catch (eP) {} }
+  function srStopLoop791() {
+    if (srTimer791) { clearInterval(srTimer791); srTimer791 = null; }
+    srLoop791 = null;
+    var ovS = el("srOverlay791"); if (ovS) ovS.removeAttribute("data-loop791");
+  }
+  function srStartPlayback791() {
+    var p = activeRow();
+    if (!p || !srVideoLoaded791()) return;
+    srStopLoop791();
+    var b = srLoopBounds791(p);
+    srLoop791 = b;
+    el("srOverlay791").setAttribute("data-loop791", b.start.toFixed(2) + "," + b.end.toFixed(2));
+    try { clearPointPause55(); } catch (e0) {}
+    playerSeek(b.start);
+    srPlay791();
+    srTimer791 = setInterval(function () {
+      if (!srOpen791 || !srLoop791) { srStopLoop791(); return; }
+      if (!srVideoLoaded791()) return;
+      var t = playerTime();
+      if (t >= srLoop791.end - 0.03 || t < srLoop791.start - 1.0) {
+        playerSeek(srLoop791.start);
+        srPlay791();
+      } else if (!playerIsPlaying() && t >= srLoop791.end - 0.4) {
+        // auto-paused at the point's End right at the loop end: keep looping
+        playerSeek(srLoop791.start);
+        srPlay791();
+      }
+    }, 150);
+  }
+  function srRender791() {
+    var ov = el("srOverlay791");
+    if (!ov) return;
+    var code = elCodeInput.value || "";
+    var ace = srIsAce791(code);
+    var sp = splitCode(code);
+    var title = srStep791 === 1 ? (ace ? "Serve quality" : "Step 1 of 2 &middot; Serve quality") : "Step 2 of 2 &middot; Return quality";
+    var pre = srStep791 === 1 ? "-s" : "-r";
+    var cur = "";
+    ["w", "a", "g"].forEach(function (q) { if (sp.flags.indexOf(pre + q) >= 0) cur = q; });
+    var h = '<button type="button" class="sr-close791" id="srClose791" title="Close (Esc)" aria-label="Close">&times;</button>';
+    h += '<div class="sr-head791"><span class="sr-title791">' + title + '</span>';
+    if (srVideoLoaded791()) h += '<button type="button" class="sr-replay791" id="srReplayAgain791" title="Restart the serve &amp; return loop">&#8634; Replay</button>';
+    h += '</div><div class="sr-btns791">';
+    [["w", "Weak"], ["a", "Avg"], ["g", "Good"]].forEach(function (x) {
+      h += '<button type="button" class="sr-grade791 kbcorner66' + (cur === x[0] ? " active" : "") + '" data-srq791="' + x[0] + '">' + x[1] + '<kbd class="kbcap66">' + x[0].toUpperCase() + '</kbd></button>';
+    });
+    h += '<button type="button" class="sr-skip791 kbcorner66" id="srSkip791" title="Keep this grade and move on (S)">Skip<kbd class="kbcap66">S</kbd></button></div>';
+    ov.innerHTML = h;
+    el("srClose791").addEventListener("click", function (ev) { ev.preventDefault(); ev.stopPropagation(); srClose791(true); });
+    var ra = el("srReplayAgain791");
+    if (ra) ra.addEventListener("click", function (ev) { ev.preventDefault(); srStartPlayback791(); this.blur(); });
+    el("srSkip791").addEventListener("click", function (ev) { ev.preventDefault(); srAdvance791(); this.blur(); });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-srq791]"), function (b) {
+      b.addEventListener("click", function (ev) { ev.preventDefault(); srPick791(b.getAttribute("data-srq791")); b.blur(); });
+    });
+  }
+  function srOpen791Fn() {
+    var p = activeRow();
+    if (!p || !srAvailable791()) return;
+    srOpen791 = true; srStep791 = 1; srPointId791 = p.id;
+    try { if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur(); } catch (eB) {}
+    var ov = el("srOverlay791");
+    ov.classList.remove("hidden");
+    srRender791();
+    var b0 = srLoopBounds791(p);
+    ov.setAttribute("data-bounds791", b0.start.toFixed(2) + "," + b0.end.toFixed(2));
+    srStartPlayback791();
+  }
+  function srClose791(pause) {
+    if (!srOpen791) { srStopLoop791(); return; }
+    srOpen791 = false;
+    srStopLoop791();
+    var ov = el("srOverlay791");
+    if (ov) { ov.classList.add("hidden"); ov.innerHTML = ""; }
+    if (pause !== false && srVideoLoaded791()) { try { playerPause(); } catch (e1) {} }
+  }
+  function srAdvance791() {
+    if (!srOpen791) return;
+    if (srStep791 === 1 && !srIsAce791(elCodeInput.value || "")) { srStep791 = 2; srRender791(); }
+    else srClose791(true);
+  }
+  function srPick791(q) {
+    if (!srOpen791) return;
+    var flag = (srStep791 === 1 ? "-s" : "-r") + q;
+    var group = srStep791 === 1 ? SQ_FLAGS : RQ_FLAGS;
+    var sp = splitCode(elCodeInput.value);
+    if (sp.flags.indexOf(flag) < 0) elCodeInput.value = toggleGroupFlag(elCodeInput.value, flag, group);
+    syncButtonHighlights();
+    commitDraft();
+    srAdvance791();
+  }
+  (function srInit791() {
+    var b = el("btnSrReplay791");
+    if (b) b.addEventListener("click", function (ev) { ev.preventDefault(); if (srOpen791) srClose791(true); else srOpen791Fn(); this.blur(); });
+    window.addEventListener("keydown", function (ev) {
+      if (!srOpen791) return;
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      var k = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
+      if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation(); srClose791(true); return; }
+      if (k === "w" || k === "a" || k === "g") {
+        ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+        if (!ev.repeat) srPick791(k);
+        return;
+      }
+      if (k === "s") { // v0.79.1: S = Skip while grading (never Tag Start / Srv Winner)
+        ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+        if (!ev.repeat) srAdvance791();
+        return;
+      }
+      // Other point-entry keys that would change the code or move points are held back while grading;
+      // video keys (Space, arrows, J, K, Z) still work.
+      if (k && "fbvxsrnchold123456789[]".indexOf(k) >= 0) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+      if (ev.key === "Enter" || ev.key === "Backspace") { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+    }, true);
+    var _sync791 = syncButtonHighlights;
+    syncButtonHighlights = function () { var r = _sync791.apply(this, arguments); try { srUpdateButton791(); } catch (e) {} return r; };
+    var _sel791 = selectPoint;
+    selectPoint = function (id) { if (srOpen791 && id !== srPointId791) srClose791(true); return _sel791.apply(this, arguments); };
+    var _tab791 = showTab;
+    showTab = function (name) { if (srOpen791 && name !== "entry") srClose791(true); return _tab791.apply(this, arguments); };
+    var _save791 = saveAndAdvance;
+    saveAndAdvance = function () { if (srOpen791) srClose791(true); return _save791.apply(this, arguments); };
+    srUpdateButton791();
   })();
 })();
 </script>
