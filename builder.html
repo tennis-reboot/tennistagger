@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.45.3
+  TennisTracker Builder v0.45.4
+  - v0.45.4: Doubles tiebreaks use the set's Return side picks for the team that served first, reading those picks from the saved Tagger state when older exports left them off.
+      The Shot Type and Miss Detail any / all dropdowns sit under their labels at the larger Stats size.
   - v0.45.3: The .json library file is the source of truth. Builder checks the remembered linked file's write permission and shows
       a top banner with a one-click Reconnect button when it was dropped after a browser restart, or a softer Link .json File banner
       when matches are only in browser storage. Playlist changes are saved to the linked file when it is connected.
@@ -422,7 +424,9 @@
   .mfoot { font-size: 11.5px; color: #5f6368; margin-top: 4px; }
   /* v0.08: shot type checkboxes */
   .lbl-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } /* v0.34 */
-  .mode-sel { height: 20px; min-width: 0 !important; padding: 0 3px; font: inherit; font-size: 11px; font-weight: 600; border: 1px solid #bdc1c6; border-radius: 6px; background: #fff; color: #174ea6; cursor: pointer; text-transform: none; letter-spacing: 0; } /* v0.37.5 */
+  .mode-sel { height: 27px; min-width: 0 !important; width: auto; max-width: 100%; padding: 2px 7px; font: inherit; font-size: 12.5px; font-weight: 400; border: 1px solid #bdc1c6; border-radius: 6px; background: #fff; color: #202124; cursor: pointer; text-transform: none; letter-spacing: 0; } /* v0.45.4: same size as Stats any / all dropdowns */
+  .lbl-row { row-gap: 0; }
+  .lbl-row > .lbl-txt454 { flex: 0 0 100%; } /* v0.45.4: the any / all dropdown sits right under its label */
   .shot-pills.shot-grid { display: grid; grid-template-columns: repeat(4, max-content); justify-content: start; } /* v0.37.5: two even rows of 4 */
   .mode-toggle { display: inline-flex; text-transform: none; letter-spacing: 0; } /* v0.34: Match any / Match all */
   .mode-toggle button { font: inherit; font-size: 10px; font-weight: 600; padding: 0 6px; line-height: 16px; border: 1px solid #bdc1c6; background: #fff; color: #3c4043; cursor: pointer; margin-left: -1px; }
@@ -700,7 +704,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.45.3</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.45.4</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html" class="active">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -859,8 +863,8 @@
       <div class="f"><span class="lbl">Outcome</span><select id="fOutcome">
         <option value="">Any</option><option value="winner">Winner</option><option value="error">Error</option><option value="missret">Missed return</option></select></div>
       <div class="f"><span class="lbl">Error detail (pick one or more)</span><div class="shot-pills" id="fErr"></div></div>
-      <div class="f"><span class="lbl lbl-row">Shot type (pick one or more) <select class="mode-sel" id="shotModeToggle" aria-label="Shot type: match any or match all" title="Match any: a point counts if it has any shot type you pick. Match all: a point counts only if its ending shot has every shot type you pick (for example Forehand + Volley = forehand volley)."><option value="any">Shot matches any selection</option><option value="all">Shot matches all selections</option></select></span><div class="shot-pills shot-grid" id="fShots"></div></div>
-      <div class="f"><span class="lbl lbl-row">Miss detail (pick one or more) <select class="mode-sel" id="missModeToggle" aria-label="Miss detail: match any or match all" title="Match any: a point counts if it has any miss you pick (Long + Wide = long, wide, or both). Match all: a point counts only if it has every miss you pick (Long + Wide = both long and wide)."><option value="any">Miss matches any selection</option><option value="all">Miss matches all selections</option></select></span><div class="shot-pills" id="fMiss"></div></div>
+      <div class="f"><span class="lbl lbl-row"><span class="lbl-txt454">Shot type (pick one or more)</span> <select class="mode-sel" id="shotModeToggle" aria-label="Shot type: match any or match all" title="Match any: a point counts if it has any shot type you pick. Match all: a point counts only if its ending shot has every shot type you pick (for example Forehand + Volley = forehand volley)."><option value="any">Shot matches any selection</option><option value="all">Shot matches all selections</option></select></span><div class="shot-pills shot-grid" id="fShots"></div></div>
+      <div class="f"><span class="lbl lbl-row"><span class="lbl-txt454">Miss detail (pick one or more)</span> <select class="mode-sel" id="missModeToggle" aria-label="Miss detail: match any or match all" title="Match any: a point counts if it has any miss you pick (Long + Wide = long, wide, or both). Match all: a point counts only if it has every miss you pick (Long + Wide = both long and wide)."><option value="any">Miss matches any selection</option><option value="all">Miss matches all selections</option></select></span><div class="shot-pills" id="fMiss"></div></div>
       <div class="f"><span class="lbl">Flags (pick one or more)</span><div class="shot-pills" id="fFlags"></div></div>
       <div class="f"><span class="lbl" title="Serve quality tagged in Tagger: Weak (-sw), Avg (-sa), Good (-sg)">Serve Quality</span><select id="fSQ43">
         <option value="">Any</option><option value="-sw">Weak</option><option value="-sa">Average</option><option value="-sg">Good</option></select></div>
@@ -993,7 +997,7 @@
         <!-- v0.39: MP4 in Browser -->
         <div data-outonly38="mp4" id="mp4Box39" class="mp4-box hidden">
           <!-- v0.74.1 / v0.39.1: browser warning -->
-          <div id="mp4BrowserWarn391" class="mp4-browser-warn hidden" role="status"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false"><path fill="#f9ab00" stroke="#e09b00" stroke-width=".6" stroke-linejoin="round" d="M7.13 1.95c.39-.67 1.35-.67 1.74 0l6.05 10.6c.38.67-.1 1.5-.87 1.5H1.95c-.77 0-1.25-.83-.87-1.5z"/><rect x="7.3" y="5.6" width="1.4" height="4.2" rx=".7" fill="#5c3b00"/><circle cx="8" cy="11.55" r=".85" fill="#5c3b00"/></svg><span>Best in Chrome or Edge &mdash; may not work in this browser.</span></div>
+          <div id="mp4BrowserWarn391" class="mp4-browser-warn hidden" role="status"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false"><path fill="#f9ab00" stroke="#e09b00" stroke-width=".6" stroke-linejoin="round" d="M7.13 1.95c.39-.67 1.35-.67 1.74 0l6.05 10.6c.38.67-.1 1.5-.87 1.5H1.95c-.77 0-1.25-.83-.87-1.5z"/><rect x="7.3" y="5.6" width="1.4" height="4.2" rx=".7" fill="#5c3b00"/><circle cx="8" cy="11.55" r=".85" fill="#5c3b00"/></svg><span>Best in Chrome or Edge, may not work in this browser.</span></div>
           <div id="mp4Unsupported39" class="mp4-warn-box hidden">Your browser does not support in-browser MP4 encoding (WebCodecs). Open TennisTracker in Chrome or Edge desktop, or switch Output type to <b>FFmpeg</b> or <b>LosslessCut CSV</b>.</div>
           <div id="mp4Controls39">
             <div class="mp4-preset-row">
@@ -1547,7 +1551,38 @@
     if (t === "tiebreak") return "tb";
     return t;
   }
-  function normalizeMatch(o, sourceLabel) {
+  /* v0.45.4: older exports left the set picks (cfg) off match.rows set rows; read them from the saved Tagger state rows. */
+  function mergeSetCfg454(rows, stateRows) {
+    if (!Array.isArray(rows) || !Array.isArray(stateRows)) return rows;
+    var mSets = [], sSets = [];
+    rows.forEach(function (r, i) { if (r && rowType(r) === "set") mSets.push(i); });
+    stateRows.forEach(function (r) { if (r && rowType(r) === "set") sSets.push(r); });
+    if (!mSets.length || mSets.length !== sSets.length) return rows;
+    var out = rows, copied = false;
+    mSets.forEach(function (idx, k) {
+      var mr = out[idx], sr = sSets[k];
+      if (mr.cfg && typeof mr.cfg === "object") return;
+      if (!sr || !sr.cfg || typeof sr.cfg !== "object") return;
+      if (!copied) { out = rows.slice(); copied = true; }
+      var c = {}; for (var key in mr) c[key] = mr[key];
+      c.cfg = JSON.parse(JSON.stringify(sr.cfg));
+      out[idx] = c;
+    });
+    return out;
+  }
+  /* v0.45.4: deuce / ad receivers of a team from the set's picks (t1Swap for Team 1, t2Swap for Team 2). */
+  function tbReturnSidesFromCfg454(opp, cfg) {
+    if (!cfg || typeof cfg !== "object" || !opp || !opp.length) return null;
+    var team = teamOfIdx(opp[0]);
+    var base = team === 1 ? 0 : 2;
+    var swap = Boolean(team === 1 ? cfg.t1Swap : cfg.t2Swap);
+    return { rd: base + (swap ? 1 : 0), ra: base + (swap ? 0 : 1) };
+  }
+  function normalizeMatch(o, sourceLabel, stateRows454) {
+    if (o && Array.isArray(o.rows) && Array.isArray(stateRows454)) {
+      var merged454 = mergeSetCfg454(o.rows, stateRows454);
+      if (merged454 !== o.rows) o = Object.assign({}, o, { rows: merged454 });
+    }
     if (!o || typeof o !== "object" || !Array.isArray(o.rows)) throw new Error("not a match");
     var dbl = o.matchType !== "singles";
     var nPlayers = dbl ? 4 : 2;
@@ -1630,7 +1665,9 @@
             opp.forEach(function (q) { if (markerRoles[q] === "rd") rdIdx = q; if (markerRoles[q] === "ra") raIdx = q; });
             if (rdIdx < 0 || raIdx < 0) {
               var key = opp.join("-");
-              if (lastReturnSides[key]) { rdIdx = lastReturnSides[key].rd; raIdx = lastReturnSides[key].ra; }
+              var cfgSides454 = tbReturnSidesFromCfg454(opp, setCfg7911);
+              if (cfgSides454) { rdIdx = cfgSides454.rd; raIdx = cfgSides454.ra; }
+              else if (lastReturnSides[key]) { rdIdx = lastReturnSides[key].rd; raIdx = lastReturnSides[key].ra; }
               else { rdIdx = opp[0]; raIdx = opp[1]; }
             }
             nr[rdIdx] = "rd"; nr[raIdx] = "ra";
@@ -2366,7 +2403,7 @@
 
   // v0.24: trim panel helpers
   function fmtOff(v) { v = round3(v); var t = (Math.abs(v - Math.round(v * 10) / 10) < 0.0005) ? v.toFixed(1) : v.toFixed(2); return (v > 0 ? "+" : "") + t; }
-  function cmtBadgeHtml(c) { return '<button type="button" class="cmtbadge" data-act="cmt" title="' + esc("Reel comment (shown top-left on this clip): " + c + " \u2014 click to edit") + '">Comment: ' + esc(c.length > 24 ? c.slice(0, 23) + "\u2026" : c) + '</button>'; } // v0.31
+  function cmtBadgeHtml(c) { return '<button type="button" class="cmtbadge" data-act="cmt" title="' + esc("Reel comment (shown top-left on this clip): " + c + ". Click to edit") + '">Comment: ' + esc(c.length > 24 ? c.slice(0, 23) + "\u2026" : c) + '</button>'; } // v0.31
   function trimDrawerHtml(p) {
     var t = trimOf(p.key), cb = clipBounds(p), custom = Boolean(t);
     var so = t ? t.s : 0, eo = t ? t.e : 0;
@@ -2392,7 +2429,7 @@
     });
     var cmt = commentOf(p.key); // v0.31: Reel comment row (separate from the match note)
     h += '<div class="trimrow cmtrow"><span class="tlab" title="A short note burned into the top-left of the video for the whole of this clip. It never changes your match notes.">Reel comment (top-left)</span>';
-    h += '<input type="text" class="cin" data-cfield="1" maxlength="' + CMT_MAX + '" autocomplete="off" value="' + esc(cmt) + '" placeholder="e.g. Position good? Too early? \u2014 shown top-left on this clip" title="Shown top-left on this clip in the exported video (up to ' + CMT_MAX + ' characters, 2 lines)">';
+    h += '<input type="text" class="cin" data-cfield="1" maxlength="' + CMT_MAX + '" autocomplete="off" value="' + esc(cmt) + '" placeholder="e.g. Position good? Too early? Shown top-left on this clip" title="Shown top-left on this clip in the exported video (up to ' + CMT_MAX + ' characters, 2 lines)">';
     h += '<span class="ccount' + (cmt.length >= CMT_MAX ? " full" : "") + '" data-ccount>' + cmt.length + '/' + CMT_MAX + '</span>';
     h += '<button type="button" class="tbtn' + (cmt ? "" : " hidden") + '" data-tact="ccl" title="Remove this clip\'s reel comment">Clear</button></div>';
     h += '<div class="trimnote' + (custom ? " custom" : "") + '">' + (custom
@@ -3041,7 +3078,7 @@
       if (p && names.indexOf(p.title) < 0) names.push(p.title);
     });
     h.classList.toggle("hidden", !names.length);
-    h.textContent = names.length ? "Both original and linked tight cut selected for " + names.join(", ") + " — uncheck one to avoid duplicate clips" : "";
+    h.textContent = names.length ? "Both original and linked tight cut selected for " + names.join(", ") + ". Uncheck one to avoid duplicate clips" : "";
   }
 
   function renderPicker() {
@@ -3080,7 +3117,7 @@
     registry = {};
     lib.matches.forEach(function (e) {
       try {
-        var m = normalizeMatch(e.payload, "library");
+        var m = normalizeMatch(e.payload, "library", e.stateRows);
         m.payload = e.payload;
         registerMatch(m, e.id, e);
       } catch (err) {}
@@ -3736,7 +3773,7 @@
     if (p.setGames) s += ", " + p.setGames;
     if (p.gameScore) s += " (" + p.gameScore + ")";
     var sum = shortSummaryText(p, p.owner);
-    if (sum) s += " \u2014 " + sum;
+    if (sum) s += " \u00b7 " + sum;
     if (multi) s = (p.owner.libTitle || p.owner.nickname || "Untitled match") + ": " + s;
     return s.replace(/\s+/g, " ").trim();
   }
@@ -5912,7 +5949,7 @@
       function switched() {
         focusWin(ref);
         setTimeout(function () {
-          if (tabHasFocus(ref) === false) toast("Switched to " + T.label + " tab \u2014 click it if your browser kept this tab in front");
+          if (tabHasFocus(ref) === false) toast("Switched to " + T.label + " tab. Click it if your browser kept this tab in front");
         }, 150);
       }
       waiting[requestId] = function () {
@@ -6150,7 +6187,7 @@
       var s = bits.join(" \u00b7 ");
       var sum = "";
       try { sum = summaryText(p, p.owner || match); } catch (e2) {}
-      if (sum && sum !== "No code yet") s += (s ? " \u2014 " : "") + sum;
+      if (sum && sum !== "No code yet") s += (s ? " \u00b7 " : "") + sum;
       var cmt = commentOf(p.key);
       if (cmt) s += (s ? " \u00b7 " : "") + "Comment: " + cmt;
       if (c.skip) {}

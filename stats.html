@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.26.6
+  TennisTracker Stats v0.26.7
+  - v0.26.7: Doubles tiebreaks use the set's Return side picks for the team that served first, reading those picks from the saved Tagger state when older exports left them off.
+      Save View while viewing a dropped or opened external file no longer overwrites the browser library or copies its playlists.
   - v0.26.6: The .json library file is the source of truth. Stats checks the remembered linked file's write permission and shows
       a top banner with a Re-enable auto-backup button when it was paused after a browser restart, or a softer Set up auto-backup banner
       when matches are only in browser storage. The reminder can be turned off in Library. Library file writes from Stats use the shared cross-tab write lock.
@@ -627,7 +629,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.26.6</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.26.7</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -902,6 +904,10 @@
   }
 
   function makeEntry(payload, meta, i) {
+    if (payload && Array.isArray(payload.rows) && meta && meta.state && typeof meta.state === "object" && Array.isArray(meta.state.rows)) {
+      var merged267 = mergeSetCfg267(payload.rows, meta.state.rows);
+      if (merged267 !== payload.rows) { payload = Object.assign({}, payload, { rows: merged267 }); }
+    }
     var m = normalizeMatch(payload);
     return {
       id: str(meta.id) || ("m_" + i),
@@ -1002,7 +1008,7 @@
   function readFile(file) {
     if (!file) return;
     var reader = new FileReader();
-    reader.onload = function () { libHandle = null; libFileName = ""; sourceMode = "none"; readJsonText(String(reader.result || ""), file.name, true); };
+    reader.onload = function () { libHandle = null; libFileName = ""; droppedName267 = file.name || ""; sourceMode = "none"; readJsonText(String(reader.result || ""), file.name, true); };
     reader.onerror = function () { setMsg("Could not read that file.", "err"); };
     reader.readAsText(file);
   }
@@ -1029,6 +1035,33 @@
     return [aFirst, bFirst, partnerIdx(aFirst), partnerIdx(bFirst)];
   }
 
+  /* v0.26.7: older exports left the set picks (cfg) off match.rows set rows; read them from the saved Tagger state rows. */
+  function mergeSetCfg267(rows, stateRows) {
+    if (!Array.isArray(rows) || !Array.isArray(stateRows)) return rows;
+    var mSets = [], sSets = [];
+    rows.forEach(function (r, i) { if (r && rowType(r) === "set") mSets.push(i); });
+    stateRows.forEach(function (r) { if (r && rowType(r) === "set") sSets.push(r); });
+    if (!mSets.length || mSets.length !== sSets.length) return rows;
+    var out = rows, copied = false;
+    mSets.forEach(function (idx, k) {
+      var mr = out[idx], sr = sSets[k];
+      if (mr.cfg && typeof mr.cfg === "object") return;
+      if (!sr || !sr.cfg || typeof sr.cfg !== "object") return;
+      if (!copied) { out = rows.slice(); copied = true; }
+      var c = {}; for (var key in mr) c[key] = mr[key];
+      c.cfg = JSON.parse(JSON.stringify(sr.cfg));
+      out[idx] = c;
+    });
+    return out;
+  }
+  /* v0.26.7: deuce / ad receivers of a team from the set's picks (t1Swap for Team 1, t2Swap for Team 2). */
+  function tbReturnSidesFromCfg267(opp, cfg, dbl) {
+    if (!cfg || typeof cfg !== "object" || !opp || !opp.length) return null;
+    var team1 = opp[0] < 2; // Stats teamOfIdx returns 0 / 1, so use the player index
+    var base = team1 ? 0 : 2;
+    var swap = Boolean(team1 ? cfg.t1Swap : cfg.t2Swap);
+    return { rd: base + (swap ? 1 : 0), ra: base + (swap ? 0 : 1) };
+  }
   function normalizeMatch(o) {
     var dbl = o.matchType !== "singles";
     var nP = dbl ? 4 : 2;
@@ -1096,7 +1129,9 @@
           opp.forEach(function (q) { if (markerRoles[q] === "rd") rdIdx = q; if (markerRoles[q] === "ra") raIdx = q; });
           if (rdIdx < 0 || raIdx < 0) {
             var key = opp.join("-");
-            if (lastReturnSides[key]) { rdIdx = lastReturnSides[key].rd; raIdx = lastReturnSides[key].ra; }
+            var cfgSides267 = tbReturnSidesFromCfg267(opp, setCfg7911, dbl);
+            if (cfgSides267) { rdIdx = cfgSides267.rd; raIdx = cfgSides267.ra; }
+            else if (lastReturnSides[key]) { rdIdx = lastReturnSides[key].rd; raIdx = lastReturnSides[key].ra; }
             else { rdIdx = opp[0]; raIdx = opp[1]; }
           }
           nr[rdIdx] = "rd"; nr[raIdx] = "ra";
@@ -2398,6 +2433,7 @@
   var rawIsLib = false;
   var libHandle = null;        // file handle when opened with "Open Library File..."
   var libFileName = "";
+  var droppedName267 = ""; // v0.26.7: name of a dropped or picked external file
   var owner = "";
   var view = "overview";
   var ddShowAll = false;
@@ -3223,8 +3259,9 @@
     if (owner) doc.owner = owner; else if ("owner" in doc && !str(doc.owner)) delete doc.owner;
     doc.views = currentViews();
     // v0.11: keep the playlists Builder saved in the Library in this browser (Stats only opened an older copy).
+    // v0.26.7: only when viewing the browser library; a dropped or opened external file keeps its own playlists.
     try {
-      var cur = JSON.parse(localStorage.getItem(WT_LIBRARY_KEY) || "null");
+      var cur = sourceMode === "wt" ? JSON.parse(localStorage.getItem(WT_LIBRARY_KEY) || "null") : null;
       if (isLibrary(cur) && Array.isArray(cur.playlists)) doc.playlists = JSON.parse(JSON.stringify(cur.playlists));
     } catch (e) {}
     return doc;
@@ -3253,8 +3290,17 @@
     var doc = libraryDocForSave();
     var text = JSON.stringify(doc, null, 2);
     rawDoc = doc; rawIsLib = true;
-    var synced = syncLocalStorage(text);
+    var external267 = sourceMode !== "wt"; // v0.26.7: viewing a dropped or opened file that is not the browser library
+    var synced = external267 ? false : syncLocalStorage(text);
     var tail = synced ? " Also saved to this browser's library." : "";
+    if (external267 && (forceDownload || sourceMode !== "file" || !libHandle || typeof libHandle.createWritable !== "function")) {
+      var xname267 = libFileName || droppedName267 || exportName();
+      downloadText(text, xname267);
+      setSaveMsg("Saved view to " + xname267 + " (downloaded). Browser library was not changed.", "");
+      updateOwnerUI(); updateDropText();
+      return;
+    }
+    if (external267) tail = " Browser library was not changed.";
     if (!forceDownload && libHandle && typeof libHandle.createWritable === "function") {
       ensureWritePermission(libHandle).then(function (ok) {
         if (!ok) throw new Error("Permission to save to that file was not given.");
@@ -3773,7 +3819,7 @@
       function switched() {
         focusWin(ref);
         setTimeout(function () {
-          if (tabHasFocus(ref) === false) toast("Switched to " + T.label + " tab \u2014 click it if your browser kept this tab in front");
+          if (tabHasFocus(ref) === false) toast("Switched to " + T.label + " tab. Click it if your browser kept this tab in front");
         }, 150);
       }
       waiting[requestId] = function () {

@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.20
+  TennisTracker Tagger  v0.79.21
+  v0.79.21: Doubles tiebreaks use the set's Return side picks for the team that served first. Exported set rows keep those picks.
+      Clicking a Game or tiebreak role badge in Polish highlights Player Names & Roles yellow and shows a Confirm button.
   v0.79.20: The .json library file is the source of truth. When the linked file's write permission was dropped after a browser
       restart, a top banner says "Not connected to <file>.json (edits are only in browser cache)" with a one-click Reconnect button.
       With matches in browser storage and no linked file, a softer banner offers Link .json File. Both can be turned off in Library.
@@ -1836,7 +1838,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.20</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.21</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2130,7 +2132,7 @@
                 <button type="button" class="pill-btn" id="btnAssist" data-action="flag-ast" data-val="-ast" style="flex:1 1 0;"><span class="lbl-ast">Assist</span></button>
               </span>
               <button type="button" class="pill-btn" id="btnForcedErr" data-action="flag-fe" data-val="-fe" title="Forced Error (-fe)">Forced Err</button>
-              <button type="button" class="pill-btn" id="btnLet" data-action="flag-let" data-val="-let" title="Let — ignored in score, stats, and tight cuts (-let)">Let</button>
+              <button type="button" class="pill-btn" id="btnLet" data-action="flag-let" data-val="-let" title="Let: ignored in score, stats, and tight cuts (-let)">Let</button>
             </div>
             <div class="inline-row" id="noAdWrap">
               <span class="inline-lbl">No-Ad</span>
@@ -2331,7 +2333,7 @@
           <!-- v0.73: MP4 in Browser -->
           <div id="mp4Box73" class="mp4-box hidden">
             <!-- v0.74.1 / v0.39.1: browser warning -->
-            <div id="mp4BrowserWarn741" class="mp4-browser-warn hidden" role="status"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false"><path fill="#f9ab00" stroke="#e09b00" stroke-width=".6" stroke-linejoin="round" d="M7.13 1.95c.39-.67 1.35-.67 1.74 0l6.05 10.6c.38.67-.1 1.5-.87 1.5H1.95c-.77 0-1.25-.83-.87-1.5z"/><rect x="7.3" y="5.6" width="1.4" height="4.2" rx=".7" fill="#5c3b00"/><circle cx="8" cy="11.55" r=".85" fill="#5c3b00"/></svg><span>Best in Chrome or Edge &mdash; may not work in this browser.</span></div>
+            <div id="mp4BrowserWarn741" class="mp4-browser-warn hidden" role="status"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false"><path fill="#f9ab00" stroke="#e09b00" stroke-width=".6" stroke-linejoin="round" d="M7.13 1.95c.39-.67 1.35-.67 1.74 0l6.05 10.6c.38.67-.1 1.5-.87 1.5H1.95c-.77 0-1.25-.83-.87-1.5z"/><rect x="7.3" y="5.6" width="1.4" height="4.2" rx=".7" fill="#5c3b00"/><circle cx="8" cy="11.55" r=".85" fill="#5c3b00"/></svg><span>Best in Chrome or Edge, may not work in this browser.</span></div>
             <div id="mp4Unsupported73" class="mp4-warn-box hidden">Your browser does not support in-browser MP4 encoding (WebCodecs). Open TennisTracker in Chrome or Edge desktop, or switch Output type to <b>FFmpeg</b> or <b>LosslessCut CSV</b>.</div>
             <div id="mp4Controls73">
               <div class="mp4-preset-row">
@@ -2425,11 +2427,11 @@
   <div class="ff-dialog" role="dialog" aria-modal="true">
     <div class="ff-head"><h2>Tight-Cut Video (FFmpeg)</h2><button type="button" class="x" id="btnFfClose" title="Close">&times;</button></div>
     <div class="ff-note" id="ffModalSummary"></div>
-    <h3>Step 1 &mdash; Run in PowerShell</h3>
+    <h3>Step 1: Run in PowerShell</h3>
     <textarea id="ffScriptText" readonly spellcheck="false"></textarea>
     <div class="ff-row"><button type="button" class="btn" id="btnFfCopy">Copy PowerShell Script</button><button type="button" class="btn" id="btnFfDownload">Download .ps1</button><span class="hint mono" id="ffScriptName"></span><span class="exp-msg" id="ffCopyMsg"></span></div>
     <div class="ff-note">Save <span class="mono" id="ffScriptName2"></span> in the same folder as your video, right-click it and choose Run with PowerShell, or run .\&lt;name&gt;.ps1 in PowerShell.</div>
-    <h3>Step 2 &mdash; Load Trimmed Video &amp; Remap Timestamps</h3>
+    <h3>Step 2: Load Trimmed Video &amp; Remap Timestamps</h3>
     <div class="ff-row"><span>Option A:</span><button type="button" class="btn" id="btnFfPickTrimmed">Open Trimmed Local Video&hellip;</button><span class="hint" id="ffPickedName"></span><input type="file" id="ffTrimmedFile" accept="video/mp4,video/quicktime,video/webm,video/*" class="hidden"></div>
     <div class="ff-row"><span>Option B:</span><input type="text" id="ffYtInput" placeholder="New YouTube URL or code" autocomplete="off" spellcheck="false"></div>
     <div class="ff-note">You can also apply the new timestamps now and load the trimmed video later.</div>
@@ -3545,7 +3547,7 @@
       } else {
         nPts++;
         var roles = markerRoles.slice();
-        if (inTb && isDoubles() && tbFirstServer >= 0 && tbOrder.length === 4) roles = tbRolesForPoint(tbOrder, tbFirstServer, ptInSection + 1, markerRoles);
+        if (inTb && isDoubles() && tbFirstServer >= 0 && tbOrder.length === 4) roles = tbRolesForPoint(tbOrder, tbFirstServer, ptInSection + 1, markerRoles, setCfg7911);
         if (inTb && !isDoubles() && tbFirstServer >= 0) roles = tbSinglesRoles(tbFirstServer, ptInSection + 1);
         var court = (ptInSection % 2 === 0) ? "deuce" : "ad";
         var noAdDeciding = isDoubles() && !ads && !inTb && marker && marker.type === "game" && p1 === 3 && p2 === 3;
@@ -3612,7 +3614,7 @@
     var bFirst = bBase + (c.firstTeam === 1 ? c.t2First : c.t1First);
     return [aFirst, bFirst, partnerIdx(aFirst), partnerIdx(bFirst)];
   }
-  function tbRolesForPoint(order, firstServer, n, startRoles) {
+  function tbRolesForPoint(order, firstServer, n, startRoles, setCfg) {
     var start = order.indexOf(firstServer);
     var k = n === 1 ? 0 : Math.floor((n - 2) / 2) + 1;
     var srv = order[(start + k) % 4];
@@ -3624,14 +3626,25 @@
     var rdIdx = -1, raIdx = -1;
     opp.forEach(function (i) { if (startRoles[i] === "rd") rdIdx = i; if (startRoles[i] === "ra") raIdx = i; });
     if (rdIdx < 0 || raIdx < 0) {
-      // The other team receives: reuse that team's sides from an earlier game if known, else left-to-right.
-      var prev = lastReturnSides(opp);
+      // The other team receives: use that team's return sides from this set's Player Names & Roles picks (v0.79.21).
+      // Only legacy sets without picks fall back to an earlier game, else left-to-right.
+      var fromCfg = tbReturnSidesFromCfg7921(opp, setCfg);
+      var prev = fromCfg || lastReturnSides(opp);
       rdIdx = prev ? prev.rd : opp[0];
       raIdx = prev ? prev.ra : opp[1];
     }
     roles[rdIdx] = "rd";
     roles[raIdx] = "ra";
     return roles;
+  }
+  /* v0.79.21: deuce / ad receivers of a team from the set's picks (t1Swap for Team 1, t2Swap for Team 2). */
+  function tbReturnSidesFromCfg7921(opp, cfg) {
+    if (!cfg || typeof cfg !== "object" || !opp || !opp.length) return null;
+    var c = normCfg(cfg);
+    var team = teamOfIdx(opp[0]);
+    var base = team === 1 ? 0 : 2;
+    var swap = team === 1 ? c.t1Swap : c.t2Swap;
+    return { rd: base + (swap ? 1 : 0), ra: base + (swap ? 0 : 1) };
   }
   function tbSinglesRoles(firstServer, n) {
     var k = n === 1 ? 0 : Math.floor((n - 2) / 2) + 1;
@@ -3816,6 +3829,7 @@
     return null;
   }
   var rolesFocusSetId79 = "";
+  var rolesInspectId7921 = ""; // v0.79.21: set whose roles box is highlighted yellow after clicking a Polish role badge
   function currentSetRow() {
     if (rolesFocusSetId79) {
       for (var fi = 0; fi < M.rows.length; fi++) if (M.rows[fi].type === "set" && M.rows[fi].id === rolesFocusSetId79) return M.rows[fi];
@@ -4641,7 +4655,7 @@
         continue;
       }
       var roles = markerRoles.slice();
-      if (inTb && isDoubles() && tbFirstServer >= 0 && tbOrder.length === 4) roles = tbRolesForPoint(tbOrder, tbFirstServer, ptInSection + 1, markerRoles);
+      if (inTb && isDoubles() && tbFirstServer >= 0 && tbOrder.length === 4) roles = tbRolesForPoint(tbOrder, tbFirstServer, ptInSection + 1, markerRoles, setCfg7911);
       if (inTb && !isDoubles() && tbFirstServer >= 0) roles = tbSinglesRoles(tbFirstServer, ptInSection + 1);
       var isLet = isLetCode63(r.code);
       if (!isLet) ptInSection++;
@@ -6317,7 +6331,7 @@
     var d = closestEl(ev.target, "[data-del]");
     if (d) { deleteRow(d.getAttribute("data-del")); return; }
     var re79 = closestEl(ev.target, "[data-role-edit79]");
-    if (re79) { expandSetup7919(true); openSetRoleAsk79(re79.getAttribute("data-role-edit79"), Number(re79.getAttribute("data-role-set")) || 1); return; } // v0.79.19: open Match Setup
+    if (re79) { inspectSetRoles7921(re79.getAttribute("data-role-edit79")); return; } // v0.79.21: open Match Setup and highlight the set roles box yellow with Confirm
     var s = closestEl(ev.target, "[data-seekpt]");
     if (s) {
       var sid54 = s.getAttribute("data-seekpt");
@@ -8194,6 +8208,7 @@
       if (r.type === "set") {
         var o = { type: "set", label: info.label };
         o.ads = M.ads !== false; // v0.07: Scoring works for Doubles and Singles
+        if (r.cfg && typeof r.cfg === "object") o.cfg = normCfg(r.cfg); // v0.79.21: keep the set's serving order and return sides
         return o;
       }
       if (r.type === "game" || r.type === "tb") return { type: r.type === "tb" ? "tiebreak" : "game", label: info.label, roles: (r.roles || []).slice(0, playerCount()) };
@@ -8460,11 +8475,12 @@
     setSegText("segT2Swap", n2 + " Deuce", n3 + " Deuce");
     segSet("segT1", cfg.t1First); segSet("segT2", cfg.t2First);
     segSet("segT1Swap", cfg.t1Swap ? 1 : 0); segSet("segT2Swap", cfg.t2Swap ? 1 : 0);
-    var need = Boolean(sr) && sr.rolesConfirmed === false;
+    var inspecting7921 = Boolean(sr) && rolesInspectId7921 === sr.id; // v0.79.21
+    var need = (Boolean(sr) && sr.rolesConfirmed === false) || inspecting7921;
     box.classList.toggle("need-confirm", need);
     var pill = el("btnConfirmRoles");
     pill.classList.toggle("hidden", !need);
-    pill.textContent = "Confirm Set " + n + " serving order";
+    pill.textContent = (inspecting7921 && sr.rolesConfirmed !== false) ? "Confirm Set " + n + " roles" : "Confirm Set " + n + " serving order";
     updateSetFmt793(); // v0.79.3
     autoOpenSetupOnSetChange7919(sr, need); // v0.79.19
   }
@@ -8489,7 +8505,25 @@
       if (box && box.scrollIntoView) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
   }
+  /* v0.79.21: clicking a Game / TB role badge in Polish shows that set's roles at the top, highlighted yellow like a new set. */
+  function inspectSetRoles7921(rowId) {
+    var idx = rowIndex(rowId);
+    var sr = idx >= 0 ? setRowForIndex(idx) : currentSetRow();
+    if (sr) rolesFocusSetId79 = sr.id;
+    rolesInspectId7921 = sr ? sr.id : "";
+    closeSetRoleAsk79();
+    if (M.setupCollapsed) {
+      M.setupCollapsed = false;
+      save();
+      renderSetup();
+      setTimeout(layoutVideo, 0);
+    }
+    updateRolesUi();
+    var box = el("rolesBox");
+    if (box && box.scrollIntoView) box.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
   function confirmCurrentSet() {
+    rolesInspectId7921 = "";
     var sr = currentSetRow();
     if (sr && sr.rolesConfirmed === false) { sr.rolesConfirmed = true; save(); }
     updateRolesUi();
@@ -8502,6 +8536,7 @@
         if (!sr.cfg) sr.cfg = defaultCfg();
         fn(sr.cfg, Number(b.getAttribute("data-v")));
         sr.rolesConfirmed = true;
+        rolesInspectId7921 = ""; // v0.79.21
         applySetRoles(sr, true);
         save();
         updateRolesUi();
@@ -8603,7 +8638,7 @@
         continue;
       }
       var roles = markerRoles.slice();
-      if (inTb && isDoubles() && tbFirstServer >= 0 && tbOrder.length === 4) roles = tbRolesForPoint(tbOrder, tbFirstServer, ptInSection + 1, markerRoles);
+      if (inTb && isDoubles() && tbFirstServer >= 0 && tbOrder.length === 4) roles = tbRolesForPoint(tbOrder, tbFirstServer, ptInSection + 1, markerRoles, setCfg7911);
       if (inTb && !isDoubles() && tbFirstServer >= 0) roles = tbSinglesRoles(tbFirstServer, ptInSection + 1);
       var isLet63 = isLetCode63(r.code); // v0.63
       if (!isLet63) ptInSection++;
@@ -12500,7 +12535,7 @@
     defs.push(["continuity", "Continuity (" + contN55 + ")", "Finished points whose start or end times are missing, go backward, repeat, or overlap the point before, plus Game rows with no server or the same server as the Game before", auditFilter46 === "continuity"]);
     if (auditFilter46 === "servegaps" && !tag2ndOn) { auditFilter46 = "all"; rapidSelId46 = ""; } // v0.65.3: Serve gaps only while Tag Serve Gaps is on
     if (tag2ndOn) { var sgN57 = sgList57(a).length; defs.push(["servegaps", "Serve gaps (" + sgN57 + ")", "Every 2nd-serve (12) and double-fault (df) point: check the gap between the 1st fault and the 2nd serve, and nudge its start and end", auditFilter46 === "servegaps"]); } // v0.57
-    else defs.push(["servegaps", "Serve gaps", "Serve gaps is off for this match — click to turn on Tag Serve Gaps", false, true]); // v0.65.3: grayed out, no count
+    else defs.push(["servegaps", "Serve gaps", "Serve gaps is off for this match. Click to turn on Tag Serve Gaps", false, true]); // v0.65.3: grayed out, no count
     var rstN794 = rstCount794(); // v0.79.4
     defs.push(["rallytiming", "Rally shot timing (" + rstN794 + ")", "Points whose return, rally shots or ending are missing shot times. Serves are not counted; START and Serve gaps handle them. Aces, double faults and Let points are left out.", auditFilter46 === "rallytiming"]);
     var h = "";
@@ -13990,7 +14025,7 @@
       function switched() {
         focusWin(ref);
         setTimeout(function () {
-          if (tabHasFocus(ref) === false) toast("Switched to " + T.label + " tab \u2014 click it if your browser kept this tab in front");
+          if (tabHasFocus(ref) === false) toast("Switched to " + T.label + " tab. Click it if your browser kept this tab in front");
         }, 150);
       }
       waiting[requestId] = function () {
@@ -17650,7 +17685,7 @@
     var s = bits.join(" \u00b7 ");
     var eng = "";
     if (info && row) { try { eng = engOutside632(info, row.code); } catch (e2) { eng = ""; } }
-    if (eng && eng !== "(no code)") s += " \u2014 " + eng;
+    if (eng && eng !== "(no code)") s += " \u00b7 " + eng;
     return edlCleanText72(s);
   }
   /* Build CMX 3600 text from a list of clips [{start, end, file, comment}] */
@@ -20307,7 +20342,7 @@ var TTBrowserMp4Exporter = (function () {
 
     var hints = {
       "blank-sv": "Imports sets, games, timestamps, and serve gaps with blank point codes, while keeping SwingVision guesses quietly in the background for verification.",
-      "blank-only": "Imports sets, games, timestamps, and serve gaps only — blank point codes and no SwingVision verification data."
+      "blank-only": "Imports sets, games, timestamps, and serve gaps only: blank point codes and no SwingVision verification data."
     };
     el("svPrefillHint74").innerHTML = hints[mode] || "";
 

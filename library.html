@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.13.4
+  TennisTracker Library v0.13.5
+  - v0.13.5: Doubles tiebreaks use the set's Return side picks for the team that served first.
   - v0.13.4: The .json library file is the source of truth. Library now checks the real write permission of the remembered
       linked file on load, focus and tab messages. When permission was dropped after a browser restart, a top banner says
       "Not connected to <file>.json (edits are only in browser cache)" with a one-click Reconnect button, and the status no longer
@@ -316,7 +317,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.13.4</small></div>
+  <div class="brand">TennisTracker <small>Library v0.13.5</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -2956,7 +2957,7 @@
       var bFirst = bBase + (Number(ft === 1 ? cfg.t2First : cfg.t1First) === 1 ? 1 : 0);
       return [aFirst, bFirst, bl11Partner(aFirst), bl11Partner(bFirst)];
     }
-    function tbRoles(order, firstServer, n, startRoles) {
+    function tbRoles(order, firstServer, n, startRoles, setCfg) {
       var start = order.indexOf(firstServer);
       var k = n === 1 ? 0 : Math.floor((n - 2) / 2) + 1;
       var srv = order[(start + k) % 4];
@@ -2966,7 +2967,14 @@
       var opp = [0, 1, 2, 3].filter(function (i) { return bl11TeamOf(i, dbl) !== bl11TeamOf(srv, dbl); });
       var rdIdx = -1, raIdx = -1;
       opp.forEach(function (i) { if (startRoles[i] === "rd") rdIdx = i; if (startRoles[i] === "ra") raIdx = i; });
-      if (rdIdx < 0 || raIdx < 0) { var prev = lastReturnSides(opp); rdIdx = prev ? prev.rd : opp[0]; raIdx = prev ? prev.ra : opp[1]; }
+      if (rdIdx < 0 || raIdx < 0) {
+        var fromCfg = null; // v0.13.5: this set's return side picks for the team that served first
+        if (setCfg && typeof setCfg === "object") {
+          var tm = bl11TeamOf(opp[0], dbl), bs = tm === 1 ? 0 : 2, sw = Boolean(tm === 1 ? setCfg.t1Swap : setCfg.t2Swap);
+          fromCfg = { rd: bs + (sw ? 1 : 0), ra: bs + (sw ? 0 : 1) };
+        }
+        var prev = fromCfg || lastReturnSides(opp); rdIdx = prev ? prev.rd : opp[0]; raIdx = prev ? prev.ra : opp[1];
+      }
       roles[rdIdx] = "rd";
       roles[raIdx] = "ra";
       return roles;
@@ -2993,7 +3001,7 @@
       } else {
         nPts++;
         var roles = markerRoles.slice();
-        if (inTb && dbl && tbFirstServer >= 0 && tbOrder.length === 4) roles = tbRoles(tbOrder, tbFirstServer, ptInSection + 1, markerRoles);
+        if (inTb && dbl && tbFirstServer >= 0 && tbOrder.length === 4) roles = tbRoles(tbOrder, tbFirstServer, ptInSection + 1, markerRoles, setCfg7911);
         if (inTb && !dbl && tbFirstServer >= 0) roles = tbSingles(tbFirstServer, ptInSection + 1);
         var court = (ptInSection % 2 === 0) ? "deuce" : "ad";
         var noAdDeciding = dbl && !ads && !inTb && marker && marker.type === "game" && p1 === 3 && p2 === 3;
@@ -4678,7 +4686,7 @@
       info.kind = "child";
       info.rowAttr = ' class="lk-child' + (ok ? "" : " lk-bad") + '"';
       if (ok) info.ro = " readonly";
-      info.titlePre = '<div class="lk-line"><span class="lk-arrow">\u21b3 Tight cut</span> <span class="lk-badge ' + (ok ? "ok" : "bad") + '">' + (ok ? "Linked \u00b7 1:1 verified" : "Link mismatch \u2014 not deduped") + '</span></div>';
+      info.titlePre = '<div class="lk-line"><span class="lk-arrow">\u21b3 Tight cut</span> <span class="lk-badge ' + (ok ? "ok" : "bad") + '">' + (ok ? "Linked \u00b7 1:1 verified" : "Link mismatch, not deduped") + '</span></div>';
       info.titlePost = '<div class="sub">' + (ok ? "Name follows the full cut: " + esc(titleOf(p)) + ". The video file can be different." : "Not combined with the full cut in Stats until every point matches. Use Check / Resolve.") + '</div>';
       info.actions = '<button type="button" class="small" data-act="unlink" title="Stop linking this tight cut to its full cut. It keeps all its points and then counts as its own match.">Unlink</button> ' +
         (ok ? "" : '<button type="button" class="small primary" data-act="lkcheck" title="Check the points again, or see which points differ">Check / Resolve</button> ');
@@ -5762,7 +5770,7 @@
       function switched() {
         focusWin(ref);
         setTimeout(function () {
-          if (tabHasFocus(ref) === false) toast("Switched to " + T.label + " tab \u2014 click it if your browser kept this tab in front");
+          if (tabHasFocus(ref) === false) toast("Switched to " + T.label + " tab. Click it if your browser kept this tab in front");
         }, 150);
       }
       waiting[requestId] = function () {
