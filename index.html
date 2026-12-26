@@ -5,7 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.5
+  TennisTracker Tagger  v0.79.6
+  v0.79.6: Polish > Serve gaps card header cleaned up: row 1 is #<num> · <set/game/score> · Srv: <server>
+      (plus · Double fault only on a double fault; the shot count / ending summary and the redundant 2nd serve label are gone),
+      with Edit in Tag on the right of row 1. Row 2 is Gap: <X.Xs> (or No gap tagged / Gap incomplete), the warning badge,
+      and a compact Looks OK button beside an advisory warning (Unusually long serve gap (>20s), Gap is only <X>s,
+      1st fault before Start, 1st fault or 2nd serve at or after the End) on an otherwise valid gap.
+      Looks OK (undoable with Ctrl+Z) marks the warning as checked: the point leaves Apparent errors and shows a muted Marked OK.
+      Missing 1st fault, missing 2nd serve and 2nd serve not after the 1st fault cannot be dismissed.
+      Changing the 1st Fault or 2nd Serve time (nudge, Tag here, Clear gap, All points / Point Entry gap edits) clears the mark.
+      The mark is saved with the match (sgWarnOk).
   v0.79.5: The Polish button under Play This Clip is now "Re-time rally shots".
       It skips every serve (the 1st serve, the 1st-serve fault and the 2nd serve) and steps only through the return, rally shots and the ending,
       so it never overwrites the serve shot times, START or the Serve gaps marks. Saved serve shot times are kept; a missing one is filled
@@ -1558,6 +1567,15 @@
   .ra-sum .sgsum57.bar { margin-left: 8px; font-size: 12px; }
   .rapid-act .sg-sum57 { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
   .rapid-act .sg-sum57 .rbtn.redit { margin-left: auto; }
+  /* v0.79.6: Serve gaps card header in two rows */
+  .rapid-act .sg-head796 { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+  .rapid-act .sg-h1-796, .rapid-act .sg-h2-796 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .rapid-act .sg-h1-796 { justify-content: space-between; }
+  .rapid-act .sg-h1-796 .rbtn.redit { margin-left: auto; }
+  .rapid-act .sg-h2-796 .sgsum57.bar { margin-left: 0; }
+  .rapid-act .sgok796 { font: inherit; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 5px; border: 1px solid #6b7280; background: #fff; color: #374151; cursor: pointer; white-space: nowrap; }
+  .rapid-act .sgok796:hover { background: #f3f4f6; }
+  .sgsum57.markedok796 { background: #f3f4f6; color: #6b7280; border-color: #d1d5db; font-weight: 600; }
   .sg-tl57 { position: relative; height: 68px; margin: 4px 0 8px; cursor: pointer; user-select: none; } /* v0.69.1: extra top row for the Gap label */
   .sg-tl57.none { height: auto; cursor: default; font-size: 12px; color: #92400e; }
   .sg-tl-track { position: absolute; left: 0; right: 0; top: 38px; height: 6px; border-radius: 3px; background: #cbd5e1; }
@@ -1735,7 +1753,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.5</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.6</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2592,6 +2610,7 @@
               if (svf77) row.svFirstFault = svf77;
               if (typeof r.svGuessedCode === "string" && r.svGuessedCode.trim()) row.svGuessedCode = r.svGuessedCode.trim();
               if (r.shotTimesRetimed7712 === true) row.shotTimesRetimed7712 = true; // v0.77.12
+              if (r.sgWarnOk === true) row.sgWarnOk = true; // v0.79.6: serve-gap advisory warning marked Looks OK
             }
             return row;
           });
@@ -6313,7 +6332,7 @@
   }
   function hasFaultMark(p) { return Boolean(p) && (p.faultTimeRaw != null || p.faultTime != null); }
   function hasSecondMark(p) { return Boolean(p) && (p.secondServeStartRaw != null || p.secondServeStart != null); }
-  function clearSecondServeFields(p) { if (p) S2_FIELDS.forEach(function (k) { delete p[k]; }); }
+  function clearSecondServeFields(p) { if (p) { S2_FIELDS.forEach(function (k) { delete p[k]; }); delete p.sgWarnOk; } } // v0.79.6: clearing the gap marks clears Looks OK
 
   // If the code is no longer a 2nd-serve / double-fault code, forget the fault and 2nd-serve marks.
   function syncSecondServeFields(p, codeStr) {
@@ -6332,6 +6351,7 @@
         var now = Math.max(0, playerTime());
         p.faultTime = Math.floor(now);
         p.faultTimeRaw = Math.round(now * 10) / 10;
+        delete p.sgWarnOk; // v0.79.6
       }
       if (tag2ndOn) { delete p.secondServeStart; delete p.secondServeStartRaw; }
     } else if (ka === "1") {
@@ -6354,6 +6374,7 @@
     var now = Math.max(0, playerTime());
     p.secondServeStart = Math.floor(now);
     p.secondServeStartRaw = Math.round(now * 10) / 10;
+    delete p.sgWarnOk; // v0.79.6
     try { shotTimesOnSecondServe75(p, now); } catch (eSt75) {} // v0.75
     commitDraft();
     return true;
@@ -6491,7 +6512,7 @@
       if (!info) info = { row: p, pointNo: "" };
       var iss = [];
       try { iss = sgIssues57(info); } catch (e2) { iss = []; }
-      var tl = sgTimelineHtml57({ info: info, issues: iss, bad: iss.length > 0 });
+      var tl = sgTimelineHtml57({ info: info, issues: iss, bad: iss.length > 0 && !sgDismissed796(p, iss) }); // v0.79.6
       tl = tl.replace(' id="sgTl57"', '').replace(' data-sgtl57="', ' data-s2tl57="');
       h += tl;
     }
@@ -6594,6 +6615,7 @@
     var nowL = Math.max(0, playerTime());
     p.secondServeStart = Math.floor(nowL);
     p.secondServeStartRaw = Math.round(nowL * 10) / 10;
+    delete p.sgWarnOk; // v0.79.6
     try { shotTimesOnSecondServe75(p, nowL); } catch (eSt75) {} // v0.75
     commitDraft();
     syncButtonHighlights();
@@ -6615,6 +6637,7 @@
     var now = Math.max(0, playerTime());
     p.faultTime = Math.floor(now);
     p.faultTimeRaw = Math.round(now * 10) / 10;
+    delete p.sgWarnOk; // v0.79.6
     commitDraft();
   }
   // v0.38: stamp the 2nd-serve start from the current video time (same as "Set 2nd serve").
@@ -6627,6 +6650,7 @@
     var now = Math.max(0, playerTime());
     p.secondServeStart = Math.floor(now);
     p.secondServeStartRaw = Math.round(now * 10) / 10;
+    delete p.sgWarnOk; // v0.79.6
     save(); syncButtonHighlights(); renderSecondServeBar();
   }
 
@@ -7425,6 +7449,7 @@
       if (r.svFirstFault && typeof r.svFirstFault === "object") o.svFirstFault = Object.assign({}, r.svFirstFault);
       if (typeof r.svGuessedCode === "string" && r.svGuessedCode.trim()) o.svGuessedCode = r.svGuessedCode.trim();
       if (r.shotTimesRetimed7712 === true) o.shotTimesRetimed7712 = true; // v0.77.12
+      if (r.sgWarnOk === true) o.sgWarnOk = true; // v0.79.6
       return o;
     });
     var tiJ = tightInputs();
@@ -8650,6 +8675,7 @@
     target = Math.max(0, round3(Math.min(hi, Math.max(lo, target))));
     if (which === "fault") { p.faultTimeRaw = target; p.faultTime = Math.floor(target); }
     else { p.secondServeStartRaw = target; p.secondServeStart = Math.floor(target); }
+    delete p.sgWarnOk; // v0.79.6: gap edited, a Looks OK mark no longer applies
     var seekVal = which === "fault" ? Math.max(0, round3(target + ti.tail)) : Math.max(0, round3(target - ti.lead));
     if (keepPlaying) seekVal = null; // v0.38: keyboard keeps the video where it is
     afterTrimServeChange(p, which, seekVal);
@@ -8662,6 +8688,7 @@
     pushTrimUndo(p, which);
     if (which === "fault") { delete p.faultTime; delete p.faultTimeRaw; }
     else { delete p.secondServeStart; delete p.secondServeStartRaw; }
+    delete p.sgWarnOk; // v0.79.6
     afterTrimServeChange(p, which, null);
   }
 
@@ -8670,16 +8697,19 @@
   function trimSnapTimes(q) { // v0.36: copy of one point's Start / End (and serve marks) for Undo
     var o = { t: q.t, tRaw: q.tRaw, endTime: q.endTime, endTimeRaw: q.endTimeRaw };
     S2_FIELDS.forEach(function (k) { if (isNum(q[k])) o[k] = q[k]; });
+    if (q.sgWarnOk === true) o.sgWarnOk = true; // v0.79.6
     return o;
   }
   function trimRestoreTimes(q, o) { // v0.36
     q.t = o.t; q.tRaw = o.tRaw; q.endTime = o.endTime; q.endTimeRaw = o.endTimeRaw;
     S2_FIELDS.forEach(function (k) { if (isNum(o[k])) q[k] = o[k]; else delete q[k]; });
+    if (o.sgWarnOk === true) q.sgWarnOk = true; else delete q.sgWarnOk; // v0.79.6
   }
   function pushTrimUndo(p, field) {
     var snapU = { id: p.id, field: field, t: p.t, tRaw: p.tRaw, endTime: p.endTime, endTimeRaw: p.endTimeRaw,
       activeIdBefore: M.activeId }; // v0.36: Undo also goes back to the point that was selected
     S2_FIELDS.forEach(function (k) { if (isNum(p[k])) snapU[k] = p[k]; }); // v0.18
+    if (p.sgWarnOk === true) snapU.sgWarnOk = true; // v0.79.6
     trimUndoStack.push(snapU);
     if (trimUndoStack.length > 50) trimUndoStack.shift();
     updateTrimUndoBtn();
@@ -9564,6 +9594,7 @@
       var lsvf77 = r && typeof r === "object" ? normSvShot77(r.svFirstFault) : null; if (lsvf77) lp.svFirstFault = lsvf77;
       if (r && typeof r.svGuessedCode === "string" && r.svGuessedCode.trim()) lp.svGuessedCode = r.svGuessedCode.trim();
       if (r && r.shotTimesRetimed7712 === true) lp.shotTimesRetimed7712 = true; // v0.77.12
+      if (r && r.sgWarnOk === true) lp.sgWarnOk = true; // v0.79.6
       if (r && typeof r === "object") {
         ["tRaw", "endTime", "endTimeRaw", "faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (k) {
           if (typeof r[k] === "number" && isFinite(r[k])) lp[k] = r[k];
@@ -15310,6 +15341,18 @@
     if (f != null && en != null && f >= en - 0.05) out.push("1st fault (" + fmtT55(f) + ") is at or after the End (" + fmtT55(en) + ")");
     return out;
   }
+  /* v0.79.6: Looks OK. An advisory warning on an otherwise valid gap (both marks set, 2nd serve after the 1st fault) can be
+     marked as checked. Hard errors (missing 1st fault, missing 2nd serve, 2nd serve not after the 1st fault) cannot. */
+  function sgHardIssue796(t) {
+    t = String(t || "");
+    return t === "Missing 1st fault" || t === "Missing 2nd serve" || t.indexOf("is not after the 1st fault") >= 0;
+  }
+  function sgAdvisoryOnly796(iss) {
+    if (!iss || !iss.length) return false;
+    for (var i = 0; i < iss.length; i++) if (sgHardIssue796(iss[i])) return false;
+    return true;
+  }
+  function sgDismissed796(r, iss) { return Boolean(r && r.sgWarnOk === true && sgAdvisoryOnly796(iss)); }
   function sgList57(a) {
     var out = [];
     for (var i = 0; i < a.length; i++) {
@@ -15317,7 +15360,8 @@
       if (!sgIsSecond57(info.row)) continue;
       if (isLetRow63(info.row)) continue; // v0.63: Let points are ignored
       var iss = sgIssues57(info);
-      out.push({ info: info, issues: iss, bad: iss.length > 0 });
+      var ok796 = sgDismissed796(info.row, iss); // v0.79.6
+      out.push({ info: info, issues: ok796 ? [] : iss, rawIssues: iss, bad: iss.length > 0 && !ok796, markedOk: ok796 });
     }
     return out;
   }
@@ -15360,7 +15404,7 @@
         '<button type="button" class="mini"' + playDis621() + ' data-sgplay57="' + id + '" title="Jump the video to this point and play it">&#9654;</button>' +
         '<span class="rctx" title="Set, game and score before this point">' + escapeHtmlV6(ctx46(q.info)) + '</span>' + srvHtml53(q.info) +
         '<span class="peng">' + escapeHtmlV6(engPolish632(q.info, r.code)) + '</span>' + letBadgeHtml63(r.code) + // v0.63.2
-        (!q.bad && q.info.row.id === sgKeep60 && sgEffSub57(sgList57(analyze())) === "errors" ? '<span class="cissue55 fixed60" title="No problems left on this one. It stays here until you press Next (Enter) or pick another row.">Fixed</span>' + " " : "") + '<span class="sgsum57' + (sm.bad ? " bad" : "") + '" title="' + (sm.bad ? "Apparent error in this point's serve gap" : "Serve gap: 1st fault to 2nd serve") + '">' + escapeHtmlV6(sm.text) + '</span></div>'; // v0.60
+        (!q.bad && q.info.row.id === sgKeep60 && sgEffSub57(sgList57(analyze())) === "errors" ? '<span class="cissue55 fixed60" title="No problems left on this one. It stays here until you press Next (Enter) or pick another row.">Fixed</span>' + " " : "") + (q.markedOk ? '<span class="sgsum57 markedok796" title="You marked this serve-gap warning as Looks OK: ' + escapeHtmlV6((q.rawIssues || []).join(" \u00b7 ")) + '">Marked OK</span> ' : "") + '<span class="sgsum57' + (sm.bad ? " bad" : "") + '" title="' + (sm.bad ? "Apparent error in this point's serve gap" : "Serve gap: 1st fault to 2nd serve") + '">' + escapeHtmlV6(sm.text) + '</span></div>'; // v0.60
     }
     return html;
   }
@@ -15467,9 +15511,16 @@
     var f = sgVal57(r, "fault"), s = sgVal57(r, "s2");
     var gapTxt = (f != null && s != null && s > f) ? 'Gap: <b>' + (Math.round((s - f) * 10) / 10) + 's</b>' : (f == null && s == null ? '<b>No gap tagged</b>' : '<b>Gap incomplete</b>');
     var sm = sgSummary57(selQ);
-    var sum = '<div class="ra-sum sg-sum57" title="The point you are working on">#' + selQ.info.pointNo + ' \u00b7 ' + escapeHtmlV6(ctx46(selQ.info)) + (srvName53(selQ.info) ? ' \u00b7 Srv: ' + escapeHtmlV6(srvName53(selQ.info)) : '') + ' \u00b7 <span class="ra-eng632">' + escapeHtmlV6(engPolish632(selQ.info, r.code)) + '</span>' + letBadgeHtml63(r.code) +
-      ' \u00b7 ' + gapTxt + (sm.bad ? '<span class="sgsum57 bad bar">' + escapeHtmlV6(selQ.issues.join(" \u00b7 ")) + '</span>' : (id === sgKeep60 && sgEffSub57(sgList57(analyze())) === "errors" ? " " + '<span class="cissue55 fixed60" title="No problems left on this one. It stays here until you press Next (Enter) or pick another row.">Fixed</span>' : '')) +
-      '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Tag</button></div>';
+    // v0.79.6: row 1 = point / score / server (+ Double fault only), Edit in Tag on the right. Row 2 = gap length, warning, Looks OK.
+    var canOk796 = sm.bad && sgAdvisoryOnly796(selQ.issues);
+    var sum = '<div class="ra-sum sg-sum57 sg-head796" title="The point you are working on">' +
+      '<div class="sg-h1-796"><span class="sg-id796">#' + selQ.info.pointNo + ' \u00b7 ' + escapeHtmlV6(ctx46(selQ.info)) + (srvName53(selQ.info) ? ' \u00b7 Srv: ' + escapeHtmlV6(srvName53(selQ.info)) : '') + (serveKindOf(r.code) === "df" ? ' \u00b7 Double fault' : '') + '</span>' +
+      '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Tag</button></div>' +
+      '<div class="sg-h2-796"><span class="sg-gap796">' + gapTxt + '</span>' +
+      (sm.bad ? '<span class="sgsum57 bad bar">' + escapeHtmlV6(selQ.issues.join(" \u00b7 ")) + '</span>' : (id === sgKeep60 && sgEffSub57(sgList57(analyze())) === "errors" ? '<span class="cissue55 fixed60" title="No problems left on this one. It stays here until you press Next (Enter) or pick another row.">Fixed</span>' : '')) +
+      (canOk796 ? '<button type="button" class="sgok796" data-sgok796="' + id + '" title="This serve gap is fine as it is (for example a let or a long rest). Hide this warning. It comes back if you change the 1st Fault or 2nd Serve time. Ctrl+Z undoes it.">Looks OK</button>' : '') +
+      (selQ.markedOk ? '<span class="sgsum57 markedok796 bar" title="You marked this serve-gap warning as Looks OK: ' + escapeHtmlV6((selQ.rawIssues || []).join(" \u00b7 ")) + '">Marked OK</span>' : '') +
+      '</div></div>';
     var tl = sgTimelineHtml57(selQ);
     var row1 = '<div class="sg-row57"><span class="sg-lbl57">Gap start</span><span class="sg-val57' + (f == null ? " none" : "") + '">1st Fault: <b>' + (f != null ? fmtT55(f) : "\u2014") + '</b></span>' +
       '<span class="sg-nudges57">' + sgNudgeBtns57(id, "fault", f != null) + '</span>' +
@@ -15524,9 +15575,24 @@
     return { queue: queue, verify: "", shot: false, sg: true };
   }
 
-  function sgSnap57(r) { var o = {}; S2_FIELDS.forEach(function (k) { if (k in r) o[k] = r[k]; }); return o; }
-  function sgRestore57(r, o) { S2_FIELDS.forEach(function (k) { if (k in o) r[k] = o[k]; else delete r[k]; }); }
-  function sgSame57(r, o) { var s = sgSnap57(r); for (var i = 0; i < S2_FIELDS.length; i++) { var k = S2_FIELDS[i]; if (s[k] !== o[k]) return false; } return true; }
+  function sgSnap57(r) { var o = {}; S2_FIELDS.forEach(function (k) { if (k in r) o[k] = r[k]; }); if (r.sgWarnOk === true) o.sgWarnOk = true; return o; } // v0.79.6: snapshot keeps Looks OK
+  function sgRestore57(r, o) { S2_FIELDS.forEach(function (k) { if (k in o) r[k] = o[k]; else delete r[k]; }); if (o.sgWarnOk === true) r.sgWarnOk = true; else delete r.sgWarnOk; }
+  function sgSame57(r, o) { var s = sgSnap57(r); for (var i = 0; i < S2_FIELDS.length; i++) { var k = S2_FIELDS[i]; if (s[k] !== o[k]) return false; } if ((s.sgWarnOk === true) !== (o.sgWarnOk === true)) return false; return true; }
+  /* v0.79.6: Looks OK on an advisory serve-gap warning. */
+  function sgLooksOk796(id) {
+    var r = sgRow57(id);
+    if (!r) return false;
+    var iss = sgIssues57({ row: r });
+    if (!sgAdvisoryOnly796(iss) || r.sgWarnOk === true) return false;
+    var before = sgSnap57(r);
+    r.sgWarnOk = true;
+    sgPushUndo57(id, before, r);
+    if (sgKeep60 === id) sgKeep60 = "";
+    sgMsg57 = "Marked OK. This serve-gap warning is hidden.";
+    sgAfterChange57(id);
+    if (sgKeep60 === id) sgKeep60 = ""; // do not hold it in Apparent errors
+    return true;
+  }
   function sgPushUndo57(id, before, r) { sgUndo57.push({ id: id, before: before, after: sgSnap57(r) }); if (sgUndo57.length > 50) sgUndo57.shift(); }
   function sgRow57(id) { var i = rowIndex(id); return (i >= 0 && M.rows[i].type === "point") ? M.rows[i] : null; }
 
@@ -15584,6 +15650,7 @@
     var target = Math.max(0, Math.round((cur + Number(delta)) * 10) / 10);
     if (which === "fault") { r.faultTimeRaw = target; r.faultTime = Math.floor(target); }
     else { r.secondServeStartRaw = target; r.secondServeStart = Math.floor(target); }
+    delete r.sgWarnOk; // v0.79.6
     sgPushUndo57(id, before, r);
     sgMsg57 = (which === "fault" ? "1st Fault" : "2nd Serve") + " moved to " + fmtT55(target) + ".";
     sgAfterChange57(id);
@@ -15598,6 +15665,7 @@
     var before = sgSnap57(r);
     if (which === "fault") { r.faultTimeRaw = now; r.faultTime = Math.floor(now); }
     else { r.secondServeStartRaw = now; r.secondServeStart = Math.floor(now); }
+    delete r.sgWarnOk; // v0.79.6
     sgPushUndo57(id, before, r);
     sgMsg57 = (which === "fault" ? "1st Fault" : "2nd Serve") + " set to " + fmtT55(now) + ".";
     sgAfterChange57(id);
@@ -15609,6 +15677,7 @@
     if (sgVal57(r, "fault") == null && sgVal57(r, "s2") == null) return false;
     var before = sgSnap57(r);
     S2_FIELDS.forEach(function (k) { delete r[k]; });
+    delete r.sgWarnOk; // v0.79.6
     sgPushUndo57(id, before, r);
     sgMsg57 = "Serve gap cleared.";
     sgAfterChange57(id);
@@ -15654,6 +15723,7 @@
     if ((t = closestEl(ev.target, "[data-sglook57]"))) { if (!t.disabled) sgLook57(t.getAttribute("data-sgid57"), t.getAttribute("data-sglook57")); return; }
     if ((t = closestEl(ev.target, "[data-sgcut57]"))) { if (!t.disabled) sgPreviewCut57(t.getAttribute("data-sgcut57")); return; }
     if ((t = closestEl(ev.target, "[data-sgclear57]"))) { if (!t.disabled) sgClear57(t.getAttribute("data-sgclear57")); return; }
+    if ((t = closestEl(ev.target, "[data-sgok796]"))) { sgLooksOk796(t.getAttribute("data-sgok796")); return; } // v0.79.6
     if ((t = closestEl(ev.target, "[data-sgnext57]"))) { sgNext57(); return; }
     if ((t = closestEl(ev.target, "[data-sgtl57]"))) { sgSeekTimeline57(t, ev); return; }
     if ((t = closestEl(ev.target, "[data-redit]"))) { auditEdit53(t.getAttribute("data-redit")); return; }
