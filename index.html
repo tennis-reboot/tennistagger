@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.78
+  TennisTracker Tagger  v0.79
   v0.78: Point Entry: new "Serve quality" row right above Return quality, with Weak (-sw), Avg (-sa) and Good (-sg).
       One choice at a time; clicking the active choice clears it (same as Return quality). Serve quality is disabled on a
       Double Fault (df / 123) and on a Let (-let), and -sw / -sa / -sg are removed when the point becomes a Double Fault or a Let.
@@ -1644,12 +1644,29 @@
   .sv74-warn { margin-top:6px; font-size:12px; color:#b06000; background:#fef7e0; border:1px solid #fde293; border-radius:6px; padding:5px 8px; }
   .sg-long74 { color:#b06000; }
   .sg-long-badge74 { display:inline-block; margin-left:5px; padding:1px 6px; border-radius:4px; background:#fef7e0; border:1px solid #f9ab00; color:#b06000; font-size:11px; font-weight:600; }
+
+  /* v0.79: Stoplight Fault button + 1st / 2nd / DF badge */
+  .sf-wrap79 { display: flex; align-items: center; gap: 6px; flex: 1 1 0; min-width: 0; }
+  .sf-btn79 { flex: 1 1 0; min-width: 0; position: relative; }
+  .sf-btn79.st-1st { background: #e6f4ea; border-color: #34a853; color: #137333; }
+  .sf-btn79.st-2nd { background: #fef7e0; border-color: #f9ab00; color: #7a4f01; }
+  .sf-btn79.st-df  { background: #fce8e6; border-color: #d93025; color: #a50e0e; }
+  .sf-badge79 { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 26px; padding: 0 7px; border-radius: 999px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.02em; border: 1px solid transparent; flex: 0 0 auto; }
+  .sf-badge79.st-1st { background: #e6f4ea; border-color: #34a853; color: #137333; }
+  .sf-badge79.st-2nd { background: #fef7e0; border-color: #f9ab00; color: #7a4f01; }
+  .sf-badge79.st-df  { background: #fce8e6; border-color: #d93025; color: #a50e0e; }
+  /* v0.79: Polish read-only clickable role readout + rolesBox focus flash */
+  .rolesel-btn79 { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 2px 7px; border: 1px solid #dadce0; border-radius: 6px; background: #fff; color: #3c4043; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .rolesel-btn79:hover { background: #f1f6fe; border-color: #1a73e8; color: #174ea6; }
+  .rolesel-btn79 .rb79 { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px; border-radius: 4px; background: #f1f3f4; color: #202124; }
+  .rolesel-btn79 .rb79.is-s { background: #e8f0fe; color: #174ea6; font-weight: 700; }
+  .roles-box.flash79 { box-shadow: 0 0 0 3px rgba(26,115,232,0.45); border-color: #1a73e8; transition: box-shadow 0.25s ease; }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.78</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1719,7 +1736,7 @@
       <div class="rline dbl-only"><span class="rl">Team 2 serve order</span><div class="seg" id="segT2"><button type="button" data-v="0">P1 serves 1st</button><button type="button" data-v="1">P1 serves 2nd</button></div>
         <span class="rl" style="min-width:0;">Return sides</span><div class="seg swap" id="segT2Swap"><button type="button" data-v="0">P1 Deuce</button><button type="button" data-v="1">P2 Deuce</button></div></div>
       </div>
-      <div class="hint" style="color:#5f6368;">Game roles in this set follow these picks. You can still change any single Game row on the Polish tab.</div>
+      <div class="hint" style="color:#5f6368;">Game roles in this set follow these picks (one setup per set).</div>
     </div>
   </div>
   <div class="grp video-stack" id="videoStack">
@@ -1744,8 +1761,7 @@
     </div>
     <div class="src-toggle-row hidden" id="srcToggleRow"><span class="src-toggle-lbl">Show:</span><span class="src-toggle" id="srcToggle" role="group" aria-label="Local or YouTube video"><button type="button" data-src="local" title="Show the local video file (default when a match has both)">Local</button><button type="button" data-src="yt" title="Show the YouTube video">YouTube</button></span></div>
     <div class="grp reset-grp" id="resetGrp" style="margin-left:auto; align-self:flex-end; display:flex; flex-direction:row; gap:8px; flex-wrap:wrap; align-items:center;">
-      <button type="button" class="btn danger" id="btnReset" title="Clears all marked points, codes, and notes for this match. Match Setup stays as it is.">Reset Match</button>
-      <button type="button" class="btn danger-subtle772" id="btnLibDelete772" title="Delete this match and its points from the Match Library in this browser. You are asked to confirm first.">Remove Match from Library</button>
+      <button type="button" class="btn danger" id="btnReset" title="Clears all marked points, codes, and notes for this match. Match Setup stays as it is.">Clear All Points</button>
     </div>
   </div>
 
@@ -1870,7 +1886,7 @@
           <div class="card">
             <div class="inline-row">
               <span class="inline-lbl">Serve</span>
-              <button type="button" class="tok-btn" id="btnServeFault" data-action="serve-fault"><span class="lbl" id="serveFaultLbl">Serve Fault</span><span class="code" id="serveFaultCode" title="Keyboard: F">F</span></button>
+              <span class="sf-wrap79"><button type="button" class="tok-btn kbcorner66 sf-btn79 st-1st" id="btnServeFault" data-action="serve-fault" title="Cycle serve fault: 1st -> 2nd -> DF -> 1st (key F)"><span class="lbl" id="serveFaultLbl">Fault</span><kbd class="kbcap66">F</kbd></button><span class="sf-badge79 st-1st" id="serveStateBadge79" title="Current serve state">1st</span></span>
               <button type="button" class="tok-btn" id="btnAce" data-action="ace"><span class="lbl">Ace</span><span class="code" id="aceCode" title="Keyboard: A">A</span></button>
             </div>
           </div>
@@ -2315,11 +2331,10 @@
     <div class="ff-head"><h2>Import SwingVision Match</h2><button type="button" class="x" id="btnSvCloseX74" title="Close">&times;</button></div>
     <div class="sv74-sum" id="svSumBox74"></div>
     <div class="sv74-sec">
-      <div class="sv74-sec-lbl">Point code pre-fill</div>
-      <div class="sv74-seg" id="svPrefillSeg74" role="group" aria-label="Point code pre-fill">
-        <button type="button" data-svmode="codes" class="on">Rough point-code guesses</button>
-        <button type="button" data-svmode="serves">Serve prefixes only (1 / 12 / df)</button>
-        <button type="button" data-svmode="blank">Timestamps &amp; scores only (blank codes)</button>
+      <div class="sv74-sec-lbl">Import mode</div>
+      <div class="sv74-seg" id="svPrefillSeg74" role="group" aria-label="SwingVision import mode">
+        <button type="button" data-svmode="blank-sv" class="on">Blank codes with SV verification</button>
+        <button type="button" data-svmode="blank-only">Timestamps only</button>
       </div>
       <div class="sv74-hint" id="svPrefillHint74"></div>
       <div class="sv74-prev" id="svPreviewBox74"></div>
@@ -2335,7 +2350,20 @@
     </div>
     <div class="v23-btns">
       <button type="button" class="btn" id="btnSvCancel74">Cancel</button>
+      <button type="button" class="btn danger hidden" id="btnSvReplace79">Replace existing match</button>
       <button type="button" class="btn primary" id="btnSvApply74">Import Match</button>
+    </div>
+  </div>
+</div>
+
+<!-- v0.79: Polish Game/TB role click prompt -->
+<div class="ff-modal hidden" id="setRoleAskModal79">
+  <div class="ff-dialog" role="dialog" aria-modal="true" style="max-width:460px;">
+    <div class="ff-head"><h2 id="setRoleAskTitle79">Set serving order &amp; return sides</h2><button type="button" class="x" id="btnSetRoleAskX79" title="Close">&times;</button></div>
+    <div class="ff-note" id="setRoleAskBody79" style="font-size:13px; line-height:1.5; margin-bottom:14px;"></div>
+    <div class="v23-btns">
+      <button type="button" class="btn" id="btnSetRoleAskCancel79">Cancel</button>
+      <button type="button" class="btn primary" id="btnSetRoleAskGo79">Edit Set 1 Roles</button>
     </div>
   </div>
 </div>
@@ -2523,9 +2551,10 @@
   }
   function stripServeQualNA78(code) {
     var sp = splitCode(code);
-    if (!sp.flags.some(function (f) { return SQ_FLAGS.indexOf(f) >= 0; })) return code;
     if (!serveQualNA78(code)) return code;
-    return joinCode(sp.core, sp.flags.filter(function (f) { return SQ_FLAGS.indexOf(f) < 0; }));
+    var hasQual = sp.flags.some(function (f) { return SQ_FLAGS.indexOf(f) >= 0 || RQ_FLAGS.indexOf(f) >= 0; });
+    if (!hasQual) return code;
+    return joinCode(sp.core, sp.flags.filter(function (f) { return SQ_FLAGS.indexOf(f) < 0 && RQ_FLAGS.indexOf(f) < 0; }));
   }
   var NOAD_FLAGS = ["-ad", "-deuce"];
   var SLOT_FLAGS = ["-t1p1", "-t1p2", "-t2p1", "-t2p2"];
@@ -2694,7 +2723,7 @@
     if (c && !/^(?:1|2|12|df|123d?|12d)$/i.test(c)) return toggleServePrefix(raw);
     var st = getServeState(sp.core);
     if (st === 0) return applyServeToken(raw, "12");
-    if (st === 1) return joinCode("123", sp.flags.filter(function (f) { return f !== "-ast"; }));
+    if (st === 1) return stripServeQualNA78(joinCode("123", sp.flags.filter(function (f) { return f !== "-ast"; })));
     return joinCode("1", sp.flags);
   }
   function toggleServePrefix(raw) {
@@ -2712,7 +2741,7 @@
     var preRally = /^(?:|1|2|12|df|123d?|12d)$/i.test(core);
     if (num === "3") {
       if (!/^(?:|1|2|12)$/.test(core)) return raw;
-      return joinCode("123", sp.flags.filter(function (f) { return f !== "-ast"; }));
+      return stripServeQualNA78(joinCode("123", sp.flags.filter(function (f) { return f !== "-ast"; })));
     }
     var want = num === "2" ? "12" : "1";
     if (preRally) return joinCode(want, sp.flags);
@@ -3225,7 +3254,7 @@
       var r = M.rows[i];
       var info = { row: r };
       if (r.type === "set") {
-        setNo++; gameNo = 0; ads = M.ads !== false; marker = null; inTb = false; /* v0.07: match-wide Ads / No-Ad (Doubles and Singles) */ ptInSection = 0; g1 = 0; g2 = 0; p1 = 0; p2 = 0;
+        setNo++; gameNo = 0; ads = M.ads !== false; marker = null; markerRoles = r.cfg ? rolesFromCfg(r.cfg, 0) : []; inTb = false; /* v0.07; v0.79: reset markerRoles at set boundary */ ptInSection = 0; g1 = 0; g2 = 0; p1 = 0; p2 = 0;
         info.label = "Set " + setNo; info.setNo = setNo; info.ads = ads;
       } else if (r.type === "game" || r.type === "tb") {
         if (setNo === 0) setNo = 1;
@@ -3489,7 +3518,12 @@
     for (var j = Math.min(i, M.rows.length - 1); j >= 0; j--) if (M.rows[j].type === "set") return M.rows[j];
     return null;
   }
+  var rolesFocusSetId79 = "";
   function currentSetRow() {
+    if (rolesFocusSetId79) {
+      for (var fi = 0; fi < M.rows.length; fi++) if (M.rows[fi].type === "set" && M.rows[fi].id === rolesFocusSetId79) return M.rows[fi];
+      rolesFocusSetId79 = "";
+    }
     var p = activeRow();
     var i = p ? rowIndex(p.id) : M.rows.length - 1;
     var sr = setRowForIndex(i);
@@ -3720,10 +3754,18 @@
       btn.classList.remove("active", "suggested");
       if (act === "serve-fault") {
         var sst = getServeState(sp.core);
+        var stCls79 = sst === 2 ? "st-df" : (sst === 1 ? "st-2nd" : "st-1st");
+        var stTxt79 = sst === 2 ? "DF" : (sst === 1 ? "2nd" : "1st");
+        btn.classList.remove("st-1st", "st-2nd", "st-df");
+        btn.classList.add(stCls79);
         if (sst > 0) btn.classList.add("active");
-        var sfFirst = /^(?:|1|2|12|df|123d?|12d)$/i.test(sp.core);
-        var sfLbl = sst === 2 ? "Double Fault" : (sst === 1 ? "2nd Serve" : (sfFirst ? "Serve Fault" : "1st Serve"));
-        if (elServeFaultLbl) elServeFaultLbl.textContent = sfLbl;
+        if (elServeFaultLbl) elServeFaultLbl.textContent = "Fault";
+        var sb79 = el("serveStateBadge79");
+        if (sb79) {
+          sb79.textContent = stTxt79;
+          sb79.classList.remove("st-1st", "st-2nd", "st-df");
+          sb79.classList.add(stCls79);
+        }
       } else if (act === "ace") {
         var cl = sp.core.toLowerCase();
         if (cl === "1a" || cl === "12a" || cl === "2a") btn.classList.add("active");
@@ -3835,7 +3877,7 @@
       } else if (act === "flag-fe") {
         enabled = phase === "error"; valid = enabled;
       } else if (act === "flag-rq") {
-        enabled = (ended || phase === "mid") && !/^1a$/i.test(sp.core); valid = enabled; // v0.62.1: no return on a 1st-serve Ace
+        enabled = (ended || phase === "mid") && !/^1a$/i.test(sp.core) && !serveQualNA78(raw); valid = enabled; // v0.62.1; v0.79: disabled on df / 123 / -let
       } else if (act === "flag-sq") { // v0.78: no serve quality on a Double Fault or a Let; aces keep it
         enabled = !serveQualNA78(raw); valid = enabled;
       } else if (act === "flag-noad") {
@@ -4030,8 +4072,8 @@
       elCodeInput.value = toggleGroupFlag(cur, "-ast", ["-ast"]);
     } else if (act === "flag-fe") {
       elCodeInput.value = toggleGroupFlag(cur, "-fe", ["-fe"]);
-    } else if (act === "flag-let") { // v0.63: independent of the other flags
-      elCodeInput.value = toggleGroupFlag(cur, "-let", ["-let"]);
+    } else if (act === "flag-let") { // v0.63; v0.79: strip serve & return quality on -let
+      elCodeInput.value = stripServeQualNA78(toggleGroupFlag(cur, "-let", ["-let"]));
     } else if (act === "final-hitter") {
       var slot = btn.getAttribute("data-slot");
       var fs = computeFinalShotState(cur, state.context, state.lastManualSlot);
@@ -4152,7 +4194,7 @@
 
   /* Final code for saving, applying SideBar v10's "Default: last pick" auto slot. */
   function finalCodeForSave() {
-    var code = elCodeInput.value.trim();
+    var code = stripServeQualNA78(elCodeInput.value.trim());
     var fsAuto = computeFinalShotState(code, state.context, state.lastManualSlot);
     if (fsAuto && fsAuto.autoSlot && !extractExplicitSlot(splitCode(code).flags)) code = toggleGroupFlag(code, "-" + fsAuto.autoSlot, SLOT_FLAGS);
     return code;
@@ -4208,6 +4250,7 @@
     if (name === "points") renderPointsList();
     if (typeof updateCutCountdown === "function") updateCutCountdown(); // v0.10
     if (name === "generate") renderTightCard(); // v0.40: Tight-Cut Video card lives on Generate
+    if (typeof updateRolesUi === "function") updateRolesUi(); // v0.79: keep #rolesBox synced to active point's set
   }
 
   function refreshEntryHeader() {
@@ -4239,6 +4282,7 @@
   }
 
   function selectPoint(id, keepTab) {
+    rolesFocusSetId79 = "";
     try { if (typeof endBypass773 !== "undefined" && id !== M.activeId) clearEndBypass773(); } catch (eS773) {} // v0.77.3
     if (typeof s2NextT42 !== "undefined" && s2NextT42 && s2NextT42.id !== id) s2NextT42 = null; // v0.38 / v0.42
     if (typeof s2GapId43 !== "undefined" && s2GapId43 && s2GapId43 !== id) { if (typeof s2FixRestore778 === "function") s2FixRestore778(); s2GapId43 = null; } // v0.43; v0.77.8
@@ -4288,7 +4332,7 @@
     var gamesBefore = 0;
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
-      if (r.type === "set") { setNo++; marker = null; inTb = false; g1 = 0; g2 = 0; p1 = 0; p2 = 0; continue; }
+      if (r.type === "set") { setNo++; marker = null; markerRoles = r.cfg ? rolesFromCfg(r.cfg, 0) : []; inTb = false; g1 = 0; g2 = 0; p1 = 0; p2 = 0; continue; }
       if (r.type === "game" || r.type === "tb") {
         if (setNo === 0) setNo = 1;
         marker = r; inTb = r.type === "tb"; p1 = 0; p2 = 0; ptInSection = 0;
@@ -4385,14 +4429,12 @@
           '<label class="ads" title="Checked = Ads scoring, unchecked = No-Ad. Same as Scoring in Match Setup."><input type="checkbox" data-ads="' + r.id + '"' + (M.ads !== false ? " checked" : "") + '> Ads?</label>' +
           '<button type="button" class="mini del" data-del="' + r.id + '" title="Delete this Set row">&times;</button></div>';
       } else if (r.type === "game" || r.type === "tb") {
-        var sels = '<span class="rolesel">';
-        var opts = dbl ? ["", "s", "sp", "rd", "ra"] : ["", "s"];
+        var sels = '<button type="button" class="rolesel-btn79" data-role-edit79="' + r.id + '" data-role-set="' + (info.setNo || 1) + '" title="Serve order and return sides are set once per set. Click to change Set ' + (info.setNo || 1) + ' roles at the top.">';
         for (var k = 0; k < playerCount(); k++) {
-          sels += '<select data-role="' + r.id + '" data-k="' + k + '" title="' + escapeHtmlV6(playerName(k)) + '">';
-          for (var o = 0; o < opts.length; o++) sels += '<option value="' + opts[o] + '"' + ((r.roles[k] || "") === opts[o] ? " selected" : "") + '>' + (opts[o] || "\u2013") + '</option>';
-          sels += '</select>';
+          var rk79 = String((r.roles && r.roles[k]) || "");
+          sels += '<span class="rb79' + (rk79 === "s" ? " is-s" : "") + '" title="' + escapeHtmlV6(playerName(k) + (rk79 ? " (" + rk79 + ")" : "")) + '">' + escapeHtmlV6(rk79 || "\u2013") + '</span>';
         }
-        sels += '</span>';
+        sels += '</button>';
         var gs13 = info.gamesAtStart ? '<span class="gscore" title="Set score in games when this ' + (r.type === "tb" ? "tiebreak" : "game") + ' started (Team 1\u2013Team 2)">\u00b7 ' + escapeHtmlV6(info.gamesAtStart) + '</span>' : ""; // v0.13
         html += '<div class="prow ' + r.type + '" data-id="' + r.id + '"><span class="tag">' + escapeHtmlV6(info.label) + '</span>' + gs13 + (r.auto ? '<span class="auto-tag" title="Added automatically">auto</span>' : "") + sels + (r.type === "game" ? srvWarnHtml58(r.id) : "") +
           '<button type="button" class="mini del" data-del="' + r.id + '" title="Delete this row">&times;</button></div>';
@@ -4572,7 +4614,7 @@
     if (!e || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
     if (d !== e.matchDate) { e.dateManual = true; e.matchDate = d; e.updatedAt = libNow(); libSaveStore(); libRenderBar(); }
   });
-  el("btnLibDelete772").addEventListener("click", function () { this.blur(); libDeleteCurrent(); renderSetupDate772(); });
+  if (el("btnLibDelete772")) el("btnLibDelete772").addEventListener("click", function () { this.blur(); libDeleteCurrent(); renderSetupDate772(); });
   el("btnSetupToggle").addEventListener("click", function () { M.setupCollapsed = !M.setupCollapsed; save(); renderSetup(); setTimeout(layoutVideo, 0); });
 
   Array.prototype.forEach.call(document.querySelectorAll("#typeSeg button"), function (b) {
@@ -5223,6 +5265,8 @@
     if (rapidActive46()) { if (closestEl(ev.target, "[data-rapidundo]")) { rapidUndo46(); return; } rapidHandleClick46(ev); return; } // v0.46; v0.66 inline Undo
     var d = closestEl(ev.target, "[data-del]");
     if (d) { deleteRow(d.getAttribute("data-del")); return; }
+    var re79 = closestEl(ev.target, "[data-role-edit79]");
+    if (re79) { openSetRoleAsk79(re79.getAttribute("data-role-edit79"), Number(re79.getAttribute("data-role-set")) || 1); return; }
     var s = closestEl(ev.target, "[data-seekpt]");
     if (s) {
       var sid54 = s.getAttribute("data-seekpt");
@@ -5272,6 +5316,58 @@
     renderPointsList();
     refreshEntryHeader();
   });
+
+    var setRoleAskPending79 = null;
+  function closeSetRoleAsk79() {
+    var m = el("setRoleAskModal79");
+    if (m) m.classList.add("hidden");
+    setRoleAskPending79 = null;
+  }
+  function openSetRoleAsk79(rowId, setNo) {
+    var idx = rowIndex(rowId);
+    var sr = idx >= 0 ? setRowForIndex(idx) : currentSetRow();
+    var n = sr ? setNumberOf(sr) : (setNo || 1);
+    if (sr) {
+      rolesFocusSetId79 = sr.id;
+      updateRolesUi();
+    }
+    setRoleAskPending79 = { sr: sr, setNo: n };
+    if (el("setRoleAskBody79")) el("setRoleAskBody79").textContent = "Serve order and return sides follow tennis rules and are set once per set. Change roles for Set " + n + " at the top?";
+    if (el("btnSetRoleAskGo79")) el("btnSetRoleAskGo79").textContent = "Edit Set " + n + " Roles";
+    if (el("setRoleAskModal79")) el("setRoleAskModal79").classList.remove("hidden");
+  }
+  function goEditSetRoles79() {
+    var pend = setRoleAskPending79;
+    closeSetRoleAsk79();
+    if (!pend || !pend.sr) return;
+    var sr = pend.sr;
+    // Focus the first point of this set if one exists so activeRow() matches Set N too
+    var sIdx = rowIndex(sr.id);
+    var firstPtId = "";
+    for (var j = sIdx + 1; j < M.rows.length; j++) {
+      if (M.rows[j].type === "set") break;
+      if (M.rows[j].type === "point") { firstPtId = M.rows[j].id; break; }
+    }
+    if (firstPtId) selectPoint(firstPtId, true);
+    rolesFocusSetId79 = sr.id;
+    if (M.setupCollapsed) {
+      M.setupCollapsed = false;
+      el("setupStrip").classList.remove("collapsed");
+      el("setupCaret").innerHTML = "&#9662;";
+      save();
+      setTimeout(layoutVideo, 0);
+    }
+    updateRolesUi();
+    var box = el("rolesBox");
+    if (box) {
+      if (box.scrollIntoView) box.scrollIntoView({ behavior: "smooth", block: "center" });
+      box.classList.add("flash79");
+      setTimeout(function () { box.classList.remove("flash79"); }, 1400);
+    }
+  }
+  if (el("btnSetRoleAskX79")) el("btnSetRoleAskX79").addEventListener("click", closeSetRoleAsk79);
+  if (el("btnSetRoleAskCancel79")) el("btnSetRoleAskCancel79").addEventListener("click", closeSetRoleAsk79);
+  if (el("btnSetRoleAskGo79")) el("btnSetRoleAskGo79").addEventListener("click", goEditSetRoles79);
 
   Array.prototype.forEach.call(document.querySelectorAll("#tabs button"), function (b) {
     b.addEventListener("click", function () { saveActivePoint(); showTab(b.getAttribute("data-tab")); });
@@ -7413,7 +7509,7 @@
     var sw1 = 0, sw2 = 0;
     for (var i = 0; i < M.rows.length; i++) {
       var r = M.rows[i];
-      if (r.type === "set") { setNo++; gameNo = 0; marker = null; inTb = false; g1 = 0; g2 = 0; p1 = 0; p2 = 0; continue; }
+      if (r.type === "set") { setNo++; gameNo = 0; marker = null; markerRoles = r.cfg ? rolesFromCfg(r.cfg, 0) : []; inTb = false; g1 = 0; g2 = 0; p1 = 0; p2 = 0; continue; }
       if (r.type === "game" || r.type === "tb") {
         if (setNo === 0) setNo = 1;
         if (r.type === "game") gameNo++;
@@ -7608,13 +7704,17 @@
     } else if (action === "nextSet" || action === "set3full" || action === "set3tb") {
       var srNew = newSetRowAfter(rowIndex(e.id));
       add.push(srNew);
-      if (action === "set3tb") add.push({ id: uid(), type: "tb", tb: "TB10", roles: rolesFromCfg(srNew.cfg, 0), auto: true });
-      else add.push({ id: uid(), type: "game", roles: rolesFromCfg(srNew.cfg, 0), auto: true });
+      if (action === "set3tb") add.push({ id: uid(), type: "tb", tb: "TB10", roles: rolesFromCfg(srNew.cfg, 0) });
+      else add.push({ id: uid(), type: "game", roles: rolesFromCfg(srNew.cfg, 0) });
     } else return;
     jnTbLen = "";
     jnInsertAfter(e.id, add);
     var seekBackTo = null;
     if (!hadLaterPoints) seekBackTo = appendFreshPoint();
+    else if (action === "nextSet" || action === "set3full" || action === "set3tb") {
+      var afterInsIdx79 = rowIndex(e.id) + add.length + 1;
+      if (M.rows[afterInsIdx79] && M.rows[afterInsIdx79].type === "point") M.activeId = M.rows[afterInsIdx79].id;
+    }
     save();
     selectPoint(M.activeId, true);
     if (seekBackTo != null) playerSeek(seekBackTo);
@@ -7652,7 +7752,12 @@
   /* Rebuild automatic Game rows after the Ads / No-Ad setting changes. Every point row is kept as is. */
   function recalculateAutoMarkers() {
     var keepActive = M.activeId;
-    M.rows = M.rows.filter(function (r) { return !(r.type === "game" && r.auto === true && !r.manualRoles); });
+    M.rows = M.rows.filter(function (r, idx, arr) {
+      if (!(r.type === "game" && r.auto === true && !r.manualRoles)) return true;
+      // v0.79: never delete the opening Game 1 row immediately after a Set row
+      if (idx > 0 && arr[idx - 1] && arr[idx - 1].type === "set") { delete r.auto; return true; }
+      return false;
+    });
     M.rows.forEach(function (r) { if (r.type === "set") r.ads = M.ads !== false; });
     var guard = 0, changed = true;
     while (changed && guard++ < 500) {
@@ -7673,6 +7778,13 @@
     var pend = pendingAdvance();
     if (pend && pend.kind === "normal" && pend.nextPointIdx >= 0) {
       M.rows.splice(rowIndex(pend.id) + 1, 0, { id: uid(), type: "game", roles: rolesForMarkerAfter(pend.id), auto: true });
+    }
+    // v0.79: self-heal any Set row followed directly by a Point row (missing its opening Game 1 marker)
+    for (var si79 = 0; si79 < M.rows.length - 1; si79++) {
+      if (M.rows[si79].type === "set" && M.rows[si79 + 1].type === "point") {
+        M.rows.splice(si79 + 1, 0, { id: uid(), type: "game", roles: rolesFromCfg(M.rows[si79].cfg, 0) });
+        si79++;
+      }
     }
     applyAllSetRoles(false);
     if (rowIndex(keepActive) < 0) { var pp = pointRows(); keepActive = pp.length ? pp[pp.length - 1].id : ""; }
@@ -7998,7 +8110,12 @@
     var bid = trimBlankTailId();
     if (!bid || M.activeId !== bid) return;
     var vis = trimPointRows();
-    if (vis.length) M.activeId = vis[vis.length - 1].id;
+    if (!vis.length) return;
+    // v0.79: never snatch activeId away from a point in a later set (e.g. Set 2 Point 1)
+    var curSr = setRowForIndex(rowIndex(bid));
+    var prevSr = setRowForIndex(rowIndex(vis[vis.length - 1].id));
+    if (curSr && prevSr && curSr.id !== prevSr.id) return;
+    M.activeId = vis[vis.length - 1].id;
   }
 
   function renderTrimTab() {
@@ -8021,6 +8138,7 @@
     el("trimPtMeta").textContent = "Point " + (info.pointNo || (idx + 1)) + " \u00b7 Set " + (info.setNo || 1) + " \u00b7 " + (info.sectionLabel || "") + (info.scoreBefore ? (" \u00b7 " + info.scoreBefore) : "");
     el("btnTrimPrev").disabled = idx <= 0;
     el("btnTrimNext").disabled = idx < 0 || idx >= pts.length - 1;
+    if (typeof updateRolesUi === "function") updateRolesUi(); // v0.79: keep #rolesBox synced in Polish Trim
     mergeUpdateButtons71(); // v0.71
     var codeTxt = (p.code || "").trim();
     el("trimFrozenCode").textContent = codeTxt ? engOutside632(info, codeTxt) : "(no code)"; // v0.63.2: plain English
@@ -8944,6 +9062,7 @@
     try { localStorage.setItem(LIB_KEY, libText16); } catch (e) {}
     if (libFileHandle && libFileSavedSig64 != null && libSig64(LIB) !== libFileSavedSig64) libFileDirty64 = true; // v0.64
     lib16AfterStoreWrite(libText16); // v0.16
+    try { if (ttSync16) ttSync16.postMessage({ type: "library-updated", from: "tagger", ts: Date.now() }); } catch (eUp79) {}
   }
   /* v0.77.7: while "This match was deleted in another tab." is showing, saves from this tab leave that match out of the
      stored library (it stays open here until Accept deletion or Keep). */
@@ -15489,7 +15608,7 @@
     var first = null;
     res.points.forEach(function (c) {
       var p = { id: uid(), type: "point", t: Math.floor(c.start), tRaw: c.start, code: "", notes: c.note || "", tsImport67: true };
-      if (c.end != null) { p.endTimeRaw = c.end; p.endTime = Math.floor(c.end); }
+      if (c.end != null) { p.endTimeRaw = c.end; p.endTime = c.end; }
       M.rows.push(p);
       if (!first) first = p;
     });
@@ -18488,18 +18607,16 @@ var TTBrowserMp4Exporter = (function () {
   function sv74PrefillGet() {
     try {
       var v = localStorage.getItem(SV74_PREFILL_KEY);
-      if (v === "codes" || v === "serves" || v === "blank") return v;
+      if (v === "blank-sv" || v === "blank-only") return v;
     } catch (e) {}
-    return "codes";
+    return "blank-sv";
   }
   function sv74PrefillSet(mode) {
-    try { localStorage.setItem(SV74_PREFILL_KEY, mode); } catch (e) {}
+    try { localStorage.setItem(SV74_PREFILL_KEY, mode === "blank-only" ? "blank-only" : "blank-sv"); } catch (e) {}
   }
 
   function sv74CodeForMode(pt, mode) {
-    if (mode === "blank") return "";
-    if (mode === "serves") return pt.servePrefix || "1";
-    return pt.guessCode || "";
+    return "";
   }
 
   function sv74BuildRows(parsed, mode) {
@@ -18526,16 +18643,18 @@ var TTBrowserMp4Exporter = (function () {
         type: "point",
         t: Math.floor(pt.tStart),
         tRaw: pt.tStart,
-        endTime: Math.floor(pt.tEnd),
+        endTime: pt.tEnd,
         endTimeRaw: pt.tEnd,
         code: sv74CodeForMode(pt, mode),
         notes: "",
         tsImport67: true
       };
-      if (Array.isArray(pt.shotTimes) && pt.shotTimes.length) row.shotTimes = pt.shotTimes.slice(); // v0.75
-      if (Array.isArray(pt.svShots) && pt.svShots.length) row.svShots = pt.svShots.map(function (x) { return Object.assign({}, x); }); // v0.77
-      if (pt.svFirstFault && typeof pt.svFirstFault === "object") row.svFirstFault = Object.assign({}, pt.svFirstFault);
-      if (pt.guessCode) row.svGuessedCode = String(pt.guessCode).trim();
+      if (mode !== "blank-only") {
+        if (Array.isArray(pt.shotTimes) && pt.shotTimes.length) row.shotTimes = pt.shotTimes.slice(); // v0.75
+        if (Array.isArray(pt.svShots) && pt.svShots.length) row.svShots = pt.svShots.map(function (x) { return Object.assign({}, x); }); // v0.77
+        if (pt.svFirstFault && typeof pt.svFirstFault === "object") row.svFirstFault = Object.assign({}, pt.svFirstFault);
+        if (pt.guessCode) row.svGuessedCode = String(pt.guessCode).trim();
+      }
       if (pt.faultTimeRaw != null && pt.secondServeStartRaw != null) {
         row.faultTimeRaw = pt.faultTimeRaw;
         row.faultTime = Math.floor(pt.faultTimeRaw);
@@ -18569,9 +18688,8 @@ var TTBrowserMp4Exporter = (function () {
     Array.prototype.forEach.call(btns, function (b) { b.classList.toggle("on", b.getAttribute("data-svmode") === mode); });
 
     var hints = {
-      codes: "Fills timestamps, serve gaps, and rough TennisTracker point codes (aces, double faults, rally length, final shot type &amp; miss direction) so you can quickly audit and refine them.",
-      serves: "Fills timestamps, serve gaps, and only the serve prefix (1, 12, or df) so you can enter the ending shot yourself.",
-      blank: "Imports sets, games, timestamps, and serve gaps with blank point codes."
+      "blank-sv": "Imports sets, games, timestamps, and serve gaps with blank point codes, while keeping SwingVision guesses quietly in the background for verification.",
+      "blank-only": "Imports sets, games, timestamps, and serve gaps only — blank point codes and no SwingVision verification data."
     };
     el("svPrefillHint74").innerHTML = hints[mode] || "";
 
@@ -18592,6 +18710,38 @@ var TTBrowserMp4Exporter = (function () {
     }).join("");
     el("svPreviewBox74").innerHTML = sampleRows || '<div class="sv74-prev-row">No points detected.</div>';
 
+    // v0.79: check for existing match with same SwingVision filename or title
+    var dup79 = sv79FindDuplicate(p);
+    var warnEl = el("svReplaceWarn74");
+    var repBtn = el("btnSvReplace79");
+    var appBtn = el("btnSvApply74");
+    var destNote = el("svDestNote772");
+    if (dup79) {
+      if (warnEl) {
+        warnEl.textContent = 'A match from this file already exists in your library ("' + (dup79.title || "Match") + '"). Choose whether to replace it or import as a new match.';
+        warnEl.classList.remove("hidden");
+      }
+      if (repBtn) repBtn.classList.remove("hidden");
+      if (appBtn) appBtn.textContent = "Import as new match";
+      if (destNote) destNote.classList.add("hidden");
+    } else {
+      if (warnEl) { warnEl.textContent = ""; warnEl.classList.add("hidden"); }
+      if (repBtn) repBtn.classList.add("hidden");
+      if (appBtn) appBtn.textContent = "Import Match";
+      if (destNote) destNote.classList.remove("hidden");
+    }
+  }
+  function sv79FindDuplicate(parsed) {
+    if (!parsed || !LIB || !Array.isArray(LIB.matches)) return null;
+    var fn = String(parsed.fileName || "").trim().toLowerCase();
+    var ct = sv74CleanTitle(parsed.fileName || "").trim().toLowerCase();
+    for (var i = 0; i < LIB.matches.length; i++) {
+      var m = LIB.matches[i];
+      if (!m) continue;
+      if (fn && String(m.svSourceFile || "").trim().toLowerCase() === fn) return m;
+      if (ct && String(m.title || "").trim().toLowerCase() === ct) return m;
+    }
+    return null;
   }
 
   function sv74OpenDialog(parsed, done) {
@@ -18636,12 +18786,13 @@ var TTBrowserMp4Exporter = (function () {
     sv74DoneCb = null;
   }
 
-  function sv74ApplyImport() {
+  function sv74ApplyImport(replaceExisting) {
     var parsed = sv74Pending;
     var done = sv74DoneCb;
     if (!parsed) return;
     var mode = sv74PrefillGet();
-    var replaceCur = false; // v0.77.2: a SwingVision import always becomes a brand-new library match
+    var dupEntry79 = replaceExisting === true ? sv79FindDuplicate(parsed) : null;
+    var replaceCur = Boolean(dupEntry79);
     var matchName = String(el("svMatchName74").value || "").trim().replace(BAD_TAB_CHARS, "").slice(0, 100) || sv74CleanTitle(parsed.fileName);
 
     saveActivePoint();
@@ -18650,7 +18801,11 @@ var TTBrowserMp4Exporter = (function () {
     var rows = sv74BuildRows(parsed, mode);
     var firstPt = rows.find(function (r) { return r.type === "point"; });
 
-    if (replaceCur) {
+    if (replaceCur && dupEntry79) {
+      if (libCurId !== dupEntry79.id) libSwitchTo(dupEntry79.id);
+      dupEntry79.title = matchName;
+      dupEntry79.svSourceFile = parsed.fileName || "";
+      M.matchNickname = matchName;
       M.matchType = parsed.isDoubles ? "doubles" : "singles";
       M.players = parsed.players.slice(0, 4);
       M.ads = parsed.ads;
@@ -18683,6 +18838,7 @@ var TTBrowserMp4Exporter = (function () {
       var e = libEntryNew();
       e.title = uniqueTitle;
       e.titleAuto = false;
+      e.svSourceFile = parsed.fileName || "";
       e.match = newMatch;
       e.videoFiles = [];
       e.videoFolder = "";
@@ -18780,7 +18936,8 @@ var TTBrowserMp4Exporter = (function () {
     }
     if (el("btnSvCancel74")) el("btnSvCancel74").addEventListener("click", sv74CloseDialog);
     if (el("btnSvCloseX74")) el("btnSvCloseX74").addEventListener("click", sv74CloseDialog);
-    if (el("btnSvApply74")) el("btnSvApply74").addEventListener("click", sv74ApplyImport);
+    if (el("btnSvApply74")) el("btnSvApply74").addEventListener("click", function () { sv74ApplyImport(false); });
+  if (el("btnSvReplace79")) el("btnSvReplace79").addEventListener("click", function () { sv74ApplyImport(true); });
     if (el("btnSvFoldNext77")) el("btnSvFoldNext77").addEventListener("click", function () { svFoldIntoNext77(); this.blur(); });
   })();
 

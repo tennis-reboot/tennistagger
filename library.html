@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.12.3
+  TennisTracker Library v0.13
   - v0.12.3: The shared saved player names are cleaned automatically when the library is loaded, imported / merged, or saved.
     Unused leftovers from typing a name letter by letter (single letters like "S", partial prefixes like "Sum" or "Phili", and
     one-letter typos like "Sumedt" or "Nhanh") are removed. A name used on any match, the library owner, and a shorter name that
@@ -262,6 +262,28 @@
   .sv-badge12 .sv-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sv-badge12 button { background: none; border: none; color: inherit; cursor: pointer; font-size: 13px; line-height: 1; padding: 0 2px; font-weight: 700; min-height: 0; }
   .sv-badge12 button:hover { opacity: 0.7; }
+
+  /* v0.13: merge conflict modal */
+  .mc13-modal { position: fixed; inset: 0; background: rgba(15,23,42,0.48); display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 16px; }
+  .mc13-modal.hidden { display: none; }
+  .mc13-card { background: #fff; border-radius: 12px; max-width: 540px; width: 100%; box-shadow: 0 18px 48px rgba(0,0,0,0.28); padding: 18px 20px; border: 1px solid #dadce0; }
+  .mc13-card h2 { margin: 0 0 6px; font-size: 16px; color: #202124; }
+  .mc13-sub { font-size: 12.5px; color: #5f6368; margin: 0 0 12px; line-height: 1.45; }
+  .mc13-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .mc13-box { border: 1px solid #dadce0; border-radius: 8px; padding: 10px 12px; background: #f8f9fa; font-size: 12.5px; line-height: 1.45; }
+  .mc13-box.inc { background: #f1f6fe; border-color: #c6dafc; }
+  .mc13-box .mc13-lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: #5f6368; margin-bottom: 4px; }
+  .mc13-box.inc .mc13-lbl { color: #174ea6; }
+  .mc13-box .mc13-title { font-weight: 700; color: #202124; margin-bottom: 4px; word-break: break-word; }
+  .mc13-box .mc13-meta { color: #3c4043; font-size: 12px; }
+  .mc13-all { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #3c4043; margin-bottom: 14px; cursor: pointer; }
+  .mc13-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+  .mc13-btns button { padding: 7px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 600; cursor: pointer; border: 1px solid #dadce0; background: #fff; color: #202124; font-family: inherit; }
+  .mc13-btns button:hover { background: #f1f3f4; }
+  .mc13-btns button.primary { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+  .mc13-btns button.primary:hover { background: #1557b0; }
+  .mc13-btns button.warn { background: #fef7e0; border-color: #f9ab00; color: #7a4f01; }
+  .mc13-btns button.warn:hover { background: #fde68a; }
 </style>
 </head>
 <body>
@@ -292,7 +314,7 @@
   </div>
   <div class="card" id="toolbar">
     <div class="toolbar">
-      <button type="button" id="btnLoadStorage" title="Read the library saved in this browser (the same one Tagger uses)">Load My Library</button>
+      <button type="button" id="btnLoadStorage" class="hidden" title="Switch back to the library saved in this browser">Back to Browser Library</button>
       <button type="button" id="btnOpenLink" title="Open one of your library JSON files and link it, so Save Library writes straight back to it. The library in that file replaces the one shown now (nothing in the other library's file is changed).">Open Library File&hellip;</button>
       <input type="file" id="fileInput" accept=".json,application/json" class="hidden">
       <button type="button" id="btnMergeJson" title="Add every match from another library .json or a single-match .json to this library. Matches already here are skipped; nothing here is replaced or deleted.">Import / Merge .json</button>
@@ -1924,7 +1946,7 @@
     for (var i = 0; i < pool.length; i++) {
       var u = keys[i];
       if (active[u]) continue;                       // used on a match or the owner: always kept
-      if (u.length === 1) { drop[i] = true; continue; } // (a) unused single character
+      if (u.length <= 2) { drop[i] = true; continue; } // (a) unused 1- or 2-letter partial prefix (active names are already kept above)
       var prune = false, j, k;
       for (j = 0; j < keys.length && !prune; j++) {  // (b) strict prefix of another name, not ending at a word (space) boundary
         if (j === i) continue;
@@ -2158,7 +2180,10 @@
     renderTable();
     renderStatus();
   }
+  var viewingDiskFile13 = false;
   function loadFromStorage(quiet) {
+    viewingDiskFile13 = false;
+    if (!quiet && fileHandle) { libUnlinkFile(); }
     var t = readStore();
     if (!t) { if (!quiet) msg("No library is saved in this browser yet. Use Open Library File…, or open Tagger first.", true); return false; }
     try {
@@ -2174,11 +2199,11 @@
   var libPendingRefresh122 = false, libEditFocus122 = null;
   function libRowTyping122() {
     var a = document.activeElement;
-    if (!a || !a.closest || !a.closest("#rows")) return false;
-    if (!(a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT")) return false;
-    if (a.type === "checkbox") return false;
+    if (!a || !(a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT")) return false;
+    if (a.type === "checkbox" || a.type === "radio" || a.type === "button" || a.type === "submit") return false;
     return true;
   }
+  document.addEventListener("focusout", function () { if (libPendingRefresh122) libFinishPendingRefresh122(); });
   function libExternalRefresh122() {
     if (libFollowSwitchFromOtherTab()) { libPendingRefresh122 = false; return false; }
     var t = readStore();
@@ -2205,7 +2230,7 @@
   if (libChan10) libChan10.addEventListener("message", function (ev) {
     var d = ev && ev.data;
     if (!d || typeof d !== "object" || d.from === "library") return;
-    if (d.type === "library-updated" || d.type === "library-changed") setTimeout(libExternalRefresh122, 30);
+    if (d.type === "library-updated" || d.type === "library-changed" || d.type === "match-updated") setTimeout(libExternalRefresh122, 30);
   });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) libExternalRefresh122(); });
   window.addEventListener("focus", function () { libExternalRefresh122(); });
@@ -2283,6 +2308,7 @@
       var oldName = fileHandle ? fileName : "";
       adoptDoc(o, null, true);
       sel = {};
+      viewingDiskFile13 = true;
       if (handle) rememberHandle(handle); else libUnlinkFile(); // v0.10: never keep the old library's file linked
       libSwitchMark();
       writeStore();
@@ -2430,7 +2456,48 @@
     var title = String(titleOf(e) || p.matchNickname || "").trim().toLowerCase();
     return JSON.stringify([title, dateOf(e), p.matchType === "singles" ? "s" : "d", (Array.isArray(p.players) ? p.players : []).map(function (x) { return libCleanName(x).toLowerCase(); }), rows]);
   }
-  function mergeJsonText(text, name) {
+  function mc13PointCount(e) {
+    var m = payloadOf(e);
+    if (!m || !Array.isArray(m.rows)) return 0;
+    return m.rows.filter(function (r) { return r && r.type === "point"; }).length;
+  }
+  function mc13MetaText(e) {
+    var pts = mc13PointCount(e);
+    var dt = dateOf(e);
+    var upd = (e && e.updatedAt) ? String(e.updatedAt).replace("T", " ").slice(0, 16) : "";
+    var bits = [pts + (pts === 1 ? " point" : " points")];
+    if (dt) bits.push("Match date: " + fmtDate(dt));
+    if (upd) bits.push("Updated: " + upd);
+    return bits.join(" \u00b7 ");
+  }
+  function mc13AskConflict(existing, incoming, idx, total) {
+    return new Promise(function (resolve) {
+      var modal = el("mergeConflictModal13");
+      if (!modal) { resolve({ action: "keep", all: false }); return; }
+      el("mc13Sub").textContent = "Conflict " + (idx + 1) + " of " + total + ": this incoming match shares the same match ID as one already in your library. Choose how to handle it:";
+      el("mc13ExTitle").textContent = titleOf(existing) || "(Untitled match)";
+      el("mc13ExMeta").textContent = mc13MetaText(existing);
+      el("mc13IncTitle").textContent = titleOf(incoming) || "(Untitled match)";
+      el("mc13IncMeta").textContent = mc13MetaText(incoming);
+      var rem = total - idx - 1;
+      el("mc13ApplyAll").checked = false;
+      el("mc13RemCount").textContent = String(rem);
+      el("mc13AllWrap").classList.toggle("hidden", rem <= 0);
+      modal.classList.remove("hidden");
+      function finish(action) {
+        var all = Boolean(el("mc13ApplyAll") && el("mc13ApplyAll").checked);
+        el("mc13Keep").onclick = null;
+        el("mc13Replace").onclick = null;
+        el("mc13New").onclick = null;
+        modal.classList.add("hidden");
+        resolve({ action: action, all: all });
+      }
+      el("mc13Keep").onclick = function () { finish("keep"); };
+      el("mc13Replace").onclick = function () { finish("replace"); };
+      el("mc13New").onclick = function () { finish("new"); };
+    });
+  }
+  async function mergeJsonText(text, name) {
     var o;
     try { o = JSON.parse(text); } catch (e) { msg(name + " is not a JSON file that can be read.", true); return; }
     var incoming = [], extraNames = [];
@@ -2447,27 +2514,66 @@
     }
     if (!LIB) LIB = { schema: LIB_SCHEMA, app: "TennisTracker", updatedAt: nowIso(), latestMatchId: "", matches: [] };
     ensureIds();
-    var ids = {}, prints = {};
-    LIB.matches.forEach(function (e) { if (e && typeof e === "object") { ids[e.id] = true; prints[libFingerprint(e)] = true; } });
-    var added = 0, skipped = 0, idMap = {};
+    var byId = {}, prints = {};
+    LIB.matches.forEach(function (e, idx) {
+      if (e && typeof e === "object") {
+        if (e.id) byId[e.id] = idx;
+        prints[libFingerprint(e)] = true;
+      }
+    });
+    var added = 0, replaced = 0, skipped = 0;
+    var conflicts = [];
     incoming.forEach(function (e) {
       var m = e.match && typeof e.match === "object" ? e : null;
       if (!m && !Array.isArray(e.rows)) return;
       extraNames = extraNames.concat(libNamesInEntry(e));
       var fp = libFingerprint(e);
-      if ((typeof e.id === "string" && e.id && ids[e.id]) || prints[fp]) { skipped++; if (e.id) idMap[e.id] = null; return; }
+      if (typeof e.id === "string" && e.id && (e.id in byId)) {
+        conflicts.push({ existingIdx: byId[e.id], incoming: e });
+        return;
+      }
+      if (prints[fp]) { skipped++; return; }
       if (typeof e.id !== "string" || !e.id) e.id = uid();
-      ids[e.id] = true; prints[fp] = true;
+      byId[e.id] = LIB.matches.length;
+      prints[fp] = true;
       LIB.matches.push(e); added++;
     });
+    var bulkAction = "";
+    for (var ci = 0; ci < conflicts.length; ci++) {
+      var c = conflicts[ci];
+      var ex = LIB.matches[c.existingIdx];
+      var inc = c.incoming;
+      var act = bulkAction;
+      if (!act) {
+        var ans = await mc13AskConflict(ex, inc, ci, conflicts.length);
+        act = ans.action;
+        if (ans.all) bulkAction = act;
+      }
+      if (act === "replace") {
+        inc.id = ex.id;
+        LIB.matches[c.existingIdx] = inc;
+        replaced++;
+      } else if (act === "new") {
+        inc.id = uid();
+        while (inc.id in byId) inc.id = uid();
+        byId[inc.id] = LIB.matches.length;
+        LIB.matches.push(inc);
+        added++;
+      } else {
+        skipped++;
+      }
+    }
     ensureIds();
     var namesAdded = libAddPlayers(LIB, extraNames);
-    if (added) { runImportLinkCheck(); changed(); }
+    libPrunePlayerPoolCleanup(LIB); // v0.13: prune unused 1- and 2-letter partial player-name prefixes on merge
+    if (added || replaced) { runImportLinkCheck(); changed(); }
     else { changed(); }
     renderTable();
-    var what = added + (added === 1 ? " match" : " matches");
-    var dup = skipped ? " (" + skipped + (skipped === 1 ? " duplicate" : " duplicates") + " skipped)" : "";
-    msg((added ? "Merged " + what + dup : "Nothing new to merge" + (skipped ? ": " + skipped + (skipped === 1 ? " duplicate" : " duplicates") + " skipped" : "")) +
+    var parts = [];
+    if (added) parts.push("added " + added + (added === 1 ? " match" : " matches"));
+    if (replaced) parts.push("replaced " + replaced + (replaced === 1 ? " match" : " matches"));
+    if (skipped) parts.push("kept " + skipped + " existing");
+    msg((parts.length ? "Merged (" + parts.join(", ") + ")" : "Nothing new to merge") +
       " from " + name + ". Library now has " + LIB.matches.length + (LIB.matches.length === 1 ? " match." : " matches.") +
       (namesAdded ? " Added " + namesAdded + " player name" + (namesAdded === 1 ? "" : "s") + " to the saved player names." : ""));
   }
@@ -3883,6 +3989,11 @@
     el("btnSave").textContent = fileHandle ? "Save Library" : (typeof window.showSaveFilePicker === "function" ? "Save Library" : "Save Library");
     el("btnOpenLink").textContent = "Open Library File\u2026";
     show("btnSaveAs", !!LIB); // v0.11.1
+    var onDisk13 = Boolean(fileHandle || viewingDiskFile13);
+    if (el("btnLoadStorage")) {
+      el("btnLoadStorage").textContent = "Back to Browser Library";
+      show("btnLoadStorage", onDisk13);
+    }
     updateOnboarding();
   }
 
@@ -4910,5 +5021,30 @@
     window.TTTabs = { switchTo: switchToTool, peerAlive: peerAlive, peerBye: peerBye, refs: refs, myTool: MY_TOOL };
   })();
 </script>
+
+<div class="mc13-modal hidden" id="mergeConflictModal13" role="dialog" aria-modal="true" aria-labelledby="mc13Heading">
+  <div class="mc13-card">
+    <h2 id="mc13Heading">Match already in library</h2>
+    <p class="mc13-sub" id="mc13Sub"></p>
+    <div class="mc13-grid">
+      <div class="mc13-box">
+        <div class="mc13-lbl">Existing match</div>
+        <div class="mc13-title" id="mc13ExTitle"></div>
+        <div class="mc13-meta" id="mc13ExMeta"></div>
+      </div>
+      <div class="mc13-box inc">
+        <div class="mc13-lbl">Incoming match</div>
+        <div class="mc13-title" id="mc13IncTitle"></div>
+        <div class="mc13-meta" id="mc13IncMeta"></div>
+      </div>
+    </div>
+    <label class="mc13-all hidden" id="mc13AllWrap"><input type="checkbox" id="mc13ApplyAll"> Apply this choice to all remaining conflicts (<span id="mc13RemCount">0</span>)</label>
+    <div class="mc13-btns">
+      <button type="button" id="mc13Keep">Keep existing</button>
+      <button type="button" class="warn" id="mc13Replace">Replace with incoming</button>
+      <button type="button" class="primary" id="mc13New">Save as new match</button>
+    </div>
+  </div>
+</div>
 </body>
 </html>

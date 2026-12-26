@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.24
+  TennisTracker Stats v0.25
   - v0.24: Serve Quality (Tagger v0.78: -sw Weak, -sa Avg, -sg Good). Overview: a "Serve quality" section at the bottom of the
       Serve table (Weak / Average / Good serve, Tagged serves), counted for the player's own serves, with the share of tagged
       serves and the serving side's win %. It is hidden when no point in the current view has a serve quality tag. Clicking a row
@@ -293,7 +293,10 @@
   a.yt:hover { text-decoration: underline; }
   /* v0.05: clickable match title in Deep Dive */
   button.dd-match-link { background: none; border: 0; padding: 0; margin: 0; font: inherit; font-weight: 600; color: #174ea6; cursor: pointer; text-align: left; }
-  button.dd-match-link:hover, button.dd-match-link:focus { text-decoration: underline; }
+  button.dd-actions25 { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .dd-edit-btn25 { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; font-size: 11.5px; font-weight: 600; color: #1a73e8; background: #f1f6fe; border: 1px solid #c6dafc; border-radius: 5px; cursor: pointer; line-height: 1.3; font-family: inherit; }
+  .dd-edit-btn25:hover { background: #e1ecfe; border-color: #1a73e8; }
+  .dd-match-link:hover, button.dd-match-link:focus { text-decoration: underline; }
   .dd-open-note { color: #137333; font-size: 12px; font-weight: 600; margin-left: 8px; text-transform: none; letter-spacing: 0; }
   .dd-open-note.warn { color: #b06000; }
   .dd-more { text-align: center; margin-top: 8px; }
@@ -514,7 +517,7 @@
     <input type="text" id="ownerInput" placeholder="e.g. Ken N" maxlength="60" title="Name of the person whose library this is (saved into the Library JSON)">
     <span class="linked" id="linkedInfo"></span>
     <span class="spacer"></span>
-    <button class="btn primary" id="btnSaveView" type="button" title="Save the owner, the chosen player and matches, and the Deep Dive filters into your library file">Save Library</button>
+    <button class="btn primary" id="btnSaveView" type="button" title="Save the owner, the chosen player and matches, and the Deep Dive filters into your library file">Save View</button>
     <button class="btn" id="btnExportLib" type="button" title="Download a backup copy of your library">Download Backup</button>
     <div class="lib-tools hidden" id="libTools"></div>
     <span class="msg" id="loadMsg" role="status"></span>
@@ -885,9 +888,27 @@
       if (!r || typeof r !== "object") return;
       var type = rowType(r);
       if (type === "set") {
-        marker = null; inTb = false; ptInSection = 0;
+        marker = null; markerRoles = []; inTb = false; ptInSection = 0;
         setNo++; gameNo = 0; setLabel = str(r.label) || ("Set " + setNo);
         if (typeof r.ads === "boolean") setAds = r.ads;
+        if (r.cfg && typeof r.cfg === "object") {
+          var sc25 = r.cfg;
+          var ft25 = Number(sc25.firstTeam) === 2 ? 2 : 1;
+          if (!dbl) {
+            markerRoles = ["", "", "", ""];
+            markerRoles[Number(sc25.singlesFirst) === 1 ? 1 : 0] = "s";
+          } else {
+            var mr25 = ["", "", "", ""];
+            var b25 = ft25 === 1 ? 0 : 2;
+            var srv25 = b25 + (Number(ft25 === 1 ? sc25.t1First : sc25.t2First) === 1 ? 1 : 0);
+            mr25[srv25] = "s"; mr25[partnerIdx(srv25)] = "sp";
+            var rb25 = ft25 === 1 ? 2 : 0;
+            var sw25 = Boolean(ft25 === 1 ? sc25.t2Swap : sc25.t1Swap);
+            mr25[rb25 + (sw25 ? 1 : 0)] = "rd";
+            mr25[rb25 + (sw25 ? 0 : 1)] = "ra";
+            markerRoles = mr25;
+          }
+        }
         return;
       }
       if (type === "game" || type === "tb") {
@@ -2186,10 +2207,14 @@
       }
       s.value = dd[f[0]];
       el("wrap_" + f[1]).classList.toggle("active", dd[f[0]] !== "all");
-      if (f[0] === "netInvolved") { // v0.23
+      if (f[0] === "netInvolved") { // v0.23; v0.25: reset value when hidden so stale selection never traps filters
         var shown23 = ddNetShown23();
         el("wrap_" + f[1]).classList.toggle("hidden", !shown23);
-        if (!shown23) el("wrap_" + f[1]).classList.remove("active");
+        if (!shown23) {
+          if (dd.netInvolved !== "all") dd.netInvolved = "all";
+          s.value = "all";
+          el("wrap_" + f[1]).classList.remove("active");
+        }
       }
     });
     (function () { // v0.19
@@ -2470,7 +2495,7 @@
         '<td>' + outcome + '</td>' +
         '<td class="sum" title="Code: ' + esc(str(r.pt.code)) + '">' + esc(r.summary) + '</td>' +
         '<td class="notes">' + esc(str(r.pt.notes)) + '</td>' +
-        '<td>' + ddVideoCell(r) + '</td></tr>';
+        '<td class="dd-act-cell"><span class="dd-actions25">' + ddVideoCell(r) + '<button type="button" class="dd-edit-btn25" data-wt-match="' + esc(linkId16) + '" data-wt-title="' + esc(e.title) + '" data-wt-point="' + (typeof r.pt.pointIndex === "number" ? r.pt.pointIndex : "") + '" title="Open this point in Tagger Point Entry">&#9998; Edit</button></span></td></tr>';
     }).join("");
     if (!rows.length) body = '<tr><td colspan="9" class="empty">' + (data.total ? "No points match these filters." : "No coded points for " + esc(player || "this player") + " in the chosen matches.") + '</td></tr>';
     el("ddTable").innerHTML = '<table class="ddt"><thead><tr><th>Match</th><th>Set / Game</th><th>Role</th><th>Serve / Ret</th><th class="num">Rally</th><th>Outcome</th><th>Point Summary</th><th>Notes</th><th>Video</th></tr></thead><tbody>' + body + '</tbody></table>';
