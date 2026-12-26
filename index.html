@@ -5,7 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.4
+  TennisTracker Tagger  v0.79.5
+  v0.79.5: The Polish button under Play This Clip is now "Re-time rally shots".
+      It skips every serve (the 1st serve, the 1st-serve fault and the 2nd serve) and steps only through the return, rally shots and the ending,
+      so it never overwrites the serve shot times, START or the Serve gaps marks. Saved serve shot times are kept; a missing one is filled
+      from START (1st serve), the 1st-fault mark or START (1st-serve fault), or the 2nd-serve mark (2nd serve).
+      Playback starts right at the saved 2nd-serve mark on a 2nd-serve point, otherwise right at START, with no rewind.
+      If the return already has a shot time and that start would be less than 0.8s before it, playback starts 0.8s before the return instead.
+      Aces, double faults, Let points and points with no return or later shot do not show the button and are not in Rally shot timing.
+      Rally shot timing (N) counts only points whose return, rally shots or ending are missing shot times.
   v0.79.4: Re-time point shots moved from Point Entry to Polish > All points, under Play This Clip.
       The playback buttons there are now two stacked columns: Play This Clip over Re-time point shots, and Look at start over Look at end.
       Re-time point shots skips the 1st-serve fault on 2nd-serve points (Serve gaps handles the fault and the 2nd serve);
@@ -1727,7 +1735,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.4</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.5</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2169,7 +2177,7 @@
                 <div class="trim-play-row trim-play-row70 trim-play-grid794">
                   <div class="trim-play-col794">
                     <button type="button" class="btn" id="btnTrimPlayClip" title="Play this point as it will appear in the tight-cut video: from the Start cut (Start minus the seconds before each point) to the End cut (End plus the seconds after each point), skipping the serve gap when serve-gap cutting is on">&#9654; Play This Clip</button>
-                    <button type="button" class="btn hidden" id="btnRetime75" title="Replay this point and tap Space at each live shot (the serve in play, the return, rally shots and the ending). The 1st-serve fault is skipped; Serve gaps handles that. The code is not changed.">Re-time point shots</button>
+                    <button type="button" class="btn hidden" id="btnRetime75" title="Replay this point and tap Space at the return, each rally shot and the ending. Serves are skipped: START and Serve gaps handle them. The code is not changed.">Re-time rally shots</button>
                   </div>
                   <div class="trim-play-col794">
                     <button type="button" class="btn" id="btnTrimLookStart70" data-trim-look70="start" title="Play about 2 seconds from this point's Start">&#9654; Look at start</button>
@@ -11479,7 +11487,7 @@
     if (tag2ndOn) { var sgN57 = sgList57(a).length; defs.push(["servegaps", "Serve gaps (" + sgN57 + ")", "Every 2nd-serve (12) and double-fault (df) point: check the gap between the 1st fault and the 2nd serve, and nudge its start and end", auditFilter46 === "servegaps"]); } // v0.57
     else defs.push(["servegaps", "Serve gaps", "Serve gaps is off for this match — click to turn on Tag Serve Gaps", false, true]); // v0.65.3: grayed out, no count
     var rstN794 = rstCount794(); // v0.79.4
-    defs.push(["rallytiming", "Rally shot timing (" + rstN794 + ")", "Points whose live shots (the serve in play, the return, rally shots and the ending) are missing shot times. The 1st-serve fault is not counted; Serve gaps handles it. Double faults and Let points are left out.", auditFilter46 === "rallytiming"]);
+    defs.push(["rallytiming", "Rally shot timing (" + rstN794 + ")", "Points whose return, rally shots or ending are missing shot times. Serves are not counted; START and Serve gaps handle them. Aces, double faults and Let points are left out.", auditFilter46 === "rallytiming"]);
     var h = "";
     for (var d = 0; d < defs.length; d++) {
       if (defs[d][4]) { h += '<button type="button" data-afilter="' + defs[d][0] + '" data-sgoff653="1" class="sgdis653" title="' + defs[d][2] + '">' + defs[d][1] + '</button>'; continue; } // v0.65.3: muted but clickable (asks to turn Tag Serve Gaps on)
@@ -19823,8 +19831,13 @@ var TTBrowserMp4Exporter = (function () {
     var core = splitCode(code).core.toLowerCase();
     return /^(?:df|123d?|12d)$/.test(core);
   }
-  /* Index of the first live slot: 1 when the slots start with the 1st-serve fault, else 0. */
-  function retimeStartIdx794(slots) { return (Array.isArray(slots) && slots.length && slots[0] === "f1") ? 1 : 0; }
+  /* v0.79.5: index of the first slot after every serve (srv / f1 / s2): the return, a rally shot or the ending. */
+  function retimeStartIdx794(slots) {
+    if (!Array.isArray(slots)) return 0;
+    var i = 0;
+    while (i < slots.length && (slots[i] === "srv" || slots[i] === "f1" || slots[i] === "s2")) i++;
+    return i;
+  }
   /* How many live shots Re-time point shots steps through for this code. 0 = not offered. */
   function retimeLiveCount794(p) {
     if (!p || !String(p.code || "").trim() || isLetRow63(p) || retimeIsDf794(p.code)) return 0;
@@ -19873,13 +19886,13 @@ var TTBrowserMp4Exporter = (function () {
     try { if (typeof stopTightPreview === "function") stopTightPreview(); } catch (eS794) {}
     var seek = null;
     var s2 = isNum(p.secondServeStartRaw) ? p.secondServeStartRaw : (isNum(p.secondServeStart) ? p.secondServeStart : null);
-    if (start === 1 && s2 != null) seek = Math.max(0, s2 - 0.7); // v0.79.4: start just before the 2nd serve
-    else {
-      var st = v25StartOf(p);
-      var lead = 1.5;
-      try { lead = tightInputs().lead; } catch (eL794) {}
-      seek = st != null ? Math.max(0, round3(st - lead)) : 0; // clip start, same as Play This Clip
-    }
+    var st = isNum(p.tStart) ? p.tStart : v25StartOf(p);
+    // v0.79.5: no rewind. 2nd-serve point with a saved 2nd-serve mark: right at that mark; otherwise right at START.
+    if (slots.length && slots[0] === "f1" && s2 != null) seek = Math.max(0, s2);
+    else seek = st != null ? Math.max(0, st) : 0;
+    // v0.79.5: if the return already has a shot time, start at least 0.8s before it.
+    var origFirst = Array.isArray(p.shotTimes) ? p.shotTimes[start] : null;
+    if (typeof origFirst === "number" && isFinite(origFirst) && seek > origFirst - 0.8) seek = Math.max(0, origFirst - 0.8);
     try { playerSeek(seek); playerPlay(); } catch (e) {}
     retimeUpdateUi75();
   }
@@ -19901,22 +19914,29 @@ var TTBrowserMp4Exporter = (function () {
       var order = retime75.times.map(function (t, i) { return i; }).sort(function (a, b) { return retime75.times[a] - retime75.times[b] || a - b; });
       var live = order.map(function (i) { return retime75.times[i]; });
       var liveH = order.map(function (i) { return Array.isArray(retime75.hitters) && i < retime75.hitters.length ? retime75.hitters[i] : null; });
-      if (retime75.start === 1) {
-        // v0.79.4: keep the 1st-serve fault time at index 0
-        var old = Array.isArray(p.shotTimes) ? p.shotTimes : [];
-        var f1 = (typeof old[0] === "number" && isFinite(old[0])) ? old[0] : null;
-        if (f1 == null) {
-          var ft = isNum(p.faultTimeRaw) ? p.faultTimeRaw : (isNum(p.faultTime) ? p.faultTime : null);
-          if (ft != null) f1 = shotRound75(ft);
+      // v0.79.5: keep every serve slot (0 .. start-1) untouched; backfill a missing one from START / Serve gaps marks.
+      var stIdx = retime75.start || 0;
+      var oldT = Array.isArray(p.shotTimes) ? p.shotTimes : [];
+      var keepT = [];
+      for (var si = 0; si < stIdx; si++) {
+        var sv = (typeof oldT[si] === "number" && isFinite(oldT[si])) ? oldT[si] : null;
+        if (sv == null) {
+          var slot = retime75.slots ? retime75.slots[si] : "";
+          var stT = isNum(p.tStart) ? p.tStart : v25StartOf(p);
+          var ftT = isNum(p.faultTimeRaw) ? p.faultTimeRaw : (isNum(p.faultTime) ? p.faultTime : null);
+          var s2T = isNum(p.secondServeStartRaw) ? p.secondServeStartRaw : (isNum(p.secondServeStart) ? p.secondServeStart : null);
+          if (slot === "srv" && stT != null) sv = shotRound75(stT);
+          else if (slot === "f1") { var fT = ftT != null ? ftT : stT; if (fT != null) sv = shotRound75(fT); }
+          else if (slot === "s2" && s2T != null) sv = shotRound75(s2T);
         }
-        p.shotTimes = [f1].concat(live);
-        if (isDoubles() && Array.isArray(retime75.hitters)) {
-          var oldH = Array.isArray(p.shotHitters) ? p.shotHitters : [];
-          hitSet76(p, [oldH.length ? (oldH[0] || null) : null].concat(liveH));
-        }
-      } else {
-        p.shotTimes = live;
-        if (isDoubles() && Array.isArray(retime75.hitters)) hitSet76(p, liveH); // v0.76: re-stamp who hit each shot
+        keepT.push(sv);
+      }
+      p.shotTimes = keepT.concat(live);
+      if (isDoubles() && Array.isArray(retime75.hitters)) {
+        var oldHH = Array.isArray(p.shotHitters) ? p.shotHitters : [];
+        var keepH = [];
+        for (var hi = 0; hi < stIdx; hi++) keepH.push(hi < oldHH.length ? (oldHH[hi] || null) : null);
+        hitSet76(p, keepH.concat(liveH)); // v0.76: re-stamp who hit each shot
       }
       p.shotTimesRetimed7712 = true; // v0.77.12: manual Re-time shots wins over SwingVision shot times
       if (typeof rstActive794 === "function" && rstActive794() && !needsRallyShotTiming794(p)) rstKeep794 = p.id; // v0.79.4: stays listed until you move on
