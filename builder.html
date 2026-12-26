@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.45
+  TennisTracker Builder v0.45.1
+  - v0.45.1: Data-loss guards for Clear Reel and Replace reel with matching. When the reel has clips, each asks first and
+      names how many clips (and how many custom trims and comments) will be removed. The reel as it was (clips, order, trims,
+      comments, Done marks, clip search notes and the selected playlist) is kept for one-step undo: an Undo button in a short
+      banner above the reel, or Ctrl+Z (Cmd+Z), brings it all back. Undo is offered until the reel is changed again.
   - v0.45: Collapsible "2. Find points by category" filter card. Expanded: a full-sized "Hide filters" button in the card header.
       Collapsed: one compact summary bar (click anywhere on it to expand) with the active filters, the matching count,
       Add matching to reel, Clear, and a full-sized "Edit filters" button. Starts expanded on every load.
@@ -303,6 +307,10 @@
   .msg { font-size: 12px; color: #137333; margin-top: 6px; min-height: 15px; }
   .msg.err { color: #c5221f; }
   .msg.warn { color: #b06000; }
+  /* v0.45.1: undo banner after Clear Reel / Replace reel with matching */
+  .reel-undo451 { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 6px 10px; border: 1px solid #f6d98a; background: #fff8e6; border-radius: 6px; font-size: 13px; color: #202124; }
+  .reel-undo451.hidden { display: none; }
+  .reel-undo451 span { flex: 1; }
   .note { font-size: 11.5px; color: #5f6368; }
   label.chk.dis { opacity: .55; cursor: not-allowed; } /* v0.32 */
   .warnbox { background: #fef7e0; border: 1px solid #f9e3a1; color: #7a4b00; border-radius: 8px; padding: 6px 10px; font-size: 12px; margin-top: 6px; }
@@ -686,7 +694,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.45</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.45.1</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html" class="active">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -905,6 +913,8 @@
         <button type="button" class="btn small" id="btnPlDelete" title="Delete the selected playlist (your reel stays as it is)">Delete Playlist</button>
         <span class="pl-status" id="plStatus"></span>
       </div>
+      <!-- v0.45.1: undo banner after Clear Reel / Replace reel with matching -->
+      <div class="reel-undo451 hidden" id="reelUndo451" role="status" aria-live="polite"><span id="reelUndoText451"></span><button type="button" class="btn small gold" id="btnReelUndo451">Undo</button><button type="button" class="btn small" id="btnReelUndoClose451" title="Dismiss" aria-label="Dismiss">&times;</button></div>
       <div class="note pl-note" id="plNote"></div>
       <div class="incl-split" id="inclList">
         <div class="sub-head" id="inclTopHead"><span>To Review <span class="count" id="inclTopCount"></span></span></div>
@@ -1371,6 +1381,7 @@
   /* PLAYLISTS-END */
 
   function saveSettings() {
+    reelUndoCheck451(); // v0.45.1
     settings.videoFolder = el("videoFolder").value.trim();
     settings.overlay = overlayOptions();
     settings.lead = el("leadSec").value;
@@ -3814,17 +3825,94 @@
     renderLists(); saveSettings();
     setMsg("expMsg", "Added " + add.length + (add.length === 1 ? " point" : " points") + " to the end of the reel.");
   });
+  /* v0.45.1: confirm + one-step undo for Clear Reel and Replace reel with matching */
+  var reelUndo451 = null; // { snap, postSig, text }
+  function reelClone451(x) { return JSON.parse(JSON.stringify(x == null ? null : x)); }
+  function reelSig451() {
+    try { return JSON.stringify([included, trims, clipComments, doneKeys, clipSearch, typeof plActiveId === "string" ? plActiveId : ""]); } catch (e) { return ""; }
+  }
+  function reelExtras451() {
+    var nt = 0, nc = 0;
+    included.forEach(function (k) {
+      var t = trims[k];
+      if (t && (Number(t.s) || Number(t.e))) nt++;
+      if (cleanComment(clipComments[k])) nc++;
+    });
+    var parts = [];
+    if (nt) parts.push(nt + (nt === 1 ? " custom trim" : " custom trims"));
+    if (nc) parts.push(nc + (nc === 1 ? " comment" : " comments"));
+    return parts.length ? ", including " + parts.join(" and ") + "," : "";
+  }
+  function reelSnapshot451() {
+    return { included: included.slice(), trims: reelClone451(trims) || {}, clipComments: reelClone451(clipComments) || {},
+      doneKeys: reelClone451(doneKeys) || {}, clipSearch: reelClone451(clipSearch) || {}, trimOpen: trimOpen,
+      plActiveId: typeof plActiveId === "string" ? plActiveId : "", plMissingCount: typeof plMissingCount === "number" ? plMissingCount : 0 };
+  }
+  function reelUndoHide451() { reelUndo451 = null; el("reelUndo451").classList.add("hidden"); }
+  function reelUndoShow451(snap, text) {
+    reelUndo451 = { snap: snap, postSig: reelSig451(), text: text };
+    el("reelUndoText451").textContent = text;
+    el("reelUndo451").classList.remove("hidden");
+  }
+  // Hide the undo offer once the reel has been changed again, so Undo never throws away newer reel edits.
+  function reelUndoCheck451() {
+    if (reelUndo451 && reelSig451() !== reelUndo451.postSig) reelUndoHide451();
+  }
+  function reelUndoRestore451() {
+    if (!reelUndo451) return false;
+    if (reelSig451() !== reelUndo451.postSig) { reelUndoHide451(); return false; }
+    var sn = reelUndo451.snap;
+    included = sn.included.slice();
+    trims = reelClone451(sn.trims) || {};
+    clipComments = reelClone451(sn.clipComments) || {};
+    doneKeys = reelClone451(sn.doneKeys) || {};
+    clipSearch = reelClone451(sn.clipSearch) || {};
+    trimOpen = sn.trimOpen || "";
+    if (sn.plActiveId) { plActiveId = sn.plActiveId; plMissingCount = sn.plMissingCount || 0; }
+    var n = included.length;
+    reelUndoHide451();
+    renderLists(); saveSettings();
+    setMsg("expMsg", "Reel restored: " + n + (n === 1 ? " clip" : " clips") + " with their trims and comments.");
+    return true;
+  }
+  function reelGuard451(action, pickCount) {
+    if (!included.length) return true;
+    var n = included.length;
+    var clips = n + (n === 1 ? " clip" : " clips") + reelExtras451().replace(/,$/, "");
+    var q = action === "clear"
+      ? "Clear the reel? This removes " + clips + " from the reel."
+      : "Replace the reel with matching? This replaces the " + clips + " in the reel with " + pickCount + (pickCount === 1 ? " matching point" : " matching points") + ".";
+    return confirm(q + "\n\nYou can undo this right afterwards with the Undo button or Ctrl+Z.");
+  }
   el("btnReplaceMatching").addEventListener("click", function () {
     if (!matches.length) return;
     var all = selectedPoints().filter(function (p) { return !isSkipped(p.key); }); // v0.11
     var pick = all.filter(function (p) { return pointMatches(p, p.owner); }); // v0.37: Let points are left out unless Flags: Let is picked
+    if (!reelGuard451("replace", pick.length)) return; // v0.45.1
+    var snap451 = included.length ? reelSnapshot451() : null; // v0.45.1
     plDetach(); // v0.21: starting the reel over never changes a saved playlist
     included = pick.map(function (p) { return p.key; });
     trims = {}; clipComments = {}; trimOpen = ""; doneKeys = {}; clipSearch = {}; pick.forEach(function (p) { stampClip(p.key); }); // v0.24, v0.28
     renderLists(); saveSettings();
-    setMsg("expMsg", "Reel replaced with " + pick.length + (pick.length === 1 ? " point" : " points") + (filtersActive() ? " matching the filter" : "") + ", in match order.");
+    var txt451 = "Reel replaced with " + pick.length + (pick.length === 1 ? " point" : " points") + (filtersActive() ? " matching the filter" : "") + ", in match order.";
+    setMsg("expMsg", txt451);
+    if (snap451) reelUndoShow451(snap451, "Reel replaced (" + snap451.included.length + (snap451.included.length === 1 ? " clip" : " clips") + " removed)."); // v0.45.1
   });
-  el("btnClearReel").addEventListener("click", function () { plDetach(); included = []; trims = {}; clipComments = {}; trimOpen = ""; doneKeys = {}; clipSearch = {}; renderLists(); saveSettings(); }); // v0.21: the playlist itself is not changed
+  el("btnClearReel").addEventListener("click", function () {
+    if (!reelGuard451("clear", 0)) return; // v0.45.1
+    var snap451 = included.length ? reelSnapshot451() : null; // v0.45.1
+    plDetach(); included = []; trims = {}; clipComments = {}; trimOpen = ""; doneKeys = {}; clipSearch = {}; renderLists(); saveSettings();
+    if (snap451) reelUndoShow451(snap451, "Reel cleared (" + snap451.included.length + (snap451.included.length === 1 ? " clip" : " clips") + " removed)."); // v0.45.1
+  }); // v0.21: the playlist itself is not changed
+  el("btnReelUndo451").addEventListener("click", function () { reelUndoRestore451(); });
+  el("btnReelUndoClose451").addEventListener("click", function () { reelUndoHide451(); });
+  document.addEventListener("keydown", function (ev) { // v0.45.1: Ctrl+Z / Cmd+Z restores the reel after Clear / Replace
+    if (!(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey || String(ev.key).toLowerCase() !== "z") return;
+    if (!reelUndo451) return;
+    var t = ev.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return; // leave text undo alone
+    if (reelUndoRestore451()) ev.preventDefault();
+  });
   el("btnSortChrono").addEventListener("click", function () {
     var order = {};
     var ids = library ? library.matches.map(function (e) { return e.id; }).reverse() : Object.keys(registry);

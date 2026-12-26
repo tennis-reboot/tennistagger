@@ -5,7 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.13
+  TennisTracker Library v0.13.1
+  - v0.13.1: Data-loss and onboarding fixes.
+      Undo after deleting a match: a banner above the match list offers "Undo Delete", which puts the match back at its
+      original place (and re-links tight cuts that became standalone when their full cut was deleted). The delete confirmation stays.
+      "Unsaved to linked file" is remembered in this browser (tt_lib_dirty_v1), so it survives a browser restart.
+      Opening a library file that differs from the library in this browser, while this browser has changes not saved to the
+      linked file or newer match changes, now asks before replacing the browser library.
+      The "No" answer on the welcome question now points a new user to Tagger, with an "Open Tagger" button that reuses the
+      Tagger tab. Header version label corrected to v0.13.1.
   - v0.12.3: The shared saved player names are cleaned automatically when the library is loaded, imported / merged, or saved.
     Unused leftovers from typing a name letter by letter (single letters like "S", partial prefixes like "Sum" or "Phili", and
     one-letter typos like "Sumedt" or "Nhanh") are removed. A name used on any match, the library owner, and a shorter name that
@@ -203,6 +211,7 @@
   .onboard { max-width: 640px; margin: 40px auto; padding: 18px 22px; text-align: center; }
   .onboard h2 { margin: 0 0 10px; font-size: 18px; }
   .onboard p { margin: 6px 0; font-size: 14px; color: #3c4043; }
+  #btnStartTagger131 { display: inline-block; padding: 6px 14px; border: 1px solid #1a73e8; border-radius: 6px; background: #1a73e8; color: #fff; text-decoration: none; font-size: 14px; }
   .onb-btns { display: flex; gap: 12px; justify-content: center; margin: 14px 0 6px; }
   .onb-btns button { font-size: 15px; padding: 8px 34px; }
   .dropzone { border: 2px dashed #9aa0a6; border-radius: 10px; padding: 26px 16px; margin: 14px 0 8px; background: #f8f9fa; color: #3c4043; font-size: 14px; }
@@ -240,6 +249,14 @@
   table.lk-diff th { text-align: left; background: #f1f3f4; padding: 4px 8px; position: static; border-bottom: 1px solid #dadce0; }
   table.lk-diff td { padding: 3px 8px; border-bottom: 1px solid #e8eaed; font-family: Consolas, "Courier New", monospace; }
   #linkBanner { border-color: #f6d98a; background: #fff8e6; }
+  /* v0.13.1: undo banner after deleting a match, and the "No" onboarding guide */
+  #delUndo131 { display: flex; align-items: center; gap: 10px; border-color: #f6d98a; background: #fff8e6; font-size: 14px; }
+  #delUndo131.hidden { display: none; }
+  #delUndo131 .du-text { flex: 1; font-weight: 600; }
+  #delUndo131 button.primary { font-weight: 600; }
+  #startGuide131 { border-color: #c6dafc; background: #f0f6ff; }
+  #startGuide131.hidden { display: none; }
+  #startGuide131 p { margin: 4px 0 10px; }
   .lk-ban-h { font-weight: 700; color: #b06000; margin-bottom: 6px; }
   .lk-ban-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 4px 0; border-top: 1px solid #f6e3b0; }
   .lk-ban-btns { margin-top: 4px; white-space: nowrap; }
@@ -288,7 +305,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.12.3</small></div>
+  <div class="brand">TennisTracker <small>Library v0.13.1</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -332,6 +349,16 @@
   </div>
 
   <div class="card hidden" id="linkBanner" role="alert"></div>
+
+  <!-- v0.13.1: shown after answering "No" while the library is still brand new -->
+  <div class="card hidden" id="startGuide131">
+    <p><strong>Starting fresh?</strong> Open Tagger and tag your first match. It is saved into this Library automatically.</p>
+    <p>Already have a library file? Use <strong>Open Library File&hellip;</strong> above.</p>
+    <a class="primary" id="btnStartTagger131" href="./index.html" role="button">Open Tagger</a>
+  </div>
+
+  <!-- v0.13.1: undo after deleting a match -->
+  <div class="card hidden" id="delUndo131" role="status" aria-live="polite"><span class="du-text" id="delUndoText131"></span><button type="button" class="primary" id="btnDelUndo131">Undo Delete</button><button type="button" id="btnDelUndoClose131" title="Dismiss" aria-label="Dismiss">&times;</button></div>
 
   <div class="card" id="tableCard">
     <div class="filters">
@@ -1603,6 +1630,20 @@
   var lastWritten = null;    // text this page last wrote to localStorage
   var fileHandle = null, fileName = "";
   var fileDirty = false;     // changes not yet written to the linked file
+  /* v0.13.1: remember "unsaved to linked file" across browser restarts (shared key tt_lib_dirty_v1).
+     { dirty: true|false, fileName: "...", changedAt: ISO, savedAt: ISO } */
+  var LIB_DIRTY_KEY131 = "tt_lib_dirty_v1";
+  function libDirtyRead131() { try { var o = JSON.parse(localStorage.getItem(LIB_DIRTY_KEY131) || "null"); return o && typeof o === "object" ? o : null; } catch (e) { return null; } }
+  function libDirtyWrite131(dirty) {
+    var prev = libDirtyRead131() || {};
+    var now = nowIso();
+    var rec = { dirty: Boolean(dirty), fileName: fileHandle ? fileName : (prev.fileName || ""), changedAt: dirty ? now : (prev.changedAt || ""), savedAt: dirty ? (prev.savedAt || "") : now };
+    try { localStorage.setItem(LIB_DIRTY_KEY131, JSON.stringify(rec)); } catch (e) {}
+  }
+  function libDirtyRestore131() {
+    var rec = libDirtyRead131();
+    if (rec && rec.dirty && fileHandle) fileDirty = true;
+  }
   var fmtFilter = "all";
   var vidFilter11 = "all"; // v0.11
   var videoPickId = "";
@@ -1818,6 +1859,48 @@
     kids.forEach(function (c) { stripLink(c); c.updatedAt = nowIso(); });
     return kids;
   }
+  /* v0.13.1: one-click undo after deleting a match in Library */
+  var delUndo131 = null;
+  function delUndoStash131(e) {
+    var kids = LIB.matches.filter(function (c) { return c && typeof c === "object" && c !== e && c.linkedParentId === e.id; });
+    return { entry: clone(e), index: LIB.matches.indexOf(e), latestMatchId: LIB.latestMatchId, kids: kids.map(clone),
+      title: titleOf(e) || "Untitled match", points: mc13PointCount(e) };
+  }
+  function delUndoShow131(u) {
+    delUndo131 = u;
+    var n = u.points;
+    el("delUndoText131").textContent = 'Deleted "' + u.title + '" (' + n + (n === 1 ? " pt" : " pts") + ')';
+    el("delUndo131").classList.remove("hidden");
+  }
+  function delUndoHide131() { delUndo131 = null; el("delUndo131").classList.add("hidden"); }
+  function delUndoRestore131() {
+    var u = delUndo131;
+    if (!u || !LIB || !Array.isArray(LIB.matches)) return false;
+    if (u.entry && u.entry.id && entryById(u.entry.id)) { delUndoHide131(); msg("That match is already back in the library."); return false; }
+    libSyncBeforeWrite122(); // v0.12.2: pick up other tabs' changes first
+    if (u.entry && u.entry.id && entryById(u.entry.id)) { delUndoHide131(); msg("That match is already back in the library."); return false; }
+    var at = Math.max(0, Math.min(u.index, LIB.matches.length));
+    LIB.matches.splice(at, 0, clone(u.entry));
+    // Tight cuts that became standalone when this full cut was deleted get their link back.
+    (u.kids || []).forEach(function (k) {
+      var c = k && k.id ? entryById(k.id) : null;
+      if (!c || c.linkedParentId) return;
+      ["linkedParentId", "linkType", "linkVerified", "linkSyncAt", "updatedAt"].forEach(function (f) { if (f in k) c[f] = clone(k[f]); });
+      libMarkTouched122(c.id);
+    });
+    if (typeof u.latestMatchId === "string") LIB.latestMatchId = u.latestMatchId;
+    var di = libDeleted122.indexOf(u.entry.id);
+    if (di >= 0) libDeleted122.splice(di, 1); // otherwise the cross-tab merge would delete it again
+    libMarkTouched122(u.entry.id);
+    changed();
+    delUndoHide131();
+    renderTable();
+    try { if (tgChan) tgChan.postMessage({ type: "library-updated", from: "library" }); } catch (x) {}
+    try { if (libChan10) libChan10.postMessage({ type: "library-updated", from: "library" }); } catch (x2) {}
+    msg('Restored "' + u.title + '" to the library.');
+    return true;
+  }
+
   function deleteEntry(e) {
     var kids = promoteChildren(e);
     LIB.matches = LIB.matches.filter(function (x) { return x !== e; });
@@ -2032,7 +2115,7 @@
         if (!ok) throw new Error("Permission to save to that file was not given.");
         return h.createWritable();
       }).then(function (w) { return w.write(text).then(function () { return w.close(); }); })
-        .then(function () { fileDirty = false; return true; })
+        .then(function () { fileDirty = false; libDirtyWrite131(false); return true; })
         .catch(function (err) { msg("Could not save to " + fileName + ", so the other library was not opened. " + (err && err.message ? err.message : ""), true); return false; });
     }
     if (!fileHandle && LIB.matches.length) {
@@ -2165,7 +2248,7 @@
   function changed(fileAlso) {
     syncAllLinked(); // v0.09: verified tight cuts follow their full cut
     libWriteMerged122(); // v0.12.2: merge into the latest saved library instead of overwriting it
-    if (fileHandle) fileDirty = true;
+    if (fileHandle) { fileDirty = true; libDirtyWrite131(true); } // v0.13.1
     renderStatus();
   }
   function readStore() { try { return localStorage.getItem(LIB_KEY); } catch (e) { return null; } }
@@ -2241,7 +2324,7 @@
     if (g === libGenSeen) return false;
     libGenSeen = g;
     sel = {};
-    fileDirty = false;
+    fileDirty = false; // v0.13.1: the other tab's library; its own dirty state is left as that tab saved it
     fileHandle = null; fileName = ""; renderStatus(); // drop the old file at once
     setTimeout(function () {
       idb("readonly", function (st) { return st.get("libraryFile"); }).then(function (h) {
@@ -2286,6 +2369,7 @@
   function restoreHandle() {
     idb("readonly", function (st) { return st.get("libraryFile"); }).then(function (h) {
       if (h) { fileHandle = h; fileName = h.name || "tennistracker-library.json"; }
+      libDirtyRestore131(); // v0.13.1
       startupDone = true; renderStatus();
     });
     setTimeout(function () { if (!startupDone) { startupDone = true; renderStatus(); } }, 1500);
@@ -2297,14 +2381,52 @@
       return h.requestPermission({ mode: mode }).then(function (q) { return q === "granted"; });
     });
   }
+  /* v0.13.1: before a library file from disk replaces the library in this browser, check whether the browser copy
+     has changes not saved to the linked file, or match changes newer than the file. Returns warning text or null. */
+  function libCmp131(e) {
+    var c = clone(e);
+    ["updatedAt"].forEach(function (k) { delete c[k]; });
+    try { return JSON.stringify(c); } catch (x) { return ""; }
+  }
+  function libDiskGuard131(incoming, name) {
+    var browser = LIB;
+    if (!browser || !Array.isArray(browser.matches)) {
+      var t = readStore();
+      browser = libParseLib122(t);
+    }
+    if (!browser || !Array.isArray(browser.matches) || !browser.matches.length) return null;
+    var inM = libById122(incoming), brM = libById122(browser);
+    var differs = false, newer = false, lost = 0;
+    var inNewest = String(incoming.updatedAt || "");
+    (incoming.matches || []).forEach(function (d) { if (d && typeof d === "object" && String(d.updatedAt || "") > inNewest) inNewest = String(d.updatedAt || ""); });
+    browser.matches.forEach(function (b) {
+      if (!b || typeof b !== "object") return;
+      var d = b.id ? inM[b.id] : null;
+      // A match that is in this browser but not in the file (added here, or deleted from the file) counts as newer browser work when it changed after the file.
+      if (!d) { differs = true; lost++; if (String(b.updatedAt || b.createdAt || "") > inNewest) newer = true; return; }
+      if (libCmp131(b) !== libCmp131(d)) {
+        differs = true;
+        if (String(b.updatedAt || "") > String(d.updatedAt || "")) newer = true;
+      }
+    });
+    (incoming.matches || []).forEach(function (d) { if (d && typeof d === "object" && d.id && !brM[d.id]) differs = true; });
+    if (!differs) return null;
+    var rec = libDirtyRead131();
+    var unsaved = Boolean(fileDirty || (rec && rec.dirty));
+    if (!unsaved && !newer) return null;
+    var why = unsaved ? "has changes that are not saved to the linked file" : "has newer changes than the file";
+    return 'The library in this browser ' + why + ', and "' + name + '" is different' + (lost ? " (" + lost + (lost === 1 ? " match" : " matches") + " in this browser " + (lost === 1 ? "is" : "are") + " not in that file)" : "") + '.\n\nOK = replace the library in this browser with "' + name + '". The browser changes will be lost.\nCancel = keep the library in this browser (nothing changes).';
+  }
+
   // Opens a library file (replaces the library open now) or adds a single-match JSON to the current library.
   // handle: the file handle when opened with Open Library File... in Chrome / Edge, else null.
   function loadText(text, name, fromLinked, handle) {
     var o;
     try { o = JSON.parse(text); } catch (e) { msg(name + " is not a JSON file that can be read.", true); return; }
     if (isLibrary(o)) {
-      confirmSwitchAway(name).then(function (go) {
-      if (!go) { msg("Stayed with the library open now. Nothing was changed."); return; }
+      var guard131 = libDiskGuard131(o, name); // v0.13.1: null = no risk, otherwise the warning text
+      (guard131 ? Promise.resolve(confirm(guard131)) : confirmSwitchAway(name)).then(function (go) {
+      if (!go) { msg(guard131 ? "Kept the library in this browser. Nothing was changed." : "Stayed with the library open now. Nothing was changed."); return; }
       var oldName = fileHandle ? fileName : "";
       adoptDoc(o, null, true);
       sel = {};
@@ -2312,7 +2434,7 @@
       if (handle) rememberHandle(handle); else libUnlinkFile(); // v0.10: never keep the old library's file linked
       libSwitchMark();
       writeStore();
-      fileDirty = false;
+      fileDirty = false; libDirtyWrite131(false); // v0.13.1
       renderStatus();
       var linkNote = handle ? " Save Library now writes straight back to " + name + "." : (oldName ? " This page is no longer linked to " + oldName + ". Use Open Library File\u2026 and pick " + name + " to link it." : "");
       msg("Opened " + name + " (" + LIB.matches.length + (LIB.matches.length === 1 ? " match)." : " matches).") + linkNote);
@@ -2357,7 +2479,7 @@
         if (!ok) throw new Error("Permission to save to that file was not given.");
         return fileHandle.createWritable();
       }).then(function (w) { return w.write(text).then(function () { return w.close(); }); })
-        .then(function () { writeStore(); fileDirty = false; renderStatus(); msg("Saved the library to " + fileName + "."); })
+        .then(function () { writeStore(); fileDirty = false; libDirtyWrite131(false); renderStatus(); msg("Saved the library to " + fileName + "."); })
         .catch(function (err) { msg("Could not save to " + fileName + ". " + (err && err.message ? err.message : ""), true); });
       return;
     }
@@ -2370,7 +2492,7 @@
           var text = libText();
           return h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); });
         })
-        .then(function () { writeStore(); fileDirty = false; renderStatus(); msg("Saved the library to " + fileName + ". Next time, Save Library writes straight back to this file."); })
+        .then(function () { writeStore(); fileDirty = false; libDirtyWrite131(false); renderStatus(); msg("Saved the library to " + fileName + ". Next time, Save Library writes straight back to this file."); })
         .catch(function (err) { if (err && err.name === "AbortError") return; msg("Could not save the library file.", true); });
       });
       return;
@@ -2404,7 +2526,7 @@
       })
       .then(function () {
         writeStore();
-        fileDirty = false;
+        fileDirty = false; libDirtyWrite131(false); // v0.13.1
         renderStatus();
         var note = oldName && oldName !== fileName ? " (you can delete the old file if you no longer need it)" : "";
         msg("Saved and linked to " + fileName + note + ".");
@@ -4307,10 +4429,12 @@
     else if (act === "del") {
       if (!confirm('Delete "' + (titleOf(e) || "this match") + '" from the library? Its points will be removed from the library.' + (childrenOf(e).length ? ' Its tight cut' + (childrenOf(e).length === 1 ? '' : 's') + ' will NOT be deleted: ' + (childrenOf(e).length === 1 ? 'it keeps' : 'they keep') + ' all points and become' + (childrenOf(e).length === 1 ? 's' : '') + ' a standalone match.' : '') + (fileHandle ? " The linked file changes only when you click Save Library." : ""))) return;
       var kidsBefore122 = childrenOf(e).map(function (k) { return k.id; });
+      var undo131 = delUndoStash131(e); // v0.13.1: keep a copy for Undo Delete
       var promoted = deleteEntry(e); // v0.09: tight cuts of this match become standalone matches
       libMarkDeleted122(id); kidsBefore122.forEach(libMarkTouched122); // v0.12.2
       changed(); renderTable();
       msg("Match deleted." + (promoted.length ? " " + promoted.length + (promoted.length === 1 ? " tight cut is" : " tight cuts are") + " now a standalone match with all its points." : ""));
+      delUndoShow131(undo131); // v0.13.1
     }
     else if (linkRowAction(act, e)) { /* v0.09 */ }
     else if (act === "xlsx") exportMatchXlsx(e); // v0.07
@@ -4654,6 +4778,8 @@
 
   /* ---------- toolbar wiring + drag and drop ---------- */
   el("btnLoadStorage").addEventListener("click", function () { loadFromStorage(false); });
+  el("btnDelUndo131").addEventListener("click", function () { delUndoRestore131(); }); // v0.13.1
+  el("btnDelUndoClose131").addEventListener("click", function () { delUndoHide131(); }); // v0.13.1
   el("btnOpenLink").addEventListener("click", openAndLink);
   el("fileInput").addEventListener("change", function () {
     var f = el("fileInput").files && el("fileInput").files[0];
@@ -4685,6 +4811,7 @@
   /* ---------- v0.05: one-time Google Sheets import + Export for Google Sheets ---------- */
   var startupDone = false;      // true once the saved linked-file handle has been checked
   var onbMode = "ask";          // "ask" | "import" | "normal" (only used while the library is brand new)
+  var onbNo131 = false;         // v0.13.1: true after answering "No" on the welcome question
   var sel = {};                 // checked matches (by id) for a partial export
   // The import is only ever offered for a brand-new library: no linked file AND no matches.
   function importAllowed() { return !fileHandle && !(LIB && Array.isArray(LIB.matches) && LIB.matches.length > 0); }
@@ -4696,6 +4823,7 @@
     show("importCard", allowed && mode === "import");
     show("importLink", allowed && mode === "normal");
     show("toolbar", mode === "normal");
+    show("startGuide131", allowed && mode === "normal" && onbNo131); // v0.13.1
     show("tableCard", mode === "normal");
     document.body.classList.toggle("imp", allowed && mode === "import");
     updateExportUi();
@@ -4795,7 +4923,7 @@
     msg("To bring in a Google Sheet, first use the Import from Google Sheets option on this page.", true);
   }
   el("btnOnbYes").addEventListener("click", function () { onbMode = "import"; msg(""); updateOnboarding(); });
-  el("btnOnbNo").addEventListener("click", function () { onbMode = "normal"; msg(""); updateOnboarding(); });
+  el("btnOnbNo").addEventListener("click", function () { onbMode = "normal"; onbNo131 = true; msg(""); updateOnboarding(); });
   el("btnImportBack").addEventListener("click", function () { onbMode = "ask"; msg(""); updateOnboarding(); });
   el("btnImportAgain").addEventListener("click", function () { onbMode = "import"; msg(""); updateOnboarding(); });
   el("btnImportXlsx").addEventListener("click", function () { if (importAllowed()) el("xlsxInput").click(); else updateOnboarding(); });
