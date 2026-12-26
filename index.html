@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.1
+  TennisTracker Tagger  v0.79.2
+  v0.79.2: Shot times: the serves and the return now stamp the exact video time, whether the video is playing or paused.
+      On a 1st-serve point that is the 1st serve and the return; on a 2nd-serve point (12..., df / 123) that is the 1st-serve fault,
+      the 2nd serve and the return. Later rally shots and endings still subtract 0.3s x playback speed when the video is playing
+      (0s when paused). Same rule for live Point Entry (including a serve time from Tag Start and a stamped 2nd serve) and for Re-time shots.
   v0.79.1: Point Entry: small "Replay serve & grade" button (loop arrow) at the right end of the Serve quality row.
       It opens a 2-step Serve quality / Return quality grader (W / A / G, or click) that covers the Hit By, Shot Type and
       Miss / Error Details cards, so those keys cannot change the final shot while it is open. With a video loaded, the video
@@ -1693,7 +1697,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.1</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.2</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -19153,6 +19157,16 @@ var TTBrowserMp4Exporter = (function () {
     return shotRound75((Number(t) || 0) - lag);
   }
   function shotNow75() { return shotCompensate75(playerTime()); }
+  /* v0.79.2: serves and the return keep the exact video time; later shots use the playing offset.
+     1st-serve point: slots 0 (serve) and 1 (return) exact. 2nd-serve point (slots start with f1): slots 0 (1st fault),
+     1 (2nd serve) and 2 (return) exact. */
+  function shotExactSlot792(slots, idx) {
+    var second = Array.isArray(slots) && slots.length > 0 && slots[0] === "f1";
+    return idx <= (second ? 2 : 1);
+  }
+  function shotTimeForSlot792(slots, idx, t) {
+    return shotExactSlot792(slots, idx) ? shotRound75(t) : shotCompensate75(t);
+  }
   function shotKnown75(a) { return Array.isArray(a) && a.some(function (v) { return typeof v === "number"; }); }
   function shotTrim75(a) { a = (a || []).slice(); while (a.length && a[a.length - 1] == null) a.pop(); return a; }
 
@@ -19198,7 +19212,7 @@ var TTBrowserMp4Exporter = (function () {
       if (!before) shotTagStart75 = null;
     } else {
       var video = shotVideoOk75();
-      var now = video ? shotNow75() : null;
+      var now = video ? Math.max(0, playerTime()) : null; // v0.79.2: raw time; exact vs offset decided per slot below
       var A = shotSlots75(before), B = shotSlots75(after);
       if (!before && !cur.length && shotTagStart75 && shotTagStart75.id === p.id) {
         cur = [shotTagStart75.time];
@@ -19220,7 +19234,7 @@ var TTBrowserMp4Exporter = (function () {
         if (k < remA && mid[k] != null) t = mid[k]; // a replaced shot (e.g. serve <-> 1st-serve fault) keeps its time
         else if (slot === "s2" && isNum(p.secondServeStartRaw) && p.secondServeStartRaw >= 0) t = shotRound75(p.secondServeStartRaw);
         else if (slot === "s2" && remA === 0 && addB > 1) t = null; // 2nd serve was not stamped separately: time unknown
-        else if (now != null) t = now;
+        else if (now != null) t = shotTimeForSlot792(B, pre + k, now); // v0.79.2
         repl.push(t);
       }
       next = cur.slice(0, pre).concat(repl, tail);
@@ -19233,7 +19247,7 @@ var TTBrowserMp4Exporter = (function () {
 
   function shotTimesOnTagStart75(p, rawNow) {
     if (!p || !shotVideoOk75()) return;
-    if (!splitCode(p.code || "").core && !shotKnown75(p.shotTimes)) shotTagStart75 = { id: p.id, time: shotCompensate75(rawNow), pre: !splitCode(elCodeInput.value || "").core };
+    if (!splitCode(p.code || "").core && !shotKnown75(p.shotTimes)) shotTagStart75 = { id: p.id, time: shotRound75(rawNow), pre: /* v0.79.2: Tag Start is the serve: exact */ !splitCode(elCodeInput.value || "").core };
   }
   function shotTimesOnSecondServe75(p, now) {
     if (!p || !shotVideoOk75() || shotApplying75) return;
@@ -19241,7 +19255,7 @@ var TTBrowserMp4Exporter = (function () {
     if (!/^12$/.test(core)) return; // only while the point is at "1st fault, 2nd serve"
     var cur = Array.isArray(p.shotTimes) ? p.shotTimes.slice() : [];
     if (cur.length > 1 && cur[1] != null) return;
-    var t = shotCompensate75(now);
+    var t = shotRound75(now); // v0.79.2: 2nd serve is exact
     if (cur.length && cur[0] != null && t < cur[0]) return;
     var before = cur.slice();
     while (cur.length < 1) cur.push(null);
@@ -19566,7 +19580,7 @@ var TTBrowserMp4Exporter = (function () {
     if (!retime75 || !shotVideoOk75()) return;
     if (retime75.times.length >= retime75.count) return;
     var slotIdx76 = retime75.times.length; // v0.76
-    retime75.times.push(shotNow75());
+    retime75.times.push(shotTimeForSlot792(retime75.slots && retime75.slots.length ? retime75.slots : shotSlots75(retime75.code), slotIdx76, playerTime())); // v0.79.2
     try { retime75.hitters.push(retimeMeHit76(slotIdx76, arguments[0] || null)); } catch (eH76) { retime75.hitters.push(null); }
     if (retime75.times.length >= retime75.count) { retimeDone75(); return; }
     retimeUpdateUi75();
