@@ -5,7 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.45.8
+  TennisTracker Builder v0.45.9
+  - v0.45.9: Semantics consistency fixes:
+      1) Tiebreak deciding points (7-point and 10-point) count as Game points (and Set points on 10-point tiebreaks), never Break points.
+      2) Doubles No-Ad deciding point returner matches Stats (single returner from the court side).
+      3) Added ? info note on Player role explaining that unnamed doubles shots (3+) are included for both partners.
+      4) Serve filter "2nd Serve In" now excludes double faults (Double fault remains separately selectable).
+      5) Added Deuce & Ad to Score situation and Serving team / Returning team to Player role, wired Score situation,
+         Rally Length 7+, Serving/Returning team, and Dropshot from Stats handoff, and kept Overview FH/BH Groundstroke
+         drilldowns pinned to the exact Stats point list without pre-checking Forehand or Backhand.
   - v0.45.8: Forehand and Backhand Shot type buttons match the f and b tags directly, so they include forehand / backhand
       volleys, half volleys, approaches, drop shots and lobs, in both Match any and Match all (same as Stats v0.26.11 Deep Dive).
   - v0.45.7: New Court Side filter (All / Deuce side / Ad side) right after Serve, matching Stats v0.26.10 Deep Dive.
@@ -311,6 +319,8 @@
   .card { background: #fff; border: 1px solid #dadce0; border-radius: 10px; padding: 10px 12px; }
   .card h2 { margin: 0 0 8px; font-size: 13.5px; color: #174ea6; }
   .lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; color: #5f6368; display: block; margin-bottom: 2px; }
+  .q-tip459 { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; margin-left: 4px; border-radius: 50%; border: 1px solid #bdc1c6; background: #f1f3f4; color: #5f6368; font-size: 10px; font-weight: 700; text-transform: none; letter-spacing: 0; line-height: 1; cursor: help; vertical-align: -1px; }
+  .q-tip459:hover, .q-tip459:focus { border-color: #1a73e8; background: #e8f0fe; color: #1967d2; outline: none; }
   .btn { height: 28px; padding: 0 10px; font-size: 12px; font-weight: 600; border: 1px solid #dadce0; border-radius: 6px; background: #fff; color: #3c4043; cursor: pointer; white-space: nowrap; }
   .btn:hover:not(:disabled) { background: #f1f3f4; }
   .btn:disabled { opacity: 0.5; cursor: default; }
@@ -715,7 +725,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.45.8</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.45.9</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html" class="active">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -867,10 +877,10 @@
     </div>
     <div class="filters">
       <div class="f"><span class="lbl">Player</span><select id="fPlayer"><option value="">Any</option></select></div>
-      <div class="f"><span class="lbl">Player role</span><select id="fRole" disabled>
-        <option value="">Any role</option><option value="server">Server</option><option value="returner">Returner</option><option value="hitter">Hit the last shot</option></select></div>
+      <div class="f"><span class="lbl">Player role <span class="q-tip459" tabindex="0" aria-label="About doubles final shot attribution" title="In doubles, shots 3+ with no named hitter are included for both partners on that team so you don't miss clips.">?</span></span><select id="fRole" disabled>
+        <option value="">Any role</option><option value="server">Server</option><option value="servingTeam">Serving team</option><option value="returner">Returner</option><option value="returningTeam">Returning team</option><option value="hitter">Hit the last shot</option></select></div>
       <div class="f"><span class="lbl">Serve</span><select id="fServe">
-        <option value="">Any</option><option value="1">1st serve</option><option value="2">2nd serve</option><option value="ace">Ace</option><option value="df">Double fault</option></select></div>
+        <option value="">Any</option><option value="1">1st serve</option><option value="2">2nd Serve In</option><option value="ace">Ace</option><option value="df">Double fault</option></select></div>
       <div class="f"><span class="lbl" title="Court side the point was served from. Deuce side: even points in a game. Ad side: odd points. An untagged No-Ad deciding point (40-40 in a No-Ad game with no deuce / ad choice recorded) matches neither.">Court Side</span><select id="fCourt457">
         <option value="">All</option><option value="deuce">Deuce side</option><option value="ad">Ad side</option></select></div>
       <div class="f"><span class="lbl">Outcome</span><select id="fOutcome">
@@ -885,7 +895,7 @@
         <option value="">Any</option><option value="-rw">Weak</option><option value="-ra">Average</option><option value="-rg">Good</option></select></div>
       <div class="f"><span class="lbl">Rally Length</span><select id="fLen">
         <option value="">Any</option><option value="1-2">1&ndash;2 shots</option><option value="3-4">3&ndash;4 shots</option><option value="5-8">5&ndash;8 shots</option><option value="7+">7+ shots</option><option value="9+">9+ shots</option></select></div>
-      <div class="f"><span class="lbl" title="Break point: the receiving side wins the game (in a tiebreak, the tiebreak) by winning this point. Game point: the serving side does. A no-ad deciding point is both.">Score situation (pick one or more)</span><div class="shot-pills" id="fSit40"></div></div>
+      <div class="f"><span class="lbl" title="Break point: the receiving side wins the game by winning this point (never in a tiebreak). Game point: the serving side wins the game by winning this point, or either side wins a tiebreak (also counts as a set point on a 10-point tiebreak). A No-Ad deciding point is both. Deuce &amp; Ad: points played at 40-40, Ad-40, or 40-Ad (in No-Ad games, the deciding 40-40 point).">Score situation (pick one or more)</span><div class="shot-pills" id="fSit40"></div></div>
       <div class="f hidden" id="wrapNet42"><span class="lbl" title="Doubles only. Counts only points with M/P rally tagging where the return came back in play. Involved = the server's partner is named on an M/P tagged shot or is the named final-shot hitter.">Server's Partner</span><select id="fNet42">
         <option value="">Any</option><option value="sp_in">Server's partner involved</option><option value="sp_out">Server's partner not involved</option></select></div>
       <div class="f" id="wrapNote"><span class="lbl" title="Show only points whose note has these words (not case sensitive)">Note contains</span><input type="search" id="fNote" placeholder="Search notes..." autocomplete="off"></div>
@@ -1734,6 +1744,7 @@
           setGames: marker ? (g1 + "-" + g2) : "", // v0.28: games won in this set so far (Team 1 - Team 2), used by the video overlay
           gameScore: scoreTxt, // v0.28: points in the current game (or tiebreak)
           inTb: inTb,
+          setAds: ads,
           p1: p1, p2: p2, // v0.40: points won in this game / tiebreak so far (Team 1, Team 2), for Score situation
           tbNeed: inTb ? ((marker && (marker.tb === "TB10" || /10/.test(String(marker.label || "")))) ? 10 : 7) : 0 // v0.40
         };
@@ -1822,12 +1833,11 @@
     var srvTeam = teamOfIdx(s);
     var rd = -1, ra = -1;
     for (var i = 0; i < 4; i++) { if (p.roles[i] === "rd") rd = i; if (p.roles[i] === "ra") ra = i; }
-    if (rd < 0 || ra < 0 || teamOfIdx(rd) === srvTeam) {
-      var opp = [0, 1, 2, 3].filter(function (q) { return teamOfIdx(q) !== srvTeam; });
-      return opp; // sides unknown: both receiving players
-    }
-    if (p.noAdDeciding) return [rd, ra];
-    return [p.court === "ad" ? ra : rd];
+    var want = p.court === "ad" ? ra : rd;
+    if (want < 0) want = p.court === "ad" ? rd : ra;
+    if (want >= 0 && teamOfIdx(want) !== srvTeam) return [want];
+    var opp = [0, 1, 2, 3].filter(function (q) { return teamOfIdx(q) !== srvTeam; });
+    return opp; // sides unknown: both receiving players
   }
   function receivingTeamIdxs(p, m) {
     var dbl = m.matchType === "doubles";
@@ -1960,7 +1970,7 @@
   var MISS_CHOICES = [["n", "Net"], ["g", "Long"], ["w", "Wide"], ["c", "Change of direction"], ["none", "Not marked"]];
   var ERR_CHOICES = [["ue", "Unforced"], ["fe", "Forced"], ["df", "Double fault"]];
   var FLAG_CHOICES = [["ast", "Assist"], ["let", "Let"]]; // v0.37
-  var SIT_CHOICES = [["bp", "Break point"], ["gp", "Game point"]]; // v0.40
+  var SIT_CHOICES = [["bp", "Break point"], ["gp", "Game point"], ["da", "Deuce & Ad"]]; // v0.40, v0.45.9
   function pillsHtml(choices, attr, sel) {
     return choices.map(function (c) {
       var on = sel.indexOf(c[0]) >= 0;
@@ -2032,7 +2042,9 @@
       var ok = false;
       var has = function (arr) { return arr.some(function (x) { return mine.indexOf(x) >= 0; }); };
       if (!role || role === "server") ok = ok || mine.indexOf(serverIdx(p, dbl)) >= 0;
+      if (role === "servingTeam") ok = ok || has(servingTeamIdxs(p, m));
       if (!role || role === "returner") ok = ok || has(returnerIdxs(p, m));
+      if (role === "returningTeam") ok = ok || has(receivingTeamIdxs(p, m));
       if (!role || role === "hitter") ok = ok || has(f.hitterIdxs);
       if (!ok) return false;
     }
@@ -2040,7 +2052,7 @@
     if (filters.serve) {
       var okServe = f.coded;
       if (filters.serve === "1" && f.serve !== "1") okServe = false;
-      if (filters.serve === "2" && f.serve !== "2") okServe = false;
+      if (filters.serve === "2" && (f.serve !== "2" || f.df)) okServe = false;
       if (filters.serve === "ace" && !f.ace) okServe = false;
       if (filters.serve === "df" && !f.df) okServe = false;
       groups.push(Boolean(okServe));
@@ -2101,8 +2113,9 @@
     if (filters.combine === "any" && groups.length >= 2) return groups.some(Boolean);
     return groups.every(Boolean);
   }
-  // v0.40: Score situation. Break point: the receiving side wins the game (tiebreak: the tiebreak) by winning this point.
-  // Game point: the serving side does. A no-ad deciding point (3-3) is both.
+  // v0.40, v0.45.9: Score situation. Break point: the receiving side wins the game by winning this point (never in a tiebreak).
+  // Game point: the serving side wins the game, or either side wins a tiebreak (also a set point on a 10-point tiebreak).
+  // A No-Ad deciding point (3-3) is both. Deuce & Ad: 40-40, Ad-40, or 40-Ad (not tiebreaks).
   function pointHasSituation40(p, m, kind) {
     m = m || p.owner || match;
     if (!m || p.isLet || !isNum(p.p1) || !isNum(p.p2)) return false;
@@ -2112,18 +2125,23 @@
     var st = dbl ? teamOfIdx(s) : (s === 0 ? 1 : (s === 1 ? 2 : 0));
     if (!st) return false;
     var srv = st === 1 ? p.p1 : p.p2, ret = st === 1 ? p.p2 : p.p1;
-    var bp, gp;
+    var useAds = typeof p.setAds === "boolean" ? p.setAds : (m.ads !== false);
+    var bp = false, gp = false, da = false;
     if (p.inTb) {
       var need = p.tbNeed || 7;
-      gp = (srv + 1 >= need) && (srv + 1 - ret >= 2);
-      bp = (ret + 1 >= need) && (ret + 1 - srv >= 2);
-    } else if (m.ads === false && srv >= 3 && ret >= 3) {
-      bp = true; gp = true;
+      var sWin = (srv + 1 >= need) && (srv + 1 - ret >= 2);
+      var rWin = (ret + 1 >= need) && (ret + 1 - srv >= 2);
+      gp = sWin || rWin;
+      bp = false;
+      da = false;
+    } else if (!useAds && srv >= 3 && ret >= 3) {
+      bp = true; gp = true; da = true;
     } else {
       bp = (ret >= 3 && srv < 3) || (ret >= 3 && ret === srv + 1);
       gp = (srv >= 3 && ret < 3) || (srv >= 3 && srv === ret + 1);
+      da = srv >= 3 && ret >= 3;
     }
-    return kind === "bp" ? bp : (kind === "gp" ? gp : false);
+    return kind === "bp" ? bp : (kind === "gp" ? gp : (kind === "da" ? da : false));
   }
   function readFilters() {
     filters.player = el("fPlayer").value;
@@ -2152,8 +2170,8 @@
   // v0.28: short human-readable summary of the search / filters active right now (stamped on clips as they are added).
   function searchSummary() {
     var parts = [];
-    if (filters.player !== "") parts.push(filters.player + (filters.role ? " (" + { hitter: "final shots", server: "serving", returner: "returning" }[filters.role] + ")" : ""));
-    if (filters.serve) parts.push({ "1": "1st serves", "2": "2nd serves", ace: "aces", df: "double faults" }[filters.serve]);
+    if (filters.player !== "") parts.push(filters.player + (filters.role ? " (" + ({ hitter: "final shots", server: "serving", servingTeam: "serving team", returner: "returning", returningTeam: "returning team" }[filters.role] || filters.role) + ")" : ""));
+    if (filters.serve) parts.push({ "1": "1st serves", "2": "2nd serves in", ace: "aces", df: "double faults" }[filters.serve]);
     if (filters.shots.length) parts.push(filters.shots.map(shotChoiceLabel).join(filters.shotTypeMode === "all" ? " + " : " or ")); // v0.33, v0.34
     if (filters.outcome && !(filters.outcome === "error" && filters.err.length)) parts.push({ winner: "winners", error: "errors", missret: "missed returns" }[filters.outcome]);
     if (filters.err.length) parts.push(filters.err.map(function (c) { return { ue: "unforced errors", fe: "forced errors", df: "double faults" }[c]; }).join(" or "));
@@ -2174,8 +2192,8 @@
   function filterSlug() {
     var parts = [];
     if (filters.player !== "") parts.push(filters.player);
-    if (filters.player !== "" && filters.role) parts.push(filters.role === "hitter" ? "final-shots" : filters.role);
-    if (filters.serve) parts.push({ "1": "1st-serves", "2": "2nd-serves", ace: "aces", df: "double-faults" }[filters.serve]);
+    if (filters.player !== "" && filters.role) parts.push({ hitter: "final-shots", server: "server", servingTeam: "serving-team", returner: "returner", returningTeam: "returning-team" }[filters.role] || filters.role);
+    if (filters.serve) parts.push({ "1": "1st-serves", "2": "2nd-serves-in", ace: "aces", df: "double-faults" }[filters.serve]);
     filters.shots.forEach(function (c) { parts.push(shotChoiceLabel(c)); });
     if (filters.outcome && !(filters.outcome === "error" && filters.err.length)) parts.push({ winner: "winners", error: "errors", missret: "missed-returns" }[filters.outcome]);
     filters.err.forEach(function (c) { parts.push({ ue: "unforced-errors", fe: "forced-errors", df: "double-faults" }[c]); }); // v0.33
@@ -5714,7 +5732,7 @@
     }
     readFilters();
     if (filters.player !== "") {
-      var role = dd.attribution === "player" ? "hitter" : (dd.role === "s" || dd.role === "servingTeam" ? "server" : (dd.role === "rd" || dd.role === "ra" || dd.role === "returningTeam" ? "returner" : ""));
+      var role = dd.attribution === "player" ? "hitter" : (dd.role === "s" ? "server" : (dd.role === "servingTeam" ? "servingTeam" : (dd.role === "rd" || dd.role === "ra" ? "returner" : (dd.role === "returningTeam" ? "returningTeam" : ""))));
       if (role) setSel("fRole", role);
     }
     // v0.33: Stats sends lists (shotTypes, missDirs, errorDetail) and, from older versions, single values (shotType, missDirection). Both work.
@@ -5736,12 +5754,12 @@
     var serve = { first: "1", second: "2", ace: "ace", df: "df" }[dd.serve] || (ending === "ace" ? "ace" : "");
     if (!serve && errs.length === 1 && errs[0] === "df") serve = "df";
     if (serve) setSel("fServe", serve);
-    var len = { "1-2": "1-2", "3-4": "3-4", "5-8": "5-8", "9+": "9+" }[dd.rallyLength] || "";
+    var len = { "1-2": "1-2", "3-4": "3-4", "5-8": "5-8", "7+": "7+", "9+": "9+" }[dd.rallyLength] || "";
     if (!len && /^rally[0-3]$/.test(dk)) len = ["1-2", "3-4", "5-8", "9+"][+dk.slice(5)];
     if (len) setSel("fLen", len);
     var missMap = { net: "n", n: "n", wide: "w", w: "w", long: "g", g: "g", cod: "c", c: "c", changeofdirection: "c", none: "none", notmarked: "none", unmarked: "none", nomark: "none", u: "none" }; // v0.34: Stats sends "u" for Not marked
     var misses = uniq(ddList("missDirs", "missDirection").map(function (x) { return missMap[x] || ""; }));
-    if (!misses.length && /^miss_(net|wide|long)$/.test(dk)) misses = [{ net: "n", wide: "w", long: "g" }[dk.slice(5)]];
+    if (!misses.length && /^miss_(net|wide|long|cod)$/.test(dk)) misses = [{ net: "n", wide: "w", long: "g", cod: "c" }[dk.slice(5)]];
     filters.miss = normMiss(misses);
     var rq = { weak: "-rw", avg: "-ra", good: "-rg" }[dd.returnQuality] || "";
     if (!rq && /^rq_(weak|avg|good)$/.test(dk)) rq = { weak: "-rw", avg: "-ra", good: "-rg" }[dk.slice(3)];
@@ -5753,11 +5771,14 @@
     var shots = uniq(ddList("shotTypes", "shotType").map(function (x) { return shotMap[x] || ""; }));
     if (!shots.length && /^shot[WE]?:/.test(dk)) {
       var lab = dk.slice(dk.indexOf(":") + 1);
-      var s1 = { "Forehand": "f", "Backhand": "b", "FH Volley": "v", "BH Volley": "v", "Volley (FH/BH not marked)": "v", "Overhead": "o", "Drop Shot": "d", "Lob": "l", "Half-Volley": "h", "Serve": "serve" }[lab] || "";
+      // v0.45.9: Overview Forehand / Backhand groundstroke drilldowns stay pinned to the exact Stats point list without pre-checking the broader Forehand / Backhand button.
+      var s1 = { "FH Volley": "v", "BH Volley": "v", "Volley (FH/BH not marked)": "v", "Overhead": "o", "Dropshot": "d", "Drop Shot": "d", "Lob": "l", "Half-Volley": "h", "Serve": "serve" }[lab] || "";
       if (s1) shots = [s1];
     }
     filters.shots = shots;
     filters.flags = uniq(ddList("flags", "flags").map(function (x) { return x.replace(/^-/, ""); })).filter(function (x) { return x === "ast" || x === "let"; }); // v0.37
+    var sitMap459 = { bp: "bp", breakpoint: "bp", gp: "gp", gamepoint: "gp", da: "da", deucead: "da" };
+    filters.sit = uniq(ddList("situations", "situation").map(function (x) { return sitMap459[x] || ""; })); // v0.45.9
     filters.shotTypeMode = normMode(ddGet("shotTypeMode")); filters.missDirMode = normMode(ddGet("missDirMode")); renderModeToggles(); // v0.34: Stats v0.16 Match any / Match all (missing = Match any)
     renderShotChoices();
     var noteQ = ddGet("noteSearch"); // v0.37.1: Stats v0.19.1 Note contains

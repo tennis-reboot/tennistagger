@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.26.11
+  TennisTracker Stats v0.26.12
+  - v0.26.12: Semantics consistency fixes:
+      1) Tiebreak deciding points (both 7-point and 10-point) now count as Game points (and Set points on 10-point tiebreaks),
+         never as Break points, matching Builder v0.45.9.
+      2) Overview Miss detail Not marked now excludes Change of direction (c) errors so it matches Deep Dive and Builder 1-for-1;
+         a Change of direction row appears in Overview Miss detail only when at least one c error is present.
   - v0.26.11: Deep Dive Forehand and Backhand Shot Type buttons match the f and b tags directly, so they include
       forehand / backhand volleys, half volleys, approaches, drop shots and lobs, in both Match any and Match all (same as Builder v0.45.8).
       Overview Shot Types rows "Forehand" and "Backhand" are now "FH Groundstroke" and "BH Groundstroke", each with a ? note.
@@ -648,7 +653,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.26.11</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.26.12</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -1339,7 +1344,7 @@
       rq: { weak: { n: 0, w: 0 }, avg: { n: 0, w: 0 }, good: { n: 0, w: 0 }, putaway: { n: 0, w: 0 } }, rqTagged: 0,
       sq: { weak: { n: 0, w: 0 }, avg: { n: 0, w: 0 }, good: { n: 0, w: 0 } }, sqTagged: 0,
       rally: [ { p: 0, w: 0 }, { p: 0, w: 0 }, { p: 0, w: 0 }, { p: 0, w: 0 } ],
-      shots: {}, winners: 0, errors: 0, ue: 0, fe: 0, miss: { net: 0, long: 0, wide: 0, unmarked: 0 },
+      shots: {}, winners: 0, errors: 0, ue: 0, fe: 0, miss: { net: 0, long: 0, wide: 0, cod: 0, unmarked: 0 },
       untaggedTeam: 0, errB: {},
       retSide26: { deuce: newRetSide26(), ad: newRetSide26() }, // v0.26: doubles returns by court side
       srvSide264: { deuce: newSrvSide264(), ad: newSrvSide264() }, // v0.26.4: serves by court side (singles and doubles)
@@ -1546,12 +1551,13 @@
         if (p.df) shotRow(st, "Serve").e++;
         else shotRow(st, shotType(p, h.n)).e++;
         var eb = errBucketOf(p, h.n);
-        if (!st.errB[eb]) st.errB[eb] = { n: 0, net: 0, long: 0, wide: 0, unmarked: 0 };
+        if (!st.errB[eb]) st.errB[eb] = { n: 0, net: 0, long: 0, wide: 0, cod: 0, unmarked: 0 };
         st.errB[eb].n++;
         if (!p.df) {
           if (p.desc.n) { st.miss.net++; st.errB[eb].net++; }
           else if (p.desc.g) { st.miss.long++; st.errB[eb].long++; }
           else if (p.desc.w) { st.miss.wide++; st.errB[eb].wide++; }
+          else if (p.desc.c) { st.miss.cod++; st.errB[eb].cod++; }
           else { st.miss.unmarked++; st.errB[eb].unmarked++; }
         }
       }
@@ -1904,7 +1910,7 @@
       }
       if (type === "game" || type === "tb") {
         marker = r; inTb = type === "tb"; ptInSection = 0; t0 = 0; t1 = 0;
-        tbNeed = r.tb === "TB10" ? 10 : 7;
+        tbNeed = (r.tb === "TB10" || /10/.test(String(r.label || ""))) ? 10 : 7;
         return;
       }
       if (type !== "point") return;
@@ -1914,12 +1920,21 @@
       if (pt && marker && pt.serverTeam >= 0) {
         var sT = pt.serverTeam, rT = 1 - sT;
         var s = sT === 0 ? t0 : t1, q = rT === 0 ? t0 : t1;
-        var rec = { pt: pt, serverTeam: sT, returnTeam: rT, inTb: inTb, bp: false, gp: false, deuceAd: false, serverWon: Boolean(pt.p.serverWon) };
+        var rec = { pt: pt, serverTeam: sT, returnTeam: rT, inTb: inTb, tbNeed: inTb ? tbNeed : 0, bp: false, gp: false, gpTeam: -1, setPoint: false, deuceAd: false, serverWon: Boolean(pt.p.serverWon) };
         if (inTb) {
           rec.tb = true;
+          var t0Win = (t0 + 1 >= tbNeed) && (t0 + 1 - t1 >= 2);
+          var t1Win = (t1 + 1 >= tbNeed) && (t1 + 1 - t0 >= 2);
+          if (t0Win || t1Win) {
+            rec.gp = true;
+            rec.gpTeam = t0Win ? 0 : 1;
+            if (tbNeed === 10) rec.setPoint = true;
+          }
+          rec.bp = false;
         } else {
           rec.gp = setAds ? (s >= 3 && s > q) : (s === 3);
           rec.bp = setAds ? (q >= 3 && q > s) : (q === 3);
+          rec.gpTeam = rec.gp ? sT : -1;
           rec.deuceAd = s >= 3 && q >= 3;
         }
         out.push(rec);
@@ -1952,7 +1967,7 @@
       var my = teamOfIdx(pi, e.m.dbl);
       pressurePoints21(e).forEach(function (rec) {
         var myWon = (rec.serverWon ? rec.serverTeam : rec.returnTeam) === my;
-        if (rec.inTb) { pr.tbAll++; pr.tb.n++; if (myWon) pr.tb.w++; return; }
+        if (rec.inTb) { pr.tbAll++; pr.tb.n++; if (myWon) pr.tb.w++; if (rec.gp && rec.gpTeam === my) { pr.gp.n++; if (myWon) pr.gp.w++; } return; }
         if (rec.bp && rec.returnTeam === my) { pr.bpConv.n++; if (myWon) pr.bpConv.w++; }
         if (rec.bp && rec.serverTeam === my) { pr.bpSaved.n++; if (myWon) pr.bpSaved.w++; }
         if (rec.gp && rec.serverTeam === my) { pr.gp.n++; if (myWon) pr.gp.w++; }
@@ -1994,8 +2009,8 @@
       if (row[0] === "tb" && !anyTb) return;
       h += '<tr data-pr="' + row[0] + '"><td>' + esc(row[1]) + '</td>' + cols21.map(function (c) { return '<td class="' + (c.focus ? "focus" : "") + '">' + esc(prCell21(c.pr[row[0]])) + '</td>'; }).join("") + '</tr>';
     });
-    h += '</tbody></table></div><div class="foot">Each cell: won / played (win %). Break point = the returning ' + (anyDbl ? "team" : "player") + ' can win the game with this point. Game point = the serving ' + (anyDbl ? "team" : "player") +
-      ' can win the game with this point. Deuce &amp; Ad = points played at 40-40, Ad-40 or 40-Ad' + (sel.some(function (e) { return !e.m.ads; }) ? " (in No-Ad games, the deciding 40-40 point)" : "") + '. ' +
+    h += '</tbody></table></div><div class="foot">Each cell: won / played (win %). Break point = the returning ' + (anyDbl ? "team" : "player") + ' can win the game with this point (never in a tiebreak). Game point = the serving ' + (anyDbl ? "team" : "player") +
+      ' can win the game with this point, or a tiebreak-winning point for either side (also a set point on a 10-point tiebreak). Deuce &amp; Ad = points played at 40-40, Ad-40 or 40-Ad' + (sel.some(function (e) { return !e.m.ads; }) ? " (in No-Ad games, the deciding 40-40 point)" : "") + '. ' +
       (anyDbl ? "In doubles, pressure points count for the player's team. " : "") + 'Let points are ignored.</div></section>';
     return h;
   }
@@ -2297,13 +2312,16 @@
     });
     shotRows.push(shotCells265({ drill: "shotTotal", label: shotSplit265 ? "Total" : "Total (winners / errors \u00b7 ending shots \u00b7 net)", total: true, html: function (s) { return weHtml(s.winners, s.errors, "winners", "errors") + esc(" \u00b7 " + (s.winners + s.errors) + " \u00b7 net " + (s.winners - s.errors > 0 ? "+" : "") + (s.winners - s.errors)); } }, columns[0].st.winners, columns[0].st.errors));
     shotRows.push({ label: "Miss detail (errors)", sec: true });
-    [["net", "Net"], ["long", "Long"], ["wide", "Wide"], ["unmarked", "Not marked"]].forEach(function (x) {
-      var mr20 = { drill: "miss_" + x[0], label: x[1], sub: true, fn: function (s) { var t = s.miss.net + s.miss.long + s.miss.wide + s.miss.unmarked; return s.miss[x[0]] + (t ? " (" + (100 * s.miss[x[0]] / t).toFixed(0) + "%)" : ""); } };
+    var missRows2612 = [["net", "Net"], ["long", "Long"], ["wide", "Wide"]];
+    if (columns.some(function (c) { return (c.st.miss.cod || 0) > 0; })) missRows2612.push(["cod", "Change of direction"]);
+    missRows2612.push(["unmarked", "Not marked"]);
+    missRows2612.forEach(function (x) {
+      var mr20 = { drill: "miss_" + x[0], label: x[1], sub: true, fn: function (s) { var t = s.miss.net + s.miss.long + s.miss.wide + (s.miss.cod || 0) + s.miss.unmarked; var v = s.miss[x[0]] || 0; return v + (t ? " (" + (100 * v / t).toFixed(0) + "%)" : ""); } };
       if (x[0] === "unmarked" && columns.some(function (c) { return c.st.miss.unmarked > 0; })) { // v0.20
         var lp20 = columns.filter(function (c) { return c.focus; })[0] || columns[0];
         if (!(lp20.st.miss.unmarked > 0)) lp20 = columns.filter(function (c) { return c.st.miss.unmarked > 0; })[0];
         mr20.labelHtml = '<button type="button" class="stat-link nm-link20" data-nmjump20="' + esc(lp20.name) + '" title="' + esc(nmTip20(lp20.name)) + '">Not marked</button>';
-        mr20.html = function (s) { var t = s.miss.net + s.miss.long + s.miss.wide + s.miss.unmarked; var txt = s.miss.unmarked + (t ? " (" + (100 * s.miss.unmarked / t).toFixed(0) + "%)" : ""); return s.miss.unmarked > 0 ? nmLink20(s.__nmName20 || "", txt) : esc(txt); };
+        mr20.html = function (s) { var t = s.miss.net + s.miss.long + s.miss.wide + (s.miss.cod || 0) + s.miss.unmarked; var txt = s.miss.unmarked + (t ? " (" + (100 * s.miss.unmarked / t).toFixed(0) + "%)" : ""); return s.miss.unmarked > 0 ? nmLink20(s.__nmName20 || "", txt) : esc(txt); };
         delete mr20.fn;
       }
       if (shotSplit265) { // v0.26.5: one right aligned cell across Winners | Errors | +/-
@@ -2627,7 +2645,7 @@
         '<div class="tog-row" id="ddFlags" role="group" aria-label="Flags (pick one or more)">' +
         DD_FLAGS.map(function (o) { return '<button type="button" class="tog" aria-pressed="false" data-multi="flags" data-val="' + o[0] + '" title="' +
           (o[0] === "let" ? "Show only Let points (replayed points, ignored in score and stats). Let points are hidden unless this is picked." : "Show only points with an Assist") + '">' + esc(o[1]) + '</button>'; }).join("") + '</div></div>' +
-      '<div class="f multi two" id="wrap_ddSits"><div class="lbl-row"><span class="lbl" title="Break point: the returning side can win the game with this point. Game point: the serving side can win the game with this point. A No-Ad deciding point is both. Deuce &amp; Ad: points played at 40-40, Ad-40 or 40-Ad (in No-Ad games, the deciding 40-40 point). Pick one or more; a point shows if it is any of the picked situations.">Score situation (pick one or more)</span></div>' +
+      '<div class="f multi two" id="wrap_ddSits"><div class="lbl-row"><span class="lbl" title="Break point: the returning side can win the game with this point (never in a tiebreak). Game point: the serving side can win the game with this point, or either side can win a tiebreak (also counts as a set point on a 10-point tiebreak). A No-Ad deciding point is both. Deuce &amp; Ad: points played at 40-40, Ad-40 or 40-Ad (in No-Ad games, the deciding 40-40 point). Pick one or more; a point shows if it is any of the picked situations.">Score situation (pick one or more)</span></div>' +
         '<div class="tog-row" id="ddSits" role="group" aria-label="Score situation (pick one or more)">' +
         DD_SITS.map(function (o) { return '<button type="button" class="tog" aria-pressed="false" data-multi="situations" data-val="' + o[0] + '">' + esc(o[1]) + '</button>'; }).join("") + '</div></div>' +
       '<div class="f wide" id="wrap_ddSearch"><label class="lbl" for="ddSearch">Search (notes, code, or description)</label><input type="search" id="ddSearch" placeholder="e.g. volley, Ken floaty"></div>' +
@@ -3391,7 +3409,7 @@
     return !r.pt.p.ace;
   }
   function dShotLabel(r) { var p = r.pt.p; return p.df ? "Serve" : shotType(p, r.h.n); }
-  function dMissDir(r) { var d = r.pt.p.desc; return d.n ? "net" : d.g ? "long" : d.w ? "wide" : "unmarked"; }
+  function dMissDir(r) { var d = r.pt.p.desc; return d.n ? "net" : d.g ? "long" : d.w ? "wide" : d.c ? "cod" : "unmarked"; }
 
   // key -> { label, filters (Deep Dive dropdowns), test (extra exact rule), note }
   var DRILLS = {
@@ -3439,6 +3457,7 @@
     miss_net: { label: "Errors into the net", filters: { attribution: "player", missDirection: "net" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "net"; } },
     miss_long: { label: "Errors long", filters: { attribution: "player", missDirection: "long" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "long"; } },
     miss_wide: { label: "Errors wide", filters: { attribution: "player", missDirection: "wide" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "wide"; } },
+    miss_cod: { label: "Errors on change of direction", filters: { attribution: "player", missDirection: "cod" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "cod"; } },
     miss_unmarked: { label: "Errors with miss direction not marked", filters: { attribution: "player", missDirs: ["u"] }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "unmarked"; } }
   };
   function drillFor(key) {
