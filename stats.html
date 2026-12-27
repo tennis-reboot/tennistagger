@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.26.12
+  TennisTracker Stats v0.26.13
+  - v0.26.13: Semantics cleanup. Deep Dive Miss detail choice "No miss direction marked" now reads "No miss detail marked",
+      with a hover tip: errors with no miss detail marked (none of Net, Long, Wide, or Change of direction), same tip as Builder.
+      Overview Shot Types row "Half-Volley" now displays as "Half Volley" (internal key unchanged).
   - v0.26.12: Semantics consistency fixes:
       1) Tiebreak deciding points (both 7-point and 10-point) now count as Game points (and Set points on 10-point tiebreaks),
          never as Break points, matching Builder v0.45.9.
@@ -653,7 +656,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.26.12</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.26.13</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -1874,7 +1877,7 @@
     else { try { window.open("./index.html", "tt-tagger"); } catch (_) {} }
   }
   // v0.26.11: Overview Shot Types shows the groundstroke rows as FH / BH Groundstroke. Internal keys stay "Forehand" / "Backhand".
-  function shotRowLabel2611(t) { return t === "Forehand" ? "FH Groundstroke" : (t === "Backhand" ? "BH Groundstroke" : t); }
+  function shotRowLabel2611(t) { return t === "Forehand" ? "FH Groundstroke" : (t === "Backhand" ? "BH Groundstroke" : (t === "Half-Volley" ? "Half Volley" : t)); } // v0.26.13: display label only
   var SHOT_ORDER = ["Forehand", "Backhand", "FH Volley", "BH Volley", "Volley (FH/BH not marked)", "Overhead", "Dropshot", "Lob", "Half-Volley", "Serve", "Return (shot not marked)", "Other (shot not marked)"];
   var RALLY_LABELS = ["1\u20132 shots (Serve / Return)", "3\u20134 shots", "5\u20138 shots", "9+ shots"];
   var SQ24 = [["weak", "Weak serve"], ["avg", "Average serve"], ["good", "Good serve"]]; // v0.24
@@ -2518,7 +2521,7 @@
   var DD_DETAIL_LABELS = { winner: "Winner (not an ace)", ace: "Ace", ue: "Unforced error", fe: "Forced error", df: "Double fault" };
   function ddMultiLabel(key, v) {
     var f = DD_MULTI.filter(function (x) { return x[0] === key; })[0];
-    if (key === "missDirs" && v === "u") return "No miss direction marked"; // v0.20.1
+    if (key === "missDirs" && v === "u") return "No miss detail marked"; // v0.20.1
     var o = f ? f[4].filter(function (x) { return x[0] === v; })[0] : null;
     return o ? o[1] : v;
   }
@@ -2637,7 +2640,7 @@
         return '<div class="f multi' + f[3] + '" id="wrap_' + f[1] + '"><div class="lbl-row"><span class="lbl">' + esc(f[2]) + '</span>' +
           '<select class="mode-sel" id="' + mk + 'Sel" data-modekey="' + mk + '" aria-label="' + esc(f[2]) + ': combine picked choices" title="Any selection: show a point if ANY of the picked choices fits. All selections: show a point only if EVERY picked choice is on it.">' +
           '<option value="any">' + (f[0] === "shotTypes" ? "Shot" : "Miss") + ' matches any selection</option>' +
-          '<option value="all">' + (f[0] === "shotTypes" ? "Shot" : "Miss") + ' matches all selections</option>' + (f[0] === "missDirs" ? '<option value="none">No miss direction marked</option>' : "") + '</select></div>' +
+          '<option value="all">' + (f[0] === "shotTypes" ? "Shot" : "Miss") + ' matches all selections</option>' + (f[0] === "missDirs" ? '<option value="none" title="Errors with no miss detail marked (none of Net, Long, Wide, or Change of direction)">No miss detail marked</option>' : "") + '</select></div>' +
           '<div class="tog-row' + (f[0] === "shotTypes" ? " shot-grid" : "") + '" id="' + f[1] + '" role="group" aria-label="' + esc(f[2]) + ' (pick one or more)">' +
           f[4].map(function (o) { var tip2611 = f[0] === "shotTypes" && o[0] === "f" ? ' title="Any shot tagged forehand, including forehand volleys, half volleys, approaches, drop shots and lobs."' : (f[0] === "shotTypes" && o[0] === "b" ? ' title="Any shot tagged backhand, including backhand volleys, half volleys, approaches, drop shots and lobs."' : ""); return '<button type="button" class="tog" aria-pressed="false" data-multi="' + f[0] + '" data-val="' + o[0] + '"' + tip2611 + '>' + esc(o[1]) + '</button>'; }).join("") + '</div></div>';
       }).join("") +

@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.24
+  TennisTracker Tagger  v0.79.25
+  v0.79.25: Semantics cleanup. Plain-English summaries say "Change of direction" instead of "COD" (the compact "Change Direction" button stays, with a "Change of direction" hover tip).
+      Double fault summaries show the court side, for example "Double Fault (Philip) (deuce side)", whenever the side is known from the score,
+      and leave the side off only on an untagged No-Ad deciding point, matching Stats and Builder. Removed the em dash from the missing video message.
   v0.79.24: A match deleted in Library stays deleted here (only matches this tab made and has not saved yet are kept). Auto-save never records a skipped write as saved. SwingVision Replace existing match can be undone right after, and the replaced match goes to Recently Deleted in Library.
   v0.79.23: The out-of-sync banner buttons are now Save to Library File and Load Library File into Browser, on Tagger, Stats, Builder and Library.
       The Match Setup button Save Library is now Save to Library File. The banner times use the latest match update, and other open tabs
@@ -1880,7 +1883,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.24</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.25</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2150,7 +2153,7 @@
               <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="n"><span class="lbl">Net</span><kbd class="kbcap66">N</kbd></button>
               <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="w"><span class="lbl">Wide</span><kbd class="kbcap66">W</kbd></button>
               <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="g"><span class="lbl">Long</span><kbd class="kbcap66">G</kbd></button>
-              <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="c"><span class="lbl">Change Direction</span><kbd class="kbcap66">C</kbd></button>
+              <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="c" title="Change of direction"><span class="lbl">Change Direction</span><kbd class="kbcap66">C</kbd></button>
             </div>
           </div>
           <div id="srOverlay791" class="hidden" role="dialog" aria-label="Grade Serve and Return quality"></div>
@@ -13203,7 +13206,7 @@
     words.push(outcome === "x" ? "Error" : "Winner");
     var s = words.join(" ");
     if (outcome === "x") {
-      var miss = d.indexOf("n") >= 0 ? "Net" : d.indexOf("w") >= 0 ? "Wide" : d.indexOf("g") >= 0 ? "Long" : d.indexOf("c") >= 0 ? "COD" : "";
+      var miss = d.indexOf("n") >= 0 ? "Net" : d.indexOf("w") >= 0 ? "Wide" : d.indexOf("g") >= 0 ? "Long" : d.indexOf("c") >= 0 ? "Change of direction" : "";
       if (miss) s += " (" + miss + ")";
     }
     return s;
@@ -13227,6 +13230,19 @@
     }
     return t;
   }
+  /* v0.79.25: court side for double fault summaries, same rule as Stats pt.side264 and Builder courtSide457.
+     Uses the -deuce / -ad choice when recorded, otherwise the side from the score. On a No-Ad deciding point
+     (40-40 in a No-Ad game, singles or doubles) with no -deuce / -ad recorded, the side is unknown (""). */
+  function dfCourtSide7925(info, flags) {
+    info = info || {};
+    flags = flags || [];
+    if (flags.indexOf("-ad") >= 0) return "ad";
+    if (flags.indexOf("-deuce") >= 0) return "deuce";
+    if (info.isNoAdDeciding) return "";
+    var sb = String(info.scoreBefore || "");
+    if (info.isNoAdSet && !info.inTb && /, 40-40$/.test(sb)) return ""; // singles No-Ad deciding point
+    return info.court === "ad" ? "ad" : (info.court === "deuce" ? "deuce" : "");
+  }
   function pointEnglish(info) {
     var r = info.row;
     var raw = String(r.code || "").trim();
@@ -13246,6 +13262,8 @@
       else if (flags.indexOf("-rg") >= 0) extras.push("Good Return");
       if (/^(?:df|123d?|12d)$/i.test(core)) {
         out = "Double Fault (" + engServerName(info) + ")";
+        var dfSide7925 = dfCourtSide7925(info, flags); // v0.79.25: court side from the score, same as Stats and Builder
+        if (dfSide7925) out += " (" + dfSide7925 + " side)";
       } else if (/^(?:1|2|12)a$/i.test(core)) {
         var second = /^(?:2|12)a$/i.test(core);
         out = (second ? "2nd" : "1st") + " Serve Ace (" + engServerName(info) + ")";
@@ -13292,8 +13310,9 @@
         }
       }
       if (extras.length) out += " \u00b7 " + extras.join(" \u00b7 ");
-      if (flags.indexOf("-ad") >= 0 && out.indexOf("Ad side") < 0) out += " \u00b7 Ad side";
-      else if (flags.indexOf("-deuce") >= 0 && out.indexOf("Deuce side") < 0) out += " \u00b7 Deuce side";
+      var dfHasSide7925 = /^(?:df|123d?|12d)$/i.test(core) && /\((?:deuce|ad) side\)/.test(out); // v0.79.25: double fault already shows its side
+      if (!dfHasSide7925 && flags.indexOf("-ad") >= 0 && out.indexOf("Ad side") < 0) out += " \u00b7 Ad side";
+      else if (!dfHasSide7925 && flags.indexOf("-deuce") >= 0 && out.indexOf("Deuce side") < 0) out += " \u00b7 Deuce side";
       if (flags.indexOf("-let") >= 0) out = out ? out + " \u00b7 Let (unscored)" : "Let (unscored)"; // v0.63
     }
     if (note) out += (out ? " \u00b7 " : "") + "Note: " + note;
@@ -15174,7 +15193,7 @@
   /* ---- Reopen: file missing / renamed ---- */
   var v23RelinkPending = false;
   function v23ShowReopenMissing(name) {
-    el("reopenMissingText").innerHTML = 'Couldn\'t find "<b>' + escapeHtmlV6(name || "the video") + '</b>" &mdash; it may have been renamed or moved.';
+    el("reopenMissingText").innerHTML = 'Couldn\'t find "<b>' + escapeHtmlV6(name || "the video") + '</b>". It may have been renamed or moved.';
     v23Open("reopenMissingModal");
   }
   function v23PickRelinkFile() {
