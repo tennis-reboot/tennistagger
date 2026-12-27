@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.26.9
+  TennisTracker Stats v0.26.10
+  - v0.26.10: Deep Dive double fault summaries add the court side, for example "Double fault by Philip (deuce side)."
+      (no side on an untagged No-Ad deciding point). New Court Side filter (All / Deuce side / Ad side) in Deep Dive, using the
+      same court side as the Overview Deuce / Ad columns; it is saved with views and sent to Builder v0.45.7. Half volley
+      summaries in Deep Dive say forehand or backhand when tagged (Overview Shot Types keeps its single Half-Volley row).
   - v0.26.9: Save View on a library file opened with Open Library File writes that view to the opened file, not the browser library. Auto-save never records a skipped write as saved. Recently Deleted entries in the library file are kept.
   - v0.26.8: Same out-of-sync warning as Tagger.
       When the browser library and the linked .json file are different, a bold full-width alert banner right under the top bar says so,
@@ -639,7 +643,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.26.9</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.26.10</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -2448,7 +2452,7 @@
   var ddShowAll = false;
   var DD_ROW_CAP = 200;
   var DD_DEFAULTS = { matchType: "all", role: "all", serve: "all", serveQuality: "all", returnQuality: "all", rallyLength: "all", situations: [], outcome: "all",
-    ending: "all", detail: "all", attribution: "all", shotTypes: [], missDirs: [], flags: [], shotTypeMode: "any", missDirMode: "any", search: "", noteSearch: "", netInvolved: "all" }; // v0.19.1: noteSearch = Note contains; v0.23: netInvolved
+    ending: "all", detail: "all", attribution: "all", shotTypes: [], missDirs: [], flags: [], shotTypeMode: "any", missDirMode: "any", search: "", noteSearch: "", netInvolved: "all", courtSide: "all" }; // v0.19.1: noteSearch = Note contains; v0.23: netInvolved; v0.26.10: courtSide
   // v0.15: Deep Dive state always starts from fresh arrays (never share the arrays inside DD_DEFAULTS)
   function ddFresh() { ddEndAuto262 = false; ddEndBefore262 = "all"; var o = Object.assign({}, DD_DEFAULTS); o.shotTypes = []; o.missDirs = []; o.flags = []; o.situations = []; return o; }
   function ddCopy(d) { var o = Object.assign({}, d); o.shotTypes = (d.shotTypes || []).slice(); o.missDirs = (d.missDirs || []).slice(); o.flags = (d.flags || []).slice(); o.situations = (d.situations || []).slice(); return o; }
@@ -2459,6 +2463,7 @@
     ["matchType", "ddMatchType", "Match Type", [["all", "All"], ["doubles", "Doubles"], ["singles", "Singles"]]],
     ["role", "ddRole", "Player Role", [["all", "All"], ["s", "Server"], ["sp", "Server's partner"], ["rd", "Returner (deuce side)"], ["ra", "Returner (ad side)"], ["servingTeam", "Serving Team"], ["returningTeam", "Returning Team"]]],
     ["serve", "ddServe", "Serve", [["all", "All"], ["first", "1st Serve In"], ["second", "2nd Serve In"], ["ace", "Ace"], ["df", "Double Fault"]]],
+    ["courtSide", "ddCourt2610", "Court Side", [["all", "All"], ["deuce", "Deuce side"], ["ad", "Ad side"]]], // v0.26.10
     ["serveQuality", "ddSQ24", "Serve Quality", [["all", "All"], ["weak", "Weak"], ["avg", "Average"], ["good", "Good"]]], // v0.24
     ["returnQuality", "ddRQ", "Return Quality", [["all", "All"], ["weak", "Weak"], ["avg", "Average"], ["good", "Good"]]],
     ["rallyLength", "ddRally", "Rally Length", [["all", "All"], ["1-2", "1\u20132"], ["3-4", "3\u20134"], ["5-8", "5\u20138"], ["7+", "7+ shots"], ["9+", "9+"]]],
@@ -2559,6 +2564,7 @@
       } else if (k === "shotTypeMode" || k === "missDirMode") { dd[k] = v === "all" ? "all" : "any";
       } else if (typeof v === "string" && k !== "ending" && k !== "shotType" && k !== "missDirection" && Object.prototype.hasOwnProperty.call(DD_DEFAULTS, k) && !Array.isArray(DD_DEFAULTS[k])) dd[k] = v;
     });
+    if (dd.courtSide !== "deuce" && dd.courtSide !== "ad") dd.courtSide = "all"; // v0.26.10
     var endSet262 = src && typeof src.ending === "string"; // v0.26.2
     if (hadDetail) ddReconcile("detail");
     else if (dd.serve === "ace" || dd.serve === "df") ddReconcile("serve");
@@ -2820,12 +2826,17 @@
     var server = nameOf(e, pt.serverIdx);
     var parts = [];
     if (p.df) {
-      parts.push("Double fault by " + server + ".");
+      var cs2610 = pt.side264 === "deuce" || pt.side264 === "ad" ? " (" + pt.side264 + " side)" : ""; // v0.26.10: no side on an untagged No-Ad deciding point
+      parts.push("Double fault by " + server + cs2610 + ".");
     } else if (p.ace) {
       parts.push("Ace by " + server + (p.secondIn ? " (2nd serve)" : "") + ".");
     } else {
       parts.push((p.secondIn ? "2nd" : "1st") + " serve in by " + server + ".");
       var shotName = shotType(p, h.n).replace("Half-Volley", "Half volley");
+      if (shotName === "Half volley" && p.desc) { // v0.26.10: say forehand / backhand half volley when tagged (Overview Shot Types keeps one Half-Volley row)
+        if (p.desc.f && !p.desc.b) shotName = "Forehand half volley";
+        else if (p.desc.b && !p.desc.f) shotName = "Backhand half volley";
+      }
       var who = h.idx >= 0 ? nameOf(e, h.idx) : (h.untagged ? "a player on " + (h.side === "server" ? "the serving team" : "the returning team") + " (hitter not named)" : "unknown");
       var endTxt;
       if (h.isWinner) endTxt = shotName + " winner by " + who;
@@ -2860,6 +2871,7 @@
       else if (rec.serve !== dd.serve) return false;
     }
     if (dd.serveQuality && dd.serveQuality !== "all" && rec.sq !== dd.serveQuality) return false; // v0.24
+    if ((dd.courtSide === "deuce" || dd.courtSide === "ad") && rec.pt.side264 !== dd.courtSide) return false; // v0.26.10: same court side as the Overview Deuce / Ad columns
     if (dd.returnQuality !== "all" && rec.rq !== dd.returnQuality) return false;
     if (dd.rallyLength === "7+") { if (!(rec.len >= 7)) return false; } // v0.22: same as Builder v0.40
     else if (dd.rallyLength !== "all" && rec.rally !== dd.rallyLength) return false;
@@ -3250,6 +3262,7 @@
       ddAssign(d);
       if (d.shotTypeMode !== "all") dd.shotTypeMode = "any"; // v0.16: older saved views open with Match any
       if (d.missDirMode !== "all") dd.missDirMode = "any";
+      if (d.courtSide !== "deuce" && d.courtSide !== "ad") dd.courtSide = "all"; // v0.26.10: older saved views open with All
       applied.push("Deep Dive");
     }
     return applied;
