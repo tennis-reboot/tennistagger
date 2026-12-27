@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.23
+  TennisTracker Tagger  v0.79.24
+  v0.79.24: A match deleted in Library stays deleted here (only matches this tab made and has not saved yet are kept). Auto-save never records a skipped write as saved. SwingVision Replace existing match can be undone right after, and the replaced match goes to Recently Deleted in Library.
   v0.79.23: The out-of-sync banner buttons are now Save to Library File and Load Library File into Browser, on Tagger, Stats, Builder and Library.
       The Match Setup button Save Library is now Save to Library File. The banner times use the latest match update, and other open tabs
       clear or refresh when one tab fixes the mismatch.
@@ -1879,7 +1880,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.23</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.24</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -8453,7 +8454,7 @@
   /* v0.24: start a fresh match (new library entry) for this YouTube video. */
   function v24StartNewMatchForYt(id) {
     var keepType = M.matchType, keepPlayers = v30KeepFirstPlayerOnly(M.players); // v0.30
-    if (libReady && LIB) { var eYt = libEntryNew(); LIB.matches.push(eYt); libCurId = eYt.id; } // v0.13
+    if (libReady && LIB) { var eYt = libEntryNew(); LIB.matches.push(eYt); libNoteLocalNew7924(eYt.id); libCurId = eYt.id; } // v0.13
     M = freshMatch();
     M.matchType = keepType; M.players = keepPlayers;
     startPointOne();
@@ -10372,6 +10373,23 @@
     if (!inp || document.activeElement === inp) return;
     inp.value = libOwnerValue();
   }
+  /* v0.79.24: ids of matches this tab created that are not in browser storage yet. Only these may be kept
+     when another tab's library (for example after a delete in Library) does not have them. */
+  var libUnsavedLocal7924 = {};
+  function libNoteLocalNew7924(id) { if (id) libUnsavedLocal7924[id] = true; }
+  function libIsUnsavedLocal7924(m) {
+    if (!m || !m.id) return false;
+    if (libUnsavedLocal7924[m.id]) return true;
+    // Safety net: a match this tab never saw in storage and that storage does not have now was made here and not saved yet.
+    try {
+      var seen = lib16LastSeen ? JSON.parse(lib16LastSeen) : null;
+      if (seen && Array.isArray(seen.matches) && seen.matches.some(function (x) { return x && x.id === m.id; })) return false;
+      var cur = lib16ReadStore();
+      var o = cur ? JSON.parse(cur) : null;
+      if (o && Array.isArray(o.matches) && o.matches.some(function (x) { return x && x.id === m.id; })) return false;
+      return Boolean(lib16LastSeen || cur);
+    } catch (e) { return false; }
+  }
   function libSaveStore() {
     if (!LIB) return;
     lib16BeforeStoreWrite(); // v0.16: multi-tab safety
@@ -10383,7 +10401,7 @@
     LIB.updatedAt = libNow();
     var libText16 = JSON.stringify(LIB);
     if (lib16DeletedPending777()) libText16 = lib16TextWithoutDeleted777(libText16); // v0.77.7: auto-save does not undo the deletion
-    try { localStorage.setItem(LIB_KEY, libText16); ttLibSaveFailed799 = false; if (ttFullShown799.library) ttStorageOk799("library"); }
+    try { localStorage.setItem(LIB_KEY, libText16); ttLibSaveFailed799 = false; libUnsavedLocal7924 = {}; if (ttFullShown799.library) ttStorageOk799("library"); } // v0.79.24
     catch (eLib799) { ttLibSaveFailed799 = true; try { ttStorageFull799("library"); } catch (xF799) {} } // v0.79.9
     if (libFileHandle && libFileSavedSig64 != null && libSig64(LIB) !== libFileSavedSig64) libFileDirty64 = true; // v0.64
     try { ttPersistDirty799(); ttRenderSaveNote799(); } catch (eD799) {} // v0.79.9
@@ -10430,14 +10448,14 @@
       var stored = lib16NormLib(o);
       var ids = {};
       stored.matches.forEach(function (m) { ids[m.id] = true; });
-      LIB.matches.forEach(function (m) { if (m.id !== id && !ids[m.id]) stored.matches.push(m); });
+      LIB.matches.forEach(function (m) { if (m.id !== id && !ids[m.id] && libIsUnsavedLocal7924(m)) stored.matches.push(m); }); // v0.79.24: do not bring back matches deleted elsewhere
       stored.matches = stored.matches.filter(function (m) { return m.id !== id; });
       LIB = stored;
     } else {
       LIB.matches = LIB.matches.filter(function (m) { return m.id !== id; });
     }
     var next = libSorted()[0] || null;
-    if (!next) { next = libEntryNew(); LIB.matches.push(next); }
+    if (!next) { next = libEntryNew(); LIB.matches.push(next); libNoteLocalNew7924(next.id); }
     libCurId = "";
     libSwitchTo(next.id, { skipSave: true });
     libSaveStore();
@@ -10475,7 +10493,7 @@
     var e = libEntry(libCurId);
     if (!e) {
       e = libEntryNew();
-      LIB.matches.push(e);
+      LIB.matches.push(e); libNoteLocalNew7924(e.id);
       libCurId = e.id;
     }
     var before = JSON.stringify([e.match, e.state, e.videoFolder, e.title]);
@@ -10567,7 +10585,7 @@
         for (var i = 0; i < LIB.matches.length && !cur; i++) { try { if (JSON.stringify(LIB.matches[i].match) === curJson) cur = LIB.matches[i]; } catch (e4) {} }
         if (!cur) cur = libSorted()[0] || null;
       }
-      if (!cur) { cur = libEntryNew(); LIB.matches.push(cur); }
+      if (!cur) { cur = libEntryNew(); LIB.matches.push(cur); libNoteLocalNew7924(cur.id); }
       // v0.79.9: never copy Tagger's cached match into a different Library match, and never revert a newer Library version.
       var loadFromLib799 = false;
       var lastId799 = ttOpen799 && typeof ttOpen799.id === "string" ? ttOpen799.id : "";
@@ -10610,7 +10628,7 @@
       if (fd) e.matchDate = fd;
       e.videoFolder = (e.match && e.match.videoFolder) || getSavedVideoFolder() || "";
       e.title = libAutoTitle(e);
-      LIB.matches.push(e);
+      LIB.matches.push(e); libNoteLocalNew7924(e.id);
       libCurId = e.id;
     }
     libReady = true;
@@ -10786,7 +10804,7 @@
     var keepType = M.matchType, keepPlayers = v30KeepFirstPlayerOnly(M.players), ap = M.autoPause; // v0.30
     if (!String(keepPlayers[0] || "").trim() && libOwnerFirstName64()) keepPlayers[0] = libOwnerFirstName64(); // v0.64: owner's first name as Player 1
     var e = libEntryNew();
-    LIB.matches.push(e);
+    LIB.matches.push(e); libNoteLocalNew7924(e.id);
     libCurId = e.id;
     fpReset(); // v0.29
     M = freshMatch();
@@ -11014,7 +11032,7 @@
           ex.createdAt = keepCreated || n.createdAt;
           if (!n.state) delete ex.state;
           updated++;
-        } else { LIB.matches.push(n); added++; }
+        } else { LIB.matches.push(n); libNoteLocalNew7924(n.id); added++; }
       });
       var linkNote51 = ""; try { linkNote51 = t51ReverifyAll(); } catch (e51) {} // v0.51
       var target = typeof o.latestMatchId === "string" && libEntry(o.latestMatchId) ? o.latestMatchId : "";
@@ -11044,7 +11062,7 @@
         dup.match = o; delete dup.state; dup.updatedAt = libNow();
         libAddVideoName(dup, vn);
         e = dup;
-      } else LIB.matches.push(e);
+      } else { LIB.matches.push(e); libNoteLocalNew7924(e.id); }
       libSaveStore();
       libSwitchTo(e.id);
       if (e.id === libCurId) { libLoadEntry(e); save(); renderSetup(); selectPoint(M.activeId, true); }
@@ -11340,7 +11358,7 @@
       if (LIB && libReady) {
         if (!Array.isArray(LIB.matches)) LIB.matches = [];
         var se772 = libCurId ? libEntry(libCurId) : null;
-        if (!se772) { se772 = libEntryNew(); LIB.matches.push(se772); libCurId = se772.id; }
+        if (!se772) { se772 = libEntryNew(); LIB.matches.push(se772); libNoteLocalNew7924(se772.id); libCurId = se772.id; }
       }
       save();
       try { libSaveStore(); } catch (x1) {}
@@ -11604,7 +11622,7 @@
     var now = libNow();
     if (creating) {
       C = { id: libUid(), title: "", titleAuto: false, matchDate: P.matchDate || libToday(), createdAt: now, updatedAt: now, videoFiles: [], videoFolder: P.videoFolder || "", match: null };
-      LIB.matches.push(C);
+      LIB.matches.push(C); libNoteLocalNew7924(C.id);
     }
     var keepVideo = !creating && C.match ? { videoFile: C.match.videoFile, localName: C.match.localName, youtubeId: C.match.youtubeId, videoFolder: C.match.videoFolder } : null;
     var k = 0;
@@ -13532,7 +13550,8 @@
         if (m.id === libCurId) return;
         var found = false;
         for (var k = 0; k < other.matches.length; k++) if (other.matches[k].id === m.id) found = true;
-        if (!found) merged.push(m);
+        // v0.79.24: missing from the other tab's library means deleted there, unless this tab made it and has not saved it yet.
+        if (!found && libIsUnsavedLocal7924(m)) merged.push(m);
       });
       // Owner / views / extra keys from the other tab.
       var adopted = libFresh();
@@ -13574,7 +13593,7 @@
       copy.title = (entry.title || "Untitled match") + " (" + label + " " + d.toLocaleDateString([], { month: "short", day: "numeric" }) + " " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ")";
       copy.titleAuto = false;
       copy.updatedAt = libNow();
-      LIB.matches.push(copy);
+      LIB.matches.push(copy); libNoteLocalNew7924(copy.id);
     } catch (e) {}
   }
   function lib16ReloadLatest() {
@@ -14927,7 +14946,7 @@
       if (title !== pm.title) e.match = JSON.parse(JSON.stringify(pm.match));
       e.videoFiles = [];
       e.videoFolder = "";
-      LIB.matches.push(e);
+      LIB.matches.push(e); libNoteLocalNew7924(e.id);
       added.push(e);
       if (!firstId) firstId = e.id;
       if (pm.shifted && pm.shifted.length) shiftedTabs.push(pm.shifted[0] === -1 ? pm.title + " (whole tab)" : pm.shifted.length > 6 ? pm.title + " (" + pm.shifted.length + " timestamps)" : pm.title + " (sheet row" + (pm.shifted.length === 1 ? " " : "s ") + pm.shifted.join(", ") + ")");
@@ -17459,7 +17478,7 @@
     if (!String(keepPlayers[0] || "").trim() && libOwnerFirstName64()) keepPlayers[0] = libOwnerFirstName64();
     var keepYt = M.youtubeId, keepLocal = M.localName;
     var e = libEntryNew();
-    LIB.matches.push(e);
+    LIB.matches.push(e); libNoteLocalNew7924(e.id);
     libCurId = e.id;
     fpReset();
     M = freshMatch();
@@ -20627,6 +20646,75 @@ var TTBrowserMp4Exporter = (function () {
     sv74DoneCb = null;
   }
 
+
+  /* v0.79.24: Undo for SwingVision "Replace existing match". Targeted: puts back only that match. */
+  var svReplaceUndo7924 = null;
+  function svTrashKey7924(t) { return t && typeof t === "object" ? String(t.id || "") + "|" + String(t.deletedAt || "") : ""; }
+  function svReplaceUndoOffer7924(oldT) {
+    svReplaceUndo7924 = { key: svTrashKey7924(oldT), id: oldT.id, undoLen: (typeof shotUndo75 !== "undefined" && shotUndo75) ? shotUndo75.length : 0 };
+    var s = el("libMsg");
+    if (!s) return;
+    s.textContent = 'Replaced "' + (oldT.title || "Match") + '" with the SwingVision import. The old match is in Recently Deleted in Library. ';
+    s.className = "lib-msg";
+    var b = document.createElement("button");
+    b.type = "button";
+    b.id = "btnSvReplaceUndo7924";
+    b.textContent = "Undo";
+    b.title = "Put back the match as it was before this SwingVision replace (Ctrl+Z)";
+    b.style.cssText = "margin-left:8px;font:600 14px inherit;font-size:14px;padding:3px 12px;min-height:28px;cursor:pointer;";
+    b.addEventListener("click", function () { svReplaceUndoDo7924(); });
+    s.appendChild(b);
+  }
+  function svReplaceUndoDo7924() {
+    var u = svReplaceUndo7924;
+    if (!u) return false;
+    svReplaceUndo7924 = null;
+    try { saveActivePoint(); } catch (e0) {}
+    try { lib16BeforeStoreWrite(); } catch (e1) {} // bring in other tabs' changes first
+    if (!Array.isArray(LIB.trash)) LIB.trash = [];
+    var ti = -1;
+    for (var i = 0; i < LIB.trash.length; i++) if (svTrashKey7924(LIB.trash[i]) === u.key) { ti = i; break; }
+    var s = el("libMsg");
+    if (ti < 0) { if (s) { s.textContent = "Undo: the old match is no longer in Recently Deleted, so nothing was changed."; } return false; }
+    var old = JSON.parse(JSON.stringify(LIB.trash[ti]));
+    ["deletedAt", "reason", "trashKids137", "trashIndex137", "trashLatest137"].forEach(function (k) { delete old[k]; });
+    LIB.trash.splice(ti, 1);
+    var idx = -1;
+    for (var j = 0; j < LIB.matches.length; j++) if (LIB.matches[j] && LIB.matches[j].id === u.id) { idx = j; break; }
+    if (idx >= 0) {
+      // Keep the SwingVision version in Recently Deleted so it can be restored too.
+      var cur = JSON.parse(JSON.stringify(LIB.matches[idx]));
+      delete cur._sv79Why;
+      cur.deletedAt = new Date().toISOString();
+      cur.reason = "sv-replace";
+      LIB.trash.unshift(cur);
+      if (LIB.trash.length > 50) LIB.trash.length = 50;
+      LIB.matches[idx] = old;
+    } else {
+      LIB.matches.push(old);
+      libNoteLocalNew7924(old.id);
+    }
+    if (libCurId === u.id || idx < 0) {
+      libCurId = "";
+      try { libSwitchTo(u.id, { skipSave: true }); } catch (e2) {}
+    }
+    libSaveStore();
+    try { lib16QuietFileSave(); } catch (e3) {}
+    libRenderBar();
+    if (s) { s.textContent = 'Undo done. "' + (old.title || "Match") + '" is back as it was before the SwingVision replace.'; s.className = "lib-msg"; }
+    return true;
+  }
+  document.addEventListener("keydown", function (ev) {
+    if (!svReplaceUndo7924) return;
+    if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || ev.shiftKey || typeof ev.key !== "string" || ev.key.toLowerCase() !== "z") return;
+    var t = ev.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable) && t !== elCodeInput) return;
+    var len = (typeof shotUndo75 !== "undefined" && shotUndo75) ? shotUndo75.length : 0;
+    if (len !== svReplaceUndo7924.undoLen) { svReplaceUndo7924 = null; return; } // a point edit came after the replace, so Ctrl+Z undoes that edit
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    svReplaceUndoDo7924();
+  }, true);
+
   function sv74ApplyImport(replaceExisting) {
     var parsed = sv74Pending;
     var done = sv74DoneCb;
@@ -20636,12 +20724,24 @@ var TTBrowserMp4Exporter = (function () {
     var replaceCur = Boolean(dupEntry79);
     if (replaceCur && dupEntry79) { // v0.79.9: confirm before overwriting an existing match
       var dn799 = sv79PointCount799(dupEntry79);
-      if (!confirm('Replace the existing match "' + (dupEntry79.title || "Match") + '" (' + dn799 + (dn799 === 1 ? " point" : " points") + ')?\n\nIts points, codes and notes will be overwritten by this SwingVision import (' + parsed.points.length + (parsed.points.length === 1 ? " point" : " points") + '). This cannot be undone.\n\nCancel = keep the existing match unchanged.')) return;
+      if (!confirm('Replace the existing match "' + (dupEntry79.title || "Match") + '" (' + dn799 + (dn799 === 1 ? " point" : " points") + ')?\n\nIts points, codes and notes will be overwritten by this SwingVision import (' + parsed.points.length + (parsed.points.length === 1 ? " point" : " points") + '). You can undo this right after, or restore the old match later from Recently Deleted in Library.\n\nCancel = keep the existing match unchanged.')) return;
     }
     var matchName = String(el("svMatchName74").value || "").trim().replace(BAD_TAB_CHARS, "").slice(0, 100) || sv74CleanTitle(parsed.fileName);
 
     saveActivePoint();
     save();
+    var svOld7924 = null; // v0.79.24
+    if (replaceCur && dupEntry79) {
+      try { svOld7924 = JSON.parse(JSON.stringify(dupEntry79)); } catch (eOld7924) { svOld7924 = null; }
+      if (svOld7924) {
+        delete svOld7924._sv79Why;
+        svOld7924.deletedAt = new Date().toISOString();
+        svOld7924.reason = "sv-replace";
+        if (!Array.isArray(LIB.trash)) LIB.trash = [];
+        LIB.trash.unshift(svOld7924);
+        if (LIB.trash.length > 50) LIB.trash.length = 50;
+      }
+    }
 
     var rows = sv74BuildRows(parsed, mode);
     var firstPt = rows.find(function (r) { return r.type === "point"; });
@@ -20692,7 +20792,7 @@ var TTBrowserMp4Exporter = (function () {
       e.dateManual = true;
       if (!LIB || !Array.isArray(LIB.matches)) LIB = libFresh();
       while (!e.id || LIB.matches.some(function (x) { return x.id === e.id; })) e.id = libUid();
-      LIB.matches.push(e);
+      LIB.matches.push(e); libNoteLocalNew7924(e.id);
       try { libAddPlayers64(LIB, newMatch.players); } catch (x) {}
       libSaveStore();
       libSwitchTo(e.id);
@@ -20721,6 +20821,8 @@ var TTBrowserMp4Exporter = (function () {
     refreshEntryHeader();
     updateRolesUi();
     updateJnStrip();
+
+    if (svOld7924) svReplaceUndoOffer7924(svOld7924);
 
     var nPts = parsed.points.length;
     var msg = "Imported " + nPts + " " + (nPts === 1 ? "point" : "points") + " from " + (parsed.fileName || "SwingVision") + " \u2014 press Enter to confirm good points, or edit/Clear any mismatch." + (parsed.isDoubles ? " (Doubles: clean up partner IDs in Doubles Tools.)" : "");
@@ -22091,7 +22193,7 @@ var TTBrowserMp4Exporter = (function () {
     return o.matches.filter(function (m) { return m && typeof m === "object"; }).length;
   }
   function ttjSig(o) {
-    try { var c = JSON.parse(JSON.stringify(o)); delete c.updatedAt; delete c.latestMatchId; return JSON.stringify(c); } catch (e) { return null; }
+    try { var c = JSON.parse(JSON.stringify(o)); delete c.updatedAt; delete c.latestMatchId; if (c && typeof c === "object" && (!Array.isArray(c.trash) || !c.trash.length)) delete c.trash; return JSON.stringify(c); } catch (e) { return null; } // v0.79.24: missing trash and empty trash are the same
   }
   function ttjDirtyRec() { try { var o = JSON.parse(ttjLs(TTJ_DIRTY_KEY) || "null"); return o && typeof o === "object" ? o : null; } catch (e) { return null; } }
   function ttjIsDirty() {
@@ -22488,6 +22590,7 @@ var TTBrowserMp4Exporter = (function () {
         var x = v[k];
         if (k === "updatedAt") return;
         if (top && (k === "latestMatchId" || k === "players")) return;
+        if (top && k === "trash" && (!Array.isArray(x) || !x.length)) return; // v0.79.24: missing trash and empty trash are the same
         if (!top && k === "id" && typeof x === "string" && /^r\d/.test(x)) return;
         if (k === "cfg" && x && typeof x === "object" && !Array.isArray(x)) {
           var ck = Object.keys(x);
@@ -22752,6 +22855,7 @@ var TTBrowserMp4Exporter = (function () {
   var ttjQuietSig7923 = null;
   function ttjQuietSave() {
     var h = ttj.handle;
+    ttjQuietSig7923 = null; // v0.79.24: never reuse the signature of an earlier write
     if (!h) return Promise.resolve(false);
     // v0.79.23: while out of sync, auto-save only if the file on disk is still the last synced copy (then only this browser changed it).
     var mmGuard7923 = Boolean(ttjMismatch7922);
@@ -22781,7 +22885,8 @@ var TTBrowserMp4Exporter = (function () {
         }
         return ttjQuietWrite7923(h);
       }).then(function (wrote) {
-        if (wrote === null && mmGuard7923) return false;
+        // v0.79.24: a skipped write (another tab already saved, or the file changed too) is not a save.
+        if (wrote === null || wrote === undefined) return false;
         if (ttjQuietSig7923) sig = ttjQuietSig7923;
         ttjClearMismatch7922(), ttjSetDirty(false, sig);
         try { if (TTJ_PAGE === "library") { fileDirty = false; } } catch (e) {}

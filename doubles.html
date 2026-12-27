@@ -619,7 +619,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Doubles Tools v0.01</small></div>
+  <div class="brand">TennisTracker <small>Doubles Tools v0.01.1</small></div>
   <button type="button" class="back-btn" id="btnBackTagger" title="Return to the Tagger tab without reloading it">&larr; Back to Tagger</button>
   <div class="match-sel-wrap">
     <label for="matchSelect">Doubles match</label>
@@ -1288,7 +1288,40 @@
       }
       e.updatedAt = nowIso;
       state.lib.updatedAt = nowIso;
-      try { localStorage.setItem(LIB_KEY, JSON.stringify(state.lib)); } catch (_) {}
+      // v0.01.1: re-read the latest library and change only this shot's hitter, so edits from other tabs are not overwritten.
+      try {
+        var latestRaw7924 = localStorage.getItem(LIB_KEY);
+        var latest7924 = latestRaw7924 ? JSON.parse(latestRaw7924) : null;
+        if (latest7924 && Array.isArray(latest7924.matches)) {
+          var le7924 = null;
+          for (var li7924 = 0; li7924 < latest7924.matches.length; li7924++) if (latest7924.matches[li7924] && latest7924.matches[li7924].id === e.id) { le7924 = latest7924.matches[li7924]; break; }
+          if (le7924) {
+            var wrote7924 = false;
+            [le7924.match, le7924.state].forEach(function (mm7924) {
+              if (!mm7924 || !Array.isArray(mm7924.rows)) return;
+              var rr7924 = null;
+              if (shot.rowId) for (var ri7924 = 0; ri7924 < mm7924.rows.length; ri7924++) if (mm7924.rows[ri7924] && mm7924.rows[ri7924].id === shot.rowId) { rr7924 = mm7924.rows[ri7924]; break; }
+              if (!rr7924 && mm7924.rows[shot.rowIdx] && mm7924.rows[shot.rowIdx].type === "point") rr7924 = mm7924.rows[shot.rowIdx];
+              if (rr7924 && rr7924.type === "point") { setRowShotHitters(rr7924, arr); wrote7924 = true; }
+            });
+            if (!wrote7924 && Array.isArray(le7924.rows) && le7924.rows[shot.rowIdx]) { setRowShotHitters(le7924.rows[shot.rowIdx], arr); }
+            le7924.updatedAt = nowIso;
+            latest7924.updatedAt = nowIso;
+            localStorage.setItem(LIB_KEY, JSON.stringify(latest7924));
+            state.lib = latest7924;
+            m.entry = le7924;
+          }
+        } else {
+          localStorage.setItem(LIB_KEY, JSON.stringify(state.lib));
+        }
+      } catch (_) { try { localStorage.setItem(LIB_KEY, JSON.stringify(state.lib)); } catch (_2) {} }
+      try {
+        var dPrev7924 = JSON.parse(localStorage.getItem("tt_lib_dirty_v1") || "null") || {};
+        dPrev7924.dirty = true;
+        dPrev7924.changedAt = nowIso;
+        localStorage.setItem("tt_lib_dirty_v1", JSON.stringify(dPrev7924));
+      } catch (_) {}
+      postSync({ type: "library-updated", from: "doubles", ts: Date.now() });
 
       // Also sync active STORE_KEY if it holds this same match
       try {

@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.26.8
+  TennisTracker Stats v0.26.9
+  - v0.26.9: Save View on a library file opened with Open Library File writes that view to the opened file, not the browser library. Auto-save never records a skipped write as saved. Recently Deleted entries in the library file are kept.
   - v0.26.8: Same out-of-sync warning as Tagger.
       When the browser library and the linked .json file are different, a bold full-width alert banner right under the top bar says so,
       shows both last-edited times (latest match update) with the newer copy marked, and has Save to Library File and
@@ -638,7 +639,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.26.8</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.26.9</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -3265,6 +3266,9 @@
       });
     }
     if (owner) doc.owner = owner; else if ("owner" in doc && !str(doc.owner)) delete doc.owner;
+    if (!(rawIsLib && rawDoc) && sourceMode === "wt") { // v0.26.9: keep Recently Deleted from the browser library
+      try { var tl7924 = JSON.parse(localStorage.getItem(WT_LIBRARY_KEY) || "null"); if (tl7924 && Array.isArray(tl7924.trash)) doc.trash = JSON.parse(JSON.stringify(tl7924.trash)); } catch (eT7924) {}
+    }
     doc.views = currentViews();
     // v0.11: keep the playlists Builder saved in the Library in this browser (Stats only opened an older copy).
     // v0.26.7: only when viewing the browser library; a dropped or opened external file keeps its own playlists.
@@ -3311,7 +3315,8 @@
     if (!forceDownload && libHandle && typeof libHandle.createWritable === "function") {
       ensureWritePermission(libHandle).then(function (ok) {
         if (!ok) throw new Error("Permission to save to that file was not given.");
-        if (window.ttJsonFileWrite) return window.ttJsonFileWrite(libHandle, text); // JSONFILE: locked write
+        // v0.26.9: an opened external file gets Stats' own text. The shared locked write saves the browser library instead.
+        if (!external267 && window.ttJsonFileWrite) return window.ttJsonFileWrite(libHandle, text); // JSONFILE: locked write
         return libHandle.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); });
       })
         .then(function () { try { libHandle.getFile().then(function (f) { fileLastSig = f.lastModified + "|" + f.size; }).catch(function () {}); } catch (_) {} setSaveMsg("Saved the view to " + libFileName + "." + tail, ""); })
@@ -3924,7 +3929,7 @@
     return o.matches.filter(function (m) { return m && typeof m === "object"; }).length;
   }
   function ttjSig(o) {
-    try { var c = JSON.parse(JSON.stringify(o)); delete c.updatedAt; delete c.latestMatchId; return JSON.stringify(c); } catch (e) { return null; }
+    try { var c = JSON.parse(JSON.stringify(o)); delete c.updatedAt; delete c.latestMatchId; if (c && typeof c === "object" && (!Array.isArray(c.trash) || !c.trash.length)) delete c.trash; return JSON.stringify(c); } catch (e) { return null; } // v0.79.24: missing trash and empty trash are the same
   }
   function ttjDirtyRec() { try { var o = JSON.parse(ttjLs(TTJ_DIRTY_KEY) || "null"); return o && typeof o === "object" ? o : null; } catch (e) { return null; } }
   function ttjIsDirty() {
@@ -4338,6 +4343,7 @@
         var x = v[k];
         if (k === "updatedAt") return;
         if (top && (k === "latestMatchId" || k === "players")) return;
+        if (top && k === "trash" && (!Array.isArray(x) || !x.length)) return; // v0.79.24: missing trash and empty trash are the same
         if (!top && k === "id" && typeof x === "string" && /^r\d/.test(x)) return;
         if (k === "cfg" && x && typeof x === "object" && !Array.isArray(x)) {
           var ck = Object.keys(x);
@@ -4617,6 +4623,7 @@
   var ttjQuietSig7923 = null;
   function ttjQuietSave() {
     var h = ttj.handle;
+    ttjQuietSig7923 = null; // v0.79.24: never reuse the signature of an earlier write
     if (!h) return Promise.resolve(false);
     // v0.79.23: while out of sync, auto-save only if the file on disk is still the last synced copy (then only this browser changed it).
     var mmGuard7923 = Boolean(ttjMismatch7922);
@@ -4646,7 +4653,8 @@
         }
         return ttjQuietWrite7923(h);
       }).then(function (wrote) {
-        if (wrote === null && mmGuard7923) return false;
+        // v0.79.24: a skipped write (another tab already saved, or the file changed too) is not a save.
+        if (wrote === null || wrote === undefined) return false;
         if (ttjQuietSig7923) sig = ttjQuietSig7923;
         ttjClearMismatch7922(), ttjSetDirty(false, sig);
         try { if (TTJ_PAGE === "library") { fileDirty = false; } } catch (e) {}

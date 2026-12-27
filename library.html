@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.13.6
+  TennisTracker Library v0.13.7
+  - v0.13.7: Deleted and replaced matches go to Recently Deleted, saved in the library file, and can be restored there. Undo puts back only that match, so edits from other tabs stay. One Undo button next to the status message. Auto-save never records a skipped write as saved.
   - v0.13.6: Same out-of-sync warning as Tagger.
       When the browser library and the linked .json file are different, a bold full-width alert banner right under the top bar says so,
       shows both last-edited times (latest match update) with the newer copy marked, and has Save to Library File and
@@ -324,7 +325,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.13.6</small></div>
+  <div class="brand">TennisTracker <small>Library v0.13.7</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -376,8 +377,6 @@
     <a class="primary" id="btnStartTagger131" href="./index.html" role="button">Open Tagger</a>
   </div>
 
-  <!-- v0.13.1: undo after deleting a match -->
-  <div class="card hidden" id="delUndo131" role="status" aria-live="polite"><span class="du-text" id="delUndoText131"></span><button type="button" class="primary" id="btnDelUndo131">Undo Delete</button><button type="button" id="btnDelUndoClose131" title="Dismiss" aria-label="Dismiss">&times;</button></div>
 
   <div class="card" id="tableCard">
     <div class="filters">
@@ -420,6 +419,13 @@
     </table>
     <input type="file" id="videoPick" accept="video/*" class="hidden">
   <input type="file" id="altPick" accept="video/*" class="hidden">
+  </div>
+  <div class="card hidden" id="trashCard137">
+    <button type="button" id="btnTrashToggle137" aria-expanded="false" aria-controls="trashBody137" title="Matches deleted or replaced in Library, and matches replaced by a SwingVision import in Tagger. Restore puts one back." style="font:600 15px inherit;font-size:15px;padding:8px 16px;min-height:38px;cursor:pointer;">Recently Deleted (0)</button>
+    <div id="trashBody137" class="hidden" style="margin-top:10px;">
+      <div id="trashList137"></div>
+      <div style="margin-top:10px;"><button type="button" id="btnTrashEmpty137" style="font:600 14px inherit;font-size:14px;padding:6px 14px;min-height:34px;cursor:pointer;">Empty Recently Deleted</button></div>
+    </div>
   </div>
 </main>
 <div class="modal-bg hidden" id="dateAskModal">
@@ -1891,17 +1897,96 @@
     return kids;
   }
 
-  /* v0.13.6: Undo for destructive Library changes (delete, replace on import). Snapshots the library before the change. */
+  /* v0.13.7: Recently Deleted (LIB.trash, saved in the library file) and targeted Undo.
+     Undo puts back only the match that was deleted or replaced, on top of the latest library, so edits from other tabs stay. */
+  var TRASH_CAP137 = 50;
   var libUndoStack136 = [];
-  var libUndoLabel136 = "";
-  function libUndoSnapshot136() {
-    try { return LIB ? JSON.stringify(LIB) : null; } catch (e) { return null; }
+  function libTrash137(lib) {
+    if (!lib || typeof lib !== "object") return [];
+    if (!Array.isArray(lib.trash)) lib.trash = [];
+    return lib.trash;
   }
-  function libUndoPush136(snap, label) {
-    if (!snap) return;
-    libUndoStack136.push({ snap: snap, label: label || "" });
+  function libTrashKey137(t) { return t && typeof t === "object" ? String(t.id || "") + "|" + String(t.deletedAt || "") : ""; }
+  function libTrashAdd137(entry, reason, extra) {
+    if (!LIB || !entry) return null;
+    var t = clone(entry);
+    t.deletedAt = new Date().toISOString();
+    t.reason = reason || "deleted";
+    if (extra) Object.keys(extra).forEach(function (k) { t[k] = extra[k]; });
+    var tr = libTrash137(LIB);
+    tr.unshift(t);
+    if (tr.length > TRASH_CAP137) tr.length = TRASH_CAP137;
+    return t;
+  }
+  function libTrashFind137(key) {
+    var tr = libTrash137(LIB);
+    for (var i = 0; i < tr.length; i++) if (libTrashKey137(tr[i]) === key) return i;
+    return -1;
+  }
+  function libTrashStrip137(t) {
+    var e = clone(t);
+    ["deletedAt", "reason", "trashKids137", "trashIndex137", "trashLatest137"].forEach(function (k) { delete e[k]; });
+    return e;
+  }
+  function libTitleTaken137(title, exceptId) {
+    var want = String(title || "").trim().toLowerCase();
+    if (!want) return false;
+    return LIB.matches.some(function (m) { return m && m.id !== exceptId && String(titleOf(m) || "").trim().toLowerCase() === want; });
+  }
+  // Puts one trashed match back into LIB.matches. Returns a short note, or null when it could not be restored.
+  function libTrashRestore137(key) {
+    var ti = libTrashFind137(key);
+    if (ti < 0) return null;
+    var t = LIB.trash[ti];
+    var e = libTrashStrip137(t);
+    if (!e.id) e.id = uid();
+    var note = "";
+    var cur = entryById(e.id);
+    var replaced = t.reason === "replaced" || t.reason === "sv-replace";
+    if (cur && !replaced) {
+      LIB.trash.splice(ti, 1);
+      return "already";
+    }
+    if (cur && replaced) {
+      // The imported or SwingVision version is in the library under the same id: put it in Recently Deleted and bring the old one back.
+      var idx = LIB.matches.indexOf(cur);
+      LIB.matches[idx] = e;
+      LIB.trash.splice(ti, 1);
+      libTrashAdd137(cur, "replaced");
+    } else {
+      LIB.trash.splice(ti, 1);
+      var at = typeof t.trashIndex137 === "number" ? Math.max(0, Math.min(t.trashIndex137, LIB.matches.length)) : LIB.matches.length;
+      LIB.matches.splice(at, 0, e);
+    }
+    if (libTitleTaken137(titleOf(e), e.id)) {
+      var base = (titleOf(e) || "Untitled match") + " (restored)", nt = base, n = 2;
+      while (libTitleTaken137(nt, e.id)) { nt = base + " " + n; n++; }
+      e.title = nt; e.titleAuto = false;
+      note = ' Its name was already used, so it is now "' + nt + '".';
+    }
+    // Tight cuts that became standalone when this full cut was deleted get their link back.
+    (Array.isArray(t.trashKids137) ? t.trashKids137 : []).forEach(function (k) {
+      var c = k && k.id ? entryById(k.id) : null;
+      if (!c || c.linkedParentId) return;
+      ["linkedParentId", "linkType", "linkVerified", "linkSyncAt", "updatedAt"].forEach(function (f) { if (f in k) c[f] = clone(k[f]); });
+      libMarkTouched122(c.id);
+    });
+    if (typeof t.trashLatest137 === "string" && t.trashLatest137 === e.id) LIB.latestMatchId = e.id;
+    var di = libDeleted122.indexOf(e.id);
+    if (di >= 0) libDeleted122.splice(di, 1); // otherwise the cross-tab merge would delete it again
+    libMarkTouched122(e.id);
+    return note || "ok";
+  }
+  function libTrashBroadcast137() {
+    try { if (tgChan) tgChan.postMessage({ type: "library-updated", from: "library" }); } catch (x) {}
+    try { if (libChan10) libChan10.postMessage({ type: "library-updated", from: "library" }); } catch (x2) {}
+  }
+  function libUndoSnapshot136() { return null; }
+  function libUndoPush136(rec, label) {
+    if (!rec) return;
+    rec.label = label || "";
+    libUndoStack136.push(rec);
     if (libUndoStack136.length > 10) libUndoStack136.shift();
-    libUndoLabel136 = label || "";
     libUndoShow136(label);
   }
   function libUndoEnsureBtn136() {
@@ -1914,7 +1999,7 @@
     b.id = "btnLibUndo136";
     b.className = "primary";
     b.textContent = "Undo";
-    b.title = "Put the library back the way it was before the last delete or replace (Ctrl+Z)";
+    b.title = "Put back the match that was just deleted or replaced (Ctrl+Z)";
     b.style.cssText = "margin-left:8px;font:600 14px inherit;font-size:14px;padding:3px 12px;min-height:28px;cursor:pointer;";
     b.hidden = true;
     m.parentNode.insertBefore(b, m.nextSibling);
@@ -1930,20 +2015,21 @@
   function libUndoDo136() {
     if (!libUndoStack136.length) return false;
     var u = libUndoStack136.pop();
-    var o = null;
-    try { o = JSON.parse(u.snap); } catch (e) { o = null; }
-    if (!o || !Array.isArray(o.matches)) return false;
-    LIB = o;
-    try { libDeleted122 = []; } catch (e2) {}
+    libSyncBeforeWrite122(); // v0.13.7: start from the latest library so other tabs' edits stay
+    var done = [], already = 0, notes = [];
+    (u.keys || []).forEach(function (key) {
+      var r = libTrashRestore137(key);
+      if (r === "already") already++;
+      else if (r != null) { done.push(key); if (r !== "ok") notes.push(r); }
+    });
     try { sel = {}; } catch (e3) {}
-    changed();
+    if (done.length) { changed(); libTrashBroadcast137(); }
     renderTable();
-    try { if (tgChan) tgChan.postMessage({ type: "library-updated", from: "library" }); } catch (x) {}
-    try { if (libChan10) libChan10.postMessage({ type: "library-updated", from: "library" }); } catch (x2) {}
-    try { delUndoHide131(); } catch (e4) {}
     var b = libUndoEnsureBtn136();
     if (b) b.hidden = !libUndoStack136.length;
-    msg("Undo done. The library is back to how it was before: " + (u.label || "the last change").replace(/\s*Undo\s*$/, ""));
+    if (done.length) msg("Undo done. Put back " + done.length + (done.length === 1 ? " match" : " matches") + " from " + (u.label || "the last change").replace(/\s*$/, "") + notes.join(""));
+    else if (already) msg("Undo: that match is already back in the library.");
+    else msg("Undo: that match is no longer in Recently Deleted, so nothing was changed.");
     return true;
   }
   document.addEventListener("keydown", function (ev) {
@@ -1955,46 +2041,82 @@
     ev.preventDefault();
     libUndoDo136();
   });
-  /* v0.13.1: one-click undo after deleting a match in Library */
-  var delUndo131 = null;
-  function delUndoStash131(e) {
-    var kids = LIB.matches.filter(function (c) { return c && typeof c === "object" && c !== e && c.linkedParentId === e.id; });
-    return { entry: clone(e), index: LIB.matches.indexOf(e), latestMatchId: LIB.latestMatchId, kids: kids.map(clone),
-      title: titleOf(e) || "Untitled match", points: mc13PointCount(e) };
+
+  /* v0.13.7: Recently Deleted list at the bottom of Library. Hidden while empty. */
+  var trashOpen137 = false;
+  function trashWhen137(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleDateString([], { month: "short", day: "numeric" }) + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   }
-  function delUndoShow131(u) {
-    delUndo131 = u;
-    var n = u.points;
-    el("delUndoText131").textContent = 'Deleted "' + u.title + '" (' + n + (n === 1 ? " pt" : " pts") + ')';
-    el("delUndo131").classList.remove("hidden");
+  function trashReason137(r) {
+    if (r === "replaced") return "Replaced on import";
+    if (r === "sv-replace") return "Replaced by SwingVision import in Tagger";
+    return "Deleted";
   }
-  function delUndoHide131() { delUndo131 = null; el("delUndo131").classList.add("hidden"); }
-  function delUndoRestore131() {
-    var u = delUndo131;
-    if (!u || !LIB || !Array.isArray(LIB.matches)) return false;
-    if (u.entry && u.entry.id && entryById(u.entry.id)) { delUndoHide131(); msg("That match is already back in the library."); return false; }
-    libSyncBeforeWrite122(); // v0.12.2: pick up other tabs' changes first
-    if (u.entry && u.entry.id && entryById(u.entry.id)) { delUndoHide131(); msg("That match is already back in the library."); return false; }
-    var at = Math.max(0, Math.min(u.index, LIB.matches.length));
-    LIB.matches.splice(at, 0, clone(u.entry));
-    // Tight cuts that became standalone when this full cut was deleted get their link back.
-    (u.kids || []).forEach(function (k) {
-      var c = k && k.id ? entryById(k.id) : null;
-      if (!c || c.linkedParentId) return;
-      ["linkedParentId", "linkType", "linkVerified", "linkSyncAt", "updatedAt"].forEach(function (f) { if (f in k) c[f] = clone(k[f]); });
-      libMarkTouched122(c.id);
+  function renderTrash137() {
+    var card = document.getElementById("trashCard137");
+    if (!card) return;
+    var tr = LIB && Array.isArray(LIB.trash) ? LIB.trash : [];
+    card.classList.toggle("hidden", !tr.length);
+    var tg = document.getElementById("btnTrashToggle137");
+    if (tg) { tg.textContent = (trashOpen137 ? "\u25be " : "\u25b8 ") + "Recently Deleted (" + tr.length + ")"; tg.setAttribute("aria-expanded", trashOpen137 ? "true" : "false"); }
+    var body = document.getElementById("trashBody137");
+    if (body) body.classList.toggle("hidden", !trashOpen137);
+    var list = document.getElementById("trashList137");
+    if (!list) return;
+    list.innerHTML = tr.map(function (t, i) {
+      var n = mc13PointCount(t);
+      var d = dateOf(t) || t.matchDate || "";
+      return '<div class="trash-row137" data-ti="' + i + '" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;border-top:1px solid #e3e6ea;font-size:14px;">' +
+        '<span style="font-weight:600;">' + esc(titleOf(t) || "Untitled match") + '</span>' +
+        '<span class="sub">' + esc(d) + (d ? " · " : "") + n + (n === 1 ? " pt" : " pts") + '</span>' +
+        '<span class="sub">' + esc(trashReason137(t.reason)) + (t.deletedAt ? " " + esc(trashWhen137(t.deletedAt)) : "") + '</span>' +
+        '<button type="button" data-trash="restore" style="font:600 14px inherit;font-size:14px;padding:6px 14px;min-height:34px;cursor:pointer;">Restore</button>' +
+        '<button type="button" data-trash="purge" style="font:600 14px inherit;font-size:14px;padding:6px 14px;min-height:34px;cursor:pointer;">Delete permanently</button>' +
+        '</div>';
+    }).join("");
+  }
+  function trashInit137() {
+    var tg = document.getElementById("btnTrashToggle137");
+    if (tg) tg.addEventListener("click", function () { trashOpen137 = !trashOpen137; renderTrash137(); });
+    var list = document.getElementById("trashList137");
+    if (list) list.addEventListener("click", function (ev) {
+      var b = ev.target.closest && ev.target.closest("button[data-trash]");
+      if (!b || !LIB) return;
+      var row = b.closest("[data-ti]");
+      var t = LIB.trash && LIB.trash[Number(row && row.getAttribute("data-ti"))];
+      if (!t) return;
+      var key = libTrashKey137(t), title = titleOf(t) || "Untitled match";
+      if (b.getAttribute("data-trash") === "restore") {
+        libSyncBeforeWrite122();
+        var ti = libTrashFind137(key);
+        if (ti < 0) { renderTrash137(); msg("That match is no longer in Recently Deleted."); return; }
+        var r = libTrashRestore137(key);
+        try { sel = {}; } catch (e) {}
+        changed(); renderTable(); libTrashBroadcast137();
+        if (r === "already") msg('"' + title + '" is already in the library.');
+        else msg('Restored "' + title + '" to the library.' + (r && r !== "ok" ? r : ""));
+      } else {
+        if (!confirm('Delete "' + title + '" permanently from Recently Deleted? This cannot be undone.')) return;
+        libSyncBeforeWrite122();
+        var pi = libTrashFind137(key);
+        if (pi >= 0) LIB.trash.splice(pi, 1);
+        changed(); renderTable(); libTrashBroadcast137();
+        msg('Deleted "' + title + '" permanently.');
+      }
     });
-    if (typeof u.latestMatchId === "string") LIB.latestMatchId = u.latestMatchId;
-    var di = libDeleted122.indexOf(u.entry.id);
-    if (di >= 0) libDeleted122.splice(di, 1); // otherwise the cross-tab merge would delete it again
-    libMarkTouched122(u.entry.id);
-    changed();
-    delUndoHide131();
-    renderTable();
-    try { if (tgChan) tgChan.postMessage({ type: "library-updated", from: "library" }); } catch (x) {}
-    try { if (libChan10) libChan10.postMessage({ type: "library-updated", from: "library" }); } catch (x2) {}
-    msg('Restored "' + u.title + '" to the library.');
-    return true;
+    var eb = document.getElementById("btnTrashEmpty137");
+    if (eb) eb.addEventListener("click", function () {
+      if (!LIB || !Array.isArray(LIB.trash) || !LIB.trash.length) return;
+      if (!confirm("Empty Recently Deleted? The " + LIB.trash.length + (LIB.trash.length === 1 ? " match" : " matches") + " in it will be permanently deleted. This cannot be undone.")) return;
+      libSyncBeforeWrite122();
+      LIB.trash = [];
+      libUndoStack136 = [];
+      changed(); renderTable(); libTrashBroadcast137();
+      var ub = libUndoEnsureBtn136(); if (ub) ub.hidden = true;
+      msg("Recently Deleted is empty.");
+    });
   }
 
   function deleteEntry(e) {
@@ -2301,7 +2423,7 @@
     var keys = {};
     [base || {}, LIB, latest].forEach(function (o) { Object.keys(o).forEach(function (k) { keys[k] = true; }); });
     Object.keys(keys).forEach(function (k) {
-      if (k === "matches" || k === "players" || k === "updatedAt" || k === "_playersFilled") return;
+      if (k === "matches" || k === "players" || k === "updatedAt" || k === "_playersFilled" || k === "trash") return; // v0.13.7
       var b = base ? libJ122(base[k]) : undefined, m = libJ122(LIB[k]);
       var localChanged = base ? b !== m : (k in LIB && !(k in latest));
       if (!localChanged) return;
@@ -2311,6 +2433,24 @@
     [latest.players, LIB.players, base && base.players].forEach(function (a) { if (Array.isArray(a)) players = players.concat(a); });
     if (players.length || Array.isArray(latest.players) || Array.isArray(LIB.players)) { merged.players = []; libAddPlayers(merged, players); }
     merged.matches = out;
+    // v0.13.7: Recently Deleted. Start from the latest copy, add entries this page put in trash, drop entries this page restored or removed.
+    (function () {
+      var baseT = base && Array.isArray(base.trash) ? base.trash : [];
+      var mineT = Array.isArray(LIB.trash) ? LIB.trash : [];
+      var latestT = Array.isArray(latest.trash) ? latest.trash : [];
+      var bk = {}, mk = {};
+      baseT.forEach(function (t) { bk[libTrashKey137(t)] = true; });
+      mineT.forEach(function (t) { mk[libTrashKey137(t)] = true; });
+      var removed = {};
+      if (track) baseT.forEach(function (t) { var k = libTrashKey137(t); if (!mk[k]) removed[k] = true; });
+      var outT = [], have = {};
+      latestT.forEach(function (t) { var k = libTrashKey137(t); if (removed[k] || have[k]) return; outT.push(t); have[k] = true; });
+      mineT.forEach(function (t) { var k = libTrashKey137(t); if (have[k]) return; if (!bk[k] || !track) { outT.push(clone(t)); have[k] = true; } });
+      outT.sort(function (x, y) { return String(y && y.deletedAt || "").localeCompare(String(x && x.deletedAt || "")); });
+      if (outT.length > TRASH_CAP137) outT.length = TRASH_CAP137;
+      if (outT.length || Array.isArray(latest.trash) || Array.isArray(LIB.trash)) merged.trash = outT;
+      else delete merged.trash;
+    })();
     res.lib = merged;
     return res;
   }
@@ -2742,7 +2882,7 @@
       }
     });
     var added = 0, replaced = 0, skipped = 0;
-    var snap136 = libUndoSnapshot136(); // v0.13.6
+    var replacedKeys137 = []; // v0.13.7
     var conflicts = [];
     incoming.forEach(function (e) {
       var m = e.match && typeof e.match === "object" ? e : null;
@@ -2772,6 +2912,8 @@
       }
       if (act === "replace") {
         inc.id = ex.id;
+        var tr137 = libTrashAdd137(ex, "replaced"); // v0.13.7: the replaced match can be restored from Recently Deleted
+        if (tr137) replacedKeys137.push(libTrashKey137(tr137));
         LIB.matches[c.existingIdx] = inc;
         replaced++;
       } else if (act === "new") {
@@ -2798,7 +2940,7 @@
     msg((parts.length ? "Merged (" + parts.join(", ") + ")" : "Nothing new to merge") +
       " from " + name + ". Library now has " + LIB.matches.length + (LIB.matches.length === 1 ? " match." : " matches.") +
       (namesAdded ? " Added " + namesAdded + " player name" + (namesAdded === 1 ? "" : "s") + " to the saved player names." : ""));
-    if (replacedLater136) libUndoPush136(snap136, "Replaced " + replacedLater136 + (replacedLater136 === 1 ? " match" : " matches") + " from " + name + "."); // v0.13.6
+    if (replacedLater136) libUndoPush136({ keys: replacedKeys137 }, "Replaced " + replacedLater136 + (replacedLater136 === 1 ? " match" : " matches") + " from " + name + "."); // v0.13.7
   }
   function jsonFileName(title) {
     return (String(title || "Match").replace(/[<>:"\/\\|?*\u0000-\u001F]/g, "").trim() || "Match") + ".json";
@@ -4315,6 +4457,7 @@
   function renderTable() {
     var body = el("rows");
     if (!LIB) return;
+    try { renderTrash137(); } catch (eT137) {} // v0.13.7
     var list = visible();
     var health = health11(); // v0.11
     body.innerHTML = list.length ? list.map(function (e) {
@@ -4520,6 +4663,7 @@
     if (ev.key === "Enter" && ev.target && ev.target.tagName === "INPUT") { ev.target.blur(); }
   });
 
+  trashInit137(); // v0.13.7
   el("rows").addEventListener("click", function (ev) {
     var b = ev.target.closest && ev.target.closest("button[data-act]");
     if (!b) return;
@@ -4546,17 +4690,17 @@
       msg('Duplicated "' + (titleOf(e) || "Untitled match") + '".');
     }
     else if (act === "del") {
-      if (!confirm('Delete "' + (titleOf(e) || "this match") + '" from the library? Its points will be removed from the library.' + (childrenOf(e).length ? ' Its tight cut' + (childrenOf(e).length === 1 ? '' : 's') + ' will NOT be deleted: ' + (childrenOf(e).length === 1 ? 'it keeps' : 'they keep') + ' all points and become' + (childrenOf(e).length === 1 ? 's' : '') + ' a standalone match.' : '') + (fileHandle ? " You can undo this right after." : ""))) return;
+      if (!confirm('Delete "' + (titleOf(e) || "this match") + '" from the library? Its points will be removed from the library.' + (childrenOf(e).length ? ' Its tight cut' + (childrenOf(e).length === 1 ? '' : 's') + ' will NOT be deleted: ' + (childrenOf(e).length === 1 ? 'it keeps' : 'they keep') + ' all points and become' + (childrenOf(e).length === 1 ? 's' : '') + ' a standalone match.' : '') + (fileHandle ? " You can undo this right after, or restore it later from Recently Deleted." : " You can restore it later from Recently Deleted."))) return;
       var kidsBefore122 = childrenOf(e).map(function (k) { return k.id; });
-      var undo131 = delUndoStash131(e); // v0.13.1: keep a copy for Undo Delete
-      var snap136 = libUndoSnapshot136(); // v0.13.6
       var undoTitle136 = titleOf(e) || "Untitled match";
+      var kidsCopy137 = childrenOf(e).map(clone); // v0.13.7: link details so Restore can relink tight cuts
+      var idx137 = LIB.matches.indexOf(e), latest137 = LIB.latestMatchId;
+      var tr137 = libTrashAdd137(e, "deleted", { trashKids137: kidsCopy137, trashIndex137: idx137, trashLatest137: latest137 });
       var promoted = deleteEntry(e); // v0.09: tight cuts of this match become standalone matches
       libMarkDeleted122(id); kidsBefore122.forEach(libMarkTouched122); // v0.12.2
       changed(); renderTable();
       msg("Match deleted." + (promoted.length ? " " + promoted.length + (promoted.length === 1 ? " tight cut is" : " tight cuts are") + " now a standalone match with all its points." : ""));
-      delUndoShow131(undo131); // v0.13.1
-      libUndoPush136(snap136, 'Deleted "' + undoTitle136 + '".'); // v0.13.6
+      libUndoPush136({ keys: tr137 ? [libTrashKey137(tr137)] : [] }, 'Deleted "' + undoTitle136 + '". It is in Recently Deleted.'); // v0.13.7
     }
     else if (linkRowAction(act, e)) { /* v0.09 */ }
     else if (act === "xlsx") exportMatchXlsx(e); // v0.07
@@ -4900,8 +5044,6 @@
 
   /* ---------- toolbar wiring + drag and drop ---------- */
   el("btnLoadStorage").addEventListener("click", function () { loadFromStorage(false); });
-  el("btnDelUndo131").addEventListener("click", function () { delUndoRestore131(); }); // v0.13.1
-  el("btnDelUndoClose131").addEventListener("click", function () { delUndoHide131(); }); // v0.13.1
   el("btnOpenLink").addEventListener("click", openAndLink);
   el("fileInput").addEventListener("change", function () {
     var f = el("fileInput").files && el("fileInput").files[0];
@@ -5119,7 +5261,7 @@
     return o.matches.filter(function (m) { return m && typeof m === "object"; }).length;
   }
   function ttjSig(o) {
-    try { var c = JSON.parse(JSON.stringify(o)); delete c.updatedAt; delete c.latestMatchId; return JSON.stringify(c); } catch (e) { return null; }
+    try { var c = JSON.parse(JSON.stringify(o)); delete c.updatedAt; delete c.latestMatchId; if (c && typeof c === "object" && (!Array.isArray(c.trash) || !c.trash.length)) delete c.trash; return JSON.stringify(c); } catch (e) { return null; } // v0.79.24: missing trash and empty trash are the same
   }
   function ttjDirtyRec() { try { var o = JSON.parse(ttjLs(TTJ_DIRTY_KEY) || "null"); return o && typeof o === "object" ? o : null; } catch (e) { return null; } }
   function ttjIsDirty() {
@@ -5532,6 +5674,7 @@
         var x = v[k];
         if (k === "updatedAt") return;
         if (top && (k === "latestMatchId" || k === "players")) return;
+        if (top && k === "trash" && (!Array.isArray(x) || !x.length)) return; // v0.79.24: missing trash and empty trash are the same
         if (!top && k === "id" && typeof x === "string" && /^r\d/.test(x)) return;
         if (k === "cfg" && x && typeof x === "object" && !Array.isArray(x)) {
           var ck = Object.keys(x);
@@ -5805,6 +5948,7 @@
   var ttjQuietSig7923 = null;
   function ttjQuietSave() {
     var h = ttj.handle;
+    ttjQuietSig7923 = null; // v0.79.24: never reuse the signature of an earlier write
     if (!h) return Promise.resolve(false);
     // v0.79.23: while out of sync, auto-save only if the file on disk is still the last synced copy (then only this browser changed it).
     var mmGuard7923 = Boolean(ttjMismatch7922);
@@ -5834,7 +5978,8 @@
         }
         return ttjQuietWrite7923(h);
       }).then(function (wrote) {
-        if (wrote === null && mmGuard7923) return false;
+        // v0.79.24: a skipped write (another tab already saved, or the file changed too) is not a save.
+        if (wrote === null || wrote === undefined) return false;
         if (ttjQuietSig7923) sig = ttjQuietSig7923;
         ttjClearMismatch7922(), ttjSetDirty(false, sig);
         try { if (TTJ_PAGE === "library") { fileDirty = false; libDirtyWrite131(false); } } catch (e) {}
