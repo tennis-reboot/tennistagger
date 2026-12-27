@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.45.7
+  TennisTracker Builder v0.45.8
+  - v0.45.8: Forehand and Backhand Shot type buttons match the f and b tags directly, so they include forehand / backhand
+      volleys, half volleys, approaches, drop shots and lobs, in both Match any and Match all (same as Stats v0.26.11 Deep Dive).
   - v0.45.7: New Court Side filter (All / Deuce side / Ad side) right after Serve, matching Stats v0.26.10 Deep Dive.
       It uses the same court side as the Stats Overview Deuce / Ad columns (an untagged No-Ad deciding point matches neither),
       is remembered with the saved filters, and comes across from Stats Review Points / Build Reel. Double fault summaries
@@ -713,7 +715,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.45.7</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.45.8</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html" class="active">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -1962,7 +1964,8 @@
   function pillsHtml(choices, attr, sel) {
     return choices.map(function (c) {
       var on = sel.indexOf(c[0]) >= 0;
-      return '<label class="' + (on ? "on" : "") + '"><input type="checkbox" data-' + attr + '="' + c[0] + '"' + (on ? " checked" : "") + '> ' + c[1] + '</label>';
+      var tip458 = attr === "shot" && c[0] === "f" ? ' title="Any shot tagged forehand, including forehand volleys, half volleys, approaches, drop shots and lobs."' : (attr === "shot" && c[0] === "b" ? ' title="Any shot tagged backhand, including backhand volleys, half volleys, approaches, drop shots and lobs."' : ""); // v0.45.8
+    return '<label class="' + (on ? "on" : "") + '"' + tip458 + '><input type="checkbox" data-' + attr + '="' + c[0] + '"' + (on ? " checked" : "") + '> ' + c[1] + '</label>';
     }).join("");
   }
   function readPills(id, attr) {
@@ -2008,8 +2011,8 @@
     if (c === "return") return f.shotCount === 2 && f.hitSide === "return";
     if (f.ace || f.df) return false;
     var sh = f.shot;
-    if (c === "f") return sh.indexOf("f") >= 0 && sh.indexOf("v") < 0 && sh.indexOf("h") < 0;
-    if (c === "b") return sh.indexOf("b") >= 0 && sh.indexOf("v") < 0 && sh.indexOf("h") < 0;
+    if (c === "f") return sh.indexOf("f") >= 0; // v0.45.8: the f tag directly, volleys, half volleys and so on included
+    if (c === "b") return sh.indexOf("b") >= 0; // v0.45.8
     return sh.indexOf(c) >= 0;
   }
   function filtersActive() {

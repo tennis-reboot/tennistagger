@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.26.10
+  TennisTracker Stats v0.26.11
+  - v0.26.11: Deep Dive Forehand and Backhand Shot Type buttons match the f and b tags directly, so they include
+      forehand / backhand volleys, half volleys, approaches, drop shots and lobs, in both Match any and Match all (same as Builder v0.45.8).
+      Overview Shot Types rows "Forehand" and "Backhand" are now "FH Groundstroke" and "BH Groundstroke", each with a ? note.
+      Their drilldowns still
+      show exactly the groundstroke points counted in that row. Deep Dive point summaries still say forehand / backhand.
   - v0.26.10: Deep Dive double fault summaries add the court side, for example "Double fault by Philip (deuce side)."
       (no side on an untagged No-Ad deciding point). New Court Side filter (All / Deuce side / Ad side) in Deep Dive, using the
       same court side as the Overview Deuce / Ad columns; it is saved with views and sent to Builder v0.45.7. Half volley
@@ -643,7 +648,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.26.10</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.26.11</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -1862,6 +1867,8 @@
     if (window.TTTabs && typeof window.TTTabs.switchTo === "function") window.TTTabs.switchTo("tagger");
     else { try { window.open("./index.html", "tt-tagger"); } catch (_) {} }
   }
+  // v0.26.11: Overview Shot Types shows the groundstroke rows as FH / BH Groundstroke. Internal keys stay "Forehand" / "Backhand".
+  function shotRowLabel2611(t) { return t === "Forehand" ? "FH Groundstroke" : (t === "Backhand" ? "BH Groundstroke" : t); }
   var SHOT_ORDER = ["Forehand", "Backhand", "FH Volley", "BH Volley", "Volley (FH/BH not marked)", "Overhead", "Dropshot", "Lob", "Half-Volley", "Serve", "Return (shot not marked)", "Other (shot not marked)"];
   var RALLY_LABELS = ["1\u20132 shots (Serve / Return)", "3\u20134 shots", "5\u20138 shots", "9+ shots"];
   var SQ24 = [["weak", "Weak serve"], ["avg", "Average serve"], ["good", "Good serve"]]; // v0.24
@@ -2286,7 +2293,7 @@
     SHOT_ORDER.forEach(function (t) {
       if (!columns.some(function (c) { return c.st.shots[t]; })) return;
       var so265 = columns[0].st.shots[t] || { w: 0, e: 0 };
-      shotRows.push(shotCells265({ drill: "shot:" + t, label: t, help265: t === "Serve" ? "Double faults count as Serve errors. Aces are listed under Serve stats, not as winners." : "", html: function (s) { var o = s.shots[t] || { w: 0, e: 0 }; return weHtml(o.w, o.e, "shotW:" + t, "shotE:" + t) + esc(" \u00b7 " + (o.w + o.e) + " \u00b7 net " + (o.w - o.e > 0 ? "+" : "") + (o.w - o.e)); } }, so265.w, so265.e));
+      shotRows.push(shotCells265({ drill: "shot:" + t, label: shotRowLabel2611(t), help265: t === "Serve" ? "Double faults count as Serve errors. Aces are listed under Serve stats, not as winners." : (t === "Forehand" ? "Forehand shots not tagged as volley, half volley, overhead, lob, or drop shot." : (t === "Backhand" ? "Backhand shots not tagged as volley, half volley, overhead, lob, or drop shot." : (t === "Half-Volley" ? "Half volleys, including forehand and backhand half volleys." : ""))), html: function (s) { var o = s.shots[t] || { w: 0, e: 0 }; return weHtml(o.w, o.e, "shotW:" + t, "shotE:" + t) + esc(" \u00b7 " + (o.w + o.e) + " \u00b7 net " + (o.w - o.e > 0 ? "+" : "") + (o.w - o.e)); } }, so265.w, so265.e));
     });
     shotRows.push(shotCells265({ drill: "shotTotal", label: shotSplit265 ? "Total" : "Total (winners / errors \u00b7 ending shots \u00b7 net)", total: true, html: function (s) { return weHtml(s.winners, s.errors, "winners", "errors") + esc(" \u00b7 " + (s.winners + s.errors) + " \u00b7 net " + (s.winners - s.errors > 0 ? "+" : "") + (s.winners - s.errors)); } }, columns[0].st.winners, columns[0].st.errors));
     shotRows.push({ label: "Miss detail (errors)", sec: true });
@@ -2571,13 +2578,14 @@
     ddReconcile("ending");
     if (endSet262) ddEndAuto262 = false; // v0.26.2: an applied view chose the switch itself
   }
-  // Same rules as Builder's shot-type filter (any picked choice may fit). Forehand / Backhand mean not a volley or half volley.
+  // Same rules as Builder's shot-type filter (any picked choice may fit). v0.26.11: Forehand / Backhand match the f / b tag directly,
+  // so they include forehand / backhand volleys, half volleys, approaches, drop shots and lobs (same in Match any and Match all).
   function ddShotHit(rec, c) {
     var p = rec.pt.p;
     if (p.ace || p.df || !p.ending) return false;
     var d = p.desc || {};
-    if (c === "f") return Boolean(d.f && !d.v && !d.h);
-    if (c === "b") return Boolean(d.b && !d.v && !d.h);
+    if (c === "f") return Boolean(d.f); // v0.26.11
+    if (c === "b") return Boolean(d.b); // v0.26.11
     return Boolean(d[c]);
   }
   // v0.16: Match all looks for the raw letter on the ending shot, so Forehand + Volley finds forehand volleys (fv).
@@ -2613,7 +2621,7 @@
           '<option value="any">' + (f[0] === "shotTypes" ? "Shot" : "Miss") + ' matches any selection</option>' +
           '<option value="all">' + (f[0] === "shotTypes" ? "Shot" : "Miss") + ' matches all selections</option>' + (f[0] === "missDirs" ? '<option value="none">No miss direction marked</option>' : "") + '</select></div>' +
           '<div class="tog-row' + (f[0] === "shotTypes" ? " shot-grid" : "") + '" id="' + f[1] + '" role="group" aria-label="' + esc(f[2]) + ' (pick one or more)">' +
-          f[4].map(function (o) { return '<button type="button" class="tog" aria-pressed="false" data-multi="' + f[0] + '" data-val="' + o[0] + '">' + esc(o[1]) + '</button>'; }).join("") + '</div></div>';
+          f[4].map(function (o) { var tip2611 = f[0] === "shotTypes" && o[0] === "f" ? ' title="Any shot tagged forehand, including forehand volleys, half volleys, approaches, drop shots and lobs."' : (f[0] === "shotTypes" && o[0] === "b" ? ' title="Any shot tagged backhand, including backhand volleys, half volleys, approaches, drop shots and lobs."' : ""); return '<button type="button" class="tog" aria-pressed="false" data-multi="' + f[0] + '" data-val="' + o[0] + '"' + tip2611 + '>' + esc(o[1]) + '</button>'; }).join("") + '</div></div>';
       }).join("") +
       '<div class="f multi two" id="wrap_ddFlags"><div class="lbl-row"><span class="lbl">Flags</span></div>' +
         '<div class="tog-row" id="ddFlags" role="group" aria-label="Flags (pick one or more)">' +
@@ -3442,13 +3450,13 @@
     }
     if (key.indexOf("shotW:") === 0 || key.indexOf("shotE:") === 0) {
       var isW = key.charAt(4) === "W", lab2 = key.slice(6);
-      return { label: (isW ? "Winners: " : "Errors: ") + lab2, filters: isW ? { attribution: "player", ending: "winner" } : { attribution: "player", ending: "errors" },
+      return { label: (isW ? "Winners: " : "Errors: ") + shotRowLabel2611(lab2), filters: isW ? { attribution: "player", ending: "winner" } : { attribution: "player", ending: "errors" },
         test: function (r) { return dPlayerEnding(r) && dShotLabel(r) === lab2 && (isW ? r.h.isWinner : !r.h.isWinner); }, note: isW ? "player's winners" : "player's errors" };
     }
     if (key.indexOf("shot:") === 0) {
       var lab = key.slice(5);
       var f = { attribution: "player" };
-      return { label: "Shot type: " + lab, filters: f, test: function (r) { return dPlayerEnding(r) && dShotLabel(r) === lab; }, note: "player's winners and errors" };
+      return { label: "Shot type: " + shotRowLabel2611(lab), filters: f, test: function (r) { return dPlayerEnding(r) && dShotLabel(r) === lab; }, note: "player's winners and errors" };
     }
     return null;
   }
