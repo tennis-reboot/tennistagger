@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.22
+  TennisTracker Tagger  v0.79.23
+  v0.79.23: The out-of-sync banner buttons are now Save to Library File and Load Library File into Browser, on Tagger, Stats, Builder and Library.
+      The Match Setup button Save Library is now Save to Library File. The banner times use the latest match update, and other open tabs
+      clear or refresh when one tab fixes the mismatch.
   v0.79.22: Polish clip controls open inline right under the selected point in All points and Rally shot timing.
       The clip card header shows the point number (#13 and Point 13), the Rally shot timing empty message shows once,
       and a Show already-timed points checkbox lists points that already have rally shot timing so they can be re-timed.
@@ -1876,7 +1879,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.22</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.23</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -1916,7 +1919,7 @@
     <label for="setupMatchDate" class="setup-date-lbl772">Match date</label>
     <input type="date" id="setupMatchDate" title="The date this match was played. Shown next to the match name in the Match Library list.">
     <div class="hint" id="nickHint">Match name becomes the sheet tab name.</div>
-    <button type="button" class="btn setup-save-lib772" id="btnLibSaveFile" title="Save this match in the Match Library and show it in the Match Library list up top. If a library file is linked, also writes all matches to that file.">Save Library</button>
+    <button type="button" class="btn setup-save-lib772" id="btnLibSaveFile" title="Save this match in the Match Library and show it in the Match Library list up top. If a library file is linked, also writes all matches to that file.">Save to Library File</button>
     <div class="sync-callout7922 hidden" id="syncCallout7922" role="alert"><b class="sync-callout-lbl7922">FILE OUT OF SYNC</b><span id="syncCalloutText7922"></span></div>
   </div>
   <div class="grp">
@@ -10444,6 +10447,29 @@
     libToast("Deletion accepted. That match is no longer in the Match Library.");
   }
   /* Called from save(): copy the open match into its library entry. */
+  /* v0.79.23: match content without load-time fill-ins (default fields, generated row ids, updatedAt). */
+  function libCanon7923(v) {
+    var DEF = { allPointsTrackedSets: "[]", deadZones: "[]", cutBetweenServes: "true", skipMissedFirstServes: "false", tagServeGaps: "false" };
+    function walk(x) {
+      if (Array.isArray(x)) return x.map(walk);
+      if (!x || typeof x !== "object") return x;
+      var out = {};
+      Object.keys(x).sort().forEach(function (k) {
+        var y = x[k];
+        if (k === "updatedAt") return;
+        if (k === "id" && typeof y === "string" && /^r\d/.test(y)) return;
+        if (k === "cfg" && y && typeof y === "object" && !Array.isArray(y)) {
+          var D = { firstTeam: 1, singlesFirst: 0, t1First: 0, t1Swap: false, t2First: 1, t2Swap: false };
+          if (Object.keys(y).every(function (c) { return c in D && y[c] === D[c]; })) return;
+        }
+        var c = walk(y);
+        if (Object.prototype.hasOwnProperty.call(DEF, k) && JSON.stringify(c) === DEF[k]) return;
+        out[k] = c;
+      });
+      return out;
+    }
+    return JSON.stringify(walk(v));
+  }
   function libSyncCurrent() {
     if (!libReady || !LIB) return;
     var e = libEntry(libCurId);
@@ -10458,8 +10484,13 @@
     e.videoFolder = e.match.videoFolder || e.videoFolder || "";
     if (!e.videoFiles.length) libCurrentVideoNames().forEach(function (n) { if (libPromptFor && libNormName(n) === libNormName(libPromptFor)) return; libAddVideoName(e, n); }); // v0.29: not while the shared-video question is open
     if (e.titleAuto) e.title = libAutoTitle(e);
-    if (JSON.stringify([e.match, e.state, e.videoFolder, e.title]) !== before) {
-      e.updatedAt = libNow();
+    var after7923 = JSON.stringify([e.match, e.state, e.videoFolder, e.title]);
+    if (after7923 !== before) {
+      // v0.79.23: opening a match can rewrite it with default fields and new row ids. That is not an edit, so keep the real last-edited time.
+      var realChange7923 = true;
+      try { realChange7923 = libCanon7923(JSON.parse(before)) !== libCanon7923(JSON.parse(after7923)); } catch (xC) { realChange7923 = true; }
+      if (realChange7923) e.updatedAt = libNow();
+      else if (!e.updatedAt) e.updatedAt = libNow();
       // v0.51: the original changed -> update its verified tight cuts; a verified tight cut that was edited away from its original becomes unverified.
       try {
         syncLinkedTightChildren(e);
@@ -11191,7 +11222,7 @@
     try { if (typeof libRenderOwner === "function") libRenderOwner(); } catch (eO7922) {} // v0.79.22: keep the Match Library label in step with the linked file
     n.textContent = libFileHandle ? ("Linked file: " + libFileName) : (libCanFs() ? "No linked file yet" : "Direct file saving needs Chrome or Edge");
     var b = el("btnLibSaveFile");
-    if (b) b.textContent = "Save Library"; // v0.79.8
+    if (b) b.textContent = "Save to Library File"; // v0.79.23
   }
   function libCanFs() { return typeof window.showOpenFilePicker === "function" && typeof window.showSaveFilePicker === "function"; }
   function libEnsurePermission(h) {
@@ -13627,6 +13658,8 @@
 
   function lib16QuietFileSave() {
     // Write the linked library file only if permission is already granted (never pop up a permission question here).
+    var mmb7923 = document.getElementById("ttMismatchBanner7922");
+    if (mmb7923 && !mmb7923.hidden) return; // v0.79.23: out of sync, wait for the banner buttons
     var h = libFileHandle;
     if (!h || typeof h.createWritable !== "function") return;
     var go = function () { if (window.ttJsonFileWrite) return window.ttJsonFileWrite(h, function () { return libExportText(); }).then(function () { if (h === libFileHandle) libMarkFileSaved64(); }); var text = libExportText(); return h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); }).then(function () { if (h === libFileHandle) libMarkFileSaved64(); }); }; // JSONFILE: locked write
@@ -22254,13 +22287,13 @@ var TTBrowserMp4Exporter = (function () {
         ttj.checked = true;
         ttjRender();
         void was;
-        if (ttj.perm === "granted" && opts.flush && ttjIsDirty()) return ttjAutoFlush();
+        if (ttj.perm === "granted" && opts.flush && ttjIsDirty() && !ttjMismatch7922) return ttjAutoFlush();
       }, function () { ttj.perm = "prompt"; ttj.checked = true; ttjRender(); });
     });
   }
   function ttjScheduleCheck(flush) {
     clearTimeout(ttj.timer);
-    ttj.timer = setTimeout(function () { ttjCheck({ flush: flush }); }, 60);
+    ttj.timer = setTimeout(function () { Promise.resolve(ttjCheck({ flush: flush })).then(function () { ttjScheduleMismatch7923(); }, function () { ttjScheduleMismatch7923(); }); }, 60);
   }
 
   /* ---------- cross-tab write lock: only one tab writes the .json file at a time ---------- */
@@ -22290,7 +22323,7 @@ var TTBrowserMp4Exporter = (function () {
       var f = ttjFreshText(fb);
       if (!f) throw new Error("There is no library to save.");
       return h.createWritable().then(function (w) { return w.write(f.text).then(function () { return w.close(); }); }).then(function () {
-        if (f.obj) ttjClearMismatch7922(), ttjSetDirty(false, ttjSig(f.obj));
+        if (f.obj) { ttjClearMismatch7922(), ttjSetDirty(false, ttjSig(f.obj)); ttjPost("mismatch-resolved", { action: "save" }); }
         return f.text;
       });
     });
@@ -22299,7 +22332,7 @@ var TTBrowserMp4Exporter = (function () {
 
   /* v0.79.22: bold mismatch alert banner (top) and FILE OUT OF SYNC callout next to Save Library */
   var ttjMismatch7922 = null;
-  function ttjClearMismatch7922() { if (ttjMismatch7922) { ttjMismatch7922 = null; try { ttjRenderMismatch7922(); } catch (e) {} } }
+  function ttjClearMismatch7922() { ttjMismatch7922 = null; try { ttjRenderMismatch7922(); } catch (e) {} } // v0.79.23: always hide the banner
   function ttjTimeText7922(v) {
     if (v == null || v === "") return "time unknown";
     var d = new Date(v);
@@ -22309,9 +22342,23 @@ var TTBrowserMp4Exporter = (function () {
     var t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     return sameDay ? t : d.toLocaleDateString([], { month: "short", day: "numeric" }) + ", " + t;
   }
+  /* v0.79.23: real last-edited time: the latest match updatedAt, so a page load that bumps the top-level updatedAt never makes an older copy look newer. */
+  function ttjEditedAt7923(o, fallback) {
+    var best = NaN, bestV = "";
+    try {
+      if (o && Array.isArray(o.matches)) o.matches.forEach(function (m) {
+        if (!m || typeof m !== "object" || !m.updatedAt) return;
+        var t = new Date(m.updatedAt).getTime();
+        if (isFinite(t) && (!isFinite(best) || t > best)) { best = t; bestV = m.updatedAt; }
+      });
+    } catch (e) {}
+    if (bestV) return bestV;
+    if (o && o.updatedAt) return o.updatedAt;
+    return fallback || "";
+  }
   function ttjSetMismatch7922(name, bObj, dObj, fileModified, h) {
-    var bAt = bObj && bObj.updatedAt ? bObj.updatedAt : "";
-    var dAt = dObj && dObj.updatedAt ? dObj.updatedAt : (fileModified || "");
+    var bAt = ttjEditedAt7923(bObj, "");
+    var dAt = ttjEditedAt7923(dObj, fileModified || "");
     ttjMismatch7922 = { name: name || "the .json file", browserAt: bAt, fileAt: dAt, handle: h || null };
     ttjRenderMismatch7922();
   }
@@ -22326,7 +22373,7 @@ var TTBrowserMp4Exporter = (function () {
       + "#ttMismatchBanner7922 .mm-time{background:#fff;border:1px solid #b3261e;border-radius:6px;padding:2px 8px;font-weight:700;}"
       + "#ttMismatchBanner7922 .mm-newer{background:#b3261e;color:#fff;border-radius:4px;padding:0 5px;margin-left:4px;font-size:12px;}"
       + "#ttMismatchBanner7922 button{font:800 14px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;min-height:34px;padding:4px 14px;border-radius:6px;cursor:pointer;border:2px solid #b3261e;}"
-      + "#ttMismatchBanner7922 .mm-save{background:#b3261e;color:#fff;}"
+      + "#ttMismatchBanner7922 .mm-save{background:#fff;color:#8c1d18;}#ttMismatchBanner7922 button.mm-primary{background:#b3261e;color:#fff;}"
       + "#ttMismatchBanner7922 .mm-load{background:#fff;color:#8c1d18;}"
       + "#ttMismatchBanner7922 .mm-btns{display:inline-flex;gap:8px;flex-wrap:nowrap;}";
     document.head.appendChild(st);
@@ -22361,9 +22408,10 @@ var TTBrowserMp4Exporter = (function () {
       + '<span>The library in this browser and ' + esc(m.name) + ' are different. Nothing was overwritten.</span>'
       + '<span class="mm-times"><span class="mm-time">Browser: ' + esc(ttjTimeText7922(m.browserAt)) + (bNew ? '<span class="mm-newer">newer</span>' : '') + '</span>'
       + '<span class="mm-time">' + esc(m.name) + ': ' + esc(ttjTimeText7922(m.fileAt)) + (fNew ? '<span class="mm-newer">newer</span>' : '') + '</span></span>'
-      + '<span class="mm-btns"><button type="button" class="mm-save" id="btnMmSave7922" title="Write the library in this browser to ' + esc(m.name) + '. The file copy is replaced.">Save browser to file</button>'
-      + '<button type="button" class="mm-load" id="btnMmLoad7922" title="Replace the library in this browser with ' + esc(m.name) + '.">Load file into browser</button></span>';
+      + '<span class="mm-btns"><button type="button" class="mm-save' + (bNew ? ' mm-primary' : '') + '" id="btnMmSave7922" title="Write the library in this browser to ' + esc(m.name) + '. The file copy is replaced.">Save to Library File</button>'
+      + '<button type="button" class="mm-load' + (fNew ? ' mm-primary' : '') + '" id="btnMmLoad7922" title="Replace the library in this browser with ' + esc(m.name) + '.">Load Library File into Browser</button></span>';
     b.hidden = false;
+    try { var bar7923 = document.querySelector(".app-bar"); if (bar7923 && bar7923.parentNode === b.parentNode && bar7923.nextSibling !== b) bar7923.parentNode.insertBefore(b, bar7923.nextSibling); } catch (eB) {}
     if (call) {
       call.classList.remove("hidden");
       var ct = document.getElementById("syncCalloutText7922");
@@ -22390,6 +22438,7 @@ var TTBrowserMp4Exporter = (function () {
       ttjMismatch7922 = null;
       ttjRenderMismatch7922();
       ttjNote("Saved the browser library to " + name + ". The two copies match again.");
+      ttjPost("mismatch-resolved", { action: "save" }); // v0.79.23
       ttjRender();
     }).catch(function (err) { ttjNote("Could not save to " + name + ". " + (err && err.message ? err.message : ""), true); });
   }
@@ -22407,8 +22456,88 @@ var TTBrowserMp4Exporter = (function () {
       try { dObj = disk.text.trim() ? JSON.parse(disk.text) : null; } catch (e) { dObj = null; }
       if (!dObj || !Array.isArray(dObj.matches)) throw new Error(name + " is not a TennisTracker library file that can be read.");
       ttjMismatch7922 = null;
-      ttjAdoptDisk(disk.text, dObj);
+      ttjAdoptDisk(disk.text, dObj, true);
     }).catch(function (err) { ttjNote("Could not load " + name + ". " + (err && err.message ? err.message : ""), true); });
+  }
+
+  /* v0.79.23: passive compare of the browser library and the linked file. Never writes either copy. */
+  var ttjMmBusy7923 = false;
+  var ttjMmSeq7923 = 0;
+  function ttjCheckMismatch7923() {
+    var seq = ++ttjMmSeq7923;
+    if (ttjMmBusy7923 || ttj.syncing || ttjAdopting7922) return Promise.resolve();
+    var h = ttj.handle;
+    if (!h || !ttj.checked || ttj.perm !== "granted") { ttjClearMismatch7922(); return Promise.resolve(); }
+    if (typeof h.queryPermission === "function") {
+      return Promise.resolve().then(function () { return h.queryPermission({ mode: "readwrite" }); }).then(function (p) {
+        if (p !== "granted") { ttjClearMismatch7922(); return; }
+        return ttjCompareDisk7923(h, seq);
+      }).catch(function () {});
+    }
+    return ttjCompareDisk7923(h, seq);
+  }
+  /* v0.79.23: compare library content, ignoring load-time fill-ins (default fields, saved player list, generated row ids, updatedAt)
+     so a page that fills in defaults on open never reports a false mismatch. */
+  function ttjCanon7923(o) {
+    var DEF = { allPointsTrackedSets: "[]", deadZones: "[]", cutBetweenServes: "true", skipMissedFirstServes: "false", tagServeGaps: "false", titleAuto: "false", _playersFilled: "false" };
+    function walk(v, top, parent) {
+      if (Array.isArray(v)) return v.map(function (x) { return walk(x, false, parent); });
+      if (!v || typeof v !== "object") return v;
+      var out = {};
+      Object.keys(v).sort().forEach(function (k) {
+        var x = v[k];
+        if (k === "updatedAt") return;
+        if (top && (k === "latestMatchId" || k === "players")) return;
+        if (!top && k === "id" && typeof x === "string" && /^r\d/.test(x)) return;
+        if (k === "cfg" && x && typeof x === "object" && !Array.isArray(x)) {
+          var ck = Object.keys(x);
+          var isDef = ck.every(function (c) {
+            var d = { firstTeam: 1, singlesFirst: 0, t1First: 0, t1Swap: false, t2First: 1, t2Swap: false }[c];
+            return d !== undefined && x[c] === d;
+          });
+          if (isDef) return;
+        }
+        if (k === "matchDate" && (x === "" || (typeof x === "string" && typeof v.createdAt === "string" && x === v.createdAt.slice(0, 10)))) return; // filled from the created date on open
+        var c = walk(x, false, v);
+        if (Object.prototype.hasOwnProperty.call(DEF, k) && JSON.stringify(c) === DEF[k]) return;
+        out[k] = c;
+      });
+      return out;
+    }
+    try { return JSON.stringify(walk(JSON.parse(JSON.stringify(o)), true, null)); } catch (e) { return null; }
+  }
+  function ttjSameContent7923(a, b) {
+    var x = ttjCanon7923(a), y = ttjCanon7923(b);
+    return x != null && x === y;
+  }
+  function ttjCompareDisk7923(h, seq) {
+    return ttjReadDisk(h).then(function (disk) {
+      if (seq !== ttjMmSeq7923 || ttjMmBusy7923 || ttjAdopting7922) return;
+      if (ttj.perm !== "granted") { ttjClearMismatch7922(); return; }
+      var dObj = null;
+      try { dObj = disk.text.trim() ? JSON.parse(disk.text) : null; } catch (e) { return; }
+      var bObj = ttjReadLib().obj;
+      if (!dObj || !Array.isArray(dObj.matches) || !bObj || !Array.isArray(bObj.matches)) {
+        if (dObj && Array.isArray(dObj.matches) && dObj.matches.length && (!bObj || !Array.isArray(bObj.matches))) ttjSetMismatch7922(h.name || ttj.name, bObj, dObj, disk.lastModified, h);
+        else ttjClearMismatch7922();
+        return;
+      }
+      var bSig = ttjSig(bObj), dSig = ttjSig(dObj);
+      if (bSig != null && bSig === dSig) { if (ttjMismatch7922) { ttjMismatch7922 = null; ttjRenderMismatch7922(); } return; }
+      if (ttjSameContent7923(bObj, dObj)) { if (ttjMismatch7922) { ttjMismatch7922 = null; ttjRenderMismatch7922(); } return; } // v0.79.23: only load-time fill-ins differ
+      ttjSetMismatch7922(h.name || ttj.name, bObj, dObj, disk.lastModified, h);
+    }).catch(function () {});
+  }
+  var ttjMmTimer7923 = null;
+  function ttjScheduleMismatch7923() {
+    clearTimeout(ttjMmTimer7923);
+    ttjMmTimer7923 = setTimeout(function () { ttjCheckMismatch7923(); }, 120);
+  }
+  function ttjRemoteLoaded7923() {
+    ttjAdopting7922 = true;
+    try { localStorage.removeItem("tennisTrackerWebTagger.v1"); } catch (eC1) {}
+    try { localStorage.removeItem("tennisTrackerWebTagger.openMatch799"); } catch (eC2) {}
+    location.reload();
   }
 
   /* ---------- safe sync between browser cache and the .json file ---------- */
@@ -22430,11 +22559,12 @@ var TTBrowserMp4Exporter = (function () {
     });
   }
   var ttjAdopting7922 = false; // v0.79.22
-  function ttjAdoptDisk(diskText, diskObj) {
+  function ttjAdoptDisk(diskText, diskObj, fromButton) {
     var text = JSON.stringify(diskObj);
     ttjLsSet(TTJ_LIB_KEY, text);
     var sig = ttjSig(diskObj);
     ttjClearMismatch7922(), ttjSetDirty(false, sig);
+    if (fromButton) ttjPost("mismatch-resolved", { action: "load" }); // v0.79.23
     if (TTJ_PAGE === "library") {
       try { lastWritten = text; libTrackReset122(text); adoptDoc(JSON.parse(text), null, true); sel = {}; renderTable(); fileDirty = false; renderStatus(); return; } catch (e) {}
     }
@@ -22520,7 +22650,7 @@ var TTBrowserMp4Exporter = (function () {
       if (action === "load") return doLoad();
       if (reason === "auto") {
         ttjSetDirty(true);
-        ttjNote("The library in this browser and " + name + " are different. Nothing was overwritten. Use Save browser to file or Load file into browser on the warning banner.", true); // v0.79.22
+        ttjNote("The library in this browser and " + name + " are different. Nothing was overwritten. Use Save to Library File or Load Library File into Browser on the warning banner.", true); // v0.79.22
         ttjSetMismatch7922(name, bObj, dObj, disk.lastModified, h);
         return "later";
       }
@@ -22532,7 +22662,7 @@ var TTBrowserMp4Exporter = (function () {
         if (v === "write") return doWrite();
         if (v === "load") return doLoad();
         ttjSetDirty(true);
-        ttjNote("Connected to " + name + ", but the browser library and the file are still different. Nothing was overwritten. Use Save browser to file or Load file into browser on the warning banner.", true); // v0.79.22
+        ttjNote("Connected to " + name + ", but the browser library and the file are still different. Nothing was overwritten. Use Save to Library File or Load Library File into Browser on the warning banner.", true); // v0.79.22
         ttjSetMismatch7922(name, bObj, dObj, disk.lastModified, h);
         return "later";
       });
@@ -22545,6 +22675,7 @@ var TTBrowserMp4Exporter = (function () {
   /* When permission is already granted (for example "Allow on every visit"), quietly bring the file up to date if it is behind. */
   function ttjAutoFlush() {
     if (!ttj.handle || ttj.perm !== "granted") return Promise.resolve();
+    if (ttjMismatch7922) return Promise.resolve(); // v0.79.23
     var br = ttjReadLib();
     var sig = br.obj ? ttjSig(br.obj) : null;
     if (!ttjIsDirty()) {
@@ -22612,9 +22743,18 @@ var TTBrowserMp4Exporter = (function () {
   }
 
   /* ---------- quiet auto-save used by Library and Builder ---------- */
+  function ttjQuietWrite7923(h) {
+    var f = ttjFreshText(null);
+    if (!f || !f.obj) return null;
+    ttjQuietSig7923 = ttjSig(f.obj);
+    return h.createWritable().then(function (w) { return w.write(f.text).then(function () { return w.close(); }); }).then(function () { return true; });
+  }
+  var ttjQuietSig7923 = null;
   function ttjQuietSave() {
     var h = ttj.handle;
     if (!h) return Promise.resolve(false);
+    // v0.79.23: while out of sync, auto-save only if the file on disk is still the last synced copy (then only this browser changed it).
+    var mmGuard7923 = Boolean(ttjMismatch7922);
     if (typeof h.queryPermission !== "function") return Promise.resolve(false);
     return Promise.resolve().then(function () { return h.queryPermission({ mode: "readwrite" }); }).then(function (p) {
       if (p !== "granted") {
@@ -22629,11 +22769,20 @@ var TTBrowserMp4Exporter = (function () {
       var sig = ttjSig(br.obj);
       return ttjWithLock(function () {
         if (!ttjIsDirty()) return null; // another tab already saved it while this tab waited for the lock
-        var f = ttjFreshText(null);
-        if (!f || !f.obj) return null;
-        sig = ttjSig(f.obj);
-        return h.createWritable().then(function (w) { return w.write(f.text).then(function () { return w.close(); }); }).then(function () { return true; });
-      }).then(function () {
+        if (mmGuard7923) {
+          return ttjReadDisk(h).then(function (disk) {
+            var dObj = null;
+            try { dObj = disk.text.trim() ? JSON.parse(disk.text) : null; } catch (e) { dObj = null; }
+            var base = ttjBaseline();
+            var fileUnchanged = Boolean(dObj && base && ttjSig(dObj) === base);
+            if (!fileUnchanged) return null; // the file changed too: wait for the banner buttons
+            return ttjQuietWrite7923(h);
+          });
+        }
+        return ttjQuietWrite7923(h);
+      }).then(function (wrote) {
+        if (wrote === null && mmGuard7923) return false;
+        if (ttjQuietSig7923) sig = ttjQuietSig7923;
         ttjClearMismatch7922(), ttjSetDirty(false, sig);
         try { if (TTJ_PAGE === "library") { fileDirty = false; } } catch (e) {}
         ttjRender();
@@ -22745,6 +22894,7 @@ var TTBrowserMp4Exporter = (function () {
     if (!ev) return;
     if (ev.key === TTJ_WARN_KEY || ev.key === TTJ_NAME_KEY) ttjRender();
     if (ev.key === TTJ_LIB_KEY && TTJ_PAGE !== "builder") ttjRender();
+    if (ev.key === TTJ_LIB_KEY) ttjScheduleMismatch7923(); // v0.79.23
   });
   try {
     if (typeof BroadcastChannel === "function") {
@@ -22752,14 +22902,20 @@ var TTBrowserMp4Exporter = (function () {
       ttj.chan.addEventListener("message", function (ev) {
         var d = ev && ev.data;
         if (!d || typeof d !== "object") return;
+        if (d.type === "mismatch-resolved") { // v0.79.23: another tab fixed the mismatch
+          if (d.action === "load") { ttjRemoteLoaded7923(); return; }
+          ttjClearMismatch7922(); ttjScheduleCheck(false); ttjScheduleMismatch7923(); return;
+        }
         if (d.type === "file-reconnected") { ttjScheduleCheck(false); return; } // UI only, never a second disk write
-        if (d.type === "json-warn-setting" || d.type === "library-switched") ttjScheduleCheck(false);
+        if (d.type === "json-warn-setting" || d.type === "library-switched" || d.type === "library-updated") ttjScheduleCheck(false);
       });
     }
   } catch (e) {}
   ttjEnsureBanner();
   setTimeout(function () { ttjCheck({ flush: true }); }, 300);
   setTimeout(function () { ttjCheck({ flush: false }); }, 1800);
+  setTimeout(function () { ttjScheduleMismatch7923(); }, 700); // v0.79.23
+  setTimeout(function () { ttjScheduleMismatch7923(); }, 2400);
 
 })();
 </script>
