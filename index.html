@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.80.5
+  TennisTracker Tagger  v0.81.0
+  v0.81.0: After re-tagging a point's Start, playback pauses at that point's End again. Backspace removes one rally shot while the Remove 1 rally shot hint is showing, even when the code box has focus; the hint is one line, taller, sized to its text, and clears after one removal or when the code is edited or another point is opened. The Waiting for cue sits on a thin line under the code box and follows the point: 1st serve start, Fault or return, 2nd serve start (with T) when Tag Serve Gaps is on, then it clears. With Tag Serve Gaps on, Point Entry shows Start at the top and, under the Serve row, the 2nd serve time (after a 1st serve fault) and the End, with not set shown dim. Player name boxes in Match Setup open their name list only from the arrow or while typing. New Match no longer keeps the previous match's video file name. Doubles: pressing M or P briefly shows the tagged player's name by the Rally row.
   v0.80.5: Focused text fields keep what you type while the library syncs or redraws. Changes save on Enter, when leaving the field, or after a short pause. Older library copies no longer replace newer edits, and an outdated tab asks you to refresh.
   v0.80.4: Point Entry bottom button reads Save & New on the last point and Save & Insert on an earlier point. Both save the current point first. Final point still shows Save, and Enter works as before.
   v0.80.3: Point Entry bottom row always fits inside the right panel: when the panel is narrow the buttons tighten their padding and gaps, and only wrap to a second line if they still cannot fit. Insert Point and New Point are now one button: New Point on the last point, Insert Point on an earlier point (Insert before or Insert after). Enter still saves and moves to the next point.
@@ -2321,11 +2322,34 @@
   };
 })();
 </script>
+<style>
+  /* v0.81.0 */
+  .goback-btn.kbcorner66 { display: flex; align-items: center; justify-content: center; gap: 8px; width: max-content; max-width: 100%; margin: 6px auto 0; height: 34px; padding: 0 12px; font-size: 14.5px; font-weight: 700; border: 2px solid #1a73e8; border-radius: 8px; background: #e8f0fe; color: #174ea6; }
+  .goback-btn.kbcorner66.hidden { display: none; }
+  .goback-btn.kbcorner66:hover { background: #d2e3fc; }
+  .goback-btn.kbcorner66 .kbcap66 { position: static; transform: none; }
+  .serve-wait800 { display: block; margin: 3px 0 0; padding: 1px 6px; min-height: 18px; line-height: 16px; font-size: 12.5px; font-weight: 600; color: #174ea6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .serve-wait800.hidden { display: none; }
+  .serve-wait800 kbd { display: inline-block; margin-left: 4px; padding: 0 4px; border: 1px solid #9bb7e8; border-radius: 3px; background: #fff; font: 700 11px/14px inherit; color: #174ea6; }
+  .sg810 { display: none; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; color: #5f6368; white-space: nowrap; }
+  .sg810.on { display: flex; }
+  .sg810 b { font-variant-numeric: tabular-nums; font-weight: 800; color: #202124; }
+  .sg810 b.empty810 { font-weight: 500; color: #b0b4b8; font-style: italic; }
+  .sg810 .sg810-slot.na810 { visibility: hidden; }
+  .pe-head .se-row.sg810-on .se-end810 { display: none; }
+  .pname-wrap810 { position: relative; display: inline-flex; align-items: center; }
+  .pname-arrow810 { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 20px; height: 22px; border: 0; background: transparent; color: #5f6368; cursor: pointer; font-size: 11px; padding: 0; }
+  .pname-list810 { position: absolute; left: 0; top: 100%; z-index: 60; min-width: 100%; max-width: 220px; max-height: 190px; overflow: auto; margin: 2px 0 0; padding: 2px 0; list-style: none; background: #fff; border: 1px solid #bdc1c6; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+  .pname-list810 li { padding: 4px 10px; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+  .pname-list810 li:hover, .pname-list810 li.on { background: #e8f0fe; }
+  .me-flash810 { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 10px; background: #1a73e8; color: #fff; font-size: 13px; font-weight: 700; opacity: 0; transition: opacity .15s; pointer-events: none; }
+  .me-flash810.show { opacity: 1; }
+</style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.80.5</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.81.0</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2387,8 +2411,8 @@
         <span class="hint" id="rolesSetLbl" style="color:#5f6368;">for Set 1</span>
         <button type="button" class="confirm-pill hidden" id="btnConfirmRoles">Confirm Set 1 serving order</button>
       </div>
-      <div class="rline" id="nameLine1"><span class="team-lbl" id="teamLbl1">Team 1</span><input type="text" class="pname" data-i="0" autocomplete="off" list="libPlayersList"><input type="text" class="pname" data-i="1" autocomplete="off" list="libPlayersList"><span class="names" id="namesGrid" hidden></span></div>
-      <div class="rline" id="nameLine2"><span class="team-lbl" id="teamLbl2">Team 2</span><input type="text" class="pname" data-i="2" autocomplete="off" list="libPlayersList"><input type="text" class="pname" data-i="3" autocomplete="off" list="libPlayersList"><datalist id="libPlayersList"></datalist></div>
+      <div class="rline" id="nameLine1"><span class="team-lbl" id="teamLbl1">Team 1</span><input type="text" class="pname" data-i="0" autocomplete="off"><input type="text" class="pname" data-i="1" autocomplete="off"><span class="names" id="namesGrid" hidden></span></div>
+      <div class="rline" id="nameLine2"><span class="team-lbl" id="teamLbl2">Team 2</span><input type="text" class="pname" data-i="2" autocomplete="off"><input type="text" class="pname" data-i="3" autocomplete="off"><datalist id="libPlayersList"></datalist></div>
       <div class="rline" id="setFmtLine793"><span class="rl" title="Change how the set shown above is played. Every point in that set stays.">Set format</span><div class="seg" id="segSetFmt793"><button type="button" data-fmt="full" title="Play this set as a regular set. Every point stays.">Full Set</button><button type="button" data-fmt="tb7" class="hidden" title="This set reached 6-6. Play the 6-6 game as a 7-point tiebreak (TB7). Every point stays.">7-pt TB</button><button type="button" data-fmt="tb10" title="Play this set as a 10-point tiebreak (TB10). Every point stays.">10-pt TB</button></div></div>
       <div class="rline"><span class="rl" id="lblServeFirst">Which team serves first?</span><div class="seg" id="segServeFirst"><button type="button" data-v="1">Team 1</button><button type="button" data-v="2">Team 2</button></div></div>
       <div class="dbl-roles-grid dbl-only" id="dblRolesGrid"> <!-- v0.65.2: aligns both teams' Return sides -->
@@ -3464,7 +3488,7 @@
     var t = activeRow() ? trimOneRallyShot(elCodeInput.value) : null;
     if (t != null && goBackAlreadyUsed()) t = null;
     if (t == null) { b.classList.add("hidden"); b.innerHTML = ""; return; }
-    b.innerHTML = 'Remove 1 rally shot &rarr; <span class="mono">' + escapeHtmlV6(t) + '</span> <kbd class="kbcap66 kbwide691">Backspace</kbd>'; // v0.71
+    b.innerHTML = 'Remove 1 rally shot <kbd class="kbcap66 kbwide691">Backspace</kbd>'; // v0.81.0: no raw code
     b.classList.remove("hidden");
   }
   function backspaceCode(raw) {
@@ -6467,7 +6491,7 @@
   el("btnSeekPoint").addEventListener("click", function () { try { clearEndBypass773(); } catch (eR773) {} /* v0.77.3 */ if (!(VP.mode === "yt" || VP.mode === "local")) { this.blur(); return; } var p = activeRow(); if (p) { var st71 = (Boolean(tag2ndOn) && hasFaultMark(p) && hasSecondMark(p)) ? (p.secondServeStartRaw != null ? p.secondServeStartRaw : p.secondServeStart) : v25StartOf(p); if (st71 != null) playerSeek(st71); /* v0.74: jump to 2nd serve when Tag Serve Gaps is ON and both marks exist */ armPointPause55(p); playerPlay(); } this.blur(); });
   el("btnStampNow").addEventListener("click", function () {
     var p = activeRow(); if (!p) return;
-    try { startRetag773(); } catch (eT773) {} // v0.77.3
+    try { clearEndBypass773(); } catch (eT773) {} // v0.81.0: re-tagging the Start keeps the pause at this point's End
     if (!(VP.mode === "yt" || VP.mode === "local")) { setStatus("warn", "Open a video first, then set the Start time."); return; } // v0.62.1
     var rawNow = Math.max(0, playerTime());
     p.t = Math.floor(rawNow);
@@ -8040,7 +8064,7 @@
   function s2TArmed42(p, tab) { return Boolean(p && s2NextT42 && s2NextT42.id === p.id && s2NextT42.tab === tab); }
   // v0.54: T on a point that already has a code (revisited in Point Entry): set its Start to the current video time, code unchanged.
   function tResetStart54(p) {
-    try { startRetag773(); } catch (eT773) {} // v0.77.3
+    try { clearEndBypass773(); } catch (eT773) {} // v0.81.0
     if (!p) return;
     if (!(VP.mode === "yt" || VP.mode === "local")) { setStatus("warn", "Open a video first, then set the Start time."); return; }
     var oldS54 = v25StartOf(p);
@@ -8059,7 +8083,7 @@
   }
   // v0.42: set the Start to the current video time in Point Entry (same as Set Start).
   function s2SetStartNow42(p) {
-    try { startRetag773(); } catch (eT773) {} // v0.77.3
+    try { clearEndBypass773(); } catch (eT773) {} // v0.81.0
     if (!p) return;
     var nowS = Math.max(0, playerTime());
     p.t = Math.floor(nowS);
@@ -11423,6 +11447,11 @@
     else {
       if (VP.mode === "yt") { destroyYt(); VP.mode = ""; }
       if (VP.mode === "local") { try { localVideo.pause(); } catch (x) {} VP.mode = ""; }
+      // v0.81.0: a new match starts with no video linked. Forget the previous video's name so it is not saved as this match's videoFile.
+      VP.localFileName = "";
+      M.localName = "";
+      M.youtubeId = "";
+      e.videoFiles = [];
     }
     if (videoName && VP.mode === "yt") { destroyYt(); VP.mode = ""; }
     if (el("ffInputName")) { el("ffInputName").value = ""; ffInputTouched = false; }
@@ -22629,7 +22658,7 @@ var TTBrowserMp4Exporter = (function () {
   function sStampStart761() {
     var p = activeRow();
     if (!p) return;
-    try { startRetag773(); } catch (eT773) {} // v0.77.3
+    try { clearEndBypass773(); } catch (eT773) {} // v0.81.0
     var core = st761Core();
     if (!core) {
       var tagBtn = el("btnStampNow");
@@ -24628,6 +24657,171 @@ var TTBrowserMp4Exporter = (function () {
     fit();
   })();
 
+
+/* v0.81.0 additions */
+(function () {
+  function E(id) { return document.getElementById(id); }
+  // ---- C: Backspace removes one rally shot while the hint is showing, even with the code box focused ----
+  var dismissed = { id: "", code: null };
+  var lastSeen = { id: "", code: null };
+  function hintShowing() { var b = E("btnGoBackShot"); return Boolean(b && !b.classList.contains("hidden")); }
+  function removeOne() {
+    var b = E("btnGoBackShot");
+    if (!hintShowing()) return false;
+    b.click();
+    return true;
+  }
+  window.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Backspace" || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    var ci = E("codeInput");
+    if (!ci || document.activeElement !== ci) return; // outside the code box the existing handler already removes one rally shot
+    if (!hintShowing()) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (ev.repeat) return;
+    removeOne();
+  }, true);
+  var ci810 = E("codeInput");
+  if (ci810) ci810.addEventListener("input", function () {
+    var p = activeRow();
+    if (p && hintShowing()) dismissed = { id: p.id, code: ci810.value };
+    setTimeout(function () { try { updateGoBackShot(); } catch (e) {} }, 0);
+  });
+  var bs = E("btnBackspace");
+  if (bs) bs.addEventListener("click", function (ev) {
+    if (!hintShowing()) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    removeOne();
+  }, true);
+  var _ug = updateGoBackShot;
+  updateGoBackShot = function () {
+    var r = _ug.apply(this, arguments);
+    try {
+      var p = activeRow(), id = p ? p.id : "", code = E("codeInput").value;
+      if (dismissed.id && dismissed.id !== id) dismissed = { id: "", code: null };
+      if (dismissed.id === id && dismissed.code === code && hintShowing()) { var b = E("btnGoBackShot"); b.classList.add("hidden"); }
+    } catch (e) {}
+    return r;
+  };
+
+  // ---- D: Waiting for cue under the code box ----
+  var cue = E("serveWait800");
+  var codeCard = E("codeInput") && E("codeInput").closest(".card");
+  if (cue && codeCard) {
+    var row = E("codeInput").closest(".inline-row");
+    if (row && row.parentNode) row.parentNode.insertBefore(cue, row.nextSibling);
+  }
+  serveWaitText800 = function (code, started) {
+    var core = splitCode(code || "").core;
+    var lc = core.toLowerCase();
+    if (!started && !lc) return "Waiting for: 1st serve start";
+    if (!lc || lc === "1") return "Waiting for: Fault or return";
+    if (lc === "12" || lc === "2") {
+      var p = activeRow();
+      if (tag2ndOn && p && !hasSecondMark(p)) return "Waiting for: 2nd serve start";
+      return "Waiting for: rally ball";
+    }
+    return "";
+  };
+  var _sw = serveWaitUpdate800;
+  serveWaitUpdate800 = function () {
+    var r = _sw.apply(this, arguments);
+    try {
+      var c = E("serveWait800");
+      if (c && !c.classList.contains("hidden") && /2nd serve start/.test(c.textContent) && !c.querySelector("kbd")) {
+        var k = document.createElement("kbd"); k.textContent = "T"; c.appendChild(k);
+      }
+    } catch (e) {}
+    return r;
+  };
+  try { serveWaitUpdate800(); } catch (e) {}
+
+  // ---- G: serve gap timestamps ----
+  var seRow = E("peStartEnd");
+  if (seRow) {
+    var endSpan = E("peEndVal") && E("peEndVal").parentNode;
+    if (endSpan) endSpan.classList.add("sg810-end");
+    var sep = seRow.querySelector(".se-sep"); if (sep) sep.classList.add("sg810-end");
+  }
+  var serveCard = E("btnServeFault") && E("btnServeFault").closest(".card");
+  var line2 = document.createElement("div"); line2.className = "sg810"; line2.id = "sg2nd810";
+  line2.innerHTML = '<span class="sg810-slot" id="sg2Slot810">2nd serve <b id="sg2Val810"></b></span>';
+  var line3 = document.createElement("div"); line3.className = "sg810"; line3.id = "sgEnd810";
+  line3.innerHTML = '<span>End <b id="sgEndVal810"></b></span>';
+  if (serveCard && serveCard.parentNode) {
+    serveCard.parentNode.insertBefore(line2, serveCard.nextSibling);
+    line2.parentNode.insertBefore(line3, line2.nextSibling);
+  }
+  function setSlot(b, v) {
+    if (!b) return;
+    if (v == null) { b.textContent = "not set"; b.classList.add("empty810"); }
+    else { b.textContent = v25FmtTenths(v); b.classList.remove("empty810"); }
+  }
+  function renderSg810() {
+    var on = Boolean(tag2ndOn);
+    if (seRow) seRow.classList.toggle("sg810-on", on);
+    line2.classList.toggle("on", on);
+    line3.classList.toggle("on", on);
+    if (!on) return;
+    var p = activeRow();
+    var code = E("codeInput") ? E("codeInput").value : "";
+    var k = p ? serveKindOf(code) : "1";
+    var applies = Boolean(p && (k === "12" || k === "df"));
+    var slot = E("sg2Slot810");
+    if (slot) slot.classList.toggle("na810", !applies);
+    var t2 = p ? (p.secondServeStartRaw != null ? p.secondServeStartRaw : (p.secondServeStart != null ? p.secondServeStart : null)) : null;
+    setSlot(E("sg2Val810"), t2);
+    setSlot(E("sgEndVal810"), p ? v25EndOf(p) : null);
+    var sv = p ? v25StartOf(p) : null;
+    var st = E("peStartVal");
+    if (st) st.classList.toggle("empty810", sv == null);
+  }
+  setInterval(function () {
+    renderSg810();
+    document.body.classList.toggle("sg810-gaps", Boolean(tag2ndOn));
+    try {
+      var tx = E("s2Text");
+      if (tx) {
+        var timesOnly = Boolean(tag2ndOn) && !tx.querySelector(".s2-instr778");
+        tx.classList.toggle("sg810-hidetimes", timesOnly);
+        var tl = tx.querySelector(".s2-times778");
+        if (tl) tl.classList.toggle("sg810-hidetimes", Boolean(tag2ndOn));
+      }
+    } catch (e) {}
+  }, 250);
+  var css2 = document.createElement("style");
+  css2.textContent = ".pe-head .se-row.sg810-on .sg810-end{display:none} .sg810-hidetimes{display:none !important} body.sg810-gaps #s2Ctx57 > span{display:none} .pe-head .se-row b.empty810{font-weight:500;color:#b0b4b8;font-style:italic}";
+  document.head.appendChild(css2);
+
+  // ---- I: flash tagged player name on M / P ----
+  var flash = document.createElement("span"); flash.className = "me-flash810"; flash.id = "meFlash810";
+  var rl = E("rallyLbl76");
+  var rallyCard = E("btnRally") && E("btnRally").closest(".card");
+  var secLbl = rallyCard && rallyCard.querySelector(".section-label");
+  if (secLbl) secLbl.appendChild(flash); else if (rallyCard) rallyCard.appendChild(flash);
+  var flashTimer = null;
+  function flashName(who) {
+    if (!isDoubles()) return;
+    var role = who === "partner" ? partnerRole76() : meRole76();
+    var nm = String(M.players[HIT_ROLES76.indexOf(role)] || "").trim();
+    flash.textContent = nm || (who === "partner" ? "Partner" : "Me");
+    flash.classList.add("show");
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(function () { flash.classList.remove("show"); }, 1000);
+  }
+  var _me = meAddRally76;
+  meAddRally76 = function (who) {
+    var p = activeRow();
+    var before = p && Array.isArray(p.shotHitters) ? p.shotHitters.filter(function (h) { return h != null; }).length : 0;
+    var r = _me.apply(this, arguments);
+    try {
+      p = activeRow();
+      var after = p && Array.isArray(p.shotHitters) ? p.shotHitters.filter(function (h) { return h != null; }).length : 0;
+      if (after > before) flashName(who);
+    } catch (e) {}
+    return r;
+  };
+})();
+
 })();
 </script>
 <script>
@@ -24659,5 +24853,67 @@ var TTBrowserMp4Exporter = (function () {
   })();
 </script>
 
+
+<script>
+/* v0.81.0: player name list opens only from the arrow, or while typing (filtered). */
+(function () {
+  var open = null;
+  function names() {
+    var dl = document.getElementById("libPlayersList");
+    var out = [];
+    if (dl) Array.prototype.forEach.call(dl.querySelectorAll("option"), function (o) { var v = (o.value || o.textContent || "").trim(); if (v && out.indexOf(v) < 0) out.push(v); });
+    return out;
+  }
+  function close() { if (open) { open.remove(); open = null; } }
+  function show(inp, filter) {
+    close();
+    var list = names();
+    if (filter) { var f = inp.value.trim().toLowerCase(); list = list.filter(function (n) { return n.toLowerCase().indexOf(f) >= 0 && n.toLowerCase() !== f; }); }
+    if (!list.length) return;
+    var ul = document.createElement("ul");
+    ul.className = "pname-list810";
+    list.slice(0, 12).forEach(function (n) {
+      var li = document.createElement("li");
+      li.textContent = n;
+      li.addEventListener("mousedown", function (ev) {
+        ev.preventDefault();
+        inp.value = n;
+        inp.dispatchEvent(new Event("input", { bubbles: true }));
+        close();
+        inp.focus();
+      });
+      ul.appendChild(li);
+    });
+    inp.parentNode.appendChild(ul);
+    open = ul;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("input.pname"), function (inp) {
+    var wrap = document.createElement("span");
+    wrap.className = "pname-wrap810";
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+    inp.style.paddingRight = "22px";
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "pname-arrow810";
+    btn.tabIndex = -1;
+    btn.title = "Show saved player names";
+    btn.setAttribute("aria-label", "Show saved player names");
+    btn.textContent = "\u25be";
+    wrap.appendChild(btn);
+    btn.addEventListener("mousedown", function (ev) { ev.preventDefault(); });
+    btn.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      if (open && open.parentNode === wrap) { close(); return; }
+      inp.focus();
+      show(inp, false);
+    });
+    inp.addEventListener("input", function () { if (inp.value.trim()) show(inp, true); else close(); });
+    inp.addEventListener("blur", function () { var mine = open; setTimeout(function () { if (open && open === mine) close(); }, 120); });
+    inp.addEventListener("keydown", function (ev) { if (ev.key === "Escape" || ev.key === "Enter") close(); });
+  });
+  document.addEventListener("mousedown", function (ev) { if (open && !open.contains(ev.target) && !(ev.target.classList && ev.target.classList.contains("pname-arrow810"))) close(); }, true);
+})();
+</script>
 </body>
 </html>

@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.13.13
+  TennisTracker Library v0.13.14
+  - v0.13.14: The Import / Merge button and its messages say "library file" instead of ".json".
   - v0.13.13: Focused text fields keep what you type while the library syncs or redraws. Changes save on Enter, when leaving the field, or after a short pause. Older library copies no longer replace newer edits, and an outdated tab asks you to refresh.
   - v0.13.12: Double faults with an optional miss detail (dfn / dfw / dfg, 123n / 123w / 123g and combinations such as dfng) are read as double faults in the Google Sheets export and in Baseline, so scores and winners stay right. The flags -1n / -1w / -1g and -1net / -1wide / -1long no longer show as an unknown flag in the export.
   - v0.13.11: Delete permanently and Empty Recently Deleted in Recently Deleted now stay gone after syncing with the .json file (purge records are saved in the library and merged). Relink merges no longer pile up empty 1-point drafts. Library saves and reads retry quietly when Dropbox changes the file mid-save.
@@ -93,7 +94,7 @@
     or the same name, date and points) are skipped, and the status says e.g. "Merged 3 matches (1 duplicate skipped)."
     Player names from the imported file are added to the saved player names. The Library owner is not changed.
     (4) NEW Export .json on each match row, and NEW Export checked (.json) next to Export for Google Sheets (.xlsx): downloads the
-    match (or the checked matches) as a small library .json that a friend can add with Import / Merge .json.
+    match (or the checked matches) as a small library .json that a friend can add with Import / Merge library file.
     (6) The top bar uses the Stats v0.18 style: blue bold "TennisTracker" with subtle version text, and a light-gray rounded pill
     holding the tool links, with dark labels and a dark-blue rounded Library button.
     (5) Switching libraries: Open Library File... (or dropping a library file) now opens that library on its own. If the library open
@@ -725,7 +726,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.13.13</small></div>
+  <div class="brand">TennisTracker <small>Library v0.13.14</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -752,9 +753,9 @@
   <div class="card" id="toolbar">
     <div class="toolbar">
       <button type="button" id="btnLoadStorage" class="hidden" title="Switch back to the library saved in this browser">Back to Browser Library</button>
-      <button type="button" id="btnOpenLink" title="Open one of your library JSON files and link it, so Save Library writes straight back to it. The library in that file replaces the one shown now (nothing in the other library's file is changed).">Open Library File&hellip;</button>
+      <button type="button" id="btnOpenLink" title="Open one of your library files and link it, so Save Library writes straight back to it. The library in that file replaces the one shown now (nothing in the other library's file is changed).">Open Library File&hellip;</button>
       <input type="file" id="fileInput" accept=".json,application/json" class="hidden">
-      <button type="button" id="btnMergeJson" title="Add every match from another library .json or a single-match .json to this library. Matches already here are skipped; nothing here is replaced or deleted.">Import / Merge .json</button>
+      <button type="button" id="btnMergeJson" title="Add every match from another library file or a single-match file to this library. Matches already here are skipped; nothing here is replaced or deleted.">Import / Merge library file</button>
       <input type="file" id="mergeInput" accept=".json,application/json" class="hidden">
       <span class="sep"></span>
       <label class="inline">Library owner <input type="text" id="ownerInput" placeholder="(none)" style="width:140px"></label>
@@ -807,7 +808,7 @@
         <span class="sv-badges12 hidden" id="svBadges12"></span>
       </span>
       <span class="xlsx-export hidden" id="jsonExport">Export for TT sharing:
-        <button type="button" id="btnJsonSel" title="Download the checked matches as one TT .json file to share. The other person adds them with Import / Merge .json." disabled>Checked matches (0)</button>
+        <button type="button" id="btnJsonSel" title="Download the checked matches as one TT .json file to share. The other person adds them with Import / Merge library file." disabled>Checked matches (0)</button>
       </span>
     </div>
     <div class="health11 hidden" id="health11" aria-live="polite"></div>
@@ -3394,7 +3395,7 @@
     var title = titleOf(e) || "Match";
     var name = jsonFileName(title);
     download(JSON.stringify(shareDoc([e]), null, 2), name);
-    msg("Downloaded " + name + ". Share it, and the other person can add it with Import / Merge .json in Library.");
+    msg("Downloaded " + name + ". Share it, and the other person can add it with Import / Merge library file in Library.");
   }
   function exportCheckedJson() {
     var list = selectedEntries();
@@ -3402,7 +3403,7 @@
     var slug = ownerValue().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
     var name = (slug ? slug + "-" : "") + "matches-" + list.length + ".json";
     download(JSON.stringify(shareDoc(list), null, 2), name);
-    msg("Downloaded " + name + " with " + list.length + (list.length === 1 ? " match" : " matches") + ". Share it, and the other person can add them with Import / Merge .json in Library.");
+    msg("Downloaded " + name + " with " + list.length + (list.length === 1 ? " match" : " matches") + ". Share it, and the other person can add them with Import / Merge library file in Library.");
   }
   /* =====================================================================
      v0.11: Export for Baseline (whole library, shown matches, or checked matches) as a
@@ -4908,7 +4909,7 @@
         '<td class="c-fmt"><span class="tag' + (dbl ? "" : " s") + '">' + (dbl ? "Dbl" : "Sgl") + '</span><span class="pts">' + n + ' pt' + (n === 1 ? "" : "s") + '</span>' + (durOf(e) ? '<div class="vdur" title="Length of selected local video">' + esc(fmtDur(durOf(e))) + '</div>' : '') + '</td>' +
         '<td class="c-video"><div class="video-row"><input type="text" data-f="video" class="' + (vid ? "" : "blank") + '" value="' + esc(vid) + '" placeholder="No video file name"><button type="button" class="small" data-act="pick" title="Choose the video file; only its name is used">Pick file...</button></div>' + altPillsHtml(e, vid) + '</td>' +
         '<td class="c-yt"><input type="text" data-f="yt" value="' + esc(ytOf(e)) + '" placeholder="YouTube link or code"><div class="yt-hint hidden"></div></td>' +
-        '<td class="c-act">' + lk.actions + '<button type="button" class="small" data-act="tagger" title="Open this match in Tagger">Open in Tagger</button> <button type="button" class="small" data-act="xlsx" title="Download a Google Sheets-ready .xlsx file for this match (File → Import in Google Sheets)">Export .xlsx</button> <button type="button" class="small" data-act="json" title="Download this match as a TT .json file to share. The other person adds it with Import / Merge .json.">Export for TT</button> <button type="button" class="small" data-act="dup" title="Make a copy of this match">Duplicate</button> <button type="button" class="small danger" data-act="del" title="Remove this match from the library">Delete</button></td>' +
+        '<td class="c-act">' + lk.actions + '<button type="button" class="small" data-act="tagger" title="Open this match in Tagger">Open in Tagger</button> <button type="button" class="small" data-act="xlsx" title="Download a Google Sheets-ready .xlsx file for this match (File → Import in Google Sheets)">Export .xlsx</button> <button type="button" class="small" data-act="json" title="Download this match as a TT .json file to share. The other person adds it with Import / Merge library file.">Export for TT</button> <button type="button" class="small" data-act="dup" title="Make a copy of this match">Duplicate</button> <button type="button" class="small danger" data-act="del" title="Remove this match from the library">Delete</button></td>' +
         '</tr>';
     }).join("") : '<tr><td colspan="7" class="empty">' + (LIB.matches.length ? "No matches to show." : "This library has no matches yet.") + '</td></tr>';
     var total = LIB.matches.length;
