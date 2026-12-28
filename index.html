@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.80.0
+  TennisTracker Tagger  v0.80.1
+  v0.80.1: Match Setup is redrawn after the Library match is loaded on reload, so Match Type and player names match the open match. New Blank Match and + New Match use the Library owner's first name as Player 1. Recently Deleted: Delete permanently and Empty Recently Deleted stay gone through sync merges, and relink merges no longer pile up empty 1-point drafts.
   v0.80.0: Three new features. (1) Point Entry: a live "Waiting for:" cue beside the Serve row says what comes next: "Waiting for: 1st serve start", then "Waiting for: Fault/return", then "Waiting for: Second serve/rally ball". It clears once rally shots or an ending are in.
       (2) Final Shot Review: a button beside the Serve quality review button, and in Polish, walks the match point by point with Hit By, Shot Type, Miss / Error Details, Flags and Notes editable in place. Skip double faults is checked by default. Missed returns and serve +1 points (3 shots or fewer) play the whole point with 1s padding and show Serve quality and Return quality. Points of 4 shots or more start at the shot before the final shot (1s earlier) and run to 1s after the End. Enter saves and goes to the next point, R replays, Esc or x exits.
       (3) Serve / Return quality review now walks the match too: after the return step it moves to the next point. It has a Skip double faults checkbox, estimates the 2nd serve start when it was not tagged (fault + 8.2s, or start + 9.9s, kept between the fault and 1.5s before the End), and pads the clip by 1s at the start and end. R replays.
@@ -1918,7 +1919,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.80.0</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.80.1</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -8550,6 +8551,7 @@
   /* v0.24: start a fresh match (new library entry) for this YouTube video. */
   function v24StartNewMatchForYt(id) {
     var keepType = M.matchType, keepPlayers = v30KeepFirstPlayerOnly(M.players); // v0.30
+    if (libOwnerFirstName64()) keepPlayers[0] = libOwnerFirstName64(); // v0.80.1: owner's first name as Player 1
     if (libReady && LIB) { var eYt = libEntryNew(); LIB.matches.push(eYt); libNoteLocalNew7924(eYt.id); libCurId = eYt.id; } // v0.13
     M = freshMatch();
     M.matchType = keepType; M.players = keepPlayers;
@@ -10495,6 +10497,7 @@
     libRenderPlayersList64();
     LIB.latestMatchId = libCurId;
     LIB.updatedAt = libNow();
+    try { ttjFoldStoredPurge801(LIB); } catch (eP801) {} // v0.80.1: keep Recently Deleted purges made in Library
     var libText16 = JSON.stringify(LIB);
     if (lib16DeletedPending777()) libText16 = lib16TextWithoutDeleted777(libText16); // v0.77.7: auto-save does not undo the deletion
     try { localStorage.setItem(LIB_KEY, libText16); ttLibSaveFailed799 = false; libUnsavedLocal7924 = {}; if (ttFullShown799.library) ttStorageOk799("library"); } // v0.79.24
@@ -10715,6 +10718,9 @@
       if (loadFromLib799) {
         libLoadEntry(cur);
         ttPersistOpenMatch799();
+        // v0.80.1: the boot renderSetup() already ran before libInit, while M was still the cached match.
+        // Redraw Match Setup so Match Type, Match Name and player names match the match loaded from the Library.
+        try { renderSetup(); } catch (eRs801) {}
       } else {
         // Keep the open match (already restored from v1) as the current entry.
         try { cur.state = JSON.parse(JSON.stringify(M)); } catch (e5) {}
@@ -10914,7 +10920,7 @@
     saveActivePoint();
     save();
     var keepType = M.matchType, keepPlayers = v30KeepFirstPlayerOnly(M.players), ap = M.autoPause; // v0.30
-    if (!String(keepPlayers[0] || "").trim() && libOwnerFirstName64()) keepPlayers[0] = libOwnerFirstName64(); // v0.64: owner's first name as Player 1
+    if (libOwnerFirstName64()) keepPlayers[0] = libOwnerFirstName64(); // v0.80.1: owner's first name as Player 1, never the previous match's Player 1
     var e = libEntryNew();
     LIB.matches.push(e); libNoteLocalNew7924(e.id);
     libCurId = e.id;
@@ -17689,7 +17695,7 @@
     saveActivePoint();
     save();
     var keepType = M.matchType, keepPlayers = v30KeepFirstPlayerOnly(M.players), ap = M.autoPause;
-    if (!String(keepPlayers[0] || "").trim() && libOwnerFirstName64()) keepPlayers[0] = libOwnerFirstName64();
+    if (libOwnerFirstName64()) keepPlayers[0] = libOwnerFirstName64(); // v0.80.1: owner's first name as Player 1
     var keepYt = M.youtubeId, keepLocal = M.localName;
     var e = libEntryNew();
     LIB.matches.push(e); libNoteLocalNew7924(e.id);
@@ -23288,6 +23294,99 @@ var TTBrowserMp4Exporter = (function () {
     return order.map(function (k) { return byKey[k]; });
   }
 
+  /* v0.80.1 suite: durable "permanently deleted from Recently Deleted" tracking.
+     trashPurgedAt: ISO time of the last Empty Recently Deleted. Trash items saved before then (deletedAt <= trashPurgedAt) stay gone.
+     trashPurgedKeys: [{ k: "id|deletedAt", at: ISO }] recorded by Delete permanently on one item (newest 200 kept).
+     Both are merged (newer time, union of keys) so a stale copy in another tab or on disk can never bring purged items back. */
+  var TTJ_PURGE_KEYS_CAP801 = 200;
+  function ttjTrashKey801(t) { return t && typeof t === "object" ? String(t.id || "") + "|" + String(t.deletedAt || "") : ""; }
+  function ttjPurgeKeyList801(v) {
+    var out = [];
+    if (!Array.isArray(v)) return out;
+    v.forEach(function (x) {
+      if (typeof x === "string" && x) out.push({ k: x, at: "" });
+      else if (x && typeof x === "object" && typeof x.k === "string" && x.k) out.push({ k: x.k, at: typeof x.at === "string" ? x.at : "" });
+    });
+    return out;
+  }
+  function ttjMergePurgeKeys801(a, b) {
+    var seen = {}, all = [];
+    ttjPurgeKeyList801(a).concat(ttjPurgeKeyList801(b)).forEach(function (x) {
+      if (x.k in seen) { var prev = all[seen[x.k]]; if (ttjTsMs7927(x.at) > ttjTsMs7927(prev.at)) prev.at = x.at; return; }
+      seen[x.k] = all.length;
+      all.push({ k: x.k, at: x.at });
+    });
+    all.sort(function (x, y) { return ttjTsMs7927(y.at) - ttjTsMs7927(x.at); });
+    if (all.length > TTJ_PURGE_KEYS_CAP801) all.length = TTJ_PURGE_KEYS_CAP801;
+    return all;
+  }
+  function ttjNewerPurgeAt801(a, b) {
+    var ta = typeof a === "string" ? ttjTsMs7927(a) : 0, tb = typeof b === "string" ? ttjTsMs7927(b) : 0;
+    if (!ta && !tb) return "";
+    return tb > ta ? b : a;
+  }
+  // Combines the purge records of every given library copy into target, then drops purged items from target.trash.
+  function ttjApplyTrashPurge801(target, sources) {
+    if (!target || typeof target !== "object") return target;
+    var at = "", keys = [];
+    (sources || []).concat([target]).forEach(function (o) {
+      if (!o || typeof o !== "object") return;
+      at = ttjNewerPurgeAt801(at, o.trashPurgedAt);
+      keys = ttjMergePurgeKeys801(keys, o.trashPurgedKeys);
+    });
+    if (at) target.trashPurgedAt = at; else delete target.trashPurgedAt;
+    if (keys.length) target.trashPurgedKeys = keys; else delete target.trashPurgedKeys;
+    if (Array.isArray(target.trash) && (at || keys.length)) {
+      var ks = {};
+      keys.forEach(function (x) { ks[x.k] = true; });
+      var cut = at ? ttjTsMs7927(at) : 0;
+      target.trash = target.trash.filter(function (t) {
+        if (!t || typeof t !== "object") return false;
+        if (ks[ttjTrashKey801(t)]) return false;
+        if (cut && ttjTsMs7927(t.deletedAt) <= cut) return false;
+        return true;
+      });
+      if (!target.trash.length) delete target.trash;
+    }
+    return target;
+  }
+  // Reads the library saved in this browser and folds its purge records into o (used right before a page saves).
+  function ttjFoldStoredPurge801(o) {
+    var stored = null;
+    try { stored = JSON.parse(ttjLs(TTJ_LIB_KEY) || "null"); } catch (e) { stored = null; }
+    return ttjApplyTrashPurge801(o, stored && typeof stored === "object" ? [stored] : []);
+  }
+  // True for an untouched draft: no points, or one point with no code, notes, End, shot times or serve gap marks.
+  function ttjIsEmptyDraft801(entry) {
+    if (!entry || typeof entry !== "object") return false;
+    function pts(m) { return m && Array.isArray(m.rows) ? m.rows.filter(function (r) { return r && r.type === "point"; }) : null; }
+    var a = pts(entry.state), b = pts(entry.match), list = [];
+    if (a) list = list.concat(a);
+    if (b) list = list.concat(b);
+    if (!a && !b) { var c = pts(entry); if (c) list = c; }
+    var ids = [], uniq = [];
+    list.forEach(function (p, i) { var k = p.id ? "id:" + p.id : "n:" + i + ":" + JSON.stringify(p); if (a && b && p.id && ids.indexOf(k) >= 0) return; ids.push(k); uniq.push(p); });
+    // state and match hold the same points: count each point once.
+    if (a && b) {
+      var n = Math.max(a.length, b.length);
+      if (n === 0) return true;
+      if (n > 1) return false;
+    } else {
+      if (uniq.length === 0) return true;
+      if (uniq.length > 1) return false;
+    }
+    function blank(p) {
+      if (!p) return true;
+      if (String(p.code || "").trim() || String(p.notes || "").trim()) return false;
+      if (p.endTime != null || p.endTimeRaw != null) return false;
+      if (Array.isArray(p.shotTimes) && p.shotTimes.some(function (x) { return x != null; })) return false;
+      if (p.faultTime != null || p.faultTimeRaw != null || p.secondServeStart != null || p.secondServeStartRaw != null) return false;
+      if (p.letTime != null || p.letTimeRaw != null) return false;
+      return true;
+    }
+    return list.every(blank);
+  }
+
   function ttjMergeLibraries7927(bObj, dObj) {
     var bClone = JSON.parse(JSON.stringify(bObj));
     var dClone = JSON.parse(JSON.stringify(dObj));
@@ -23326,6 +23425,7 @@ var TTBrowserMp4Exporter = (function () {
     var archiveOffset = 0;
 
     function archiveCopy(entry) {
+      if (ttjIsEmptyDraft801(entry)) return; // v0.80.1 suite: never pile up empty 1-point drafts in Recently Deleted
       var copy = JSON.parse(JSON.stringify(entry));
       copy.deletedAt = new Date(archiveBaseMs + (archiveOffset++)).toISOString();
       copy.reason = "sync-merge";
@@ -23373,15 +23473,43 @@ var TTBrowserMp4Exporter = (function () {
     noIdMatches.forEach(function (m) { mergedMatches.push(m); });
 
     // Union trash from both sides plus archived replaced copies, deduped by id|deletedAt, newest first, capped at 50.
+    // v0.80.1 suite: purge records from both sides are merged first; purged items never come back.
+    var mergedPurgeAt801 = ttjNewerPurgeAt801(bClone.trashPurgedAt, dClone.trashPurgedAt);
+    var mergedPurgeKeys801 = ttjMergePurgeKeys801(bClone.trashPurgedKeys, dClone.trashPurgedKeys);
+    var purgeKeySet801 = {};
+    mergedPurgeKeys801.forEach(function (x) { purgeKeySet801[x.k] = true; });
+    var purgeCut801 = mergedPurgeAt801 ? ttjTsMs7927(mergedPurgeAt801) : 0;
     var trashSeen = {};
     var allTrash = [];
-    archivedTrash.concat(bTrash, dTrash).forEach(function (t) {
-      if (!t || typeof t !== "object") return;
-      var k = String(t.id || "") + "|" + String(t.deletedAt || "");
-      if (trashSeen[k]) return;
-      trashSeen[k] = true;
-      allTrash.push(t);
-    });
+    var syncMergeSeen801 = {};
+    function purgedSaved801(t) {
+      // Items already saved in Recently Deleted (browser or disk) that were emptied or deleted permanently since.
+      if (purgeKeySet801[ttjTrashKey801(t)]) return true;
+      if (purgeCut801 && ttjTsMs7927(t.deletedAt) <= purgeCut801) return true;
+      return false;
+    }
+    function collectTrash801(list, saved) {
+      list.forEach(function (t) {
+        if (!t || typeof t !== "object") return;
+        var k = ttjTrashKey801(t);
+        if (trashSeen[k]) return;
+        trashSeen[k] = true;
+        if (purgeKeySet801[k]) return;
+        if (saved && purgedSaved801(t)) return;
+        if (t.reason === "sync-merge") {
+          // Keep at most one (the newest) relink merge copy per match, and drop empty draft copies.
+          if (ttjIsEmptyDraft801(t)) return;
+          var sid = String(t.id || "");
+          if (sid && syncMergeSeen801[sid]) return;
+          if (sid) syncMergeSeen801[sid] = true;
+        }
+        allTrash.push(t);
+      });
+    }
+    var savedTrash801 = bTrash.concat(dTrash).filter(function (t) { return t && typeof t === "object"; })
+      .sort(function (a, b) { return ttjTsMs7927(b.deletedAt) - ttjTsMs7927(a.deletedAt); });
+    collectTrash801(archivedTrash, false);
+    collectTrash801(savedTrash801, true);
     allTrash.sort(function (a, b) { return ttjTsMs7927(b.deletedAt) - ttjTsMs7927(a.deletedAt); });
     if (allTrash.length > 50) allTrash.length = 50;
 
@@ -23396,6 +23524,8 @@ var TTBrowserMp4Exporter = (function () {
     merged.app = bClone.app || dClone.app || "TennisTracker";
     merged.matches = mergedMatches;
     if (allTrash.length) merged.trash = allTrash; else delete merged.trash;
+    if (mergedPurgeAt801) merged.trashPurgedAt = mergedPurgeAt801; else delete merged.trashPurgedAt;
+    if (mergedPurgeKeys801.length) merged.trashPurgedKeys = mergedPurgeKeys801; else delete merged.trashPurgedKeys;
 
     var mergedViews = ttjMergeNamedList7927(bClone.views, dClone.views);
     if (mergedViews) merged.views = mergedViews;

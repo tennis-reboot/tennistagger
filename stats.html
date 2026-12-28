@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.26.17
+  TennisTracker Stats v0.26.18
+  - v0.26.18: Sync merges keep Delete permanently and Empty Recently Deleted from Library gone, keep the purge records when saving, and no longer pile up empty 1-point drafts in Recently Deleted. Library saves and reads retry quietly when Dropbox changes the file mid-save.
   - v0.26.17: Restored the Stokke 6 tallies from the Sheet Multi-Match Stats as a compact card below the Overview cards
       (Double faults, Missed +1s with serve +1 and return +1 split, Missed returns, Net, Wide, Change of direction, Points with Stokke tags).
       Counts only errors by the selected player, same attribution as Top Error Ranking. A point with several Stokke tags counts in each
@@ -670,7 +671,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.26.17</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.26.18</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -3381,6 +3382,11 @@
     if (!(rawIsLib && rawDoc) && sourceMode === "wt") { // v0.26.9: keep Recently Deleted from the browser library
       try { var tl7924 = JSON.parse(localStorage.getItem(WT_LIBRARY_KEY) || "null"); if (tl7924 && Array.isArray(tl7924.trash)) doc.trash = JSON.parse(JSON.stringify(tl7924.trash)); } catch (eT7924) {}
     }
+    // v0.26.18: keep Recently Deleted purges recorded in the browser library, and drop purged items.
+    if (!(rawIsLib && rawDoc) && sourceMode === "wt") {
+      try { var tp801 = JSON.parse(localStorage.getItem(WT_LIBRARY_KEY) || "null"); if (tp801) { if (tp801.trashPurgedAt) doc.trashPurgedAt = tp801.trashPurgedAt; if (tp801.trashPurgedKeys) doc.trashPurgedKeys = tp801.trashPurgedKeys; } } catch (eP801) {}
+    }
+    try { if (sourceMode === "wt" && typeof ttjFoldStoredPurge801 === "function") ttjFoldStoredPurge801(doc); } catch (eP802) {}
     doc.views = currentViews();
     // v0.11: keep the playlists Builder saved in the Library in this browser (Stats only opened an older copy).
     // v0.26.7: only when viewing the browser library; a dropped or opened external file keeps its own playlists.
@@ -4280,6 +4286,41 @@
     ttjLockChain = run.then(function () {}, function () {});
     return run;
   }
+  /* v0.79.30: Dropbox sync (or an overlapping save) can change the .json file on disk between open and write.
+     Chrome then rejects createWritable / write / close / read with InvalidStateError
+     ("An operation that depends on state cached in an interface object was made but the state had changed since it was read from disk.").
+     That is transient: wait briefly and try again. Permission errors (NotAllowedError, SecurityError) are never retried. */
+  function ttjIsTransientFileState7930(err) {
+    if (!err) return false;
+    if (err.name === "NotAllowedError" || err.name === "SecurityError") return false;
+    return err.name === "InvalidStateError" || /state had changed since it was read from disk/i.test(String(err.message || ""));
+  }
+  function ttjWait7930(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+  function ttjRetryTransient7930(attempt, delays) {
+    function run(i) {
+      return Promise.resolve().then(attempt).catch(function (err) {
+        if (i < delays.length && ttjIsTransientFileState7930(err)) {
+          return ttjWait7930(delays[i]).then(function () { return run(i + 1); });
+        }
+        throw err;
+      });
+    }
+    return run(0);
+  }
+  // Write text to the handle, retrying up to 2 times (after 250 ms, then 600 ms). Callers hold the write lock.
+  function ttjWriteHandleText7930(h, text) {
+    return ttjRetryTransient7930(function () {
+      return h.createWritable().then(function (w) {
+        return Promise.resolve().then(function () { return w.write(text); }).then(function () { return w.close(); }).catch(function (err) {
+          // Drop a half-finished stream before retrying (ignored if it is already closed).
+          try { if (w && typeof w.abort === "function") Promise.resolve(w.abort()).catch(function () {}); } catch (eA) {}
+          throw err;
+        });
+      });
+    }, [250, 600]);
+  }
+  // Read a File snapshot's text, retrying once after 200 ms with a fresh snapshot when the read hits the same transient error.
+  window.ttjWriteHandleText7930 = ttjWriteHandleText7930; // v0.79.30: used by the fallback direct writes
   function ttjFreshText(fallback) {
     var br = ttjReadLib();
     if (br.obj && Array.isArray(br.obj.matches)) return { text: JSON.stringify(br.obj, null, 2), obj: br.obj };
@@ -4292,7 +4333,7 @@
     return ttjWithLock(function () {
       var f = ttjFreshText(fb);
       if (!f) throw new Error("There is no library to save.");
-      return h.createWritable().then(function (w) { return w.write(f.text).then(function () { return w.close(); }); }).then(function () {
+      return ttjWriteHandleText7930(h, f.text).then(function () { // v0.79.30: retry transient InvalidStateError
         if (f.obj) { ttjClearMismatch7922(); ttjSetDirty(false, ttjSig(f.obj)); ttjPost("mismatch-resolved", { action: "save" }); }
         return f.text;
       });
@@ -4578,6 +4619,99 @@
     return order.map(function (k) { return byKey[k]; });
   }
 
+  /* v0.80.1 suite: durable "permanently deleted from Recently Deleted" tracking.
+     trashPurgedAt: ISO time of the last Empty Recently Deleted. Trash items saved before then (deletedAt <= trashPurgedAt) stay gone.
+     trashPurgedKeys: [{ k: "id|deletedAt", at: ISO }] recorded by Delete permanently on one item (newest 200 kept).
+     Both are merged (newer time, union of keys) so a stale copy in another tab or on disk can never bring purged items back. */
+  var TTJ_PURGE_KEYS_CAP801 = 200;
+  function ttjTrashKey801(t) { return t && typeof t === "object" ? String(t.id || "") + "|" + String(t.deletedAt || "") : ""; }
+  function ttjPurgeKeyList801(v) {
+    var out = [];
+    if (!Array.isArray(v)) return out;
+    v.forEach(function (x) {
+      if (typeof x === "string" && x) out.push({ k: x, at: "" });
+      else if (x && typeof x === "object" && typeof x.k === "string" && x.k) out.push({ k: x.k, at: typeof x.at === "string" ? x.at : "" });
+    });
+    return out;
+  }
+  function ttjMergePurgeKeys801(a, b) {
+    var seen = {}, all = [];
+    ttjPurgeKeyList801(a).concat(ttjPurgeKeyList801(b)).forEach(function (x) {
+      if (x.k in seen) { var prev = all[seen[x.k]]; if (ttjTsMs7927(x.at) > ttjTsMs7927(prev.at)) prev.at = x.at; return; }
+      seen[x.k] = all.length;
+      all.push({ k: x.k, at: x.at });
+    });
+    all.sort(function (x, y) { return ttjTsMs7927(y.at) - ttjTsMs7927(x.at); });
+    if (all.length > TTJ_PURGE_KEYS_CAP801) all.length = TTJ_PURGE_KEYS_CAP801;
+    return all;
+  }
+  function ttjNewerPurgeAt801(a, b) {
+    var ta = typeof a === "string" ? ttjTsMs7927(a) : 0, tb = typeof b === "string" ? ttjTsMs7927(b) : 0;
+    if (!ta && !tb) return "";
+    return tb > ta ? b : a;
+  }
+  // Combines the purge records of every given library copy into target, then drops purged items from target.trash.
+  function ttjApplyTrashPurge801(target, sources) {
+    if (!target || typeof target !== "object") return target;
+    var at = "", keys = [];
+    (sources || []).concat([target]).forEach(function (o) {
+      if (!o || typeof o !== "object") return;
+      at = ttjNewerPurgeAt801(at, o.trashPurgedAt);
+      keys = ttjMergePurgeKeys801(keys, o.trashPurgedKeys);
+    });
+    if (at) target.trashPurgedAt = at; else delete target.trashPurgedAt;
+    if (keys.length) target.trashPurgedKeys = keys; else delete target.trashPurgedKeys;
+    if (Array.isArray(target.trash) && (at || keys.length)) {
+      var ks = {};
+      keys.forEach(function (x) { ks[x.k] = true; });
+      var cut = at ? ttjTsMs7927(at) : 0;
+      target.trash = target.trash.filter(function (t) {
+        if (!t || typeof t !== "object") return false;
+        if (ks[ttjTrashKey801(t)]) return false;
+        if (cut && ttjTsMs7927(t.deletedAt) <= cut) return false;
+        return true;
+      });
+      if (!target.trash.length) delete target.trash;
+    }
+    return target;
+  }
+  // Reads the library saved in this browser and folds its purge records into o (used right before a page saves).
+  function ttjFoldStoredPurge801(o) {
+    var stored = null;
+    try { stored = JSON.parse(ttjLs(TTJ_LIB_KEY) || "null"); } catch (e) { stored = null; }
+    return ttjApplyTrashPurge801(o, stored && typeof stored === "object" ? [stored] : []);
+  }
+  // True for an untouched draft: no points, or one point with no code, notes, End, shot times or serve gap marks.
+  function ttjIsEmptyDraft801(entry) {
+    if (!entry || typeof entry !== "object") return false;
+    function pts(m) { return m && Array.isArray(m.rows) ? m.rows.filter(function (r) { return r && r.type === "point"; }) : null; }
+    var a = pts(entry.state), b = pts(entry.match), list = [];
+    if (a) list = list.concat(a);
+    if (b) list = list.concat(b);
+    if (!a && !b) { var c = pts(entry); if (c) list = c; }
+    var ids = [], uniq = [];
+    list.forEach(function (p, i) { var k = p.id ? "id:" + p.id : "n:" + i + ":" + JSON.stringify(p); if (a && b && p.id && ids.indexOf(k) >= 0) return; ids.push(k); uniq.push(p); });
+    // state and match hold the same points: count each point once.
+    if (a && b) {
+      var n = Math.max(a.length, b.length);
+      if (n === 0) return true;
+      if (n > 1) return false;
+    } else {
+      if (uniq.length === 0) return true;
+      if (uniq.length > 1) return false;
+    }
+    function blank(p) {
+      if (!p) return true;
+      if (String(p.code || "").trim() || String(p.notes || "").trim()) return false;
+      if (p.endTime != null || p.endTimeRaw != null) return false;
+      if (Array.isArray(p.shotTimes) && p.shotTimes.some(function (x) { return x != null; })) return false;
+      if (p.faultTime != null || p.faultTimeRaw != null || p.secondServeStart != null || p.secondServeStartRaw != null) return false;
+      if (p.letTime != null || p.letTimeRaw != null) return false;
+      return true;
+    }
+    return list.every(blank);
+  }
+
   function ttjMergeLibraries7927(bObj, dObj) {
     var bClone = JSON.parse(JSON.stringify(bObj));
     var dClone = JSON.parse(JSON.stringify(dObj));
@@ -4616,6 +4750,7 @@
     var archiveOffset = 0;
 
     function archiveCopy(entry) {
+      if (ttjIsEmptyDraft801(entry)) return; // v0.80.1 suite: never pile up empty 1-point drafts in Recently Deleted
       var copy = JSON.parse(JSON.stringify(entry));
       copy.deletedAt = new Date(archiveBaseMs + (archiveOffset++)).toISOString();
       copy.reason = "sync-merge";
@@ -4663,15 +4798,43 @@
     noIdMatches.forEach(function (m) { mergedMatches.push(m); });
 
     // Union trash from both sides plus archived replaced copies, deduped by id|deletedAt, newest first, capped at 50.
+    // v0.80.1 suite: purge records from both sides are merged first; purged items never come back.
+    var mergedPurgeAt801 = ttjNewerPurgeAt801(bClone.trashPurgedAt, dClone.trashPurgedAt);
+    var mergedPurgeKeys801 = ttjMergePurgeKeys801(bClone.trashPurgedKeys, dClone.trashPurgedKeys);
+    var purgeKeySet801 = {};
+    mergedPurgeKeys801.forEach(function (x) { purgeKeySet801[x.k] = true; });
+    var purgeCut801 = mergedPurgeAt801 ? ttjTsMs7927(mergedPurgeAt801) : 0;
     var trashSeen = {};
     var allTrash = [];
-    archivedTrash.concat(bTrash, dTrash).forEach(function (t) {
-      if (!t || typeof t !== "object") return;
-      var k = String(t.id || "") + "|" + String(t.deletedAt || "");
-      if (trashSeen[k]) return;
-      trashSeen[k] = true;
-      allTrash.push(t);
-    });
+    var syncMergeSeen801 = {};
+    function purgedSaved801(t) {
+      // Items already saved in Recently Deleted (browser or disk) that were emptied or deleted permanently since.
+      if (purgeKeySet801[ttjTrashKey801(t)]) return true;
+      if (purgeCut801 && ttjTsMs7927(t.deletedAt) <= purgeCut801) return true;
+      return false;
+    }
+    function collectTrash801(list, saved) {
+      list.forEach(function (t) {
+        if (!t || typeof t !== "object") return;
+        var k = ttjTrashKey801(t);
+        if (trashSeen[k]) return;
+        trashSeen[k] = true;
+        if (purgeKeySet801[k]) return;
+        if (saved && purgedSaved801(t)) return;
+        if (t.reason === "sync-merge") {
+          // Keep at most one (the newest) relink merge copy per match, and drop empty draft copies.
+          if (ttjIsEmptyDraft801(t)) return;
+          var sid = String(t.id || "");
+          if (sid && syncMergeSeen801[sid]) return;
+          if (sid) syncMergeSeen801[sid] = true;
+        }
+        allTrash.push(t);
+      });
+    }
+    var savedTrash801 = bTrash.concat(dTrash).filter(function (t) { return t && typeof t === "object"; })
+      .sort(function (a, b) { return ttjTsMs7927(b.deletedAt) - ttjTsMs7927(a.deletedAt); });
+    collectTrash801(archivedTrash, false);
+    collectTrash801(savedTrash801, true);
     allTrash.sort(function (a, b) { return ttjTsMs7927(b.deletedAt) - ttjTsMs7927(a.deletedAt); });
     if (allTrash.length > 50) allTrash.length = 50;
 
@@ -4686,6 +4849,8 @@
     merged.app = bClone.app || dClone.app || "TennisTracker";
     merged.matches = mergedMatches;
     if (allTrash.length) merged.trash = allTrash; else delete merged.trash;
+    if (mergedPurgeAt801) merged.trashPurgedAt = mergedPurgeAt801; else delete merged.trashPurgedAt;
+    if (mergedPurgeKeys801.length) merged.trashPurgedKeys = mergedPurgeKeys801; else delete merged.trashPurgedKeys;
 
     var mergedViews = ttjMergeNamedList7927(bClone.views, dClone.views);
     if (mergedViews) merged.views = mergedViews;
@@ -4723,14 +4888,19 @@
 
   /* ---------- safe sync between browser cache and the .json file ---------- */
   function ttjReadDisk(h) {
-    return h.getFile().then(function (f) { return f.text().then(function (t) { return { text: t, name: f.name || h.name || "", lastModified: f.lastModified }; }); });
+    // v0.79.30: retry once if Dropbox changes the file mid-read.
+    return ttjRetryTransient7930(function () {
+      return h.getFile().then(function (f) {
+        return f.text().then(function (t) { return { text: t, name: f.name || h.name || "", lastModified: f.lastModified }; });
+      });
+    }, [200]);
   }
   function ttjWriteDisk(h, obj) {
     return ttjWithLock(function () {
       var f = ttjFreshText(null);
       if (f && f.obj) obj = f.obj;
       var text = JSON.stringify(obj, null, 2);
-      return h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); });
+      return ttjWriteHandleText7930(h, text); // v0.79.30
     }).then(function () {
       var sig = ttjSig(obj);
       ttjClearMismatch7922(); ttjSetDirty(false, sig);
@@ -4743,7 +4913,7 @@
     var compact = JSON.stringify(merged);
     var pretty = JSON.stringify(merged, null, 2);
     return ttjWithLock(function () {
-      return h.createWritable().then(function (w) { return w.write(pretty).then(function () { return w.close(); }); });
+      return ttjWriteHandleText7930(h, pretty); // v0.79.30: retry transient InvalidStateError before reporting a failed merge
     }).then(function () {
       ttjLsSet(TTJ_LIB_KEY, compact);
       var sig = ttjSig(merged);
@@ -4939,7 +5109,7 @@
         var req = typeof h.requestPermission === "function" ? h.requestPermission({ mode: "readwrite" }) : Promise.resolve("granted");
         return Promise.resolve(req).then(function (p) {
           if (p !== "granted") { ttjNote("Permission to save to " + (h.name || "that file") + " was not given, so it was not linked.", true); return; }
-          return h.getFile().then(function (f) { return f.text(); }).then(function (t) {
+          return ttjRetryTransient7930(function () { return h.getFile().then(function (f) { return f.text(); }); }, [200]).then(function (t) { // v0.79.30
             var o = null;
             try { o = JSON.parse(t); } catch (e) { o = null; }
             if (!o || !Array.isArray(o.matches)) { ttjNote((h.name || "That file") + " is not a TennisTracker library .json file, so it was not linked.", true); return; }
@@ -4956,7 +5126,7 @@
     var f = ttjFreshText(null);
     if (!f || !f.obj) return null;
     ttjQuietSig7923 = ttjSig(f.obj);
-    return h.createWritable().then(function (w) { return w.write(f.text).then(function () { return w.close(); }); }).then(function () { return true; });
+    return ttjWriteHandleText7930(h, f.text).then(function () { return true; }); // v0.79.30
   }
   var ttjQuietSig7923 = null;
   function ttjQuietSave() {
