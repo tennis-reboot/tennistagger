@@ -5,7 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.29
+  TennisTracker Tagger  v0.80.0
+  v0.80.0: Three new features. (1) Point Entry: a live "Waiting for:" cue beside the Serve row says what comes next: "Waiting for: 1st serve start", then "Waiting for: Fault/return", then "Waiting for: Second serve/rally ball". It clears once rally shots or an ending are in.
+      (2) Final Shot Review: a button beside the Serve quality review button, and in Polish, walks the match point by point with Hit By, Shot Type, Miss / Error Details, Flags and Notes editable in place. Skip double faults is checked by default. Missed returns and serve +1 points (3 shots or fewer) play the whole point with 1s padding and show Serve quality and Return quality. Points of 4 shots or more start at the shot before the final shot (1s earlier) and run to 1s after the End. Enter saves and goes to the next point, R replays, Esc or x exits.
+      (3) Serve / Return quality review now walks the match too: after the return step it moves to the next point. It has a Skip double faults checkbox, estimates the 2nd serve start when it was not tagged (fault + 8.2s, or start + 9.9s, kept between the fault and 1.5s before the End), and pads the clip by 1s at the start and end. R replays.
+      (4) Prev and Next moved from above the code box to the top Point header line, right aligned, wrapping only when narrow.
+      (5) Turning the Let flag on also sets the End to the current video time when a video is open and the point has no End yet. An existing End is never overwritten, and turning Let off does not change the End.
+      (6) Checking Final point removes the single empty point after it (Ctrl+Z restores it). If points with content, or several points, follow, a confirmation asks first, and Cancel unchecks Final point.
+      Also includes the v0.79.30 fixes: quiet retry when Dropbox changes the library file mid-write, and quiet file name date when the match still has today's date.
+  v0.79.30: Saving the library .json file now retries quietly when Dropbox sync (or another save) changes the file on disk mid-write, so the red "Library file out of sync" banner no longer appears for that brief hiccup. Permission errors still fail right away. When a local video is opened and the match date is still today's default date, the date in the video file name is used quietly, with no "Different date in the file name" popup. The popup still appears when the match has a different date that is not today.
   v0.79.29: The "Opened from Polish" banner in Point Entry now clears as soon as you move to a different point (Save & Next, Prev, Next, Insert Point, Delete Point, or picking another point), and stays while you are still on the point you opened. Fresh matches no longer open a default 0:00 dead zone, so the button starts as Mark Start. When Point 1's Start is tagged 1:00 or later and nothing covers the video before it, the Dead Zones bar asks "Mark video before first point as a dead zone?" with Yes and No.
   v0.79.28: Auto-merge diverged libraries automatically whenever readwrite permission is already granted on load or focus, and never show the two-button out-of-sync banner while readwrite permission is missing.
   v0.79.27: Calm Library not connected bar with a single Relink Library button that runs a safe per-match auto-merge, archives replaced older copies in Recently Deleted, saves both browser and .json, and fixes reload-time updatedAt bumps.
@@ -1066,7 +1074,9 @@
   .tab-body { flex: 1 1 auto; overflow-y: auto; min-height: 0; }
   .pane { padding: 6px; }
   .card { background: #ffffff; border: 1px solid #dadce0; border-radius: 7px; padding: 5px 6px; margin-bottom: 5px; }
-  .pe-head .r1 { display: flex; align-items: center; gap: 6px; }
+  .pe-head .r1 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } /* v0.80.0: Prev / Next on this line, wrap only when narrow */
+  .pe-head .r1 .pe-code-nav797 { margin: 0 0 0 auto; flex: 0 0 auto; } /* v0.80.0 */
+  .pe-head .r1 .pe-code-nav797 .btn-small { height: 26px; }
   .pe-head .pn { font-size: 16px; font-weight: 800; color: #174ea6; white-space: nowrap; }
   .pe-head .sg { font-size: 11.5px; font-weight: 700; color: #202124; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pe-head .pe-rcv7918 { flex: 0 0 auto; } /* v0.79.18: receiver never shrinks; it hides instead */
@@ -1885,12 +1895,30 @@
   #srOverlay791 .sr-grade791.active { background: #174ea6; border-color: #0d3c8a; color: #ffffff; }
   #srOverlay791 .sr-grade791.active > .kbcap66 { border-color: rgba(255,255,255,0.55); background: rgba(255,255,255,0.16); color: #fff; }
   #srOverlay791 .sr-skip791 { position: relative; align-self: center; border: none; background: none; color: #80868b; font-size: 11px; cursor: pointer; padding: 2px 17px 2px 4px; text-decoration: underline; }
+  /* v0.80.0: Serve-stage live cue */
+  .serve-wait800 { flex: 0 1 auto; min-width: 0; margin-left: 4px; font-size: 12.5px; font-weight: 600; color: #174ea6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .serve-wait800.hidden { display: none; }
+  /* v0.80.0: review entry buttons and Final Shot Review bar */
+  .rv-entry800 { flex: 0 0 auto; height: 30px; padding: 0 9px; border: 1px solid #bdc1c6; border-radius: 6px; background: #ffffff; color: #174ea6; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .rv-entry800:hover { background: #f1f3f4; border-color: #1a73e8; }
+  .rv-entry800.hidden { display: none; }
+  #btnSrReplay791 { margin-left: auto; }
+  #fsrPolishBtns800 { display: inline-flex; gap: 6px; margin-left: 8px; vertical-align: middle; }
+  #fsrBar800 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 6px 0; padding: 6px 8px; border: 2px solid #1a73e8; border-radius: 7px; background: #f8fbff; font-size: 12.5px; color: #202124; }
+  #fsrBar800.hidden { display: none; }
+  #fsrBar800 .fsr-title800 { font-weight: 700; color: #174ea6; }
+  #fsrBar800 .fsr-pos800 { color: #3c4043; }
+  #fsrBar800 label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+  #fsrBar800 button { height: 26px; padding: 0 8px; border: 1px solid #bdc1c6; border-radius: 6px; background: #fff; color: #202124; font-size: 12.5px; cursor: pointer; }
+  #fsrBar800 .fsr-close800 { margin-left: auto; width: 26px; padding: 0; border-radius: 50%; font-size: 16px; line-height: 1; color: #5f6368; }
+  #srOverlay791 .sr-skipdf800 { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; font-size: 12px; color: #3c4043; cursor: pointer; white-space: nowrap; }
+  #srOverlay791 .sr-pos800 { font-size: 12px; color: #5f6368; }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.29</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.80.0</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2075,6 +2103,10 @@
               <span class="sg" id="peSetGame"></span>
               <span class="pe-srv797" id="peSrv797"></span>
               <span class="pe-srv797 pe-rcv7918" id="peRcv7918"></span>
+              <span class="pe-code-nav797" id="peCodeNav797">
+                <button type="button" class="btn-small kbcorner66" id="btnPrevPoint" title="Previous point (key [)">&#9664; Prev <kbd class="kbcap66">[</kbd></button>
+                <button type="button" class="btn-small kbcorner66" id="btnNextPoint" title="Next point (key ])">Next &#9654; <kbd class="kbcap66">]</kbd></button>
+              </span>
             </div>
             <div class="se-row" id="peStartEnd"><span class="se-times"><span>Start <b id="peStartVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span><span class="se-sep">&middot;</span><span>End <b id="peEndVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span></span><span class="pe-twarn60 hidden" id="peTimeWarn60"></span><span class="pe-gap7915 hidden" id="peGap7915"></span><label class="tag2nd-inline" id="tag2ndWrap" title="When checked, after a 1st-serve fault, pressing T marks when the 2nd serve starts, so the dead time between serves can be cut. Space always adds a Rally Shot. On a finished 2nd-serve or double-fault point, F marks the 1st-serve fault and the next T marks the 2nd serve start, even when this is unchecked."><input type="checkbox" id="chkTag2nd"> Tag Serve Gaps</label><span class="pe-merge71" id="peMerge71"><button type="button" class="btn-small hidden" id="btnMergePrev71" title="Join the previous point and this point into one point. Keeps the previous point's Start and this point's End. Ctrl+Z splits them back.">Merge prev</button><button type="button" class="btn-small hidden" id="btnMergeNext71" title="Join this point and the next point into one point. Keeps this point's Start and the next point's End. Ctrl+Z splits them back.">Merge next</button></span></div>
             <div class="r2">
@@ -2089,10 +2121,6 @@
           <div class="jn-strip hidden" id="jnStrip"><div class="jn-text" id="jnText"></div><div class="jn-btns" id="jnBtns"></div><div class="jn-note hidden" id="jnNote"></div></div>
 
           <div class="card">
-            <div class="pe-code-nav797" id="peCodeNav797">
-              <button type="button" class="btn-small kbcorner66" id="btnPrevPoint" title="Previous point (key [)">&#9664; Prev <kbd class="kbcap66">[</kbd></button>
-              <button type="button" class="btn-small kbcorner66" id="btnNextPoint" title="Next point (key ])">Next &#9654; <kbd class="kbcap66">]</kbd></button>
-            </div>
             <div class="inline-row">
               <div class="code-input-wrap" id="codeInputWrap">
                 <input id="codeInput" class="code-input" type="text" autocomplete="off" spellcheck="false" placeholder="Tap buttons or type code">
@@ -2115,6 +2143,7 @@
               <span class="inline-lbl">Serve</span>
               <span class="sf-wrap79"><button type="button" class="tok-btn kbcorner66 sf-btn79 st-1st" id="btnServeFault" data-action="serve-fault" title="Cycle serve fault: 1st -> 2nd -> DF -> 1st (key F)"><span class="lbl" id="serveFaultLbl">Fault</span><kbd class="kbcap66">F</kbd></button><span class="sf-badge79 st-1st" id="serveStateBadge79" title="Current serve state">1st</span></span>
               <button type="button" class="tok-btn" id="btnAce" data-action="ace"><span class="lbl">Ace</span><span class="code" id="aceCode" title="Keyboard: A">A</span></button>
+              <span class="serve-wait800 hidden" id="serveWait800" aria-live="polite" title="What Tagger is waiting for on this point"></span>
             </div>
           </div>
 
@@ -2132,6 +2161,7 @@
           </div>
 
           <div id="srWrap791">
+          <div id="fsrBar800" class="hidden" role="region" aria-label="Final Shot Review"></div>
           <div class="card hitter-card muted" id="finalShotCard">
             <div class="inline-row">
               <span class="inline-lbl" title="Final Shot By">Hit By<span id="finalShotStatus" class="hitter-status hidden"></span></span>
@@ -2174,6 +2204,7 @@
               <button type="button" class="pill-btn" data-action="flag-sq" data-val="-sa" title="Average serve (-sa)">Avg</button>
               <button type="button" class="pill-btn" data-action="flag-sq" data-val="-sg" title="Good serve (-sg)">Good</button>
               <button type="button" id="btnSrReplay791" class="hidden" title="Replay serve &amp; grade Serve / Return quality (W / A / G)" aria-label="Replay serve &amp; grade Serve / Return quality (W / A / G)">&#8634;</button>
+              <button type="button" class="rv-entry800" id="btnFsrOpen800" title="Final Shot Review: walk through the match and check each final shot in place">Final Shot Review</button>
             </div>
             <div class="inline-row">
               <span class="inline-lbl mockwide">Return quality</span>
@@ -2229,7 +2260,7 @@
         </div>
         <div class="aud-filter hidden" id="audFilterBar" role="group" aria-label="Show only points that still need a shot type or a hitter, or check who hit the ones already tagged">
           <div class="aud-row"><span class="lbl" title="Pick which points to show">Show:</span>
-          <span class="aud-seg" id="audFilterSeg"></span></div>
+          <span class="aud-seg" id="audFilterSeg"></span><span id="fsrPolishBtns800"><button type="button" class="rv-entry800" id="btnFsrPolish800" title="Final Shot Review: walk through the match and check each final shot in place">Final Shot Review</button><button type="button" class="rv-entry800" id="btnSrPolish800" title="Serve / Return Review: walk through the match and grade Serve and Return quality">Serve / Return Review</button></span></div>
           <div class="aud-row rst-timed-row7922 hidden" id="rstTimedRow7922"><label title="Also list rally points that already have shot times, so you can click one and use Re-time rally shots to fix it"><input type="checkbox" id="chkRstTimed7922"> Show already-timed points</label></div>
           <div class="aud-row hidden" id="audTeamRow52"><span class="lbl" title="Show the missing hitters for one team or both">Team:</span>
           <span class="aud-seg" id="audTeamSeg52"></span></div>
@@ -4442,6 +4473,21 @@
       elCodeInput.value = toggleGroupFlag(cur, "-fe", ["-fe"]);
     } else if (act === "flag-let") { // v0.63; v0.79: strip serve & return quality on -let
       elCodeInput.value = stripServeQualNA78(toggleGroupFlag(cur, "-let", ["-let"]));
+      // v0.80.0: turning Let ON also stamps the End at the current video time when the point has no End yet.
+      if (isLetCode63(elCodeInput.value) && !isLetCode63(cur) && (VP.mode === "yt" || VP.mode === "local")) {
+        var pLet800 = activeRow();
+        if (pLet800 && !isNum(pLet800.endTime) && !isNum(pLet800.endTimeRaw) && pLet800.end == null && pLet800.endRaw == null) {
+          var rawLet800 = Math.max(0, round3(playerTime()));
+          var stLet800 = v25StartOf(pLet800);
+          if (stLet800 == null || rawLet800 > stLet800) {
+            pLet800.endTimeRaw = rawLet800;
+            pLet800.endTime = Math.floor(rawLet800);
+            markPointDirty();
+            save();
+            try { v25RenderStartEnd(); } catch (eL800) {}
+          }
+        }
+      }
     } else if (act === "final-hitter") {
       var slot = btn.getAttribute("data-slot");
       var fs = computeFinalShotState(cur, state.context, state.lastManualSlot);
@@ -6299,6 +6345,43 @@
     if (p) fpPointId = p.id;
     fpManual = this.checked;
     if (p) { if (this.checked) p.finalPoint = true; else delete p.finalPoint; save(); } // v0.79.11: remembered on the point
+    if (p && this.checked) {
+      // v0.80.0: Final point ON. One empty trailing point (from Save & Next) is removed quietly.
+      // Several points after, or one that has content: ask first; Cancel unchecks Final point. Nothing else is ever deleted.
+      try { saveActivePoint(); } catch (eF0) {}
+      p = activeRow() || p;
+      var ai800 = M.rows.indexOf(p);
+      var after800 = [];
+      for (var k800 = ai800 + 1; ai800 >= 0 && k800 < M.rows.length; k800++) if (M.rows[k800] && M.rows[k800].type === "point") after800.push(M.rows[k800]);
+      var emptyAfter800 = function (q) {
+        if (String(q.code || "").trim() || String(q.notes || "").trim()) return false;
+        if (isNum(q.endTime) || isNum(q.endTimeRaw) || q.end != null || q.endRaw != null) return false;
+        if (Array.isArray(q.shotTimes) && q.shotTimes.some(function (v) { return typeof v === "number"; })) return false;
+        if (q.faultTime != null || q.faultTimeRaw != null || q.secondServeStart != null || q.secondServeStartRaw != null) return false;
+        return true;
+      };
+      if (after800.length === 1 && emptyAfter800(after800[0])) {
+        var q800 = after800[0], qi800 = M.rows.indexOf(q800), snap800 = null;
+        try { snap800 = { delPoint799: true, id: q800.id, index: qi800, row: JSON.parse(JSON.stringify(q800)), activeBefore: M.activeId, matchId: libCurId }; } catch (eF1) { snap800 = null; }
+        M.rows.splice(qi800, 1);
+        if (M.activeId === q800.id) M.activeId = p.id;
+        p.finalPoint = true;
+        save();
+        renderPointsList();
+        refreshEntryHeader();
+        if (snap800) { try { shotPushUndo75(snap800); } catch (eF2) {} }
+        try { setStatus("ok", "Removed the empty point after this final point. (Ctrl+Z to undo)"); } catch (eF3) {}
+      } else if (after800.length >= 1) {
+        var n800 = after800.length;
+        var ok800 = confirm("Are you sure? There " + (n800 === 1 ? "is 1 point" : "are " + n800 + " points") + " after this. Keeping Final point checked will leave " + (n800 === 1 ? "that point" : "those points") + " untouched.");
+        if (!ok800) {
+          this.checked = false;
+          fpManual = false;
+          delete p.finalPoint;
+          save();
+        }
+      }
+    }
     updateSaveNextLabel();
     this.blur();
   });
@@ -10899,6 +10982,15 @@
       return;
     }
     if (cur === fd) return;
+    // v0.79.30: the match still has today's default date, so the file name date is taken quietly (no popup).
+    if (cur === libToday()) {
+      e.matchDate = fd;
+      e.updatedAt = libNow();
+      libSaveStore();
+      libRenderBar();
+      libToast("Match date set to " + libShortDate(fd) + " from the video file name.");
+      return;
+    }
     // v0.22: the match already has a different date: ask before changing it.
     // v0.23: 3-button popup: Use <file date> / Keep <match date> / Cancel.
     v23AskDate(fd, cur).then(function (choice) {
@@ -11286,10 +11378,9 @@
     return libEnsurePermission(h).then(function (ok) {
       if (!ok) throw new Error("Permission to save to that file was not given.");
       if (window.ttJsonFileWrite) return window.ttJsonFileWrite(h, function () { return libExportText(); }).then(function () { if (h === libFileHandle) libMarkFileSaved64(); }); // JSONFILE: locked write
-      return h.createWritable().then(function (w) {
-        var text = libExportText();
-        return w.write(text).then(function () { return w.close(); }).then(function () { if (h === libFileHandle) libMarkFileSaved64(); });
-      });
+      var text = libExportText();
+      var wr = window.ttjWriteHandleText7930 ? window.ttjWriteHandleText7930(h, text) : h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); }); // v0.79.30
+      return wr.then(function () { if (h === libFileHandle) libMarkFileSaved64(); });
     });
   }
   function libSaveToFile() {
@@ -11315,7 +11406,13 @@
     return perm.then(function (p) {
       if (p !== "granted") throw new Error("Permission to open that file was not given.");
       return h.getFile();
-    }).then(function (f) { return f.text().then(function (t) { return { text: t, name: f.name }; }); });
+    }).then(function (f) { return f.text().then(function (t) { return { text: t, name: f.name }; }); }).catch(function (err) {
+      // v0.79.30: retry once if Dropbox changes the file mid-read.
+      if (!(typeof ttjIsTransientFileState7930 === "function" && ttjIsTransientFileState7930(err))) throw err;
+      return new Promise(function (resolve) { setTimeout(resolve, 200); }).then(function () { return h.getFile(); }).then(function (f2) {
+        return f2.text().then(function (t) { return { text: t, name: f2.name }; });
+      });
+    });
   }
   function libOpenFile() {
     if (libCanFs()) {
@@ -13735,7 +13832,7 @@
     if (mmb7923 && !mmb7923.hidden) return; // v0.79.23: out of sync, wait for the banner buttons
     var h = libFileHandle;
     if (!h || typeof h.createWritable !== "function") return;
-    var go = function () { if (window.ttJsonFileWrite) return window.ttJsonFileWrite(h, function () { return libExportText(); }).then(function () { if (h === libFileHandle) libMarkFileSaved64(); }); var text = libExportText(); return h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); }).then(function () { if (h === libFileHandle) libMarkFileSaved64(); }); }; // JSONFILE: locked write
+    var go = function () { if (window.ttJsonFileWrite) return window.ttJsonFileWrite(h, function () { return libExportText(); }).then(function () { if (h === libFileHandle) libMarkFileSaved64(); }); var text = libExportText(); var wr = window.ttjWriteHandleText7930 ? window.ttjWriteHandleText7930(h, text) : h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); }); return wr.then(function () { if (h === libFileHandle) libMarkFileSaved64(); }); }; // JSONFILE: locked write
     try {
       if (h.queryPermission) h.queryPermission({ mode: "readwrite" }).then(function (p) { if (p === "granted") return go(); }).catch(function () {});
       else go().catch(function () {});
@@ -22082,7 +22179,9 @@ var TTBrowserMp4Exporter = (function () {
   function srAvailable791() {
     var p = activeRow();
     if (!p || currentTab !== "entry") return false;
-    return !serveQualNA78(elCodeInput.value || p.code || "");
+    var c = elCodeInput.value || p.code || "";
+    if (srOpen791 && rvIsDf800(c) && !srSkipDf800) return true; // v0.80.0
+    return !serveQualNA78(c);
   }
   function srUpdateButton791() {
     var b = el("btnSrReplay791");
@@ -22090,7 +22189,7 @@ var TTBrowserMp4Exporter = (function () {
     var ok = srAvailable791();
     b.classList.toggle("hidden", !ok);
     b.disabled = !ok;
-    if (srOpen791 && (!ok || !activeRow() || activeRow().id !== srPointId791)) srClose791(false);
+    if (srOpen791 && !srWalk800 && (!ok || !activeRow() || activeRow().id !== srPointId791)) srClose791(false); // v0.80.0: not while walking to the next point
   }
   function srPrevPointFloor791(p) {
     var rows = M.rows, idx = rows.indexOf(p), best = null;
@@ -22104,17 +22203,23 @@ var TTBrowserMp4Exporter = (function () {
     }
     return best;
   }
-  // Raw serve time that went in, then 0.5s earlier, clamped.
+  // Raw serve time that went in, then 1.0s earlier, clamped (v0.80.0: 1s padding).
   function srLoopBounds791(p) {
     var code = elCodeInput.value || p.code || "";
-    var raw = null, second = false;
-    if (serveKindOf(code) === "12" && hasSecondMark(p)) {
+    var raw = null, second = false, estimated = false, estFault = null;
+    var kind800 = serveKindOf(code);
+    if ((kind800 === "12" || kind800 === "df") && hasSecondMark(p)) {
       raw = isNum(p.secondServeStartRaw) ? p.secondServeStartRaw : (isNum(p.secondServeStart) ? p.secondServeStart : null);
       second = raw != null;
     }
+    if (raw == null && (kind800 === "12" || kind800 === "df")) {
+      // v0.80.0: 2nd serve start not tagged: estimate it.
+      var es800 = srEstimateSecond800(p);
+      raw = es800.t; estFault = es800.fault; second = true; estimated = true;
+    }
     if (raw == null) raw = v25StartOf(p);
     if (raw == null) raw = 0;
-    var start = Math.max(0, raw - 0.5);
+    var start = Math.max(0, raw - 1.0);
     var prevEnd = srPrevPointFloor791(p);
     if (prevEnd != null && prevEnd <= raw && start < prevEnd) start = prevEnd;
     if (second) {
@@ -22135,7 +22240,10 @@ var TTBrowserMp4Exporter = (function () {
     var pe = v25EndOf(p);
     if (pe != null && pe > start && pe < end) end = pe;
     if (end < start + 1.5) end = start + 1.5;
-    return { start: start, end: end, raw: raw, ret: ret };
+    end = end + 1.0; // v0.80.0: 1s extra after, better than cutting anything off
+    if (estimated && estFault != null && start < estFault) start = estFault; // v0.80.0: estimated 2nd serve clip never starts before the fault
+    if (estimated && start > raw) start = Math.max(0, raw);
+    return { start: start, end: end, raw: raw, ret: ret, estimated: estimated };
   }
   function srPlay791() { try { var pr = VP.mode === "local" ? localVideo.play() : null; if (pr && pr.catch) pr.catch(function () {}); if (VP.mode === "yt") playerPlay(); } catch (eP) {} }
   function srStopLoop791() {
@@ -22180,8 +22288,11 @@ var TTBrowserMp4Exporter = (function () {
     var h = '<button type="button" class="sr-close791" id="srClose791" title="Close (Esc)" aria-label="Close">&times;</button>';
     h += '<div class="sr-head791"><span class="sr-title791">' + title + '</span>';
     if (srVideoLoaded791()) h += '<button type="button" class="sr-replay791" id="srReplayAgain791" title="Restart the serve &amp; return loop">&#8634; Replay</button>';
+    h += '<label class="sr-skipdf800" title="Leave double faults out when this review moves to the next point"><input type="checkbox" id="srSkipDfChk800"' + (srSkipDf800 ? " checked" : "") + '> Skip double faults</label>';
     h += '</div><div class="sr-btns791">';
-    [["w", "Weak"], ["a", "Avg"], ["g", "Good"]].forEach(function (x) {
+    if (rvIsDf800(code)) {
+      h += '<span class="sr-pos800">Double fault: no Serve or Return quality to grade. Skip (S) moves on.</span>';
+    } else [["w", "Weak"], ["a", "Avg"], ["g", "Good"]].forEach(function (x) {
       h += '<button type="button" class="sr-grade791 kbcorner66' + (cur === x[0] ? " active" : "") + '" data-srq791="' + x[0] + '">' + x[1] + '<kbd class="kbcap66">' + x[0].toUpperCase() + '</kbd></button>';
     });
     h += '<button type="button" class="sr-skip791 kbcorner66" id="srSkip791" title="Keep this grade and move on (S)">Skip<kbd class="kbcap66">S</kbd></button></div>';
@@ -22190,6 +22301,8 @@ var TTBrowserMp4Exporter = (function () {
     var ra = el("srReplayAgain791");
     if (ra) ra.addEventListener("click", function (ev) { ev.preventDefault(); srStartPlayback791(); this.blur(); });
     el("srSkip791").addEventListener("click", function (ev) { ev.preventDefault(); srAdvance791(); this.blur(); });
+    var sd800 = el("srSkipDfChk800");
+    if (sd800) sd800.addEventListener("change", function () { srSkipDf800 = this.checked; });
     Array.prototype.forEach.call(ov.querySelectorAll("[data-srq791]"), function (b) {
       b.addEventListener("click", function (ev) { ev.preventDefault(); srPick791(b.getAttribute("data-srq791")); b.blur(); });
     });
@@ -22216,8 +22329,17 @@ var TTBrowserMp4Exporter = (function () {
   }
   function srAdvance791() {
     if (!srOpen791) return;
-    if (srStep791 === 1 && !srIsAce791(elCodeInput.value || "")) { srStep791 = 2; srRender791(); }
-    else srClose791(true);
+    var cadv = elCodeInput.value || "";
+    if (srStep791 === 1 && !srIsAce791(cadv) && !rvIsDf800(cadv)) { srStep791 = 2; srRender791(); return; }
+    // v0.80.0: walk on to the next point in the match.
+    try { saveActivePoint(); } catch (eS) {}
+    var nx = srNextPoint800(activeRow());
+    if (!nx) { srClose791(true); try { libToast("Serve / Return Review finished."); } catch (eT) {} return; }
+    srWalk800 = true;
+    try { selectPoint(nx.id, true); } finally { srWalk800 = false; }
+    srStep791 = 1; srPointId791 = nx.id;
+    srRender791();
+    srStartPlayback791();
   }
   function srPick791(q) {
     if (!srOpen791) return;
@@ -22242,6 +22364,11 @@ var TTBrowserMp4Exporter = (function () {
         if (!ev.repeat) srPick791(k);
         return;
       }
+      if (k === "r") { // v0.80.0: R = replay the clip
+        ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+        if (!ev.repeat) srStartPlayback791();
+        return;
+      }
       if (k === "s") { // v0.79.1: S = Skip while grading (never Tag Start / Srv Winner)
         ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
         if (!ev.repeat) srAdvance791();
@@ -22255,13 +22382,293 @@ var TTBrowserMp4Exporter = (function () {
     var _sync791 = syncButtonHighlights;
     syncButtonHighlights = function () { var r = _sync791.apply(this, arguments); try { srUpdateButton791(); } catch (e) {} return r; };
     var _sel791 = selectPoint;
-    selectPoint = function (id) { if (srOpen791 && id !== srPointId791) srClose791(true); return _sel791.apply(this, arguments); };
+    selectPoint = function (id) { if (srOpen791 && id !== srPointId791 && !srWalk800) srClose791(true); return _sel791.apply(this, arguments); };
     var _tab791 = showTab;
     showTab = function (name) { if (srOpen791 && name !== "entry") srClose791(true); return _tab791.apply(this, arguments); };
     var _save791 = saveAndAdvance;
     saveAndAdvance = function () { if (srOpen791) srClose791(true); return _save791.apply(this, arguments); };
     srUpdateButton791();
   })();
+
+  /* =====================================================================
+     v0.80.0: Serve-stage live cue, Final Shot Review, Serve / Return Review walk
+     ===================================================================== */
+  function rvIsDf800(code) { return serveKindOf(code || "") === "df"; }
+  function rvVideo800() { return VP.mode === "yt" || VP.mode === "local"; }
+  // End of the point, or null when missing or not after the Start (no video: End can sit at 0:00).
+  function rvEnd800(p) {
+    var en = v25EndOf(p), st = v25StartOf(p);
+    if (en == null) return null;
+    if (st != null && en <= st) return null;
+    return en;
+  }
+  function rvPlay800() { try { var pr = VP.mode === "local" ? localVideo.play() : null; if (pr && pr.catch) pr.catch(function () {}); if (VP.mode === "yt") playerPlay(); } catch (e) {} }
+
+  /* ---- Serve-stage live cue ---- */
+  function serveWaitText800(code, started) {
+    var core = splitCode(code || "").core;
+    var lc = core.toLowerCase();
+    if (!started) return "Waiting for: 1st serve start";
+    if (!lc || lc === "1") return "Waiting for: Fault/return";
+    if (lc === "12" || lc === "2") return "Waiting for: Second serve/rally ball";
+    return "";
+  }
+  function serveWaitUpdate800() {
+    var c = el("serveWait800");
+    if (!c) return;
+    var p = activeRow();
+    var txt = "";
+    if (p && currentTab === "entry") {
+      var code = elCodeInput.value || "";
+      // A fresh Point 1 has t: 0 but no tRaw until its Start is tagged; later points get tRaw when created.
+      var started = isNum(p.tRaw) || (isNum(p.t) && p.t > 0);
+      txt = serveWaitText800(code, started);
+      if (splitCode(code).flags.indexOf("-let") >= 0) txt = "";
+    }
+    if (c.textContent !== txt) c.textContent = txt;
+    c.classList.toggle("hidden", !txt);
+  }
+
+  /* ---- shared clip loop ---- */
+  var rvLoop800 = null, rvTimer800 = null, rvLoopOpen800 = function () { return false; };
+  function rvStopLoop800() { if (rvTimer800) { clearInterval(rvTimer800); rvTimer800 = null; } rvLoop800 = null; }
+  function rvStartLoop800(b, isOpen) {
+    rvStopLoop800();
+    if (!b || !rvVideo800()) return;
+    rvLoop800 = b; rvLoopOpen800 = isOpen;
+    try { clearPointPause55(); } catch (e0) {}
+    playerSeek(b.start);
+    rvPlay800();
+    rvTimer800 = setInterval(function () {
+      if (!rvLoop800 || !rvLoopOpen800()) { rvStopLoop800(); return; }
+      if (!rvVideo800()) return;
+      var t = playerTime();
+      if (t >= rvLoop800.end - 0.03 || t < rvLoop800.start - 1.0) { playerSeek(rvLoop800.start); rvPlay800(); }
+      else if (!playerIsPlaying() && t >= rvLoop800.end - 0.4) { playerSeek(rvLoop800.start); rvPlay800(); }
+    }, 150);
+  }
+
+  /* ---- Final Shot Review logic ---- */
+  // Shots in the point, not counting the 1st-serve fault (a fault is not a shot).
+  function fsrShotCount800(code) {
+    var slots = shotSlots75(code || "");
+    var n = 0;
+    for (var i = 0; i < slots.length; i++) if (slots[i] !== "f1") n++;
+    return n;
+  }
+  function fsrEligible800(p, skipDf) {
+    if (!p || p.type !== "point") return false;
+    var core = splitCode(p.code || "").core;
+    if (!core) return false;
+    if (skipDf && rvIsDf800(p.code)) return false;
+    return true;
+  }
+  // Clip bounds. <= 3 shots: whole point. >= 4 shots: from the shot before the final shot.
+  function fsrBounds800(p, code) {
+    code = code || p.code || "";
+    var st = v25StartOf(p); if (st == null) st = 0;
+    var en = rvEnd800(p);
+    var n = fsrShotCount800(code);
+    var whole = n <= 3;
+    var from;
+    if (whole) from = st;
+    else {
+      var times = Array.isArray(p.shotTimes) ? p.shotTimes : [];
+      var prevShot = null;
+      if (times.length >= 2) {
+        var v = times[times.length - 2];
+        if (typeof v === "number" && isFinite(v)) prevShot = v;
+      }
+      if (prevShot == null) prevShot = Math.max(st, (en != null ? en : st) - 2.5);
+      from = prevShot;
+    }
+    var start = Math.max(0, from - 1.0);
+    if (!whole) start = Math.max(start, Math.max(0, st - 1.0));
+    var end = en != null ? en + 1.0 : start + 6.0;
+    if (end < start + 1.0) end = start + 1.0;
+    return { start: start, end: end, shots: n, whole: whole, showQuality: whole };
+  }
+
+  var fsrOpen800 = false, fsrSkipDf800 = true, fsrId800 = "";
+  function fsrList800() { return pointRows().filter(function (p) { return fsrEligible800(p, fsrSkipDf800); }); }
+  function fsrRenderBar800() {
+    var bar = el("fsrBar800");
+    if (!bar) return;
+    if (!fsrOpen800) { bar.classList.add("hidden"); bar.innerHTML = ""; return; }
+    var list = fsrList800(), p = activeRow();
+    var idx = list.indexOf(p);
+    var b = p ? fsrBounds800(p, elCodeInput.value || p.code || "") : null;
+    var h = '<span class="fsr-title800">Final Shot Review</span>';
+    h += '<span class="fsr-pos800">' + (idx >= 0 ? (idx + 1) + " of " + list.length : list.length + " points") + (b ? " &middot; " + b.shots + (b.shots === 1 ? " shot" : " shots") + (b.whole ? ", whole point" : ", from the shot before the final shot") : "") + '</span>';
+    h += '<label title="Leave double faults out of this review"><input type="checkbox" id="fsrSkipDfChk800"' + (fsrSkipDf800 ? " checked" : "") + '> Skip double faults</label>';
+    if (rvVideo800()) h += '<button type="button" id="fsrReplay800" title="Replay this clip (R)">&#8634; Replay (R)</button>';
+    h += '<button type="button" id="fsrNext800" title="Save and go to the next point (Enter)">Next (Enter)</button>';
+    h += '<button type="button" class="fsr-close800" id="fsrClose800" title="Exit Final Shot Review (Esc)" aria-label="Exit Final Shot Review">&times;</button>';
+    bar.innerHTML = h;
+    bar.classList.remove("hidden");
+    el("fsrSkipDfChk800").addEventListener("change", function () {
+      fsrSkipDf800 = this.checked;
+      var cur = activeRow();
+      if (cur && !fsrEligible800(cur, fsrSkipDf800)) fsrGo800(fsrNextAfter800(cur));
+      else { fsrRenderBar800(); fsrApplyQuality800(); }
+    });
+    var rb = el("fsrReplay800"); if (rb) rb.addEventListener("click", function () { fsrPlayCurrent800(); this.blur(); });
+    el("fsrNext800").addEventListener("click", function () { fsrAdvance800(); this.blur(); });
+    el("fsrClose800").addEventListener("click", function () { fsrClose800(); this.blur(); });
+  }
+  function fsrApplyQuality800() {
+    var sq = el("serveQualRow78");
+    var rq = sq && sq.nextElementSibling;
+    var p = activeRow();
+    var hide = false;
+    if (fsrOpen800 && p) hide = !fsrBounds800(p, elCodeInput.value || p.code || "").showQuality;
+    if (sq) sq.classList.toggle("fsr-hideq800", hide);
+    if (rq && rq.classList.contains("inline-row")) rq.classList.toggle("fsr-hideq800", hide);
+    if (sq) sq.style.display = hide ? "none" : "";
+    if (rq && rq.classList.contains("inline-row")) rq.style.display = hide ? "none" : "";
+  }
+  function fsrPlayCurrent800() {
+    var p = activeRow();
+    if (!p || !fsrOpen800) return;
+    var b = fsrBounds800(p, elCodeInput.value || p.code || "");
+    var bar = el("fsrBar800"); if (bar) bar.setAttribute("data-loop800", b.start.toFixed(2) + "," + b.end.toFixed(2));
+    rvStartLoop800(b, function () { return fsrOpen800; });
+  }
+  function fsrNextAfter800(p) {
+    var pts = pointRows(), i = pts.indexOf(p);
+    for (var k = i + 1; k < pts.length; k++) if (fsrEligible800(pts[k], fsrSkipDf800)) return pts[k];
+    return null;
+  }
+  function fsrGo800(p) {
+    if (!p) { fsrClose800(); try { libToast("Final Shot Review finished."); } catch (e) {} return; }
+    if (!activeRow() || activeRow().id !== p.id) selectPoint(p.id, true);
+    fsrId800 = p.id;
+    fsrRenderBar800();
+    fsrApplyQuality800();
+    fsrPlayCurrent800();
+  }
+  function fsrAdvance800() {
+    if (!fsrOpen800) return;
+    try { saveActivePoint(); } catch (e) {}
+    fsrGo800(fsrNextAfter800(activeRow()));
+  }
+  function fsrOpen800Fn(fromPolish) {
+    if (srOpen791) srClose791(false);
+    var pts = pointRows();
+    if (!pts.length) return;
+    if (fromPolish) showTab("entry");
+    fsrOpen800 = true;
+    var cur = activeRow();
+    var start = cur && fsrEligible800(cur, fsrSkipDf800) ? cur : null;
+    if (!start) {
+      var i = cur ? pts.indexOf(cur) : -1;
+      for (var k = i + 1; k < pts.length && !start; k++) if (fsrEligible800(pts[k], fsrSkipDf800)) start = pts[k];
+      for (var j = 0; j < pts.length && !start; j++) if (fsrEligible800(pts[j], fsrSkipDf800)) start = pts[j];
+    }
+    if (!start) { fsrOpen800 = false; try { libToast("No points to review yet."); } catch (e) {} return; }
+    try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (eB) {}
+    fsrGo800(start);
+  }
+  function fsrClose800() {
+    if (!fsrOpen800) return;
+    fsrOpen800 = false;
+    rvStopLoop800();
+    try { saveActivePoint(); } catch (e) {}
+    fsrRenderBar800();
+    fsrApplyQuality800();
+    if (rvVideo800()) { try { playerPause(); } catch (e1) {} }
+  }
+  function fsrOnPointChanged800() {
+    if (!fsrOpen800) return;
+    var p = activeRow();
+    if (!p) { fsrClose800(); return; }
+    if (p.id !== fsrId800) { fsrId800 = p.id; fsrRenderBar800(); fsrApplyQuality800(); fsrPlayCurrent800(); }
+  }
+
+  /* ---- Serve / Return Review: 2nd serve estimate and padding ---- */
+  function srEstimateSecond800(p) {
+    var st = v25StartOf(p); if (st == null) st = 0;
+    var ft = isNum(p.faultTimeRaw) ? p.faultTimeRaw : (isNum(p.faultTime) ? p.faultTime : null);
+    var est = ft != null ? ft + 8.2 : st + 9.9;
+    if (ft != null && est < ft) est = ft;
+    if (est < st) est = st;
+    var en = rvEnd800(p);
+    if (en != null && est > en - 1.5) est = en - 1.5;
+    if (ft != null && est < ft) est = ft;
+    if (est < st) est = st;
+    return { t: est, fault: ft };
+  }
+  var srSkipDf800 = false, srWalk800 = false;
+  function srNextPoint800(p) {
+    var pts = pointRows(), i = pts.indexOf(p);
+    for (var k = i + 1; k < pts.length; k++) {
+      var q = pts[k];
+      if (!splitCode(q.code || "").core) continue;
+      if (srSkipDf800 && rvIsDf800(q.code)) continue;
+      if (serveQualNA78(q.code || "") && !rvIsDf800(q.code)) continue; // Lets
+      return q;
+    }
+    return null;
+  }
+
+  (function rvInit800() {
+    var _sync800 = syncButtonHighlights;
+    syncButtonHighlights = function () { var r = _sync800.apply(this, arguments); try { serveWaitUpdate800(); } catch (e) {} try { if (fsrOpen800) { fsrApplyQuality800(); } } catch (e2) {} return r; };
+    var _sel800 = selectPoint;
+    selectPoint = function () { var r = _sel800.apply(this, arguments); try { serveWaitUpdate800(); } catch (e) {} try { fsrOnPointChanged800(); } catch (e2) {} return r; };
+    var _tab800 = showTab;
+    showTab = function (name) { var r = _tab800.apply(this, arguments); try { if (fsrOpen800 && name !== "entry") fsrClose800(); } catch (e) {} try { serveWaitUpdate800(); } catch (e2) {} return r; };
+    var b1 = el("btnFsrOpen800"); if (b1) b1.addEventListener("click", function () { if (fsrOpen800) fsrClose800(); else fsrOpen800Fn(false); this.blur(); });
+    var b2 = el("btnFsrPolish800"); if (b2) b2.addEventListener("click", function () { fsrOpen800Fn(true); this.blur(); });
+    var b3 = el("btnSrPolish800"); if (b3) b3.addEventListener("click", function () {
+      if (fsrOpen800) fsrClose800();
+      showTab("entry");
+      var p = activeRow();
+      function okStart(q) { var c = q.code || ""; if (!splitCode(c).core) return false; if (rvIsDf800(c)) return !srSkipDf800; return !serveQualNA78(c); }
+      if (!p || !okStart(p)) {
+        var pts = pointRows(), nx = null, i0 = p ? pts.indexOf(p) : -1;
+        for (var k = i0 + 1; k < pts.length && !nx; k++) if (okStart(pts[k])) nx = pts[k];
+        for (var j = 0; j <= i0 && !nx; j++) if (okStart(pts[j])) nx = pts[j];
+        if (nx) selectPoint(nx.id, true);
+      }
+      if (!srOpen791) srOpen791Fn();
+      this.blur();
+    });
+    window.addEventListener("keydown", function (ev) {
+      if (!fsrOpen800) return;
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      var typing = isTextEntryTargetV35(ev.target) || isTextEntryTargetV35(document.activeElement);
+      if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation(); fsrClose800(); return; }
+      if (ev.key === "Enter") {
+        ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+        if (!ev.repeat) fsrAdvance800();
+        return;
+      }
+      var k = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
+      if (k === "r" && !typing) {
+        ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+        if (!ev.repeat) fsrPlayCurrent800();
+      }
+    }, true);
+    window.tt800 = {
+      serveWaitText800: serveWaitText800,
+      fsrShotCount800: fsrShotCount800,
+      fsrBounds800: fsrBounds800,
+      fsrEligible800: fsrEligible800,
+      srEstimateSecond800: srEstimateSecond800,
+      srLoopBounds791: srLoopBounds791,
+      setSrSkipDf: function (v) { srSkipDf800 = v; },
+      getFsrSkipDf: function () { return fsrSkipDf800; }
+    };
+    var _reh800 = refreshEntryHeader;
+    refreshEntryHeader = function () { var r = _reh800.apply(this, arguments); try { serveWaitUpdate800(); } catch (e) {} return r; };
+    var _mpd800 = markPointDirty;
+    markPointDirty = function () { var r = _mpd800.apply(this, arguments); try { serveWaitUpdate800(); } catch (e) {} return r; };
+    document.addEventListener("keyup", function () { try { serveWaitUpdate800(); } catch (e) {} }, true);
+    document.addEventListener("click", function () { setTimeout(function () { try { serveWaitUpdate800(); } catch (e) {} }, 0); }, true);
+    try { serveWaitUpdate800(); } catch (e) {}
+  })();
+
   /* =====================================================================
      JSONFILE: the .json library file on disk is the source of truth; browser storage is only a working cache.
      Checks the real write permission of the remembered linked-file handle (IndexedDB "tennisTrackerWebTagger.files",
@@ -22554,13 +22961,48 @@ var TTBrowserMp4Exporter = (function () {
     if (typeof fallback === "string") { try { return { text: fallback, obj: JSON.parse(fallback) }; } catch (e) { return { text: fallback, obj: null }; } }
     return null;
   }
+  /* v0.79.30: Dropbox sync (or an overlapping save) can change the .json file on disk between open and write.
+     Chrome then rejects createWritable / write / close / read with InvalidStateError
+     ("An operation that depends on state cached in an interface object was made but the state had changed since it was read from disk.").
+     That is transient: wait briefly and try again. Permission errors (NotAllowedError, SecurityError) are never retried. */
+  function ttjIsTransientFileState7930(err) {
+    if (!err) return false;
+    if (err.name === "NotAllowedError" || err.name === "SecurityError") return false;
+    return err.name === "InvalidStateError" || /state had changed since it was read from disk/i.test(String(err.message || ""));
+  }
+  function ttjWait7930(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+  function ttjRetryTransient7930(attempt, delays) {
+    function run(i) {
+      return Promise.resolve().then(attempt).catch(function (err) {
+        if (i < delays.length && ttjIsTransientFileState7930(err)) {
+          return ttjWait7930(delays[i]).then(function () { return run(i + 1); });
+        }
+        throw err;
+      });
+    }
+    return run(0);
+  }
+  // Write text to the handle, retrying up to 2 times (after 250 ms, then 600 ms). Callers hold the write lock.
+  function ttjWriteHandleText7930(h, text) {
+    return ttjRetryTransient7930(function () {
+      return h.createWritable().then(function (w) {
+        return Promise.resolve().then(function () { return w.write(text); }).then(function () { return w.close(); }).catch(function (err) {
+          // Drop a half-finished stream before retrying (ignored if it is already closed).
+          try { if (w && typeof w.abort === "function") Promise.resolve(w.abort()).catch(function () {}); } catch (eA) {}
+          throw err;
+        });
+      });
+    }, [250, 600]);
+  }
+  // Read a File snapshot's text, retrying once after 200 ms with a fresh snapshot when the read hits the same transient error.
+  window.ttjWriteHandleText7930 = ttjWriteHandleText7930; // v0.79.30: used by the fallback direct writes
   window.ttJsonFileWrite = function (h, fallback) {
     var fb;
     try { fb = typeof fallback === "function" ? fallback() : fallback; } catch (e) { fb = undefined; }
     return ttjWithLock(function () {
       var f = ttjFreshText(fb);
       if (!f) throw new Error("There is no library to save.");
-      return h.createWritable().then(function (w) { return w.write(f.text).then(function () { return w.close(); }); }).then(function () {
+      return ttjWriteHandleText7930(h, f.text).then(function () { // v0.79.30: retry transient InvalidStateError
         if (f.obj) { ttjClearMismatch7922(); ttjSetDirty(false, ttjSig(f.obj)); ttjPost("mismatch-resolved", { action: "save" }); }
         return f.text;
       });
@@ -22991,14 +23433,19 @@ var TTBrowserMp4Exporter = (function () {
 
   /* ---------- safe sync between browser cache and the .json file ---------- */
   function ttjReadDisk(h) {
-    return h.getFile().then(function (f) { return f.text().then(function (t) { return { text: t, name: f.name || h.name || "", lastModified: f.lastModified }; }); });
+    // v0.79.30: retry once if Dropbox changes the file mid-read.
+    return ttjRetryTransient7930(function () {
+      return h.getFile().then(function (f) {
+        return f.text().then(function (t) { return { text: t, name: f.name || h.name || "", lastModified: f.lastModified }; });
+      });
+    }, [200]);
   }
   function ttjWriteDisk(h, obj) {
     return ttjWithLock(function () {
       var f = ttjFreshText(null);
       if (f && f.obj) obj = f.obj;
       var text = JSON.stringify(obj, null, 2);
-      return h.createWritable().then(function (w) { return w.write(text).then(function () { return w.close(); }); });
+      return ttjWriteHandleText7930(h, text); // v0.79.30
     }).then(function () {
       var sig = ttjSig(obj);
       ttjClearMismatch7922(); ttjSetDirty(false, sig);
@@ -23011,7 +23458,7 @@ var TTBrowserMp4Exporter = (function () {
     var compact = JSON.stringify(merged);
     var pretty = JSON.stringify(merged, null, 2);
     return ttjWithLock(function () {
-      return h.createWritable().then(function (w) { return w.write(pretty).then(function () { return w.close(); }); });
+      return ttjWriteHandleText7930(h, pretty); // v0.79.30: retry transient InvalidStateError before reporting a failed merge
     }).then(function () {
       ttjLsSet(TTJ_LIB_KEY, compact);
       var sig = ttjSig(merged);
@@ -23207,7 +23654,7 @@ var TTBrowserMp4Exporter = (function () {
         var req = typeof h.requestPermission === "function" ? h.requestPermission({ mode: "readwrite" }) : Promise.resolve("granted");
         return Promise.resolve(req).then(function (p) {
           if (p !== "granted") { ttjNote("Permission to save to " + (h.name || "that file") + " was not given, so it was not linked.", true); return; }
-          return h.getFile().then(function (f) { return f.text(); }).then(function (t) {
+          return ttjRetryTransient7930(function () { return h.getFile().then(function (f) { return f.text(); }); }, [200]).then(function (t) { // v0.79.30
             var o = null;
             try { o = JSON.parse(t); } catch (e) { o = null; }
             if (!o || !Array.isArray(o.matches)) { ttjNote((h.name || "That file") + " is not a TennisTracker library .json file, so it was not linked.", true); return; }
@@ -23224,7 +23671,7 @@ var TTBrowserMp4Exporter = (function () {
     var f = ttjFreshText(null);
     if (!f || !f.obj) return null;
     ttjQuietSig7923 = ttjSig(f.obj);
-    return h.createWritable().then(function (w) { return w.write(f.text).then(function () { return w.close(); }); }).then(function () { return true; });
+    return ttjWriteHandleText7930(h, f.text).then(function () { return true; }); // v0.79.30
   }
   var ttjQuietSig7923 = null;
   function ttjQuietSave() {
