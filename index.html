@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.80.2
+  TennisTracker Tagger  v0.80.3
+  v0.80.3: Point Entry bottom row always fits inside the right panel: when the panel is narrow the buttons tighten their padding and gaps, and only wrap to a second line if they still cannot fit. Insert Point and New Point are now one button: New Point on the last point, Insert Point on an earlier point (Insert before or Insert after). Enter still saves and moves to the next point.
   v0.80.2: On a Double Fault (df / 123), the Net (N), Wide (W) and Long (G) buttons and keys now tag where the missed 2nd serve went, for example dfn, dfw, 123g or dfng. Press again to remove it. Shot Type and Change Direction stay off on double faults. Plain df / 123 points work exactly as before, and Polish still does not flag them as Missing error detail. Double fault summaries add the miss detail, for example "Double fault (Net) by Ken". No new buttons were added. The flags -1n / -1w / -1g and -1net / -1wide / -1long are kept as typed if entered in the code box.
   v0.80.1: Match Setup is redrawn after the Library match is loaded on reload, so Match Type and player names match the open match. New Blank Match and + New Match use the Library owner's first name as Player 1. Recently Deleted: Delete permanently and Empty Recently Deleted stay gone through sync merges, and relink merges no longer pile up empty 1-point drafts.
   v0.80.0: Three new features. (1) Point Entry: a live "Waiting for:" cue beside the Serve row says what comes next: "Waiting for: 1st serve start", then "Waiting for: Fault/return", then "Waiting for: Second serve/rally ball". It clears once rally shots or an ending are in.
@@ -1915,12 +1916,20 @@
   #fsrBar800 .fsr-close800 { margin-left: auto; width: 26px; padding: 0; border-radius: 50%; font-size: 16px; line-height: 1; color: #5f6368; }
   #srOverlay791 .sr-skipdf800 { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; font-size: 12px; color: #3c4043; cursor: pointer; white-space: nowrap; }
   #srOverlay791 .sr-pos800 { font-size: 12px; color: #5f6368; }
+  /* v0.80.3: Point Entry bottom row fits the actual panel width */
+  .pe-footer { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; flex-shrink: 0; }
+  .pe-footer > * { max-width: 100%; }
+  .pe-footer.pe-tight803 { gap: 3px; padding-left: 4px; padding-right: 4px; }
+  .pe-footer.pe-tight803 :is(#btnDeletePoint, #btnMoveChron7912, #btnSaveNext, #btnSaveOnly) { padding-left: 4px; padding-right: 4px; }
+  .pe-footer.pe-tight803 .fp-wrap { padding-left: 1px; padding-right: 1px; gap: 3px; }
+  .pe-footer.pe-wrap803 { flex-wrap: wrap; }
+  .pe-footer.pe-wrap803 > :is(#btnDeletePoint, #btnMoveChron7912, #btnSaveNext, #btnSaveOnly) { flex: 1 1 auto; }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.80.2</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.80.3</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2253,7 +2262,7 @@
       <div class="pane hidden" id="panePoints">
         <div class="pts-tools" id="ptsTools">
           <span class="lbl" title="Games, tiebreaks and sets are added for you. Use these only to fix something by hand.">Add by hand:</span>
-          <button type="button" id="btnNewPoint" title="Add a new blank point. If a point that is not the last one is selected, choose Insert before it, Insert after it, or Add at end. On the last point, the new point is added at the end.">+ Point</button>
+          <button type="button" id="btnNewPoint" title="Add a new blank point. If a point that is not the last one is selected, choose Insert before it or Insert after it. On the last point, the new point is added at the end.">+ Point</button>
           <button type="button" id="btnNewGame" title="Add a new Game row at the end">+ Game</button>
           <button type="button" id="btnNewSet" title="Start a new set at the selected point: that point and the points after it move into the new set. If the selected point finished a set, the new set starts right after it. If the selected point already starts a set, or is the last point, the new set is added at the end.">+ Set</button>
           <button type="button" id="btnTb7" title="Add a 7-point tiebreak at the end">+ TB7</button>
@@ -2503,7 +2512,6 @@
 
     <div class="pe-footer" id="peFooter">
       <button type="button" id="btnDeletePoint" title="Delete this point">Delete Point</button>
-      <button type="button" id="btnInsertPoint7912" class="hidden" title="Add a missed blank point before or after this point, or at the end of the match. Ctrl+Z removes it.">Insert Point</button>
       <button type="button" id="btnMoveChron7912" class="hidden" title="Move this point to its chronological spot and recalculate the score. Ctrl+Z moves it back.">Move between</button>
       <button type="button" id="btnSaveNext">Save &amp; Next</button>
       <label class="fp-wrap" id="fpWrap" title="Check this on the final point of the match (the last point you want to tag in this match). It does not end a set. The main button then just saves, with no new blank point. Tagger checks it for you when the match ends at the end of the video."><input type="checkbox" id="chkFinalPoint"> Final point</label>
@@ -4610,10 +4618,14 @@
     if (chk) chk.checked = fin;
     if (el("fpWrap")) el("fpWrap").classList.toggle("on", fin);
     if (el("btnSaveOnly")) el("btnSaveOnly").classList.toggle("hidden", fin); // the main button is the Save button now
-    if (fin) { btn.textContent = "Save"; return; }
-    btn.textContent = pointDirty
-      ? (isLast ? "Save & Next" : "Save & Next")
-      : (isLast ? "New Point" : "Next Point");
+    if (fin) { btn.textContent = "Save"; btn.title = "Save this final point (Enter)"; return; }
+    if (p && idx >= 0 && !isLast) { // v0.80.3: one button; mid match it inserts a missed point
+      btn.textContent = "Insert Point";
+      btn.title = "Save this point and add a missed blank point before or after it. Ctrl+Z removes it. Enter saves and moves to the next point.";
+      return;
+    }
+    btn.textContent = pointDirty ? "Save & Next" : "New Point";
+    btn.title = "Save this point and add a new point at the end of the match (Enter)";
   }
   function markPointDirty() {
     if (!pointDirty) { pointDirty = true; updateSaveNextLabel(); }
@@ -4704,7 +4716,6 @@
     if (typeof updateAuditBack53 === "function") updateAuditBack53(); // v0.79.29: drop the Opened from Polish banner once another point is active
     var p = activeRow();
     var pts = pointRows();
-    try { var ib7912 = el("btnInsertPoint7912"); if (ib7912) ib7912.classList.toggle("hidden", pts.length < 1); } catch (eIb7912) {} // v0.79.12
     try { syncMoveChronBtn7912(); } catch (eMc7912) {} // v0.79.12
     el("tabPoints").textContent = "Polish (" + pts.length + ")";
     el("entryEmpty").classList.toggle("hidden", Boolean(p));
@@ -5500,6 +5511,9 @@
     el("ptInsertBody7912").textContent = "Point #" + n + " is selected. Choose where the new blank point goes.";
     el("btnPtInsertBefore7912").textContent = "Insert before #" + n;
     el("btnPtInsertAfter7912").textContent = "Insert after #" + n;
+    var pts803 = pointRows();
+    var mid803 = pts803.length > 0 && pts803[pts803.length - 1].id !== sel.id;
+    el("btnPtInsertEnd7912").classList.toggle("hidden", mid803); // v0.80.3: mid match, only before or after
     el("ptInsertModal7912").classList.remove("hidden");
     el("btnPtInsertBefore7912").focus();
   }
@@ -5534,15 +5548,15 @@
     appendPointAtEnd7912();
     this.blur();
   });
-  el("btnInsertPoint7912").addEventListener("click", function () {
+  function openInsertFromEntry803() {
     var pts = pointRows();
-    if (!pts.length) { this.blur(); return; }
+    if (!pts.length) return;
     saveActivePoint();
     var sel = activeRow() || pts[pts.length - 1];
     if (M.activeId !== sel.id) selectPoint(sel.id, true);
     ptInsertOpen7912(sel);
-    this.blur();
-  });
+    el("btnSaveNext").blur();
+  }
 
   /* v0.79.12: an out-of-order point that fits cleanly in a different chronological slot can be moved there. */
   function chronNo7912(id) { return ptNo7912(id); }
@@ -6369,7 +6383,13 @@
     else resumeAfterAdvance();
   }
   var holdPaused = false;
-  el("btnSaveNext").addEventListener("click", saveAndAdvance);
+  var saveAndAdvanceClick803 = saveAndAdvance;
+  el("btnSaveNext").addEventListener("click", function (ev) {
+    var p = activeRow(), pts = pointRows();
+    var idx = p ? pts.indexOf(p) : -1;
+    if (p && idx >= 0 && idx < pts.length - 1 && !fpIsFinal(p)) { openInsertFromEntry803(); return; } // v0.80.3
+    return saveAndAdvanceClick803.call(this, ev);
+  });
   // v0.29: Final point checkbox = the user's own choice for this point (auto-detect stops overriding it).
   el("chkFinalPoint").addEventListener("change", function () {
     var p = activeRow();
@@ -24026,6 +24046,54 @@ var TTBrowserMp4Exporter = (function () {
   setTimeout(function () { ttjCheck({ flush: false }); }, 1800);
   setTimeout(function () { ttjScheduleMismatch7923(); }, 700);
   setTimeout(function () { ttjScheduleMismatch7923(); }, 2400);
+
+  /* v0.80.3: fit the Point Entry bottom row to the panel's actual width. Tighten padding first, wrap only if needed. */
+  (function () {
+    var f = document.getElementById("peFooter");
+    if (!f) return;
+    function fits() {
+      var r = f.getBoundingClientRect(), cs = getComputedStyle(f);
+      var left = r.left + (parseFloat(cs.paddingLeft) || 0);
+      var right = r.right - (parseFloat(cs.paddingRight) || 0);
+      var panel = f.parentElement ? f.parentElement.getBoundingClientRect() : r;
+      if (panel.right < right) right = panel.right;
+      for (var i = 0; i < f.children.length; i++) {
+        var k = f.children[i], q = k.getBoundingClientRect();
+        if (!q.width && !q.height) continue;
+        if (q.left < left - 0.5 || q.right > right + 0.5) return false;
+        if (k.scrollWidth > k.clientWidth + 1) return false;
+      }
+      return true;
+    }
+    var busy = false;
+    function fit() {
+      if (busy) return;
+      busy = true;
+      try {
+        if (!f.getClientRects().length) return;
+        f.classList.remove("pe-tight803", "pe-wrap803");
+        if (fits()) return;
+        f.classList.add("pe-tight803");
+        if (fits()) return;
+        f.classList.add("pe-wrap803");
+      } finally { busy = false; }
+    }
+    if (typeof ResizeObserver === "function") {
+      var ro = new ResizeObserver(fit);
+      ro.observe(f);
+      if (f.parentElement) ro.observe(f.parentElement);
+    }
+    if (typeof MutationObserver === "function") {
+      var mo = new MutationObserver(fit);
+      mo.observe(f, { childList: true });
+      Array.prototype.forEach.call(f.children, function (k) {
+        mo.observe(k, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class"] });
+      });
+    }
+    window.addEventListener("resize", fit);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    fit();
+  })();
 
 })();
 </script>
