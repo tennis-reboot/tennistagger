@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.27
+  TennisTracker Tagger  v0.79.28
+  v0.79.28: Auto-merge diverged libraries automatically whenever readwrite permission is already granted on load or focus, and never show the two-button out-of-sync banner while readwrite permission is missing.
   v0.79.27: Calm Library not connected bar with a single Relink Library button that runs a safe per-match auto-merge, archives replaced older copies in Recently Deleted, saves both browser and .json, and fixes reload-time updatedAt bumps.
   v0.79.26: Out-of-sync banner: row 1 is the headline and explanation only. Row 2 pairs each button with its own timestamp side by side: Save to Library File next to the Browser time, and Load Library File into Browser next to the file time, each pair in a light bordered group. Button ids, actions, newer marking, and cross-tab clearing are unchanged.
   v0.79.25: Semantics cleanup. Plain-English summaries say "Change of direction" instead of "COD" (the compact "Change Direction" button stays, with a "Change of direction" hover tip).
@@ -1885,7 +1886,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.27</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.28</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -22367,6 +22368,7 @@ var TTBrowserMp4Exporter = (function () {
       var hintEl = document.getElementById("ttJsonBannerHint");
       var disEl = document.getElementById("ttJsonBannerDismiss");
       if (mode === "reconnect") {
+        if (ttjMismatch7922) ttjClearMismatch7922();
         if (titleEl) { titleEl.textContent = "Library not connected"; titleEl.hidden = false; }
         if (msgEl) msgEl.textContent = "Browser cannot access " + name + " without permission. Relinking merges changes made in the browser.";
         if (btnEl) btnEl.textContent = "Relink Library";
@@ -22519,7 +22521,9 @@ var TTBrowserMp4Exporter = (function () {
     if (o && o.updatedAt) return o.updatedAt;
     return fallback || "";
   }
+  var ttjAutoMergeFailed7928 = false;
   function ttjSetMismatch7922(name, bObj, dObj, fileModified, h) {
+    if (ttj.perm !== "granted" && (!h || h === ttj.handle)) { ttjClearMismatch7922(); return; }
     var bAt = ttjEditedAt7923(bObj, "");
     var dAt = ttjEditedAt7923(dObj, fileModified || "");
     ttjMismatch7922 = { name: name || "the .json file", browserAt: bAt, fileAt: dAt, handle: h || null };
@@ -22691,8 +22695,11 @@ var TTBrowserMp4Exporter = (function () {
         return;
       }
       var bSig = ttjSig(bObj), dSig = ttjSig(dObj);
-      if (bSig != null && bSig === dSig) { if (ttjMismatch7922) { ttjMismatch7922 = null; ttjRenderMismatch7922(); } return; }
-      if (ttjSameContent7923(bObj, dObj)) { if (ttjMismatch7922) { ttjMismatch7922 = null; ttjRenderMismatch7922(); } return; }
+      if (bSig != null && bSig === dSig) { ttjAutoMergeFailed7928 = false; if (ttjMismatch7922) { ttjMismatch7922 = null; ttjRenderMismatch7922(); } return; }
+      if (ttjSameContent7923(bObj, dObj)) { ttjAutoMergeFailed7928 = false; if (ttjMismatch7922) { ttjMismatch7922 = null; ttjRenderMismatch7922(); } return; }
+      if (!ttjAutoMergeFailed7928 && ttjShouldAutoMerge7927(h, bObj, dObj, "auto")) {
+        return ttjSync(h, "auto");
+      }
       ttjSetMismatch7922(h.name || ttj.name, bObj, dObj, disk.lastModified, h);
     }).catch(function () {});
   }
@@ -22726,7 +22733,7 @@ var TTBrowserMp4Exporter = (function () {
   function ttjShouldAutoMerge7927(h, bObj, dObj, reason) {
     if (!bObj || !Array.isArray(bObj.matches) || !bObj.matches.length) return false;
     if (!dObj || !Array.isArray(dObj.matches) || !dObj.matches.length) return false;
-    if (reason === "reconnect" && h && ttj.handle && h === ttj.handle) return true;
+    if ((reason === "reconnect" || reason === "auto") && h && ttj.handle && h === ttj.handle) return true;
     var prevName = String(ttj.name || ttjLs(TTJ_NAME_KEY) || "").trim().toLowerCase();
     var newName = String((h && h.name) || "").trim().toLowerCase();
     var sameName = Boolean(prevName && newName && prevName === newName);
@@ -23019,18 +23026,27 @@ var TTBrowserMp4Exporter = (function () {
         return "same";
       }
 
-      // Safe per-match auto-merge on relink or compatible library open.
-      if (reason === "reconnect" || reason === "open" || reason === "link") {
+      // Safe per-match auto-merge on relink, auto-sync when readwrite is granted, or compatible library open.
+      if (reason === "reconnect" || reason === "auto" || reason === "open" || reason === "link") {
         if (ttjShouldAutoMerge7927(h, bObj, dObj, reason)) {
           var res = ttjMergeLibraries7927(bObj, dObj);
           var nMerged = res.stats.mergedCount;
+          var verb = reason === "auto" ? "Synced " : "Relinked ";
           var noteText = nMerged > 0
-            ? "Relinked " + name + " (merged " + nMerged + (nMerged === 1 ? " match)" : " matches)")
-            : "Relinked " + name + ".";
+            ? verb + name + " (merged " + nMerged + (nMerged === 1 ? " match)" : " matches)")
+            : verb + name + ".";
           return ttjWriteMergedBoth7927(h, res.merged).then(function (w) {
+            ttjAutoMergeFailed7928 = false;
             ttjApplyMergedUI7927(w.compact, res.stats, noteText);
             return "merged";
           }).catch(function (writeErr) {
+            if (writeErr && (writeErr.name === "NotAllowedError" || writeErr.name === "SecurityError")) {
+              ttj.perm = "prompt";
+              ttjClearMismatch7922();
+              ttjRender();
+              return "needs-permission";
+            }
+            ttjAutoMergeFailed7928 = true;
             ttjSetDirty(true);
             ttjSetMismatch7922(name, bObj, dObj, disk.lastModified, h);
             ttjNote("Could not save merged library to " + name + ". " + (writeErr && writeErr.message ? writeErr.message : ""), true);
@@ -23042,18 +23058,6 @@ var TTBrowserMp4Exporter = (function () {
         ttjSetMismatch7922(name, bObj, dObj, disk.lastModified, h);
         return "different-library";
       }
-
-      // Background auto check (mid-session external change):
-      var base = ttjBaseline();
-      var dirty = ttjIsDirty();
-      if (base) {
-        var bChanged = dirty || bSig !== base;
-        var dChanged = dSig !== base;
-        if (bChanged && !dChanged) return ttjWriteDisk(h, bObj).then(function () { return "wrote"; });
-        if (!bChanged && dChanged) { ttjAdoptDisk(disk.text, dObj, false); return "loaded"; }
-      }
-      ttjSetDirty(true);
-      ttjSetMismatch7922(name, bObj, dObj, disk.lastModified, h);
       return "later";
     }).catch(function (err) {
       if (err && (err.name === "NotAllowedError" || err.name === "SecurityError")) { ttj.perm = "prompt"; ttjRender(); }
