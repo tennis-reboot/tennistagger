@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.45.13
+  TennisTracker Builder v0.45.14
+  - v0.45.14: The missing-video warning now covers only checked matches and matches with clips in the reel, and clears when nothing is checked and the reel is empty. Skipped points last only for the current Builder session and are no longer saved across reloads; Restore N skipped counts only skipped points of checked matches. Clear Reel and switching saved reels also clear skipped points. The Playlists bar is now Saved Reels (Save Reel, New Reel, Rename, Delete); saved reels stay in library.playlists. Clear Filters is bolder and turns amber with an active filter count while any filter is on. Available Points and Included & Ordering now sit inside a new section card "3. Build your reel" with the resize handle, and the export section is now "4. Point overlay and export". Clear Reel is now Reset Reel, which also restores skipped points.
   - v0.45.13: Auto-merge diverged libraries automatically whenever readwrite permission is already granted on load or focus, and never show the two-button out-of-sync banner while readwrite permission is missing.
   - v0.45.12: Calm Library not connected bar with a single Relink Library button that runs a safe per-match auto-merge, archives replaced older copies in Recently Deleted, and saves both browser and .json.
   - v0.45.11: Out-of-sync banner: row 1 is the headline and explanation only. Row 2 pairs each button with its own timestamp side by side: Save to Library File next to the Browser time, and Load Library File into Browser next to the file time, each pair in a light bordered group. Button ids, actions, newer marking, and cross-tab clearing are unchanged.
@@ -329,6 +330,10 @@
   .btn { height: 28px; padding: 0 10px; font-size: 12px; font-weight: 600; border: 1px solid #dadce0; border-radius: 6px; background: #fff; color: #3c4043; cursor: pointer; white-space: nowrap; }
   .btn:hover:not(:disabled) { background: #f1f3f4; }
   .btn:disabled { opacity: 0.5; cursor: default; }
+  /* v0.45.14: Clear Filters is bolder, and turns amber with the active filter count while any filter is on */
+  .btn.cf-btn454 { height: 30px; padding: 0 14px; font-size: 13px; font-weight: 700; border: 2px solid #9aa0a6; color: #202124; background: #fff; }
+  .btn.cf-btn454.active { background: #fbbc04; border-color: #e37400; color: #202124; box-shadow: 0 0 0 3px rgba(251,188,4,0.35); }
+  .btn.cf-btn454.active:hover:not(:disabled) { background: #f9ab00; }
   .btn.primary { background: #174ea6; border-color: #174ea6; color: #fff; }
   .btn.primary:hover:not(:disabled) { background: #1a5cc0; }
   .btn.gold { background: #fbbc04; border-color: #e0a800; color: #202124; }
@@ -566,6 +571,8 @@
   .lists-resize { height: 14px; margin: 2px 0 6px; cursor: ns-resize; display: flex; align-items: center; justify-content: center; touch-action: none; border-radius: 6px; background: #eef1f4; }
   .lists-resize:hover, .lists-resize.drag, .lists-resize:focus-visible { background: #d2e3fc; outline: 0; }
   .lists-resize .grip { width: 64px; }
+  /* v0.45.14: section card around the two lists; the resize handle sits at the bottom inside the card */
+  .build-card454 .lists-resize { margin: 6px 0 0; }
   .pt.incl.isdone { background: #f6fbf7; border-color: #ceead6; }
   .pt.incl.isdone .psum, .pt.incl.isdone .pmatch { color: #5f6368; }
   .pt.incl .donebtn { width: auto; padding: 0 6px; font-weight: 600; min-width: 52px; }
@@ -730,7 +737,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.45.13</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.45.14</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html" class="active">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -904,7 +911,7 @@
       <div class="f hidden" id="wrapNet42"><span class="lbl" title="Doubles only. Counts only points with M/P rally tagging where the return came back in play. Involved = the server's partner is named on an M/P tagged shot or is the named final-shot hitter.">Server's Partner</span><select id="fNet42">
         <option value="">Any</option><option value="sp_in">Server's partner involved</option><option value="sp_out">Server's partner not involved</option></select></div>
       <div class="f" id="wrapNote"><span class="lbl" title="Show only points whose note has these words (not case sensitive)">Note contains</span><input type="search" id="fNote" placeholder="Search notes..." autocomplete="off"></div>
-      <div class="f"><button type="button" class="btn" id="btnClearFilters">Clear Filters</button></div>
+      <div class="f"><button type="button" class="btn cf-btn454" id="btnClearFilters" title="Reset every filter to show all points">Clear Filters</button></div>
       <div class="f"><span class="badge off" id="matchBadge">Load a match first</span></div>
     </div>
     <!-- v0.40: shown only when 2 or more filter groups are chosen -->
@@ -916,7 +923,9 @@
     </div>
   </div>
 
-  <!-- ===================== 3. Two lists ===================== -->
+  <!-- ===================== 3. Build your reel (v0.45.14: wraps the two lists and their resize handle) ===================== -->
+  <div class="card build-card454" id="buildCard454">
+  <h2>3. Build your reel</h2>
   <div class="lists">
     <div class="card list-card">
       <div class="list-head">
@@ -940,15 +949,15 @@
         <button type="button" class="btn small hidden" id="btnClearSelIncl">Clear</button>
         <span class="spacer"></span>
         <button type="button" class="btn" id="btnSortChrono" disabled>Sort Chronologically</button>
-        <button type="button" class="btn" id="btnClearReel" disabled>Clear Reel</button>
+        <button type="button" class="btn" id="btnClearReel" disabled title="Empties the working reel and restores any skipped points without changing saved reels">Reset Reel</button>
       </div>
       <div class="pl-bar" id="plBar">
-        <span class="pl-title">Playlists</span>
-        <select id="plSelect" title="Load a saved playlist into the reel, or keep working on an unsaved reel. While a playlist is selected, points you add, remove, reorder or trim are saved to it automatically. To copy playlists into your Library file, open Library and click Save Library."><option value="">(Unsaved working reel)</option></select>
-        <button type="button" class="btn small" id="btnPlSave" title="Save the reel to the selected playlist (or ask for a name when the reel is unsaved). While a playlist is selected, changes to the reel are saved to it automatically.">Save Playlist</button>
-        <button type="button" class="btn small" id="btnPlSaveAs" title="Save the reel as a brand-new playlist">New Playlist</button>
-        <button type="button" class="btn small" id="btnPlRename" title="Rename the selected playlist">Rename Playlist</button>
-        <button type="button" class="btn small" id="btnPlDelete" title="Delete the selected playlist (your reel stays as it is)">Delete Playlist</button>
+        <span class="pl-title">Saved Reels</span>
+        <select id="plSelect" title="Load a saved reel, or keep working on an unsaved reel. While a saved reel is selected, points you add, remove, reorder or trim are saved to it automatically. To copy saved reels into your Library file, open Library and click Save Library."><option value="">(Unsaved working reel)</option></select>
+        <button type="button" class="btn small" id="btnPlSave" title="Save the reel to the selected saved reel (or ask for a name when the reel is unsaved). While a saved reel is selected, changes to the reel are saved to it automatically.">Save Reel</button>
+        <button type="button" class="btn small" id="btnPlSaveAs" title="Save the reel as a brand-new saved reel">New Reel</button>
+        <button type="button" class="btn small" id="btnPlRename" title="Rename the selected saved reel">Rename</button>
+        <button type="button" class="btn small" id="btnPlDelete" title="Delete the selected saved reel (your reel stays as it is)">Delete</button>
         <span class="pl-status" id="plStatus"></span>
       </div>
       <!-- v0.45.1: undo banner after Clear Reel / Replace reel with matching -->
@@ -964,10 +973,11 @@
     </div>
   </div>
   <div class="lists-resize" id="listsResize" role="separator" aria-orientation="horizontal" tabindex="0" title="Drag up or down to make the Available and Included lists taller or shorter. Double-click to reset."><span class="grip"></span></div>
+  </div>
 
   <!-- ===================== 4 + 5. Overlay and export ===================== -->
   <div class="card">
-    <h2>3. Point overlay and export</h2>
+    <h2>4. Point overlay and export</h2>
     <div class="exp-grid">
       <div>
         <label class="chk"><input type="checkbox" id="ovOn" checked> <b>Show point info on video</b></label>
@@ -1159,7 +1169,11 @@
   var lastJsonNames = {}; // v0.11
   try { lastJsonNames = JSON.parse(localStorage.getItem(RB_JSONNAMES_KEY) || "{}") || {}; } catch (e) { lastJsonNames = {}; }
   function saveLastJsonNames() { try { localStorage.setItem(RB_JSONNAMES_KEY, JSON.stringify(lastJsonNames)); } catch (e) {} }
-  var skipped = Array.isArray(settings.skipped) ? settings.skipped.map(String) : []; // v0.11: Available points skipped by the user
+  if (settings && Object.prototype.hasOwnProperty.call(settings, "skipped")) { // v0.45.14: clear skips saved by older versions right away
+    delete settings.skipped;
+    try { localStorage.setItem(RB_KEY, JSON.stringify(settings)); } catch (eSkip) {}
+  }
+  var skipped = []; // v0.11: Available points skipped by the user. v0.45.14: kept in memory for this Builder session only, never restored from saved settings.
   function isSkipped(k) { return skipped.indexOf(k) >= 0; }
   // v0.24: per-clip trim of reel clips: key -> { s: start offset, e: end offset } in seconds, measured from the point's own start / end.
   // A clip with a non-zero offset uses start+s .. end+e and ignores Seconds before / after; no entry = Full point.
@@ -1311,9 +1325,9 @@
   function plWrite(mutator) {
     var raw = plRaw(), lib = null;
     if (raw) { try { lib = JSON.parse(raw); } catch (e) { lib = null; } }
-    if (!isLibrary(lib)) return { ok: false, error: "Playlists are saved with the Library kept in this browser. Open Tagger or Library first, then try again." };
+    if (!isLibrary(lib)) return { ok: false, error: "Saved reels are kept with the Library in this browser. Open Tagger or Library first, then try again." };
     var pls = Array.isArray(lib.playlists) ? lib.playlists : [];
-    if (mutator(pls) === false) return { ok: false, error: "That playlist is no longer in the Library. Pick another one." };
+    if (mutator(pls) === false) return { ok: false, error: "That saved reel is no longer in the Library. Pick another one." };
     lib.playlists = pls;
     var text = JSON.stringify(lib);
     try { localStorage.setItem(WT_LIBRARY_KEY, text); }
@@ -1332,7 +1346,7 @@
   }
   function plSaveActive() {
     var pl = plActive();
-    if (!pl) return { ok: false, error: "No playlist is selected." };
+    if (!pl) return { ok: false, error: "No saved reel is selected." };
     // Items whose match is not in the loaded Library stay in the playlist (they are added after the reel points).
     var keep = plResolveAll(pl).missing;
     var items = plReelItems(pl.items).concat(keep);
@@ -1347,8 +1361,8 @@
   }
   function plCreate(name) {
     name = String(name || "").trim();
-    if (!name) return { ok: false, error: "Type a name for the playlist." };
-    if (plNameTaken(name, "")) return { ok: false, error: "A playlist named \"" + name + "\" already exists. Pick another name." };
+    if (!name) return { ok: false, error: "Type a name for the saved reel." };
+    if (plNameTaken(name, "")) return { ok: false, error: "A saved reel named \"" + name + "\" already exists. Pick another name." };
     if (!included.length) return { ok: false, error: "Add points to the reel first." };
     var id = plNewId(), items = plReelItems([]);
     var res = plWrite(function (pls) { pls.push({ id: id, name: name, updatedAt: plNowIso(), items: items }); });
@@ -1357,10 +1371,10 @@
   }
   function plRename(name) {
     var pl = plActive();
-    if (!pl) return { ok: false, error: "No playlist is selected." };
+    if (!pl) return { ok: false, error: "No saved reel is selected." };
     name = String(name || "").trim();
-    if (!name) return { ok: false, error: "Type a name for the playlist." };
-    if (plNameTaken(name, pl.id)) return { ok: false, error: "A playlist named \"" + name + "\" already exists. Pick another name." };
+    if (!name) return { ok: false, error: "Type a name for the saved reel." };
+    if (plNameTaken(name, pl.id)) return { ok: false, error: "A saved reel named \"" + name + "\" already exists. Pick another name." };
     var id = pl.id;
     return plWrite(function (pls) {
       for (var i = 0; i < pls.length; i++) if (pls[i] && pls[i].id === id) { pls[i].name = name; pls[i].updatedAt = plNowIso(); return true; }
@@ -1369,7 +1383,7 @@
   }
   function plDelete() {
     var pl = plActive();
-    if (!pl) return { ok: false, error: "No playlist is selected." };
+    if (!pl) return { ok: false, error: "No saved reel is selected." };
     var id = pl.id;
     var res = plWrite(function (pls) {
       for (var i = 0; i < pls.length; i++) if (pls[i] && pls[i].id === id) { pls.splice(i, 1); return true; }
@@ -1437,7 +1451,7 @@
     settings.clipSearch = clipSearch; // v0.28
     settings.doneKeys = Object.keys(doneKeys).filter(function (k) { return included.indexOf(k) >= 0 || !included.length; }); // v0.25
     settings.listsH = listsH; settings.splitRatio = Math.round(splitRatio * 1000) / 1000; // v0.25
-    settings.skipped = skipped.slice(); // v0.11
+    delete settings.skipped; // v0.45.14: skipped points are not remembered across reloads; also drops stale saved skips
     settings.filters = statsFilter ? {} : { player: filters.player, role: filters.role, serve: filters.serve, outcome: filters.outcome,
       shots: filters.shots.slice(), miss: filters.miss.slice(), err: filters.err.slice(), flags: filters.flags.slice(), rq: filters.rq, sq: filters.sq || "", len: filters.len, shotTypeMode: filters.shotTypeMode, missDirMode: filters.missDirMode, note: filters.note || "", sit: (filters.sit || []).slice(), combine: filters.combine === "any" ? "any" : "all", netInvolved: filters.netInvolved || "", courtSide: filters.courtSide || "" }; // v0.11, v0.33, v0.34, v0.45.7
     if (matches.length === 1) settings.matchKey = matches[0].key;
@@ -2636,7 +2650,7 @@
     var total = reelTotal();
     el("inclCount").textContent = incl.length + (incl.length === 1 ? " clip" : " clips") + " \u00b7 " + fmtClock(total, 1);
     el("btnSortChrono").disabled = incl.length < 2;
-    el("btnClearReel").disabled = incl.length === 0;
+    el("btnClearReel").disabled = incl.length === 0 && skipped.length === 0; // v0.45.14: Reset Reel is also available when only skipped points need restoring
     updateSelUi(); // v0.11
     renderBadge();
     renderExportInfo();
@@ -2688,10 +2702,39 @@
     if (filters.combine === "any" && activeGroupCount40() >= 2) out.push("Any filter group (OR)");
     return out;
   }
+  // v0.45.14: number of active filter groups (the Stats Deep Dive hand-off counts as one).
+  function activeFilterCount454() {
+    if (statsFilter) return 1;
+    var n = 0;
+    if (filters.player !== "") n++;
+    if (filters.player !== "" && filters.role) n++;
+    if (filters.serve) n++;
+    if (filters.outcome) n++;
+    if (filters.shots.length) n++;
+    if (filters.miss.length) n++;
+    if (filters.err.length) n++;
+    if (filters.flags.length) n++;
+    if (filters.rq) n++;
+    if (filters.sq) n++;
+    if (filters.len) n++;
+    if (String(filters.note || "").trim()) n++;
+    if (filters.sit && filters.sit.length) n++;
+    if (netActive42()) n++;
+    if (filters.courtSide) n++;
+    return n;
+  }
+  function updateClearFiltersBtn454() {
+    var b = el("btnClearFilters");
+    if (!b) return;
+    var n = activeFilterCount454();
+    b.textContent = n ? "Clear Filters (" + n + " active)" : "Clear Filters";
+    b.classList.toggle("active", n > 0);
+  }
   function renderFilterCollapse45() {
     var card = el("filterCard45");
     if (!card) return;
     card.classList.toggle("fc-collapsed45", fcCollapsed45);
+    updateClearFiltersBtn454(); // v0.45.14
     el("filterHead45").classList.toggle("hidden", fcCollapsed45);
     el("filterBody45").classList.toggle("hidden", fcCollapsed45);
     el("filterSummary45").classList.toggle("hidden", !fcCollapsed45);
@@ -3444,7 +3487,7 @@
     if (plActiveId && !plFind(plActiveId) && hasLib && plReady) plActiveId = "";
     var html = '<option value="">(Unsaved working reel)</option>' + list.map(function (pl) {
       var n = pl.items.length;
-      return '<option value="' + esc(pl.id) + '">' + esc(str(pl.name) || "Untitled playlist") + ' (' + n + ' pt' + (n === 1 ? "" : "s") + ')</option>';
+      return '<option value="' + esc(pl.id) + '">' + esc(str(pl.name) || "Untitled reel") + ' (' + n + ' pt' + (n === 1 ? "" : "s") + ')</option>';
     }).join("");
     if (html !== plBarHtml) { sel.innerHTML = html; plBarHtml = html; }
     sel.value = plActive() ? plActiveId : "";
@@ -3460,9 +3503,9 @@
     else if (active && dirty) { st.textContent = "\u2022 unsaved"; st.className = "pl-status warn"; }
     else { st.textContent = ""; st.className = "pl-status"; }
     var note = el("plNote");
-    if (!hasLib) note.textContent = "Playlists are saved with the Library kept in this browser. Open Tagger or Library first, then they appear here.";
-    else if (active && plMissingCount > 0) note.textContent = plMissingCount + (plMissingCount === 1 ? " point in this playlist is" : " points in this playlist are") + " from a match that is not in the loaded Library. " + (plMissingCount === 1 ? "It is" : "They are") + " not shown in the reel, but stay in the playlist.";
-    else note.textContent = ""; // v0.45: the autosave explanation is hover text on Playlists / Save Playlist
+    if (!hasLib) note.textContent = "Saved reels are kept with the Library in this browser. Open Tagger or Library first, then they appear here.";
+    else if (active && plMissingCount > 0) note.textContent = plMissingCount + (plMissingCount === 1 ? " point in this saved reel is" : " points in this saved reel are") + " from a match that is not in the loaded Library. " + (plMissingCount === 1 ? "It is" : "They are") + " not shown in the reel, but stay in the saved reel.";
+    else note.textContent = ""; // v0.45: the autosave explanation is hover text on Saved Reels / Save Reel
     note.classList.toggle("hidden", !note.textContent); // v0.45: warnings above still show
   }
   function plNameFromUser(title, def) {
@@ -3474,7 +3517,7 @@
     return typed || "For Coach";
   }
   function plSaveAsNew() {
-    var nm = plNameFromUser("Name for the new playlist:", plUniqueName(plSuggestBase(), ""));
+    var nm = plNameFromUser("Name for the new saved reel:", plUniqueName(plSuggestBase(), ""));
     if (nm == null) return;
     var res = plCreate(nm);
     if (!res.ok) { plFlash(res.error, "err"); return; }
@@ -3483,14 +3526,15 @@
   el("plSelect").addEventListener("change", function () {
     var id = el("plSelect").value;
     if (id === plActiveId) return;
-    if (!id) { plActiveId = ""; plMissingCount = 0; saveSettings(); renderExportInfo(); plRenderBar(); return; }
+    if (!id) { plActiveId = ""; plMissingCount = 0; skipped = []; renderLists(); saveSettings(); renderExportInfo(); plRenderBar(); return; } // v0.45.14: switching reels clears skipped points
     var pl = plFind(id);
     if (!pl) { plRenderBar(); return; }
-    if (!plActive() && included.length && !window.confirm("Replace the points in your reel with the playlist \"" + str(pl.name) + "\"?\n\nYour current reel is not saved in a playlist. Click Cancel, then New / Save As, if you want to keep it.")) { plRenderBar(); return; }
+    if (!plActive() && included.length && !window.confirm("Replace the points in your reel with the saved reel \"" + str(pl.name) + "\"?\n\nYour current reel is not saved yet. Click Cancel, then New Reel, if you want to keep it.")) { plRenderBar(); return; }
+    skipped = []; // v0.45.14: switching saved reels clears skipped points
     plLoad(id);
     saveSettings(); renderExportInfo(); plRenderBar();
     var shown = plResolveAll(pl).points.length;
-    setMsg("expMsg", "Loaded playlist \"" + str(pl.name) + "\": " + shown + (shown === 1 ? " point" : " points") + " in the reel.");
+    setMsg("expMsg", "Loaded saved reel \"" + str(pl.name) + "\": " + shown + (shown === 1 ? " point" : " points") + " in the reel.");
   });
   el("btnPlSave").addEventListener("click", function () {
     if (!plActive()) { plSaveAsNew(); return; }
@@ -3501,7 +3545,7 @@
   el("btnPlRename").addEventListener("click", function () {
     var pl = plActive();
     if (!pl) return;
-    var nm = plNameFromUser("New name for this playlist:", str(pl.name));
+    var nm = plNameFromUser("New name for this saved reel:", str(pl.name));
     if (nm == null || nm === str(pl.name)) return;
     var res = plRename(nm);
     if (!res.ok) { plFlash(res.error, "err"); return; }
@@ -3510,7 +3554,7 @@
   el("btnPlDelete").addEventListener("click", function () {
     var pl = plActive();
     if (!pl) return;
-    if (!window.confirm("Delete the playlist \"" + str(pl.name) + "\"?\n\nYour reel stays as it is.")) return;
+    if (!window.confirm("Delete the saved reel \"" + str(pl.name) + "\"?\n\nYour reel stays as it is.")) return;
     var res = plDelete();
     if (!res.ok) { plFlash(res.error, "err"); return; }
     saveSettings(); renderExportInfo(); plFlash("Deleted");
@@ -3593,7 +3637,7 @@
     var panel = el("srcPanel");
     if (!panel) return;
     var list = sourceMatches();
-    if (!list.length) { panel.classList.add("hidden"); return; }
+    if (!list.length) { panel.classList.add("hidden"); renderFolderMissing(); return; } // v0.45.14: still refresh the missing-video warning when nothing is checked and the reel is empty
     panel.classList.remove("hidden");
     updateSrcSummary(list); // v0.11
     var active = document.activeElement;
@@ -3987,7 +4031,7 @@
     var n = included.length;
     var clips = n + (n === 1 ? " clip" : " clips") + reelExtras451().replace(/,$/, "");
     var q = action === "clear"
-      ? "Clear the reel? This removes " + clips + " from the reel."
+      ? "Reset the reel? This removes " + clips + " from the reel and restores any skipped points. Saved reels are not changed."
       : "Replace the reel with matching? This replaces the " + clips + " in the reel with " + pickCount + (pickCount === 1 ? " matching point" : " matching points") + ".";
     return confirm(q + "\n\nYou can undo this right afterwards with the Undo button or Ctrl+Z.");
   }
@@ -4008,8 +4052,8 @@
   el("btnClearReel").addEventListener("click", function () {
     if (!reelGuard451("clear", 0)) return; // v0.45.1
     var snap451 = included.length ? reelSnapshot451() : null; // v0.45.1
-    plDetach(); included = []; trims = {}; clipComments = {}; trimOpen = ""; doneKeys = {}; clipSearch = {}; renderLists(); saveSettings();
-    if (snap451) reelUndoShow451(snap451, "Reel cleared (" + snap451.included.length + (snap451.included.length === 1 ? " clip" : " clips") + " removed)."); // v0.45.1
+    plDetach(); included = []; trims = {}; clipComments = {}; trimOpen = ""; doneKeys = {}; clipSearch = {}; skipped = []; renderLists(); saveSettings(); // v0.45.14: Clear Reel also clears skipped points
+    if (snap451) reelUndoShow451(snap451, "Reel reset (" + snap451.included.length + (snap451.included.length === 1 ? " clip" : " clips") + " removed)."); // v0.45.1
   }); // v0.21: the playlist itself is not changed
   el("btnReelUndo451").addEventListener("click", function () { reelUndoRestore451(); });
   el("btnReelUndoClose451").addEventListener("click", function () { reelUndoHide451(); });
@@ -4076,7 +4120,10 @@
     el("selInfoIncl").textContent = nr + " selected";
     el("selInfoIncl").classList.toggle("hidden", nr === 0);
     el("btnClearSelIncl").classList.toggle("hidden", nr === 0);
-    var ns = skipped.filter(function (k) { return included.indexOf(k) < 0 && pointByKey(k); }).length;
+    // v0.45.14: count only skipped points that belong to a currently checked match.
+    var checkedMids = {};
+    matches.forEach(function (m) { checkedMids[m.mid] = true; });
+    var ns = skipped.filter(function (k) { var p = included.indexOf(k) < 0 ? pointByKey(k) : null; return Boolean(p && p.owner && checkedMids[p.owner.mid]); }).length;
     var rs = el("btnRestoreSkipped");
     rs.textContent = "Restore " + ns + " skipped";
     rs.classList.toggle("hidden", ns === 0);
@@ -4848,14 +4895,26 @@
   function missingInFolder(list) {
     return list.filter(function (m) { var fn = matchFileName(m); return !fn || !folderHit(fn); });
   }
+  // v0.45.14: the missing-video warning covers only matches checked in the Match Picker or matches with clips in the reel.
+  function folderWarnMatches() {
+    var out = [], seen = {};
+    matches.forEach(function (m) { if (!seen[m.mid]) { seen[m.mid] = true; out.push(m); } });
+    includedPoints().forEach(function (p) { if (p.owner && !seen[p.owner.mid]) { seen[p.owner.mid] = true; out.push(p.owner); } });
+    return out;
+  }
   function renderFolderMissing() {
     var a = el("folderMiss"), b = el("srcFolderMiss");
     var text = "";
     if (folderConnected) {
-      var list = sourceMatches();
+      var list = folderWarnMatches();
       var miss = missingInFolder(list);
       if (list.length && miss.length) {
-        text = miss.length + " selected match filename" + (miss.length === 1 ? "" : "s") + " not found in " + folderName + ": " +
+        var checkedMid = {};
+        matches.forEach(function (m) { checkedMid[m.mid] = true; });
+        var allChecked = miss.every(function (m) { return checkedMid[m.mid]; });
+        var noneChecked = miss.every(function (m) { return !checkedMid[m.mid]; });
+        var kind = allChecked ? "selected match filename" : (noneChecked ? "reel match filename" : "match filename");
+        text = miss.length + " " + kind + (miss.length === 1 ? "" : "s") + " not found in " + folderName + ": " +
           miss.map(function (m) { return matchLabel(m) + (matchFileName(m) ? " (" + matchFileName(m) + ")" : " (no file name)"); }).join("; ");
       }
     }
