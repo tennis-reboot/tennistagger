@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.26.16
+  TennisTracker Stats v0.26.17
+  - v0.26.17: Restored the Stokke 6 tallies from the Sheet Multi-Match Stats as a compact card below the Overview cards
+      (Double faults, Missed +1s with serve +1 and return +1 split, Missed returns, Net, Wide, Change of direction, Points with Stokke tags).
+      Counts only errors by the selected player, same attribution as Top Error Ranking. A point with several Stokke tags counts in each
+      matching row but only once in Points with Stokke tags. Change of direction shows N/A when none are tagged. The top Overview boxes are unchanged.
   - v0.26.16: Auto-merge diverged libraries automatically whenever readwrite permission is already granted on load or focus, and never show the two-button out-of-sync banner while readwrite permission is missing.
   - v0.26.15: Calm Library not connected bar with a single Relink Library button that runs a safe per-match auto-merge, archives replaced older copies in Recently Deleted, and saves both browser and .json.
   - v0.26.14: Out-of-sync banner: row 1 is the headline and explanation only. Row 2 pairs each button with its own timestamp side by side: Save to Library File next to the Browser time, and Load Library File into Browser next to the file time, each pair in a light bordered group. Button ids, actions, newer marking, and cross-tab clearing are unchanged.
@@ -498,6 +502,13 @@
   /* v0.26.5: bigger, bolder Overview card titles and table column headers */
   #results .tables .card h2 { font-size: 17px; font-weight: 700; position: relative; }
   #results .tables td { font-size: 13px; }
+  /* v0.26.17: Stokke 6 card below the Overview cards */
+  #stokkeCard2617 { align-self: start; width: max-content; max-width: 100%; min-width: min(360px, 100%); }
+  #results #stokkeCard2617 h2 { font-size: 17px; font-weight: 700; position: relative; }
+  #results #stokkeCard2617 td { font-size: 13px; }
+  #stokkeCard2617 td.sk-na { color: #80868b; }
+  #stokkeCard2617 tr.total td { font-weight: 700; }
+  #stokkeCard2617 .sk-none { font-size: 13px; color: #5f6368; margin: 2px 0 4px; }
   /* v0.26.5: ? help badge next to the 2x2 card titles, holding the old footnote */
   button.card-help265 { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin: 0 0 0 6px; padding: 0; border: 1px solid #aecbfa; border-radius: 50%; background: #e8f0fe; color: #174ea6; font: inherit; font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer; vertical-align: 2px; }
   button.card-help265:hover, button.card-help265[aria-expanded="true"] { background: #d2e3fc; border-color: #1a73e8; }
@@ -659,7 +670,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.26.16</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.26.17</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -1361,7 +1372,8 @@
       untaggedTeam: 0, errB: {},
       retSide26: { deuce: newRetSide26(), ad: newRetSide26() }, // v0.26: doubles returns by court side
       srvSide264: { deuce: newSrvSide264(), ad: newSrvSide264() }, // v0.26.4: serves by court side (singles and doubles)
-      srvNoSide264: 0, retNoSide264: 0 // v0.26.4: untagged No-Ad deciding points kept in Total only
+      srvNoSide264: 0, retNoSide264: 0, // v0.26.4: untagged No-Ad deciding points kept in Total only
+      stokke: { df: 0, s1: 0, r1: 0, ret: 0, net: 0, wide: 0, cod: 0, pts: 0 } // v0.26.17: Stokke 6 (pts = points with 1+ Stokke tag)
     };
   }
   // v0.14: error buckets, same names and priority as the Sheet's Error Buckets (MultiMatch coachHw_bucketForCodedError_).
@@ -1573,6 +1585,19 @@
           else if (p.desc.c) { st.miss.cod++; st.errB[eb].cod++; }
           else { st.miss.unmarked++; st.errB[eb].unmarked++; }
         }
+        // v0.26.17: Stokke 6, same tags as the Sheet Stokke column (DF, S+1, R+1, Return, Wide, Net, COD), only on this player's own errors
+        var sk2617 = st.stokke, skHit2617 = false;
+        if (p.df) { sk2617.df++; skHit2617 = true; }
+        else {
+          var skServerErr2617 = !p.serverWon; // an error by the serving team means the return team won the point
+          if (skServerErr2617 && p.shotCount === 3) { sk2617.s1++; skHit2617 = true; }
+          if (!skServerErr2617 && p.shotCount === 2) { sk2617.ret++; skHit2617 = true; }
+          if (!skServerErr2617 && p.shotCount === 4) { sk2617.r1++; skHit2617 = true; }
+          if (p.desc.w) { sk2617.wide++; skHit2617 = true; }
+          if (p.desc.n) { sk2617.net++; skHit2617 = true; }
+          if (p.desc.c) { sk2617.cod++; skHit2617 = true; }
+        }
+        if (skHit2617) sk2617.pts++;
       }
     });
   }
@@ -2213,6 +2238,40 @@
     printTitle21();
   }
 
+  // v0.26.17: Stokke 6 card (restored from the Sheet Multi-Match Stats), placed below the Overview cards
+  function stokkeCard2617(columns, comparing) {
+    var rows = [
+      ["Double faults", function (k) { return k.df; }],
+      ["Missed +1s", function (k) { return k.s1 + k.r1; }],
+      ["of which serve +1s", function (k) { return k.s1; }, true],
+      ["of which return +1s", function (k) { return k.r1; }, true],
+      ["Missed returns", function (k) { return k.ret; }],
+      ["Net", function (k) { return k.net; }],
+      ["Wide", function (k) { return k.wide; }],
+      ["Change of direction", function (k) { return k.cod; }, false, true],
+      ["Points with Stokke tags", function (k) { return k.pts; }, false, false, true]
+    ];
+    var ks = columns.map(function (c) { return (c.st && c.st.stokke) || { df: 0, s1: 0, r1: 0, ret: 0, net: 0, wide: 0, cod: 0, pts: 0 }; });
+    var none = ks.every(function (k) { return !k.pts; });
+    var h = '<section class="card" id="stokkeCard2617"><h2>Stokke 6' +
+      '<button type="button" class="card-help265" data-help265="1" title="About Stokke 6" aria-label="About this card" aria-expanded="false">?</button>' +
+      '<span class="card-help-pop265" hidden>Stokke error tags on the selected player\'s own errors: double faults, missed serve +1 and return +1 shots, missed returns, net, wide, and change of direction. A point with several tags counts in each matching row, but only once in Points with Stokke tags. Change of direction shows N/A when none are tagged.</span></h2>';
+    if (none) h += '<div class="sk-none">No Stokke tags on ' + (comparing ? "these players'" : "this player's") + ' errors in the selected matches.</div>';
+    h += '<div class="tscroll"><table><thead><tr><th>Stat</th>' +
+      columns.map(function (c) { return '<th class="' + (c.focus ? "focus" : "") + '">' + esc(c.name) + (c.team ? '<span class="team">' + esc(c.team) + '</span>' : "") + '</th>'; }).join("") +
+      '</tr></thead><tbody>';
+    rows.forEach(function (r) {
+      h += '<tr' + (r[4] ? ' class="total"' : "") + '><td' + (r[2] ? ' class="sub"' : "") + '>' + esc(r[0]) + '</td>' +
+        columns.map(function (c, i) {
+          var v = r[1](ks[i]) || 0;
+          var na = r[3] && !v;
+          return '<td class="' + (c.focus ? "focus" : "") + (na ? " sk-na" : "") + '">' + (na ? "N/A" : String(v)) + '</td>';
+        }).join("") + '</tr>';
+    });
+    h += '</tbody></table></div></section>';
+    return h;
+  }
+
   function renderResults() {
     var out = el("results");
     var sel = selectedEntries();
@@ -2418,6 +2477,7 @@
       netCard23(sel, comparing) + // v0.23
       table("Rally Length", columns, rallyRows, "Points \u00b7 share of points \u00b7 won (win %). Counts every coded point for the player's " + (anyDbl ? "team" : "side") + ". Double faults count as 0 shots.").replace('<section class="card">', '<section class="card span2">') +
       '</div>';
+    html += stokkeCard2617(columns, comparing); // v0.26.17: below the Overview cards, top boxes unchanged
 
     // Per-match breakdown
     var perRows = "";
