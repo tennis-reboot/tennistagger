@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.79.28
+  TennisTracker Tagger  v0.79.29
+  v0.79.29: The "Opened from Polish" banner in Point Entry now clears as soon as you move to a different point (Save & Next, Prev, Next, Insert Point, Delete Point, or picking another point), and stays while you are still on the point you opened. Fresh matches no longer open a default 0:00 dead zone, so the button starts as Mark Start. When Point 1's Start is tagged 1:00 or later and nothing covers the video before it, the Dead Zones bar asks "Mark video before first point as a dead zone?" with Yes and No.
   v0.79.28: Auto-merge diverged libraries automatically whenever readwrite permission is already granted on load or focus, and never show the two-button out-of-sync banner while readwrite permission is missing.
   v0.79.27: Calm Library not connected bar with a single Relink Library button that runs a safe per-match auto-merge, archives replaced older copies in Recently Deleted, saves both browser and .json, and fixes reload-time updatedAt bumps.
   v0.79.26: Out-of-sync banner: row 1 is the headline and explanation only. Row 2 pairs each button with its own timestamp side by side: Save to Library File next to the Browser time, and Load Library File into Browser next to the file time, each pair in a light bordered group. Button ids, actions, newer marking, and cross-tab clearing are unchanged.
@@ -1627,6 +1628,9 @@
   .dz-chip .dz-x { color: #80868b; padding: 1px 6px 1px 2px; }
   .dz-chip .dz-x:hover { color: #c5221f; }
   .dz-msg { font-size: 11.5px; color: #5f6368; }
+  .dz-ask7929 { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid #d6c58a; border-radius: 6px; background: #fffbeb; color: #6b5b2a; font-size: 12.5px; } /* v0.79.29 */
+  .dz-ask7929.hidden { display: none; }
+  .dz-ask7929 .dz-btn { height: 22px; padding: 0 9px; font-size: 12px; }
   .dz-msg.err { color: #c5221f; }
   .dz-other { font-size: 11px; color: #80868b; }
   /* v0.33: a saved dead zone selected for editing */
@@ -1886,7 +1890,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.79.28</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.79.29</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2043,6 +2047,7 @@
         <span class="dz-chips" id="dzChips"></span>
         <span class="dz-other" id="dzOther"></span>
         <span class="dz-msg" id="dzMsg" aria-live="polite"></span>
+        <span class="dz-ask7929 hidden" id="dzAsk7929"><span class="dz-ask-txt7929">Mark video before first point as a dead zone?</span><button type="button" class="dz-btn" id="btnDzAskYes7929" title="Add a dead zone from 0:00 to Point 1's Start">Yes</button><button type="button" class="dz-btn" id="btnDzAskNo7929" title="Leave the start of the video as it is. This question will not come back for this match.">No</button></span>
       </div>
       <div class="crow reopen-row hidden" id="reopenRow">
         <button type="button" class="reopen-btn" id="btnReopenLocal2"></button>
@@ -2775,6 +2780,7 @@
       applyMatchTagServeGaps653(o); // v0.65.3
       M.skipMissedFirstServes = o.skipMissedFirstServes === true; // v0.46
       M.deadZones = dzNormalize(o.deadZones); // v0.28: older matches without dead zones get []
+      if (o.dzBeforeFirstDone7929 === true) M.dzBeforeFirstDone7929 = true; // v0.79.29
       M.allPointsTrackedSets = normTrackedSets(o.allPointsTrackedSets); // v0.34
       if (Array.isArray(o.rows)) {
         M.rows = o.rows.filter(function (r) { return r && (r.type === "set" || r.type === "game" || r.type === "tb" || r.type === "point"); })
@@ -4618,6 +4624,7 @@
   }
 
   function refreshEntryHeader() {
+    if (typeof updateAuditBack53 === "function") updateAuditBack53(); // v0.79.29: drop the Opened from Polish banner once another point is active
     var p = activeRow();
     var pts = pointRows();
     try { var ib7912 = el("btnInsertPoint7912"); if (ib7912) ib7912.classList.toggle("hidden", pts.length < 1); } catch (eIb7912) {} // v0.79.12
@@ -12865,6 +12872,9 @@
   }
   function updateAuditBack53() {
     var b = el("auditBack53");
+    // v0.79.29: keep the banner while editing the point opened from Polish; clear it once a different point is active.
+    if (auditReturn53 && auditReturn53.id && M && M.activeId && M.activeId !== auditReturn53.id) auditReturn53 = null;
+    if (auditReturn53 && M && !M.activeId && typeof rowIndex === "function" && rowIndex(auditReturn53.id) < 0) auditReturn53 = null;
     if (b) b.classList.toggle("hidden", !(auditReturn53 && currentTab === "entry"));
   }
   function auditEdit53(id) {
@@ -15495,17 +15505,77 @@
     if (!z) { dzClearEdit(); return null; }
     return z;
   }
-  // v0.32: a match with no saved dead zones gets a default open start at 0:00, once.
+  // v0.32: a match with no saved dead zones got a default open start at 0:00, once.
+  // v0.79.29: no automatic 0:00 dead zone anymore. Fresh matches start with Mark Start. Saved dead zones are untouched.
   function dzOfferDefault() {
-    if (!M || typeof M !== "object" || dzDefaultSeen(M)) return;
-    if (dzHasPending()) return;
-    if (dzNormalize(M.deadZones).length) return;
-    dzDefaultMark(M);
-    dzPendingStart = 0; dzPendingEnd = null; dzPendingTrim = dzTrimmedNow(); dzPendingMatch = M;
+    return;
+  }
+  /* v0.79.29: offer a dead zone before Point 1 when its Start is tagged 1:00 or later. */
+  var DZ_BEFORE_FIRST_MIN7929 = 60;
+  var dzP1Seen7929 = { match: null, id: null, start: null };
+  var dzAsk7929 = null; // { match, end } while the question is showing
+  function dzP1Start7929() {
+    var pts = pointRows();
+    var p = pts.length ? pts[0] : null;
+    if (!p) return null;
+    var st = v25StartOf(p);
+    return { id: p.id, start: st == null ? 0 : st };
+  }
+  function dzLeadCovered7929(start) {
+    return dzZones().some(function (z) { return z.start <= 0.15 && z.end >= start - 0.15; });
+  }
+  function dzWatchP1_7929() {
+    if (!M || typeof M !== "object") return;
+    var cur = dzP1Start7929();
+    if (dzP1Seen7929.match !== M) {
+      dzP1Seen7929 = { match: M, id: cur ? cur.id : null, start: cur ? cur.start : null };
+      if (dzAsk7929 && dzAsk7929.match !== M) dzAsk7929 = null;
+      return;
+    }
+    if (dzAsk7929 && dzAsk7929.match === M) {
+      // Hide if the situation changed (Point 1 moved early, a dead zone now covers the lead-in, or it was answered).
+      if (M.dzBeforeFirstDone7929 === true || !cur || cur.start < DZ_BEFORE_FIRST_MIN7929 || dzLeadCovered7929(cur.start)) dzAsk7929 = null;
+      else dzAsk7929.end = cur.start;
+    }
+    if (!cur) { dzP1Seen7929.id = null; dzP1Seen7929.start = null; return; }
+    var prevStart = dzP1Seen7929.start, prevId = dzP1Seen7929.id;
+    dzP1Seen7929.id = cur.id; dzP1Seen7929.start = cur.start;
+    if (prevStart == null || prevId == null) return; // first sight of Point 1 on this match: baseline only
+    if (cur.id === prevId && Math.abs(cur.start - prevStart) < 0.05) return;
+    if (cur.id !== prevId) return; // Point 1 was replaced (insert, delete, import), not tagged
+    if (cur.start < DZ_BEFORE_FIRST_MIN7929) return;
+    if (M.dzBeforeFirstDone7929 === true) return;
+    if (dzLeadCovered7929(cur.start)) return;
+    dzAsk7929 = { match: M, end: cur.start };
+  }
+  function dzAskAnswer7929(yes) {
+    var ask = dzAsk7929;
+    dzAsk7929 = null;
+    if (!ask || ask.match !== M) { dzRender(); return; }
+    M.dzBeforeFirstDone7929 = true;
+    if (yes) {
+      var cur = dzP1Start7929();
+      var endT = cur ? cur.start : ask.end;
+      var res = dzAdd(M.deadZones, 0, endT, dzTrimmedNow());
+      if (res.ok) {
+        M.deadZones = res.list;
+        dzDefaultMark(M);
+        dzMsg("Dead zone saved: " + fmtTime(res.zone.start) + " to " + fmtTime(res.zone.end));
+      }
+    }
+    save();
+    dzRender();
+  }
+  function dzRenderAsk7929() {
+    var box = el("dzAsk7929");
+    if (!box) return;
+    box.classList.toggle("hidden", !(dzAsk7929 && dzAsk7929.match === M));
   }
   function dzRender() {
     var bar = el("dzBar");
     if (!bar) return;
+    try { dzWatchP1_7929(); } catch (eW) {} // v0.79.29
+
     try { v34Watch(); } catch (e34) {} // v0.34
     if (dzHasPending() && dzPendingMatch !== M) dzResetPending();
     dzOfferDefault(); // v0.32
@@ -15550,6 +15620,7 @@
     }).join("");
     if (host.innerHTML !== html) host.innerHTML = html;
     var other = dzNormalize(M.deadZones).length - zones.length;
+    dzRenderAsk7929(); // v0.79.29
     el("dzOther").textContent = other > 0 ? ("+" + other + " on the " + (M.trimmedActive && M.originalTimeline ? "original" : "trimmed") + " timeline") : "";
   }
   // v0.33: Move Start / Move End on a selected saved dead zone.
@@ -15644,6 +15715,8 @@
     el("btnDzEnd").addEventListener("click", function () { dzOnMark("end"); this.blur(); });
     if (el("btnDzCancel")) el("btnDzCancel").addEventListener("click", function () { dzClearEdit(); dzMsg(""); dzRender(); this.blur(); }); // v0.33
     el("dzChips").addEventListener("click", dzOnChipsClick);
+    if (el("btnDzAskYes7929")) el("btnDzAskYes7929").addEventListener("click", function () { dzAskAnswer7929(true); this.blur(); });
+    if (el("btnDzAskNo7929")) el("btnDzAskNo7929").addEventListener("click", function () { dzAskAnswer7929(false); this.blur(); });
     el("dzSkipChk").addEventListener("change", function () {
       try { localStorage.setItem(DZ_SKIP_KEY, this.checked ? "1" : "0"); } catch (e) {}
       dzRender();
