@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.45.14
+  TennisTracker Builder v0.45.15
+  - v0.45.15: Fixed a console error on reload when the working reel had clips. The MP4 export panel refreshes during startup, before its file cache and settings keys were set up further down the script, so the saved MP4 preset and max fps are now read correctly on load too.
   - v0.45.14: The missing-video warning now covers only checked matches and matches with clips in the reel, and clears when nothing is checked and the reel is empty. Skipped points last only for the current Builder session and are no longer saved across reloads; Restore N skipped counts only skipped points of checked matches. Clear Reel and switching saved reels also clear skipped points. The Playlists bar is now Saved Reels (Save Reel, New Reel, Rename, Delete); saved reels stay in library.playlists. Clear Filters is bolder and turns amber with an active filter count while any filter is on. Available Points and Included & Ordering now sit inside a new section card "3. Build your reel" with the resize handle, and the export section is now "4. Point overlay and export". Clear Reel is now Reset Reel, which also restores skipped points.
   - v0.45.13: Auto-merge diverged libraries automatically whenever readwrite permission is already granted on load or focus, and never show the two-button out-of-sync banner while readwrite permission is missing.
   - v0.45.12: Calm Library not connected bar with a single Relink Library button that runs a safe per-match auto-merge, archives replaced older copies in Recently Deleted, and saves both browser and .json.
@@ -737,7 +738,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.45.14</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.45.15</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html" class="active">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -1155,6 +1156,16 @@
   /* =====================================================================
      State
      ===================================================================== */
+  /* v0.45.15: MP4 export state lives here, near the top, because startup renders (applyOutType38 and
+     renderExportInfo) refresh the MP4 panel before the MP4 block further down would have set these up. */
+  var MP4_PRESET_KEY39 = "tennisTrackerReelBuilder.mp4PresetV39";
+  var MP4_SB_KEY39 = "tennisTrackerReelBuilder.mp4ScoreboardV39";
+  var MP4_MAXFPS_KEY39 = "tennisTrackerReelBuilder.mp4MaxFpsV39";
+  var mp4VideoFiles39 = {}; // lowercase baseName -> File
+  var mp4Exporting39 = false;
+  var mp4CancelFlag39 = false;
+  var mp4SingleTargetKey39 = "";
+
   var match = null;      // the first selected match (kept for single-match compatibility)
   var matches = [];      // v0.08: matches currently selected (points of all of them are listed)
   var registry = {};     // v0.08: every match loaded this session, by mid (so reel clips from un-checked matches stay usable)
@@ -7800,22 +7811,19 @@ var TTBrowserMp4Exporter = (function () {
   /* =====================================================================
      v0.39: MP4 in Browser UI & export wiring (Builder — single & multi-match)
      ===================================================================== */
-  var MP4_PRESET_KEY39 = "tennisTrackerReelBuilder.mp4PresetV39";
-  var MP4_SB_KEY39 = "tennisTrackerReelBuilder.mp4ScoreboardV39";
-  var mp4VideoFiles39 = {}; // lowercase baseName -> File
-  var mp4Exporting39 = false;
-  var mp4CancelFlag39 = false;
-  var mp4SingleTargetKey39 = "";
+  // v0.45.15: MP4_PRESET_KEY39, MP4_SB_KEY39, mp4VideoFiles39, mp4Exporting39, mp4CancelFlag39 and mp4SingleTargetKey39
+  // are now declared and initialized in the State section near the top, before startup renders run.
 
   function mp4RememberFile39(f, explicitKey) {
     if (!f) return;
+    if (!mp4VideoFiles39) mp4VideoFiles39 = {}; // v0.45.15
     var k = baseName(explicitKey || f.name || "").toLowerCase();
     if (k) mp4VideoFiles39[k] = f;
     var k2 = baseName(f.name || "").toLowerCase();
     if (k2) mp4VideoFiles39[k2] = f;
     renderMp4Ui39();
   }
-  var MP4_MAXFPS_KEY39 = "tennisTrackerReelBuilder.mp4MaxFpsV39";
+  // v0.45.15: MP4_MAXFPS_KEY39 is now declared in the State section near the top.
   function mp4MaxFpsGet39() {
     try { var m = localStorage.getItem(MP4_MAXFPS_KEY39); if (m === "60" || m === "30" || m === "source") return m; } catch (e) {}
     return "60";
@@ -7834,6 +7842,7 @@ var TTBrowserMp4Exporter = (function () {
   }
 
   function mp4NeededFiles39(clips) {
+    if (!mp4VideoFiles39) mp4VideoFiles39 = {}; // v0.45.15: guard in case this runs before the cache exists
     var seen = {}, list = [];
     clips.forEach(function (c) {
       var fn = cleanFileName(matchFileName(c.p.owner) || "") || "match.mp4";
@@ -7850,6 +7859,7 @@ var TTBrowserMp4Exporter = (function () {
 
   async function mp4ResolveFile39(fn) {
     var key = baseName(fn).toLowerCase();
+    if (!mp4VideoFiles39) mp4VideoFiles39 = {}; // v0.45.15
     if (mp4VideoFiles39[key]) return mp4VideoFiles39[key];
     if (folderConnected) {
       var ent = folderHit(fn);
