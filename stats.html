@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.26.19
+  TennisTracker Stats v0.26.20
+  - v0.26.20: Focused text fields keep what you type while the library syncs or redraws. Changes save on Enter, when leaving the field, or after a short pause. Older library copies no longer replace newer edits, and an outdated tab asks you to refresh.
   - v0.26.19: Double faults can carry an optional miss detail: dfn / dfw / dfg, 123n / 123w / 123g and combinations such as dfng. They count as double faults everywhere, Deep Dive Miss detail Net / Wide / Long matches them, and Deep Dive summaries add the detail, for example "Double fault (Net) by Ken (deuce side)." Deep Dive also gets a Serve fault filter with a scope choice (Any / 1st serve / 2nd serve) and Net / Wide / Long buttons. 1st serve matches -1n / -1net, -1w / -1wide or -1g / -1long in the point code or Notes; 2nd serve matches a double fault tagged with that miss; Any matches either. Review Points / Build Reel sends this filter to Builder. Deep Dive summaries show a tagged 1st serve fault. Overview is unchanged.
   - v0.26.18: Sync merges keep Delete permanently and Empty Recently Deleted from Library gone, keep the purge records when saving, and no longer pile up empty 1-point drafts in Recently Deleted. Library saves and reads retry quietly when Dropbox changes the file mid-save.
   - v0.26.17: Restored the Stokke 6 tallies from the Sheet Multi-Match Stats as a compact card below the Overview cards
@@ -669,10 +670,404 @@
   .fc-count261 { font-size: 12.5px; font-weight: 700; color: #174ea6; white-space: nowrap; }
 
 </style>
+<script>
+(function () {
+  "use strict";
+  var page="stats", version="0.26.20", outdated=false;
+  var KEY="tennisTracker.pageVersions";
+  var LIB="tennisTrackerWebTagger.libraryV1";
+  var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
+  function newer(a,b) {
+    var x=String(a||"").split(".").map(Number), y=String(b||"").split(".").map(Number);
+    if(!a||!b||x.some(isNaN)||y.some(isNaN))return false;
+    for(var i=0;i<Math.max(x.length,y.length);i++){var d=(x[i]||0)-(y[i]||0);if(d)return d>0;}
+    return false;
+  }
+  function read(){try{return JSON.parse(localStorage.getItem(KEY)||"{}")||{};}catch(e){return {};}}
+  function stop(){
+    if(outdated)return;
+    outdated=true;
+    function show(){
+      if(document.getElementById("ttRefreshVersion"))return;
+      var b=document.createElement("div");b.id="ttRefreshVersion";b.setAttribute("role","status");
+      b.style.cssText="position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff8dc;color:#333;border:1px solid #c9b458;border-radius:6px;padding:8px 12px;font:15px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.15)";
+      b.appendChild(document.createTextNode("A newer version is open in another tab. Refresh this tab to keep editing. "));
+      var btn=document.createElement("button");btn.type="button";btn.textContent="Refresh";btn.onclick=function(){location.reload();};
+      b.appendChild(btn);document.body.appendChild(b);
+    }
+    if(document.body)show();else document.addEventListener("DOMContentLoaded",show);
+  }
+  function see(p,v){if(p===page&&newer(v,version))stop();}
+  var known=read();see(page,known[page]);
+  if(!outdated){known[page]=version;try{nativeSet.call(localStorage,KEY,JSON.stringify(known));}catch(e){}}
+  Storage.prototype.setItem=function(k,v){
+    if(outdated&&this===window.localStorage&&(k===LIB||k==="tennisTrackerWebTagger.v1"||k===LIB+".tabMark"||k==="tennisTrackerWebTagger.latestMatchJson"||k==="tt_lib_dirty_v1"))return;
+    return nativeSet.call(this,k,v);
+  };
+  Storage.prototype.removeItem=function(k){
+    if(outdated&&this===window.localStorage&&(k===LIB||k==="tennisTrackerWebTagger.v1"||k===LIB+".tabMark"||k==="tennisTrackerWebTagger.latestMatchJson"))return;
+    return nativeRemove.call(this,k);
+  };
+  if(typeof BroadcastChannel==="function"){
+    var post=BroadcastChannel.prototype.postMessage;
+    var channel=new BroadcastChannel("tt-sync");
+    BroadcastChannel.prototype.postMessage=function(data){
+      if(this.name==="tt-sync"&&data&&typeof data==="object"&&!Array.isArray(data)){
+        if(outdated&&["library-updated","library-changed","match-updated","mismatch-resolved","doubles-shot-hitters"].indexOf(data.type)>=0)return;
+        data=Object.assign({},data,{ttPage:page,ttVersion:version});
+      }
+      return post.call(this,data);
+    };
+    channel.addEventListener("message",function(ev){
+      var d=ev&&ev.data;if(!d||typeof d!=="object")return;
+      see(d.ttPage,d.ttVersion);
+      if(!outdated&&d.ttPage===page&&d.ttVersion&&newer(version,d.ttVersion)&&d.type!=="tt-version"){
+        try{channel.postMessage({type:"tt-version"});}catch(e){}
+      }
+    });
+    try{channel.postMessage({type:"tt-version"});}catch(e){}
+  }
+  window.addEventListener("storage",function(ev){if(ev.key===KEY){var k=read();see(page,k[page]);}});
+  window.TTVersion={page:page,version:version,outdated:function(){return outdated;}};
+})();
+</script>
+
+<script>
+/* Keep focused library text fields under the user's control until they finish typing. */
+(function () {
+  "use strict";
+  var CFG = {"page": "stats", "fields": [["#ddSearch", "input"], ["#ddNote", "input"], ["#dateFrom", "change"], ["#dateTo", "change"]], "dynamic": true, "exclude": []};
+  var states = new WeakMap(), tracked = [], custom = new Map();
+  var allow = 0, rendering = 0, syncing = 0, replaying = false, committing = false;
+  var protos = [HTMLInputElement.prototype, HTMLTextAreaElement.prototype];
+  var valueDesc = new Map();
+  protos.forEach(function (p) { valueDesc.set(p, Object.getOwnPropertyDescriptor(p, "value")); });
+  var nativeFocus = HTMLElement.prototype.focus;
+  var nativeBlur = HTMLElement.prototype.blur;
+
+  function mode(e) {
+    if (!e || (e.tagName !== "INPUT" && e.tagName !== "TEXTAREA") || e.readOnly || e.disabled) return "";
+    var type = e.tagName === "TEXTAREA" ? "textarea" : String(e.type || "text").toLowerCase();
+    if (["text","search","date","textarea","url","number","tel","email"].indexOf(type) < 0) return "";
+    for (var i = 0; i < CFG.fields.length; i++) {
+      try { if (e.matches(CFG.fields[i][0])) return CFG.fields[i][1]; } catch (x) {}
+    }
+    if (CFG.dynamic && !e.closest("#peStartEnd") && CFG.exclude.indexOf(e.id) < 0) return "protect";
+    return "";
+  }
+  function desc(e) { return valueDesc.get(e.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype); }
+  function get(e) { return desc(e).get.call(e); }
+  function raw(e, v) { desc(e).set.call(e, v); }
+  function unlocked(fn) { allow++; try { return fn(); } finally { allow--; } }
+  function state(e) {
+    var s = states.get(e);
+    if (!s) {
+      s = { el:e, committed:get(e), dirty:false, timer:null, composing:false, blocked:false, latest:null, context:null };
+      states.set(e,s); tracked.push(s);
+    }
+    return s;
+  }
+  function locked(e) {
+    if (allow || !e || document.activeElement !== e) return false;
+    var m = mode(e);
+    if (!m) return false;
+    if (m === "sync") return syncing > 0;
+    return true;
+  }
+  protos.forEach(function (p) {
+    var d = valueDesc.get(p);
+    Object.defineProperty(p, "value", {
+      configurable:d.configurable, enumerable:d.enumerable, get:d.get,
+      set:function (v) {
+        if (locked(this)) {
+          var s=state(this); s.blocked=true; s.latest=v == null ? "" : String(v);
+          return;
+        }
+        d.set.call(this,v);
+        var st=states.get(this);
+        if (st && !st.dirty && !allow && document.activeElement !== this) st.committed=get(this);
+      }
+    });
+    ["select","setSelectionRange","setRangeText"].forEach(function (name) {
+      var orig=p[name]; if (!orig) return;
+      p[name]=function () {
+        if (locked(this)) return;
+        return orig.apply(this,arguments);
+      };
+    });
+  });
+  var nativeSetRange = new Map();
+  // Escape needs to restore the value without leaving a selection behind.
+  HTMLElement.prototype.focus = function () {
+    var a=document.activeElement;
+    if (syncing && a && mode(a) && mode(a)!=="sync") return;
+    if (syncing && a && mode(a)==="sync") return;
+    return nativeFocus.apply(this,arguments);
+  };
+  HTMLElement.prototype.blur = function () {
+    if (syncing && this===document.activeElement && mode(this)) return;
+    return nativeBlur.apply(this,arguments);
+  };
+
+  function identity(e, root) {
+    if (e.id) return e.tagName+"#"+e.id;
+    var out=[e.tagName];
+    Array.prototype.forEach.call(e.attributes,function(a){ if(a.name.indexOf("data-")===0) out.push(a.name+"="+a.value); });
+    if(e.classList && e.classList.contains("pname")) out.push(".pname");
+    for(var p=e.parentElement;p;p=p.parentElement){
+      Array.prototype.forEach.call(p.attributes,function(a){
+        if(["data-id","data-key","data-mid"].indexOf(a.name)>=0) out.push(p.tagName+":"+a.name+"="+a.value);
+      });
+      if(p===root) break;
+      if(p.id){out.push("#"+p.id);break;}
+    }
+    return out.join("|");
+  }
+  function selection(e) {
+    try { return {start:e.selectionStart,end:e.selectionEnd,dir:e.selectionDirection,left:e.scrollLeft}; }
+    catch(x){return {start:null,end:null,left:e.scrollLeft};}
+  }
+  var nativeSelections=new Map();
+  protos.forEach(function(p){nativeSelections.set(p,p.setSelectionRange);});
+
+  function preserve(container, fn, self) {
+    var e=document.activeElement;
+    if(rendering || !e || !mode(e) || !container || !container.contains || !container.contains(e)) return fn();
+    var key=identity(e,null), val=get(e), sel=selection(e);
+    var oldRow=e.closest("tr"), oldRowNext=oldRow && oldRow.nextSibling;
+    rendering++;
+    try {
+      var result=fn();
+      if(!e.isConnected){
+        var scope=container.isConnected ? container : document;
+        var replacement=null;
+        var list=scope.querySelectorAll ? scope.querySelectorAll("input,textarea") : [];
+        for(var i=0;i<list.length;i++){
+          if(identity(list[i],null)===key){replacement=list[i];break;}
+        }
+        if(replacement && replacement.parentNode){
+          replacement.parentNode.replaceChild(e,replacement);
+        } else if(oldRow && container.isConnected && container.tagName==="TBODY"){
+          container.appendChild(oldRow);
+        }
+      }
+      if(e.isConnected){
+        unlocked(function(){
+          if(get(e)!==val) raw(e,val);
+          if(document.activeElement!==e) nativeFocus.call(e,{preventScroll:true});
+          if(sel.start!==null && sel.start!==undefined){
+            try{nativeSelections.get(e.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype).call(e,sel.start,sel.end,sel.dir||"none");}catch(x){}
+          }
+          e.scrollLeft=sel.left;
+        });
+      }
+      return result;
+    } finally { rendering--; }
+  }
+  ["innerHTML","outerHTML"].forEach(function(name){
+    var d=Object.getOwnPropertyDescriptor(Element.prototype,name);
+    if(!d||!d.set)return;
+    Object.defineProperty(Element.prototype,name,{
+      configurable:d.configurable,enumerable:d.enumerable,get:d.get,
+      set:function(v){
+        var self=this;
+        return preserve(name==="outerHTML"?this.parentNode:this,function(){d.set.call(self,v);});
+      }
+    });
+  });
+  (function(){
+    var d=Object.getOwnPropertyDescriptor(Node.prototype,"textContent");
+    Object.defineProperty(Node.prototype,"textContent",{
+      configurable:d.configurable,enumerable:d.enumerable,get:d.get,
+      set:function(v){var self=this;return preserve(this,function(){d.set.call(self,v);});}
+    });
+  })();
+  function patchMethod(p,name,parent){
+    var orig=p[name];if(!orig)return;
+    p[name]=function(){
+      var self=this,args=arguments;
+      return preserve(parent?this.parentNode:this,function(){return orig.apply(self,args);});
+    };
+  }
+  patchMethod(Node.prototype,"removeChild",false);
+  patchMethod(Node.prototype,"replaceChild",false);
+  patchMethod(Element.prototype,"replaceChildren",false);
+  patchMethod(Element.prototype,"remove",true);
+
+  function clear(s){if(s.timer){clearTimeout(s.timer);s.timer=null;}}
+  function fire(e,type){
+    var prev=replaying;replaying=true;
+    try{e.dispatchEvent(new Event(type,{bubbles:true}));}finally{replaying=prev;}
+  }
+  function commit(e,reason){
+    var s=states.get(e);if(!s)return;
+    clear(s);
+    if(!s.dirty || s.committing)return;
+    var m=mode(e)||s.mode;
+    s.committing=true;s.dirty=false;
+    try{
+      var c=custom.get(e);
+      if(c){c.commit(reason||"idle");}
+      else if(m==="input" || m==="input-change"){
+        fire(e,"input");
+        if(m==="input-change")fire(e,"change");
+      }else if(m==="change"){fire(e,"change");}
+      s.committed=get(e);
+    }finally{s.committing=false;}
+  }
+  function flush(reason){
+    tracked.slice().forEach(function(s){if(s.dirty)commit(s.el,reason||"flush");});
+    tracked=tracked.filter(function(s){return s.el.isConnected || s.dirty || s.el===document.activeElement;});
+  }
+  function schedule(s){
+    clear(s);
+    s.timer=setTimeout(function(){
+      s.timer=null;
+      if(s.composing){schedule(s);return;}
+      commit(s.el,"idle");
+    },1500);
+  }
+
+  window.addEventListener("focusin",function(ev){
+    var e=ev.target;
+    if(!mode(e)||rendering)return;
+    var s=state(e);
+    s.mode=mode(e);
+    if(!s.dirty){s.committed=get(e);s.blocked=false;}
+    var c=custom.get(e);
+    if(c&&c.focus)c.focus();
+  },true);
+
+  window.addEventListener("input",function(ev){
+    var e=ev.target,m=mode(e);
+    if(!m||replaying)return;
+    var s=state(e);s.mode=m;
+    if(m==="protect"||m==="sync")return;
+    s.dirty=true;
+    if(m!=="custom" || custom.has(e)){
+      ev.stopImmediatePropagation();
+    }
+    schedule(s);
+  },true);
+
+  window.addEventListener("change",function(ev){
+    var e=ev.target,m=mode(e);
+    if(!m||replaying||m==="protect"||m==="sync")return;
+    var s=state(e);
+    if(m==="change"||m==="input-change"||m==="custom"){
+      if(ev.isTrusted && get(e)!==s.committed && !s.canceled) s.dirty=true;
+      ev.stopImmediatePropagation();
+      if(s.dirty){
+        if(e.type==="date" && document.activeElement===e){schedule(s);}
+        else if(document.activeElement!==e){commit(e,"blur");}
+        else if(m==="custom"||m==="change"){
+          // Enter is handled by keydown. A native change while still focused waits for idle.
+          if(!s.timer)schedule(s);
+        }else if(!s.timer)schedule(s);
+      }
+      return;
+    }
+    if(m==="input"){
+      // Native change follows blur; commit any remaining input first.
+      if(s.dirty)commit(e,"change");
+    }
+  },true);
+
+  ["blur","focusout"].forEach(function(type){
+    window.addEventListener(type,function(ev){
+      var e=ev.target;
+      if(!mode(e))return;
+      if(rendering){ev.stopImmediatePropagation();return;}
+      if(type==="blur"){
+        var s=states.get(e);
+        if(s){
+          commit(e,"blur");
+          var c=custom.get(e);
+          if(c&&c.blur)c.blur();
+          s.canceled=false;
+        }
+      }
+    },true);
+  });
+
+  window.addEventListener("keydown",function(ev){
+    var e=ev.target,m=mode(e);
+    if(!m||m==="protect"||m==="sync"||m==="modal")return;
+    if(ev.isComposing||ev.keyCode===229)return;
+    var s=state(e);
+    if(ev.key==="Enter"){
+      if(e.tagName==="TEXTAREA")return;
+      commit(e,"enter");
+      var c=custom.get(e);
+      if(m==="custom"||m==="change"||m==="input"||m==="input-change"){
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        if(c&&c.enter)c.enter();
+        else if(m==="change" && CFG.page==="library") nativeBlur.call(e);
+      }
+    }else if(ev.key==="Escape"){
+      if(s.dirty){
+        clear(s);s.dirty=false;s.canceled=true;
+        unlocked(function(){raw(e,s.committed);});
+        var c2=custom.get(e);if(c2&&c2.cancel)c2.cancel();
+        ev.preventDefault();ev.stopImmediatePropagation();
+      }else if(m==="custom"){
+        ev.preventDefault();ev.stopImmediatePropagation();
+      }
+    }
+  },true);
+
+  window.addEventListener("compositionstart",function(ev){if(mode(ev.target))state(ev.target).composing=true;},true);
+  window.addEventListener("compositionend",function(ev){var s=states.get(ev.target);if(s){s.composing=false;if(s.dirty)schedule(s);}},true);
+  // A button can act on pointerdown without moving focus. Save pending text before that action.
+  window.addEventListener("pointerdown",function(ev){
+    var a=document.activeElement;
+    if(a&&mode(a)&&ev.target!==a){var s=states.get(a);if(s&&s.dirty)commit(a,"blur");}
+  },true);
+  window.addEventListener("click",function(ev){
+    var a=document.activeElement;
+    if(a&&mode(a)&&ev.target!==a){var s=states.get(a);if(s&&s.dirty)commit(a,"blur");}
+  },true);
+  window.addEventListener("pagehide",function(){flush("unload");},true);
+  window.addEventListener("beforeunload",function(){flush("unload");},true);
+  document.addEventListener("visibilitychange",function(){if(document.hidden)flush("hidden");},true);
+
+  window.TTEdit= {
+    register:function(e,h){if(e)custom.set(e,h);},
+    commit:commit,flush:flush,
+    pending:function(e){if(e){var s=states.get(e);return Boolean(s&&s.dirty);}return tracked.some(function(s){return s.dirty;});},
+    active:function(){var a=document.activeElement;return Boolean(a&&mode(a));},
+    focused:function(e){return Boolean(e&&document.activeElement===e&&mode(e));},
+    set:function(e,v){unlocked(function(){raw(e,v);});var s=states.get(e);if(s&&!s.dirty)s.committed=get(e);},
+    reset:function(e){var s=states.get(e);if(s){clear(s);s.dirty=false;s.committed=get(e);s.blocked=false;}},
+    sync:function(fn){
+      var a=document.activeElement, keep=a&&mode(a)?a:null;
+      var val=keep?get(keep):null, sel=keep?selection(keep):null;
+      syncing++;
+      try{return fn();}
+      finally{
+        syncing--;
+        if(keep&&keep.isConnected){
+          unlocked(function(){
+            if(get(keep)!==val)raw(keep,val);
+            if(document.activeElement!==keep)nativeFocus.call(keep,{preventScroll:true});
+            if(sel&&sel.start!==null&&sel.start!==undefined){
+              try{
+                if(keep.selectionStart!==sel.start||keep.selectionEnd!==sel.end)
+                  nativeSelections.get(keep.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype).call(keep,sel.start,sel.end,sel.dir||"none");
+              }catch(x){}
+            }
+          });
+        }
+      }
+    }
+  };
+})();
+</script>
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.26.19</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.26.20</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -4368,6 +4763,7 @@
   }
   // Write text to the handle, retrying up to 2 times (after 250 ms, then 600 ms). Callers hold the write lock.
   function ttjWriteHandleText7930(h, text) {
+    if (window.TTVersion && TTVersion.outdated()) return Promise.reject(new Error("Refresh this tab to use the newer version."));
     return ttjRetryTransient7930(function () {
       return h.createWritable().then(function (w) {
         return Promise.resolve().then(function () { return w.write(text); }).then(function () { return w.close(); }).catch(function (err) {
@@ -4613,7 +5009,32 @@
     clearTimeout(ttjMmTimer7923);
     ttjMmTimer7923 = setTimeout(function () { ttjCheckMismatch7923(); }, 120);
   }
+  function ttjApplyInPlace805() {
+    if (TTJ_PAGE === "tagger" && typeof lib16ApplyExternal === "function" && typeof libReady !== "undefined" && libReady && LIB) {
+      var current805 = ttjLs(TTJ_LIB_KEY);
+      if (current805) {
+        TTEdit.sync(function () { lib16ApplyExternal(current805); });
+        return true;
+      }
+    }
+    return false;
+  }
+  var ttjDeferredReload805 = false;
+  function ttjDeferReload805() {
+    if (!window.TTEdit || (!TTEdit.active() && !TTEdit.pending())) return false;
+    if (ttjDeferredReload805) return true;
+    ttjDeferredReload805 = true;
+    var timer805 = setInterval(function () {
+      if (TTEdit.active() || TTEdit.pending()) return;
+      clearInterval(timer805);
+      ttjDeferredReload805 = false;
+      ttjRemoteLoaded7923();
+    }, 300);
+    return true;
+  }
   function ttjRemoteLoaded7923() {
+    if (ttjApplyInPlace805()) return;
+    if (ttjDeferReload805()) return;
     ttjAdopting7922 = true;
     try { localStorage.removeItem("tennisTrackerWebTagger.v1"); } catch (eC1) {}
     try { localStorage.removeItem("tennisTrackerWebTagger.openMatch799"); } catch (eC2) {}
@@ -4969,20 +5390,47 @@
     });
   }
   function ttjWriteMergedBoth7927(h, merged) {
-    var compact = JSON.stringify(merged);
-    var pretty = JSON.stringify(merged, null, 2);
+    var initial = ttjMergeStart805 != null ? ttjMergeStart805 : ttjLs(TTJ_LIB_KEY);
+    ttjMergeStart805 = null;
+    var initialObj = null;
+    try { initialObj = JSON.parse(initial || "null"); } catch (e) {}
+    var written = merged;
+    var raced = false;
     return ttjWithLock(function () {
-      return ttjWriteHandleText7930(h, pretty); // v0.79.30: retry transient InvalidStateError before reporting a failed merge
+      function attempt(count) {
+        var current = ttjReadLib().obj;
+        if (count === 0 && initialObj && current && JSON.stringify(current) !== JSON.stringify(initialObj)) {
+          written = ttjMergeLibraries7927(current, merged).merged;
+          initialObj = current;
+        }
+        var before = ttjLs(TTJ_LIB_KEY);
+        return ttjWriteHandleText7930(h, JSON.stringify(written, null, 2)).then(function () {
+          var now = ttjLs(TTJ_LIB_KEY);
+          if (now !== before) {
+            var latest = ttjReadLib().obj;
+            if (latest && Array.isArray(latest.matches)) {
+              // The browser changed during the disk write. Merge again; never put the earlier snapshot back.
+              var next = ttjMergeLibraries7927(latest, written).merged;
+              written = next;
+              if (count < 2) return attempt(count + 1);
+              raced = true;
+            }
+          }
+        });
+      }
+      return attempt(0);
     }).then(function () {
+      var compact = JSON.stringify(written);
       ttjLsSet(TTJ_LIB_KEY, compact);
-      var sig = ttjSig(merged);
+      var sig = ttjSig(written);
       ttjClearMismatch7922();
-      ttjSetDirty(false, sig);
-      try { if (TTJ_PAGE === "library") { fileDirty = false; } } catch (e) {}
-      try { if (TTJ_PAGE === "tagger") { if (typeof libFileDirty64 !== "undefined") libFileDirty64 = false; if (typeof libFileSavedSig64 !== "undefined") libFileSavedSig64 = sig; if (typeof ttRenderSaveNote799 === "function") ttRenderSaveNote799(); } } catch (e2) {}
+      ttjSetDirty(raced, sig);
+      try { if (TTJ_PAGE === "library") { fileDirty = raced; } } catch (e) {}
+      try { if (TTJ_PAGE === "tagger") { if (typeof libFileDirty64 !== "undefined") libFileDirty64 = raced; if (typeof libFileSavedSig64 !== "undefined") libFileSavedSig64 = sig; if (typeof ttRenderSaveNote799 === "function") ttRenderSaveNote799(); } } catch (e2) {}
       return { compact: compact, sig: sig };
     });
   }
+  var ttjMergeStart805 = null;
   var ttjAdopting7922 = false;
   function ttjAdoptDisk(diskText, diskObj, fromButton) {
     var text = JSON.stringify(diskObj);
@@ -5016,6 +5464,8 @@
       return;
     }
     if (diskChanged) {
+      if (ttjApplyInPlace805()) { ttjNote(noteText); return; }
+      if (ttjDeferReload805()) { ttjNote(noteText); return; }
       try { sessionStorage.setItem(TTJ_TOAST_KEY, noteText); } catch (eT) {}
       ttjAdopting7922 = true;
       try { localStorage.removeItem("tennisTrackerWebTagger.v1"); } catch (eC1) {}
@@ -5064,6 +5514,7 @@
       if (reason === "reconnect" || reason === "auto" || reason === "open" || reason === "link") {
         if (ttjShouldAutoMerge7927(h, bObj, dObj, reason)) {
           var res = ttjMergeLibraries7927(bObj, dObj);
+          ttjMergeStart805 = br.text;
           var nMerged = res.stats.mergedCount;
           var verb = reason === "auto" ? "Synced " : "Relinked ";
           var noteText = nMerged > 0
