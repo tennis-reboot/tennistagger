@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.13.11
+  TennisTracker Library v0.13.12
+  - v0.13.12: Double faults with an optional miss detail (dfn / dfw / dfg, 123n / 123w / 123g and combinations such as dfng) are read as double faults in the Google Sheets export and in Baseline, so scores and winners stay right. The flags -1n / -1w / -1g and -1net / -1wide / -1long no longer show as an unknown flag in the export.
   - v0.13.11: Delete permanently and Empty Recently Deleted in Recently Deleted now stay gone after syncing with the .json file (purge records are saved in the library and merged). Relink merges no longer pile up empty 1-point drafts. Library saves and reads retry quietly when Dropbox changes the file mid-save.
   - v0.13.10: Auto-merge diverged libraries automatically whenever readwrite permission is already granted on load or focus, and never show the two-button out-of-sync banner while readwrite permission is missing.
   - v0.13.9: Calm Library not connected bar with a single Relink Library button that runs a safe per-match auto-merge, archives replaced older copies in Recently Deleted, and saves both browser and .json.
@@ -329,7 +330,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.13.11</small></div>
+  <div class="brand">TennisTracker <small>Library v0.13.12</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -1181,6 +1182,7 @@
         if (allowNoAd) { if (slot && slot !== f) warnings.push("Multiple final-shot player flags; using '-" + f + "'."); slot = f; }
         else warnings.push("Flag '-" + f + "' only applies to doubles points.");
       } else if (f === "ast" || f === "assist" || f === "fe") { /* accepted cleanly */ }
+      else if (f === "1n" || f === "1w" || f === "1g" || f === "1net" || f === "1wide" || f === "1long") { /* v0.13.12: optional 1st serve fault miss, accepted cleanly */ }
       else warnings.push("Unknown flag '-" + m[1] + "'.");
     }
     var trailing = tailRaw.slice(lastEnd).trim();
@@ -1193,7 +1195,7 @@
     var res = { ace: false, firstServeIn: false, secondServeIn: false, doubleFault: false, serverWon: false, returnerWon: false,
       missedServerPlus1: false, missedReturn: false, missedReturnPlus1: false, shotCount: 0, ending: "", shot: "", stokke: "",
       warnings: fl.warnings.slice(), hasDescriptors: false, returnQual: fl.returnQual, noAdSide: fl.noAdSide, finalHitterSlot: fl.finalHitterSlot, flags: fl.flags };
-    if (/^(?:123d?|12d|df)$/i.test(text)) { res.doubleFault = true; res.returnerWon = true; res.ending = "Error"; res.stokke = "DF"; return res; }
+    if (/^(?:123d?|12d|df)[nwg]*$/i.test(text)) { res.doubleFault = true; res.returnerWon = true; res.ending = "Error"; res.stokke = "DF"; return res; }
     if (!/[A-Za-z]/.test(text)) { res.warnings.push("Point notation must contain at least one letter."); return res; }
     var rest = "";
     if (text.indexOf("12") === 0) { rest = text.slice(2); res.secondServeIn = true; }
@@ -3113,7 +3115,7 @@
   function bl11Ending(core) {
     var c = String(core || "").trim();
     if (!c) return { hasEnding: false, shotCount: 0, hitSide: "", isServe: false, isReturn: false };
-    if (/^(?:df|123d?|12d)$/i.test(c)) return { hasEnding: true, shotCount: 1, hitSide: "server", isServe: true, isReturn: false };
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(c)) return { hasEnding: true, shotCount: 1, hitSide: "server", isServe: true, isReturn: false };
     if (/^(?:1|2|12)a$/i.test(c)) return { hasEnding: true, shotCount: 1, hitSide: "server", isServe: true, isReturn: false };
     var parts = bl11CoreParts(c);
     if (!parts.outcome) return { hasEnding: false, shotCount: 0, hitSide: "", isServe: false, isReturn: false };
@@ -3158,7 +3160,7 @@
     var c = bl11SplitCode(code).core;
     if (!c) return 0;
     var serverWon = null;
-    if (/^(?:df|123d?|12d)$/i.test(c)) serverWon = false;
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(c)) serverWon = false;
     else if (/^(?:1|2|12)a$/i.test(c)) serverWon = true;
     else {
       var end = bl11Ending(c);
@@ -3391,7 +3393,7 @@
       var w = bl11WinnerTeam(row.code, roles, dbl);
       p.result = w ? (w === youTeam ? "won" : "lost") : "unknown";
       var second = core.indexOf("12") === 0 || core[0] === "2";
-      var isDf = /^(?:df|123d?|12d)$/i.test(core);
+      var isDf = /^(?:df|123d?|12d)[nwg]*$/i.test(core);
       var isAce = /^(?:1|2|12)a$/i.test(core);
       if (!core) noCode++;
       if (isDf) {

@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.45.16
+  TennisTracker Builder v0.45.17
+  - v0.45.17: Double faults can carry an optional miss detail: dfn / dfw / dfg, 123n / 123w / 123g and combinations such as dfng. They count as double faults everywhere, the Miss detail filter (Net / Wide / Long) matches them, and point summaries and the outcome overlay add the detail, for example "Double Fault (Net)". New Serve fault filter, same as Stats Deep Dive: a scope choice (Any / 1st serve / 2nd serve) and Net / Wide / Long buttons. 1st serve matches -1n / -1net, -1w / -1wide or -1g / -1long in the point code or Notes; 2nd serve matches a double fault tagged with that miss; Any matches either. It comes across from Stats Review Points / Build Reel. Those 1st serve fault flags are otherwise ignored safely and kept on the point.
   - v0.45.16: Sync merges keep Delete permanently and Empty Recently Deleted from Library gone, keep the purge records when saving reels, and no longer pile up empty 1-point drafts in Recently Deleted. Library saves and reads retry quietly when Dropbox changes the file mid-save.
   - v0.45.15: Fixed a console error on reload when the working reel had clips. The MP4 export panel refreshes during startup, before its file cache and settings keys were set up further down the script, so the saved MP4 preset and max fps are now read correctly on load too.
   - v0.45.14: The missing-video warning now covers only checked matches and matches with clips in the reel, and clears when nothing is checked and the reel is empty. Skipped points last only for the current Builder session and are no longer saved across reloads; Restore N skipped counts only skipped points of checked matches. Clear Reel and switching saved reels also clear skipped points. The Playlists bar is now Saved Reels (Save Reel, New Reel, Rename, Delete); saved reels stay in library.playlists. Clear Filters is bolder and turns amber with an active filter count while any filter is on. Available Points and Included & Ordering now sit inside a new section card "3. Build your reel" with the resize handle, and the export section is now "4. Point overlay and export". Clear Reel is now Reset Reel, which also restores skipped points.
@@ -739,7 +740,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.45.16</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.45.17</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html" class="active">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -902,6 +903,7 @@
       <div class="f"><span class="lbl">Error detail (pick one or more)</span><div class="shot-pills" id="fErr"></div></div>
       <div class="f"><span class="lbl lbl-row"><span class="lbl-txt454">Shot type (pick one or more)</span> <select class="mode-sel" id="shotModeToggle" aria-label="Shot type: match any or match all" title="Match any: a point counts if it has any shot type you pick. Match all: a point counts only if its ending shot has every shot type you pick (for example Forehand + Volley = forehand volley)."><option value="any">Shot matches any selection</option><option value="all">Shot matches all selections</option></select></span><div class="shot-pills shot-grid" id="fShots"></div></div>
       <div class="f"><span class="lbl lbl-row"><span class="lbl-txt454">Miss detail (pick one or more)</span> <select class="mode-sel" id="missModeToggle" aria-label="Miss detail: match any or match all" title="Match any: a point counts if it has any miss you pick (Long + Wide = long, wide, or both). Match all: a point counts only if it has every miss you pick (Long + Wide = both long and wide)."><option value="any">Miss matches any selection</option><option value="all">Miss matches all selections</option></select></span><div class="shot-pills" id="fMiss"></div></div>
+      <div class="f" id="wrapSF4517"><span class="lbl lbl-row"><span class="lbl-txt454" title="Where a serve missed. 1st serve: -1n / -1net, -1w / -1wide or -1g / -1long in the point code or Notes. 2nd serve: a double fault tagged Net / Wide / Long (dfw, 123w and so on).">Serve fault (pick one or more)</span> <select class="mode-sel" id="fSFScope4517" aria-label="Serve fault: which serve" title="Any: 1st or 2nd serve fault. 1st serve: only the missed 1st serve. 2nd serve: only a double fault tagged with that miss."><option value="any">Any</option><option value="first">1st serve</option><option value="second">2nd serve</option></select></span><div class="shot-pills" id="fSF4517"></div></div>
       <div class="f"><span class="lbl">Flags (pick one or more)</span><div class="shot-pills" id="fFlags"></div></div>
       <div class="f"><span class="lbl" title="Serve quality tagged in Tagger: Weak (-sw), Avg (-sa), Good (-sg)">Serve Quality</span><select id="fSQ43">
         <option value="">Any</option><option value="-sw">Weak</option><option value="-sa">Average</option><option value="-sg">Good</option></select></div>
@@ -1171,7 +1173,7 @@
   var matches = [];      // v0.08: matches currently selected (points of all of them are listed)
   var registry = {};     // v0.08: every match loaded this session, by mid (so reel clips from un-checked matches stay usable)
   var included = [];     // point keys in reel order (v0.08: "<mid>::ptN")
-  var filters = { player: "", role: "", serve: "", outcome: "", shots: [], miss: [], err: [], flags: [], rq: "", sq: "", len: "", shotTypeMode: "any", missDirMode: "any", note: "", sit: [], combine: "all", netInvolved: "", courtSide: "" }; // v0.42: netInvolved; v0.45.7: courtSide // v0.33: miss, err and flags are lists; v0.34: Match any / Match all; v0.40: sit = Score situation, combine = all (AND) / any (OR)
+  var filters = { player: "", role: "", serve: "", outcome: "", shots: [], miss: [], err: [], flags: [], rq: "", sq: "", len: "", shotTypeMode: "any", missDirMode: "any", note: "", sit: [], combine: "all", netInvolved: "", courtSide: "", serveFaultScope: "any", serveFaultMiss: [] }; // v0.45.17: Serve fault // v0.42: netInvolved; v0.45.7: courtSide // v0.33: miss, err and flags are lists; v0.34: Match any / Match all; v0.40: sit = Score situation, combine = all (AND) / any (OR)
   var statsFilter = null; // v0.20: { ts, label, keys: { "mid|pointNo": true }, sent, missing } while a Stats Deep Dive list is active
   var outNameTouched = false;
   var settings = {};
@@ -1466,7 +1468,7 @@
     settings.listsH = listsH; settings.splitRatio = Math.round(splitRatio * 1000) / 1000; // v0.25
     delete settings.skipped; // v0.45.14: skipped points are not remembered across reloads; also drops stale saved skips
     settings.filters = statsFilter ? {} : { player: filters.player, role: filters.role, serve: filters.serve, outcome: filters.outcome,
-      shots: filters.shots.slice(), miss: filters.miss.slice(), err: filters.err.slice(), flags: filters.flags.slice(), rq: filters.rq, sq: filters.sq || "", len: filters.len, shotTypeMode: filters.shotTypeMode, missDirMode: filters.missDirMode, note: filters.note || "", sit: (filters.sit || []).slice(), combine: filters.combine === "any" ? "any" : "all", netInvolved: filters.netInvolved || "", courtSide: filters.courtSide || "" }; // v0.11, v0.33, v0.34, v0.45.7
+      shots: filters.shots.slice(), miss: filters.miss.slice(), err: filters.err.slice(), flags: filters.flags.slice(), rq: filters.rq, sq: filters.sq || "", len: filters.len, shotTypeMode: filters.shotTypeMode, missDirMode: filters.missDirMode, note: filters.note || "", sit: (filters.sit || []).slice(), combine: filters.combine === "any" ? "any" : "all", netInvolved: filters.netInvolved || "", courtSide: filters.courtSide || "", serveFaultScope: filters.serveFaultScope || "any", serveFaultMiss: (filters.serveFaultMiss || []).slice() }; // v0.45.17 // v0.11, v0.33, v0.34, v0.45.7
     if (matches.length === 1) settings.matchKey = matches[0].key;
     try { localStorage.setItem(RB_KEY, JSON.stringify(settings)); } catch (e) {}
   }
@@ -1498,7 +1500,7 @@
   function parseEndingSummary(core) {
     var c = String(core || "").trim();
     if (!c) return { hasEnding: false, shotCount: 0, hitSide: "", isServe: false, isReturn: false };
-    if (/^(?:df|123d?|12d)$/i.test(c)) return { hasEnding: true, shotCount: 1, hitSide: "server", isServe: true, isReturn: false };
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(c)) return { hasEnding: true, shotCount: 1, hitSide: "server", isServe: true, isReturn: false };
     if (/^(?:1|2|12)a$/i.test(c)) return { hasEnding: true, shotCount: 1, hitSide: "server", isServe: true, isReturn: false };
     var parts = parseCoreParts(c);
     if (!parts.outcome) return { hasEnding: false, shotCount: 0, hitSide: "", isServe: false, isReturn: false };
@@ -1540,7 +1542,7 @@
     var c = splitCode(code).core;
     if (!c) return 0;
     var serverWon = null;
-    if (/^(?:df|123d?|12d)$/i.test(c)) serverWon = false;
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(c)) serverWon = false;
     else if (/^(?:1|2|12)a$/i.test(c)) serverWon = true;
     else {
       var end = parseEndingSummary(c);
@@ -1894,7 +1896,8 @@
     var f = { coded: Boolean(core), serve: "", ace: false, df: false, outcome: "", shotCount: 0, shot: [], miss: [], rq: "", sq: "", fe: false, ast: false,
       hitterIdxs: [], hitterName: "", hitterCertain: false, missedReturn: false, hitSide: "" };
     var lc = core.toLowerCase();
-    if (/^(?:df|123d?|12d)$/.test(lc)) { f.df = true; f.serve = "2"; }
+    var dfmB4517 = /^(?:df|123d?|12d)([nwg]*)$/.exec(lc); // v0.45.17: optional Net / Wide / Long on a double fault
+    if (dfmB4517) { f.df = true; f.serve = "2"; }
     else if (/^(?:1|2|12)a$/.test(lc)) { f.ace = true; f.serve = lc === "1a" ? "1" : "2"; }
     else if (lc.indexOf("12") === 0 || lc[0] === "2") f.serve = "2";
     else if (lc[0] === "1") f.serve = "1";
@@ -1906,6 +1909,7 @@
     else if (f.ace) f.outcome = "ace";
     else if (end.hasEnding) f.outcome = parts.outcome === "x" ? "error" : "winner";
     var desc = (end.hasEnding && !f.df && !f.ace) ? parts.desc.toLowerCase() : "";
+    if (dfmB4517) desc = dfmB4517[1]; // v0.45.17: double fault miss detail feeds the Miss detail filter
     for (var i = 0; i < desc.length; i++) {
       if (SHOT_NAMES[desc[i]]) f.shot.push(desc[i]);
       else if (MISS_NAMES[desc[i]]) f.miss.push(desc[i]);
@@ -1957,7 +1961,7 @@
   }
   function missText(f) { return f.miss.map(function (c) { return MISS_NAMES[c]; }).join("/"); }
   function outcomeWord(f) {
-    if (f.df) return "Double Fault";
+    if (f.df) return "Double Fault" + (f.miss.length ? " (" + missText(f) + ")" : ""); // v0.45.17
     if (f.ace) return "Ace";
     if (f.outcome === "winner") return "Winner";
     if (f.outcome === "error") return "Error";
@@ -1977,7 +1981,7 @@
     bits.push(f.shotCount + (f.shotCount === 1 ? " shot" : " shots"));
     if (f.hitterName) bits.push(f.hitterName);
     var what = "";
-    if (f.df) what = "Double Fault" + (p.courtSide457 === "deuce" || p.courtSide457 === "ad" ? " (" + p.courtSide457 + " side)" : ""); // v0.45.7
+    if (f.df) what = "Double Fault" + (f.miss.length ? " (" + missText(f) + ")" : "") + (p.courtSide457 === "deuce" || p.courtSide457 === "ad" ? " (" + p.courtSide457 + " side)" : ""); // v0.45.7; v0.45.17 miss detail
     else if (f.ace) what = "Ace";
     else {
       var st = shotText(f);
@@ -1988,6 +1992,8 @@
     if (f.fe) what += ", forced";
     if (f.ast) what += ", assist";
     bits.push(what);
+    var sf1B4517 = ["n", "w", "g"].filter(function (c) { return sfFirstFaultHit4517(p, c); }).map(function (c) { return choiceLabel(SF_MISS_CHOICES4517, c); }); // v0.45.17
+    if (sf1B4517.length) bits.push("1st serve fault: " + sf1B4517.join("/"));
     if (f.let) bits.push("Let (unscored)"); // v0.37
     return bits.join(" \u00b7 ");
   }
@@ -2017,12 +2023,28 @@
     return out;
   }
   function choiceLabel(choices, v) { for (var i = 0; i < choices.length; i++) if (choices[i][0] === v) return choices[i][1]; return v; }
+  // v0.45.17: Serve fault filter, same rule as Stats Deep Dive v0.26.19.
+  var SF_MISS_CHOICES4517 = [["n", "Net"], ["w", "Wide"], ["g", "Long"]];
+  var SF_F1_RE4517 = { n: /(?:^|\s)-1(?:n|net)(?![a-z0-9])/i, w: /(?:^|\s)-1(?:w|wide)(?![a-z0-9])/i, g: /(?:^|\s)-1(?:g|long)(?![a-z0-9])/i };
+  function sfFirstFaultHit4517(p, c) {
+    var re = SF_F1_RE4517[c];
+    if (!re) return false;
+    return re.test(String(p.code || "")) || re.test(String(p.notes || ""));
+  }
+  function sfHit4517(p, f, scope, c) {
+    var first = sfFirstFaultHit4517(p, c);
+    var second = Boolean(f.df && f.miss.indexOf(c) >= 0);
+    if (scope === "first") return first;
+    if (scope === "second") return second;
+    return first || second;
+  }
   function renderShotChoices() {
     el("fShots").innerHTML = pillsHtml(SHOT_CHOICES, "shot", filters.shots);
     el("fMiss").innerHTML = pillsHtml(MISS_CHOICES, "miss", filters.miss);
     el("fErr").innerHTML = pillsHtml(ERR_CHOICES, "err", filters.err);
     el("fFlags").innerHTML = pillsHtml(FLAG_CHOICES, "flag", filters.flags);
     el("fSit40").innerHTML = pillsHtml(SIT_CHOICES, "sit", filters.sit || []); // v0.40
+    if (el("fSF4517")) { el("fSF4517").innerHTML = pillsHtml(SF_MISS_CHOICES4517, "sf", filters.serveFaultMiss || []); el("fSFScope4517").value = (filters.serveFaultScope === "first" || filters.serveFaultScope === "second") ? filters.serveFaultScope : "any"; } // v0.45.17
   }
   // Not marked can't go with Net / Long / Wide / Change of direction: the button you just pressed wins.
   function fixMissExclusive(changed) {
@@ -2059,7 +2081,7 @@
     return sh.indexOf(c) >= 0;
   }
   function filtersActive() {
-    return Boolean(statsFilter || filters.player !== "" || filters.serve || filters.outcome || filters.shots.length || filters.miss.length || filters.err.length || filters.flags.length || filters.rq || filters.sq || filters.len || String(filters.note || "").trim() || (filters.sit && filters.sit.length) || Boolean(netActive42()) || Boolean(filters.courtSide));
+    return Boolean(statsFilter || filters.player !== "" || filters.serve || filters.outcome || filters.shots.length || filters.miss.length || filters.err.length || filters.flags.length || filters.rq || filters.sq || filters.len || String(filters.note || "").trim() || (filters.sit && filters.sit.length) || Boolean(netActive42()) || Boolean(filters.courtSide) || Boolean(filters.serveFaultMiss && filters.serveFaultMiss.length));
   }
   function pointMatches(p, m) {
     m = m || p.owner || match;
@@ -2123,6 +2145,9 @@
       else groups.push(filters.miss.some(function (c) { return f.miss.indexOf(c) >= 0; })); // v0.34: Match any (default) = any miss picked
     }
     if (filters.rq) groups.push(f.rq === filters.rq);
+    if (filters.serveFaultMiss && filters.serveFaultMiss.length) { // v0.45.17: any picked serve fault miss, within the chosen serve scope
+      groups.push(filters.serveFaultMiss.some(function (c) { return sfHit4517(p, f, filters.serveFaultScope || "any", c); }));
+    }
     if (filters.sq) groups.push(f.sq === filters.sq); // v0.43
     var nq371 = String(filters.note || "").trim().toLowerCase(); // v0.37.1: Note contains (notes only)
     if (nq371) groups.push(String(p.notes || "").toLowerCase().indexOf(nq371) >= 0);
@@ -2190,6 +2215,7 @@
     filters.sq = el("fSQ43").value; // v0.43
     filters.len = el("fLen").value;
     filters.sit = readPills("fSit40", "sit"); // v0.40
+    if (el("fSF4517")) { filters.serveFaultMiss = readPills("fSF4517", "sf"); var sfv4517 = el("fSFScope4517").value; filters.serveFaultScope = (sfv4517 === "first" || sfv4517 === "second") ? sfv4517 : "any"; } // v0.45.17
     filters.combine = el("fCombine40").value === "any" ? "any" : "all"; // v0.40
     filters.note = el("fNote").value; // v0.37.1
     filters.netInvolved = el("fNet42") ? el("fNet42").value : ""; // v0.42
@@ -2216,6 +2242,7 @@
     if (filters.sit && filters.sit.length) parts.push(filters.sit.map(function (c) { return choiceLabel(SIT_CHOICES, c).toLowerCase() + "s"; }).join(" or ")); // v0.40
     if (netActive42()) parts.push(netActive42() === "sp_in" ? "server's partner involved" : "server's partner not involved"); // v0.42
     if (filters.courtSide === "deuce" || filters.courtSide === "ad") parts.push(filters.courtSide + " side"); // v0.45.7
+    if (filters.serveFaultMiss && filters.serveFaultMiss.length) parts.push("serve fault (" + (filters.serveFaultScope === "first" ? "1st serve" : (filters.serveFaultScope === "second" ? "2nd serve" : "any serve")) + "): " + filters.serveFaultMiss.map(function (c) { return choiceLabel(SF_MISS_CHOICES4517, c).toLowerCase(); }).join(" or ")); // v0.45.17
     if (String(filters.note || "").trim()) parts.push('note "' + String(filters.note).trim() + '"'); // v0.37.1
     if (statsFilter) parts.push("Stats: " + String(statsFilter.label || "").slice(0, 40));
     var joiner = (filters.combine === "any" && parts.length >= 2 && filters.player === "") ? " or " : ", "; // v0.40
@@ -2799,6 +2826,7 @@
     filters.sit = []; filters.combine = "all"; el("fCombine40").value = "all"; // v0.40
     FILTER_IDS.forEach(function (id) { el(id).value = ""; });
     filters.shots = []; filters.miss = []; filters.err = []; filters.flags = []; // v0.33
+    filters.serveFaultMiss = []; filters.serveFaultScope = "any"; // v0.45.17
     filters.shotTypeMode = "any"; filters.missDirMode = "any"; renderModeToggles(); // v0.34
     renderShotChoices();
     el("fRole").disabled = true;
@@ -3292,6 +3320,8 @@
     setSel("fRole", f.role); setSel("fServe", f.serve); setSel("fSQ43", f.sq); setSel("fRQ", f.rq); setSel("fLen", f.len); // v0.43
     setSel("fNet42", f.netInvolved); // v0.42
     setSel("fCourt457", f.courtSide === "deuce" || f.courtSide === "ad" ? f.courtSide : ""); // v0.45.7
+    filters.serveFaultMiss = Array.isArray(f.serveFaultMiss) ? f.serveFaultMiss.filter(function (c) { return c === "n" || c === "w" || c === "g"; }) : []; // v0.45.17
+    filters.serveFaultScope = (f.serveFaultScope === "first" || f.serveFaultScope === "second") ? f.serveFaultScope : "any";
     el("fNote").value = typeof f.note === "string" ? f.note : ""; // v0.37.1
     // v0.33: filters saved by older versions had one Miss Detail text and Forced error / Assist inside Outcome.
     var listOf = function (v, choices) { var a = Array.isArray(v) ? v : (typeof v === "string" && v ? [v] : []); return a.filter(function (c) { return choices.some(function (x) { return x[0] === c; }); }); };
@@ -5864,6 +5894,11 @@
     var netJ42 = ddGet("netInvolved"); // v0.42: Stats v0.23 Server's Partner
     if (netJ42 === "sp_in" || netJ42 === "sp_out") setSel("fNet42", netJ42);
     var csJ457 = ddGet("courtSide"); // v0.45.7: Stats v0.26.10 Court Side
+    var sfJ4517 = ddGet("serveFaultMiss"); // v0.45.17: Stats v0.26.19 Serve fault
+    filters.serveFaultMiss = Array.isArray(sfJ4517) ? sfJ4517.filter(function (c) { return c === "n" || c === "w" || c === "g"; }) : [];
+    var sfScopeJ4517 = ddGet("serveFaultScope");
+    filters.serveFaultScope = (sfScopeJ4517 === "first" || sfScopeJ4517 === "second") ? sfScopeJ4517 : "any";
+    renderShotChoices(); // v0.45.17: draw the Serve fault choice before readFilters() reads it back
     if (csJ457 === "deuce" || csJ457 === "ad") setSel("fCourt457", csJ457);
     readFilters();
     prevPlayerChoice = el("fPlayer").value;

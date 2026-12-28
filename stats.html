@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.26.18
+  TennisTracker Stats v0.26.19
+  - v0.26.19: Double faults can carry an optional miss detail: dfn / dfw / dfg, 123n / 123w / 123g and combinations such as dfng. They count as double faults everywhere, Deep Dive Miss detail Net / Wide / Long matches them, and Deep Dive summaries add the detail, for example "Double fault (Net) by Ken (deuce side)." Deep Dive also gets a Serve fault filter with a scope choice (Any / 1st serve / 2nd serve) and Net / Wide / Long buttons. 1st serve matches -1n / -1net, -1w / -1wide or -1g / -1long in the point code or Notes; 2nd serve matches a double fault tagged with that miss; Any matches either. Review Points / Build Reel sends this filter to Builder. Deep Dive summaries show a tagged 1st serve fault. Overview is unchanged.
   - v0.26.18: Sync merges keep Delete permanently and Empty Recently Deleted from Library gone, keep the purge records when saving, and no longer pile up empty 1-point drafts in Recently Deleted. Library saves and reads retry quietly when Dropbox changes the file mid-save.
   - v0.26.17: Restored the Stokke 6 tallies from the Sheet Multi-Match Stats as a compact card below the Overview cards
       (Double faults, Missed +1s with serve +1 and return +1 split, Missed returns, Net, Wide, Change of direction, Points with Stokke tags).
@@ -671,7 +672,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.26.18</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.26.19</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -1279,8 +1280,11 @@
       else if (f === "deuce" && dbl) res.noAdSide = "deuce";
       else if (dbl && /^t[12]p[12]$/.test(f)) res.slot = f;
     }
-    if (/^(?:123d?|12d|df)$/i.test(core)) {
+    var dfm2619 = /^(?:123d?|12d|df)([nwg]*)$/i.exec(core); // v0.26.19: optional Net / Wide / Long on a double fault (dfn, 123w, dfng)
+    if (dfm2619) {
       res.df = true; res.returnerWon = true; res.ending = "Error"; res.shotCount = 0;
+      var dfl2619 = dfm2619[1].toLowerCase();
+      for (var dk2619 = 0; dk2619 < dfl2619.length; dk2619++) res.desc[dfl2619[dk2619]] = true;
       return res;
     }
     var rest = "";
@@ -2551,13 +2555,39 @@
   var ddShowAll = false;
   var DD_ROW_CAP = 200;
   var DD_DEFAULTS = { matchType: "all", role: "all", serve: "all", serveQuality: "all", returnQuality: "all", rallyLength: "all", situations: [], outcome: "all",
-    ending: "all", detail: "all", attribution: "all", shotTypes: [], missDirs: [], flags: [], shotTypeMode: "any", missDirMode: "any", search: "", noteSearch: "", netInvolved: "all", courtSide: "all" }; // v0.19.1: noteSearch = Note contains; v0.23: netInvolved; v0.26.10: courtSide
+    ending: "all", detail: "all", attribution: "all", shotTypes: [], missDirs: [], flags: [], serveFaultScope: "any", serveFaultMiss: [], shotTypeMode: "any", missDirMode: "any", search: "", noteSearch: "", netInvolved: "all", courtSide: "all" }; // v0.19.1: noteSearch = Note contains; v0.23: netInvolved; v0.26.10: courtSide
   // v0.15: Deep Dive state always starts from fresh arrays (never share the arrays inside DD_DEFAULTS)
-  function ddFresh() { ddEndAuto262 = false; ddEndBefore262 = "all"; var o = Object.assign({}, DD_DEFAULTS); o.shotTypes = []; o.missDirs = []; o.flags = []; o.situations = []; return o; }
-  function ddCopy(d) { var o = Object.assign({}, d); o.shotTypes = (d.shotTypes || []).slice(); o.missDirs = (d.missDirs || []).slice(); o.flags = (d.flags || []).slice(); o.situations = (d.situations || []).slice(); return o; }
+  function ddFresh() { ddEndAuto262 = false; ddEndBefore262 = "all"; var o = Object.assign({}, DD_DEFAULTS); o.shotTypes = []; o.missDirs = []; o.flags = []; o.situations = []; o.serveFaultMiss = []; return o; }
+  function ddCopy(d) { var o = Object.assign({}, d); o.shotTypes = (d.shotTypes || []).slice(); o.missDirs = (d.missDirs || []).slice(); o.flags = (d.flags || []).slice(); o.situations = (d.situations || []).slice(); o.serveFaultMiss = (d.serveFaultMiss || []).slice(); return o; }
   // v0.22: Score situation (same choices' meaning as Builder v0.40, plus Deuce & Ad from the v0.21 Pressure Points card)
   var DD_SITS = [["bp", "Break point"], ["gp", "Game point"], ["da", "Deuce & Ad"]];
   var dd = ddFresh();
+  // v0.26.19: Serve fault filter (Deep Dive only, not Overview). 1st serve fault miss comes from the code flags or the Notes;
+  // 2nd serve fault miss is the double fault miss detail (dfw, 123w and so on).
+  var DD_SF_MISS = [["n", "Net"], ["w", "Wide"], ["g", "Long"]];
+  var DD_SF_SCOPE = [["any", "Any"], ["first", "1st serve"], ["second", "2nd serve"]];
+  var DD_F1_RE = { n: /(?:^|\s)-1(?:n|net)(?![a-z0-9])/i, w: /(?:^|\s)-1(?:w|wide)(?![a-z0-9])/i, g: /(?:^|\s)-1(?:g|long)(?![a-z0-9])/i };
+  function ddFirstFaultHit2619(code, notes, c) {
+    var re = DD_F1_RE[c];
+    if (!re) return false;
+    return re.test(str(code)) || re.test(str(notes));
+  }
+  function ddServeFaultHit2619(rec, scope, c) {
+    var first = ddFirstFaultHit2619(rec.pt.code, rec.pt.notes, c);
+    var p = rec.pt.p;
+    var second = Boolean(p.df && (p.desc || {})[c]);
+    if (scope === "first") return first;
+    if (scope === "second") return second;
+    return first || second;
+  }
+  function ddServeFaultWords2619(code, notes, p) {
+    var out = { first: [], second: [] };
+    DD_SF_MISS.forEach(function (o) {
+      if (ddFirstFaultHit2619(code, notes, o[0])) out.first.push(o[1]);
+      if (p && p.df && (p.desc || {})[o[0]]) out.second.push(o[1]);
+    });
+    return out;
+  }
   var DD_FIELDS = [
     ["matchType", "ddMatchType", "Match Type", [["all", "All"], ["doubles", "Doubles"], ["singles", "Singles"]]],
     ["role", "ddRole", "Player Role", [["all", "All"], ["s", "Server"], ["sp", "Server's partner"], ["rd", "Returner (deuce side)"], ["ra", "Returner (ad side)"], ["servingTeam", "Serving Team"], ["returningTeam", "Returning Team"]]],
@@ -2654,6 +2684,8 @@
       else if (k === "missDirection" && typeof v === "string") { if (DD_LEGACY_MISS[v]) dd.missDirs = [DD_LEGACY_MISS[v]]; }
       else if (k === "situations" && Array.isArray(v)) { dd.situations = DD_SITS.map(function (o) { return o[0]; }).filter(function (c) { return v.indexOf(c) >= 0; }); } // v0.22
       else if (k === "flags" && Array.isArray(v)) { dd.flags = DD_FLAGS.map(function (o) { return o[0]; }).filter(function (c) { return v.indexOf(c) >= 0; }); } // v0.19
+      else if (k === "serveFaultMiss" && Array.isArray(v)) { dd.serveFaultMiss = DD_SF_MISS.map(function (o) { return o[0]; }).filter(function (c) { return v.indexOf(c) >= 0; }); } // v0.26.19
+      else if (k === "serveFaultScope" && typeof v === "string") { dd.serveFaultScope = (v === "first" || v === "second") ? v : "any"; } // v0.26.19
       else if ((k === "shotTypes" || k === "missDirs") && Array.isArray(v)) {
         var f = DD_MULTI.filter(function (x) { return x[0] === k; })[0];
         var ok = f[4].map(function (o) { return o[0]; });
@@ -2688,6 +2720,7 @@
   }
   function ddMissHit(rec, c) {
     var p = rec.pt.p;
+    if (p.df && p.ending) return (c === "n" || c === "w" || c === "g") && Boolean((p.desc || {})[c]); // v0.26.19: tagged double fault miss detail
     if (p.ace || p.df || !p.ending) return false;
     var d = p.desc || {};
     if (c === "u") return (rec.ending === "ue" || rec.ending === "fe") && !d.n && !d.g && !d.w && !d.c;
@@ -2715,6 +2748,11 @@
           '<div class="tog-row' + (f[0] === "shotTypes" ? " shot-grid" : "") + '" id="' + f[1] + '" role="group" aria-label="' + esc(f[2]) + ' (pick one or more)">' +
           f[4].map(function (o) { var tip2611 = f[0] === "shotTypes" && o[0] === "f" ? ' title="Any shot tagged forehand, including forehand volleys, half volleys, approaches, drop shots and lobs."' : (f[0] === "shotTypes" && o[0] === "b" ? ' title="Any shot tagged backhand, including backhand volleys, half volleys, approaches, drop shots and lobs."' : ""); return '<button type="button" class="tog" aria-pressed="false" data-multi="' + f[0] + '" data-val="' + o[0] + '"' + tip2611 + '>' + esc(o[1]) + '</button>'; }).join("") + '</div></div>';
       }).join("") +
+      '<div class="f multi two" id="wrap_ddSF"><div class="lbl-row"><span class="lbl" title="Where a serve missed. 1st serve: -1n / -1net, -1w / -1wide or -1g / -1long in the point code or Notes. 2nd serve: a double fault tagged Net / Wide / Long (dfw, 123w and so on).">Serve fault</span>' +
+        '<select class="mode-sel" id="ddSFScope" aria-label="Serve fault: which serve" title="Any: 1st or 2nd serve fault. 1st serve: only the missed 1st serve. 2nd serve: only a double fault tagged with that miss.">' +
+        DD_SF_SCOPE.map(function (o) { return '<option value="' + o[0] + '">' + esc(o[1]) + '</option>'; }).join("") + '</select></div>' +
+        '<div class="tog-row" id="ddSF" role="group" aria-label="Serve fault miss (pick one or more)">' +
+        DD_SF_MISS.map(function (o) { return '<button type="button" class="tog" aria-pressed="false" data-multi="serveFaultMiss" data-val="' + o[0] + '">' + esc(o[1]) + '</button>'; }).join("") + '</div></div>' +
       '<div class="f multi two" id="wrap_ddFlags"><div class="lbl-row"><span class="lbl">Flags</span></div>' +
         '<div class="tog-row" id="ddFlags" role="group" aria-label="Flags (pick one or more)">' +
         DD_FLAGS.map(function (o) { return '<button type="button" class="tog" aria-pressed="false" data-multi="flags" data-val="' + o[0] + '" title="' +
@@ -2751,6 +2789,7 @@
     });
     el("ddSearch").addEventListener("input", function () { dd.search = this.value; ddShowAll = false; renderDeepDive(); });
     el("ddNote").addEventListener("input", function () { dd.noteSearch = this.value; ddShowAll = false; renderDeepDive(); }); // v0.19.1
+    el("ddSFScope").addEventListener("change", function () { dd.serveFaultScope = (this.value === "first" || this.value === "second") ? this.value : "any"; ddShowAll = false; renderDeepDive(); }); // v0.26.19
   }
   function ddToggleMulti(key, v) {
     var arr = dd[key] || [], i = arr.indexOf(v);
@@ -2788,6 +2827,16 @@
         }
       }
     });
+    (function () { // v0.26.19
+      var onSF = dd.serveFaultMiss || [];
+      Array.prototype.forEach.call(el("ddSF").querySelectorAll("button.tog"), function (b) {
+        var isOn = onSF.indexOf(b.getAttribute("data-val")) >= 0;
+        b.classList.toggle("on", isOn);
+        b.setAttribute("aria-pressed", isOn ? "true" : "false");
+      });
+      el("ddSFScope").value = (dd.serveFaultScope === "first" || dd.serveFaultScope === "second") ? dd.serveFaultScope : "any";
+      el("wrap_ddSF").classList.toggle("active", onSF.length > 0);
+    })();
     (function () { // v0.19
       var onF = dd.flags || [];
       Array.prototype.forEach.call(el("ddFlags").querySelectorAll("button.tog"), function (b) {
@@ -2927,7 +2976,8 @@
     var parts = [];
     if (p.df) {
       var cs2610 = pt.side264 === "deuce" || pt.side264 === "ad" ? " (" + pt.side264 + " side)" : ""; // v0.26.10: no side on an untagged No-Ad deciding point
-      parts.push("Double fault by " + server + cs2610 + ".");
+      var dfmS2619 = [p.desc.n ? "Net" : "", p.desc.w ? "Wide" : "", p.desc.g ? "Long" : ""].filter(Boolean); // v0.26.19
+      parts.push("Double fault" + (dfmS2619.length ? " (" + dfmS2619.join("/") + ")" : "") + " by " + server + cs2610 + ".");
     } else if (p.ace) {
       parts.push("Ace by " + server + (p.secondIn ? " (2nd serve)" : "") + ".");
     } else {
@@ -2953,6 +3003,8 @@
       var names = e.m.players.filter(function (n, i) { return teamOfIdx(i, e.m.dbl) === winTeam; });
       parts.push("Point to " + names.join(" & ") + ".");
     }
+    var sfw2619 = ddServeFaultWords2619(pt.code, pt.notes, p); // v0.26.19
+    if (sfw2619.first.length) parts.push("1st serve fault: " + sfw2619.first.join("/") + ".");
     if (pt.isLet) parts.push("Let (unscored). Ignored in score and stats."); // v0.19
     return parts.join(" ");
   }
@@ -3000,6 +3052,8 @@
     if (rec.pt.isLet && fl19.indexOf("let") < 0) return false;
     if (fl19.indexOf("let") >= 0 && !rec.pt.isLet) return false;
     if (fl19.indexOf("ast") >= 0 && !hasFlag(rec.pt.code, "ast")) return false;
+    var sfSel2619 = dd.serveFaultMiss || []; // v0.26.19: any picked serve fault miss, within the chosen serve scope
+    if (sfSel2619.length && !sfSel2619.some(function (c) { return ddServeFaultHit2619(rec, dd.serveFaultScope || "any", c); })) return false;
     var q = str(dd.search).toLowerCase();
     if (q && rec.hay.indexOf(q) < 0) return false;
     var nq191 = str(dd.noteSearch).trim().toLowerCase(); // v0.19.1: Note contains (notes only)
@@ -3108,6 +3162,10 @@
       var mode = ddMode(f[0]);
       out.push(f[2] + ": " + arr.map(function (v) { return ddMultiLabel(f[0], v); }).join(mode === "all" && arr.length > 1 ? " + " : " or "));
     });
+    if ((dd.serveFaultMiss || []).length) { // v0.26.19
+      var sfScope2619 = dd.serveFaultScope === "first" ? "1st serve" : (dd.serveFaultScope === "second" ? "2nd serve" : "Any serve");
+      out.push("Serve fault (" + sfScope2619 + "): " + dd.serveFaultMiss.map(function (v) { return ddFcOptLabel261(DD_SF_MISS, v); }).join(" or "));
+    }
     (dd.flags || []).forEach(function (v) { out.push(ddFcOptLabel261(DD_FLAGS, v)); });
     (dd.situations || []).forEach(function (v) { out.push(ddFcOptLabel261(DD_SITS, v)); });
     if (String(dd.search || "").trim()) out.push('Search: "' + String(dd.search).trim() + '"');
@@ -3609,6 +3667,7 @@
     if (dd.shotTypes.length) addPart(dd.shotTypes.map(function (c) { return ddMultiLabel("shotTypes", c); }).join(dd.shotTypeMode === "all" ? " + " : " or "));
     if (dd.missDirs.length) addPart(dd.missDirs.map(function (c) { return ddMultiLabel("missDirs", c); }).join(dd.missDirMode === "all" ? " + " : " or "));
     if ((dd.situations || []).length) addPart("Score situation: " + dd.situations.map(function (c) { var o = DD_SITS.filter(function (x) { return x[0] === c; })[0]; return o ? o[1] : c; }).join(" or ")); // v0.22
+    if ((dd.serveFaultMiss || []).length) addPart("Serve fault: " + dd.serveFaultMiss.map(function (c) { return ddFcOptLabel261(DD_SF_MISS, c); }).join(" or ")); // v0.26.19
     if ((dd.flags || []).length) addPart("Flags: " + dd.flags.map(function (c) { return c === "let" ? "Let" : "Assist"; }).join(" + ")); // v0.19
     if (str(dd.search)) parts.push('"' + str(dd.search) + '"');
     if (str(dd.noteSearch).trim()) parts.push('Note: "' + str(dd.noteSearch).trim() + '"'); // v0.19.1

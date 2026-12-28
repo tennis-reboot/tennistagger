@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.80.1
+  TennisTracker Tagger  v0.80.2
+  v0.80.2: On a Double Fault (df / 123), the Net (N), Wide (W) and Long (G) buttons and keys now tag where the missed 2nd serve went, for example dfn, dfw, 123g or dfng. Press again to remove it. Shot Type and Change Direction stay off on double faults. Plain df / 123 points work exactly as before, and Polish still does not flag them as Missing error detail. Double fault summaries add the miss detail, for example "Double fault (Net) by Ken". No new buttons were added. The flags -1n / -1w / -1g and -1net / -1wide / -1long are kept as typed if entered in the code box.
   v0.80.1: Match Setup is redrawn after the Library match is loaded on reload, so Match Type and player names match the open match. New Blank Match and + New Match use the Library owner's first name as Player 1. Recently Deleted: Delete permanently and Empty Recently Deleted stay gone through sync merges, and relink merges no longer pile up empty 1-point drafts.
   v0.80.0: Three new features. (1) Point Entry: a live "Waiting for:" cue beside the Serve row says what comes next: "Waiting for: 1st serve start", then "Waiting for: Fault/return", then "Waiting for: Second serve/rally ball". It clears once rally shots or an ending are in.
       (2) Final Shot Review: a button beside the Serve quality review button, and in Polish, walks the match point by point with Hit By, Shot Type, Miss / Error Details, Flags and Notes editable in place. Skip double faults is checked by default. Missed returns and serve +1 points (3 shots or fewer) play the whole point with 1s padding and show Serve quality and Return quality. Points of 4 shots or more start at the shot before the final shot (1s earlier) and run to 1s after the End. Enter saves and goes to the next point, R replays, Esc or x exits.
@@ -1919,7 +1920,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.80.1</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.80.2</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2891,7 +2892,7 @@
   // v0.78: Serve quality does not apply on a Double Fault or a Let; remove -sw / -sa / -sg there.
   function serveQualNA78(code) {
     var sp = splitCode(code);
-    return /^(?:df|123d?|12d)$/i.test(sp.core) || sp.flags.indexOf("-let") >= 0;
+    return /^(?:df|123d?|12d)[nwg]*$/i.test(sp.core) || sp.flags.indexOf("-let") >= 0;
   }
   function stripServeQualNA78(code) {
     var sp = splitCode(code);
@@ -2930,6 +2931,29 @@
     if (!f.length) return c;
     return c ? (c + " " + f.join(" ")) : f.join(" ");
   }
+  /* v0.80.2: optional Net (n) / Wide (w) / Long (g) on a double fault, written right after df / 123 / 123d / 12d,
+     for example dfn, dfng, 123w. Plain df / 123 stay exactly as before. */
+  function dfMissLetters802(core) {
+    var m = /^(?:df|123d?|12d)([nwg]*)$/i.exec(String(core || ""));
+    return m ? m[1].toLowerCase() : "";
+  }
+  function dfMissWords802(core) {
+    var m = dfMissLetters802(core), out = [];
+    if (m.indexOf("n") >= 0) out.push("Net");
+    if (m.indexOf("w") >= 0) out.push("Wide");
+    if (m.indexOf("g") >= 0) out.push("Long");
+    return out;
+  }
+  function toggleDfMiss802(raw, letter) {
+    var sp = splitCode(raw);
+    var m = /^((?:df|123d?|12d))([nwg]*)$/i.exec(sp.core);
+    if (!m || "nwg".indexOf(letter) < 0) return raw;
+    var miss = m[2].toLowerCase();
+    miss = miss.indexOf(letter) >= 0 ? miss.split(letter).join("") : miss + letter;
+    var ordered = "";
+    ["n", "w", "g"].forEach(function (ch) { if (miss.indexOf(ch) >= 0) ordered += ch; });
+    return joinCode(m[1] + ordered, sp.flags);
+  }
   function parseCoreParts(core) {
     var idx = -1;
     for (var i = 0; i < core.length; i++) {
@@ -2944,7 +2968,7 @@
     var sp = splitCode(raw);
     var core = sp.core;
     if (token === "df" || token === "1a" || token === "12a") return joinCode(token, sp.flags);
-    if (!core || /^(?:df|123d?|12d|1a|2a|12a)$/i.test(core)) return joinCode(token, sp.flags);
+    if (!core || /^(?:(?:df|123d?|12d)[nwg]*|1a|2a|12a)$/i.test(core)) return joinCode(token, sp.flags);
     if (core.indexOf("12") === 0) core = token + core.slice(2);
     else if (core[0] === "1" || core[0] === "2") core = token + core.slice(1);
     else core = token + core;
@@ -2953,7 +2977,7 @@
   function applyRallyToken(raw, token) {
     var sp = splitCode(raw);
     var core = sp.core;
-    if (/^(?:df|123d?|12d|1a|2a|12a)$/i.test(core)) core = "";
+    if (/^(?:(?:df|123d?|12d)[nwg]*|1a|2a|12a)$/i.test(core)) core = "";
     if (!core) core = "1";
     var parts = parseCoreParts(core);
     parts.prefix = parts.prefix + token;
@@ -2962,7 +2986,7 @@
   function applyOutcomeToken(raw, token) {
     var sp = splitCode(raw);
     var core = sp.core;
-    if (/^(?:df|123d?|12d|1a|2a|12a)$/i.test(core)) core = "";
+    if (/^(?:(?:df|123d?|12d)[nwg]*|1a|2a|12a)$/i.test(core)) core = "";
     if (!core) core = "1";
     var parts = parseCoreParts(core);
     parts.outcome = token;
@@ -2977,6 +3001,9 @@
   }
   function toggleDescriptorToken(raw, letter) {
     var sp = splitCode(raw);
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(sp.core)) { // v0.80.2: on a double fault only Net / Wide / Long apply
+      return { code: toggleDfMiss802(raw, letter), hint: "" };
+    }
     var parts = parseCoreParts(sp.core);
     if (!parts.outcome) return { code: raw, hint: "Add an outcome (x, S, or R) first, then add shot tags." };
     var desc = parts.desc.toLowerCase();
@@ -3042,7 +3069,7 @@
     return "";
   }
   function getExpectedNextRally(core) {
-    if (!core || /^(?:df|123d?|12d|1a|2a|12a)$/i.test(core)) return "";
+    if (!core || /^(?:(?:df|123d?|12d)[nwg]*|1a|2a|12a)$/i.test(core)) return "";
     var parts = parseCoreParts(core);
     if (parts.outcome) return "";
     var rest = "";
@@ -3055,7 +3082,7 @@
   }
   function getServeState(core) {
     var c = String(core || "");
-    if (/^(?:df|123d?|12d)$/i.test(c)) return 2;
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(c)) return 2;
     if (c.indexOf("12") === 0 || c[0] === "2") return 1;
     return 0;
   }
@@ -3064,7 +3091,7 @@
     var c = sp.core.toLowerCase();
     if (c === "1a" || c === "2a") return joinCode("12a", sp.flags);
     if (c === "12a") return joinCode("1a", sp.flags);
-    if (c && !/^(?:1|2|12|df|123d?|12d)$/i.test(c)) return toggleServePrefix(raw);
+    if (c && !/^(?:1|2|12|(?:df|123d?|12d)[nwg]*)$/i.test(c)) return toggleServePrefix(raw);
     var st = getServeState(sp.core);
     if (st === 0) return applyServeToken(raw, "12");
     if (st === 1) return stripServeQualNA78(joinCode("123", sp.flags.filter(function (f) { return f !== "-ast"; })));
@@ -3082,7 +3109,7 @@
   function setServeByNumber(raw, num) {
     var sp = splitCode(raw);
     var core = sp.core;
-    var preRally = /^(?:|1|2|12|df|123d?|12d)$/i.test(core);
+    var preRally = /^(?:|1|2|12|(?:df|123d?|12d)[nwg]*)$/i.test(core);
     if (num === "3") {
       if (!/^(?:|1|2|12)$/.test(core)) return raw;
       return stripServeQualNA78(joinCode("123", sp.flags.filter(function (f) { return f !== "-ast"; })));
@@ -3102,13 +3129,13 @@
   }
   function nextRallyForDraft(core) {
     var c = String(core || "");
-    if (!c || /^(?:df|123d?|12d|1a|2a|12a)$/i.test(c)) return "r";
+    if (!c || /^(?:(?:df|123d?|12d)[nwg]*|1a|2a|12a)$/i.test(c)) return "r";
     return getExpectedNextRally(c);
   }
   function winnerOrderConflict(raw, winner) {
     var sp = splitCode(raw);
     var core = sp.core;
-    if (/^(?:df|123d?|12d|1a|2a|12a)$/i.test(core)) core = "";
+    if (/^(?:(?:df|123d?|12d)[nwg]*|1a|2a|12a)$/i.test(core)) core = "";
     var parts = parseCoreParts(core);
     if (parts.outcome) return { conflict: false };
     var expected = nextRallyForDraft(core);
@@ -3161,7 +3188,7 @@
   function parseEndingSummary(core) {
     var c = String(core || "").trim();
     if (!c) return { hasEnding: false, shotCount: 0, hitSide: "", isServe: false, isReturn: false };
-    if (/^(?:df|123d?|12d)$/i.test(c)) return { hasEnding: true, shotCount: 1, hitSide: "server", isServe: true, isReturn: false };
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(c)) return { hasEnding: true, shotCount: 1, hitSide: "server", isServe: true, isReturn: false };
     if (/^(?:1|2|12)a$/i.test(c)) return { hasEnding: true, shotCount: 1, hitSide: "server", isServe: true, isReturn: false };
     var parts = parseCoreParts(c);
     if (!parts.outcome) return { hasEnding: false, shotCount: 0, hitSide: "", isServe: false, isReturn: false };
@@ -3264,7 +3291,7 @@
   function getDraftPhase(raw) {
     var c = splitCode(raw).core;
     if (!c) return "first";
-    if (/^(?:df|123d?|12d)$/i.test(c)) return "df";
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(c)) return "df";
     if (/^(?:1|2|12)a$/i.test(c)) return "ace";
     if (!/^(?:1|2|12)/.test(c)) return "other";
     var parts = parseCoreParts(c);
@@ -3757,7 +3784,7 @@
     var c = splitCode(code).core;
     if (!c) return 0;
     var serverWon = null;
-    if (/^(?:df|123d?|12d)$/i.test(c)) serverWon = false;
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(c)) serverWon = false;
     else if (/^(?:1|2|12)a$/i.test(c)) serverWon = true;
     else {
       var end = parseEndingSummary(c);
@@ -4175,7 +4202,9 @@
       } else if (act === "outcome") {
         if (parts.outcome === val) btn.classList.add("active");
       } else if (act === "desc") {
-        if (descLower.indexOf(val) >= 0) btn.classList.add("active");
+        if (/^(?:df|123d?|12d)[nwg]*$/i.test(sp.core)) { // v0.80.2: double fault miss detail
+          if (dfMissLetters802(sp.core).indexOf(val) >= 0) btn.classList.add("active");
+        } else if (descLower.indexOf(val) >= 0) btn.classList.add("active");
       } else if (act === "flag-rq") {
         if (sp.flags.indexOf(val) >= 0) btn.classList.add("active");
       } else if (act === "flag-sq") { // v0.78
@@ -4202,7 +4231,7 @@
       }
     }
     // v0.08: display-only (df) badge whenever core code is 123
-    var showDfBadge = sp.core === "123";
+    var showDfBadge = /^123[nwg]*$/i.test(sp.core); // v0.80.2: also 123n / 123w / 123g
     if (el("dfBadge")) el("dfBadge").classList.toggle("hidden", !showDfBadge);
     if (el("codeInputWrap")) el("codeInputWrap").classList.toggle("has-df", showDfBadge);
     // v0.08: hide No-Ad row on every point except actual Doubles No-Ad 40-40 deciding points or points with -deuce/-ad
@@ -4268,6 +4297,7 @@
       } else if (act === "desc") {
         var isErrDetail = ERROR_ONLY_DESC.indexOf(val) >= 0;
         enabled = ended && (!isErrDetail || phase === "error");
+        if (phase === "df") enabled = "nwg".indexOf(val) >= 0; // v0.80.2: Net / Wide / Long on a double fault; shot types and Change Direction stay off
         valid = enabled;
       } else if (act === "flag-ast") {
         // Web Tagger v1: Assist is a subjective flag, so it is never grayed out at the final-shot stage
@@ -7208,6 +7238,8 @@
           if (!sameOutcome) return;
           keyBtn = document.querySelector('[data-action="outcome"][data-val="' + keyOutcome + '"]');
         } else return;
+      } else if (getDraftPhase(keyRaw) === "df" && (lk === "w" || lk === "n" || lk === "g")) { // v0.80.2: N / W / G tag the double fault miss
+        keyBtn = document.querySelector('[data-action="desc"][data-val="' + lk + '"]');
       } else if (getDraftPhase(keyRaw) === "mid" && (lk === "w" || lk === "a" || lk === "g")) {
         keyBtn = document.querySelector('[data-action="flag-rq"][data-val="-r' + lk + '"]');
       } else {
@@ -8771,7 +8803,7 @@
   var pausedForEntry = false;
   function codeEnding(code) {
     var c = splitCode(code).core;
-    if (/^(?:df|123d?|12d)$/i.test(c)) return "df";
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(c)) return "df";
     if (/^(?:1|2|12)a$/i.test(c)) return "a";
     return parseCoreParts(c).outcome || "";
   }
@@ -12394,7 +12426,7 @@
     var r = info && info.row;
     if (!r || r.type !== "point") return null;
     var sp = splitCode(r.code);
-    if (/^(?:df|123d?|12d)$/i.test(sp.core)) return null; // double faults have no miss direction to mark
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(sp.core)) return null; // double faults have no miss direction to mark
     var end = parseEndingSummary(sp.core);
     if (!end.hasEnding || end.isServe) return null;
     var parts = parseCoreParts(sp.core);
@@ -12514,7 +12546,7 @@
     if (!end.hasEnding || end.isServe) return null;
     var parts = parseCoreParts(sp.core);
     if (parts.outcome !== "x" && parts.outcome !== "S" && parts.outcome !== "R") return null;
-    var isErr = parts.outcome === "x" && !/^(?:df|123d?|12d)$/i.test(sp.core);
+    var isErr = parts.outcome === "x" && !/^(?:df|123d?|12d)[nwg]*$/i.test(sp.core);
     var ms = missingShotOf49(info), me = isErr ? missingErrOf65(info) : null;
     if (!ms && !me) return null;
     return { owner: shotOwnerOf49(info, sp, end), missShot: Boolean(ms), missErr: Boolean(me), isErr: isErr, outcome: parts.outcome };
@@ -12577,7 +12609,7 @@
     var r = M.rows[i];
     if (!r || r.type !== "point") return false;
     var sp = splitCode(r.code);
-    if (/^(?:df|123d?|12d)$/i.test(sp.core)) return false;
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(sp.core)) return false;
     return parseCoreParts(sp.core).outcome === "x";
   }
   function finalInQueue66(id) {
@@ -13395,8 +13427,10 @@
       if (flags.indexOf("-rw") >= 0) extras.push("Weak Return");
       else if (flags.indexOf("-ra") >= 0) extras.push("Average Return");
       else if (flags.indexOf("-rg") >= 0) extras.push("Good Return");
-      if (/^(?:df|123d?|12d)$/i.test(core)) {
+      if (/^(?:df|123d?|12d)[nwg]*$/i.test(core)) {
         out = "Double Fault (" + engServerName(info) + ")";
+        var dfMiss802 = dfMissWords802(core); // v0.80.2
+        if (dfMiss802.length) out += " (" + dfMiss802.join("/") + ")";
         var dfSide7925 = dfCourtSide7925(info, flags); // v0.79.25: court side from the score, same as Stats and Builder
         if (dfSide7925) out += " (" + dfSide7925 + " side)";
       } else if (/^(?:1|2|12)a$/i.test(core)) {
@@ -13445,7 +13479,7 @@
         }
       }
       if (extras.length) out += " \u00b7 " + extras.join(" \u00b7 ");
-      var dfHasSide7925 = /^(?:df|123d?|12d)$/i.test(core) && /\((?:deuce|ad) side\)/.test(out); // v0.79.25: double fault already shows its side
+      var dfHasSide7925 = /^(?:df|123d?|12d)[nwg]*$/i.test(core) && /\((?:deuce|ad) side\)/.test(out); // v0.79.25: double fault already shows its side
       if (!dfHasSide7925 && flags.indexOf("-ad") >= 0 && out.indexOf("Ad side") < 0) out += " \u00b7 Ad side";
       else if (!dfHasSide7925 && flags.indexOf("-deuce") >= 0 && out.indexOf("Deuce side") < 0) out += " \u00b7 Deuce side";
       if (flags.indexOf("-let") >= 0) out = out ? out + " \u00b7 Let (unscored)" : "Let (unscored)"; // v0.63
@@ -13497,7 +13531,10 @@
     }
     var sp = splitCode(raw);
     var core = sp.core;
-    if (phase === "df") return "Double fault by " + eng44Server(info);
+    if (phase === "df") { // v0.80.2: show the double fault miss detail when tagged
+      var dfm44 = dfMissWords802(core);
+      return "Double fault" + (dfm44.length ? " (" + dfm44.join("/") + ")" : "") + " by " + eng44Server(info);
+    }
     if (phase === "ace") return (/^(?:2|12)a$/i.test(core) ? "2nd" : "1st") + " serve ace by " + eng44Server(info);
     var end = parseEndingSummary(core);
     if (!end.hasEnding) return "";
@@ -17916,7 +17953,7 @@
       var w = pointWinnerTeam(row.code, info.roles || []);
       p.result = w ? (w === youTeam ? "won" : "lost") : "unknown";
       var second = core.indexOf("12") === 0 || core[0] === "2";
-      var isDf = /^(?:df|123d?|12d)$/i.test(core);
+      var isDf = /^(?:df|123d?|12d)[nwg]*$/i.test(core);
       var isAce = /^(?:1|2|12)a$/i.test(core);
       if (!core) noCode++;
       if (isDf) {
@@ -20173,7 +20210,7 @@ var TTBrowserMp4Exporter = (function () {
   function sv775ServerWon775(code) {
     var c = splitCode(code).core;
     if (!c) return null;
-    if (/^(?:df|123d?|12d)$/i.test(c)) return false;
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(c)) return false;
     if (/^(?:1|2|12)a$/i.test(c)) return true;
     var end = parseEndingSummary(c);
     if (!end.hasEnding) return null;
@@ -20189,7 +20226,7 @@ var TTBrowserMp4Exporter = (function () {
     var sp = splitCode(code);
     var core = sp.core;
     var pref = servePrefix || "1";
-    if (/^(?:df|123d?|12d)$/i.test(core)) return joinCode(pref === "123" ? "12a" : (pref + "a"), sp.flags);
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(core)) return joinCode(pref === "123" ? "12a" : (pref + "a"), sp.flags);
     if (/^(?:1|2|12)a$/i.test(core)) return joinCode(core.replace(/a$/i, "") + "x", sp.flags);
     var parts = parseCoreParts(core);
     if (parts.outcome === "S" || parts.outcome === "R") {
@@ -21131,7 +21168,8 @@ var TTBrowserMp4Exporter = (function () {
   }
   function normSvCode77(raw) {
     var s = String(raw || "").trim().replace(/\s+/g, " ").toLowerCase();
-    if (s === "df" || s.indexOf("df ") === 0) s = "123" + s.slice(2);
+    var dfm802 = /^df([nwg]*)(?=$| )/.exec(s); // v0.80.2: keep an optional double fault miss detail
+    if (dfm802) s = "123" + dfm802[1] + s.slice(2 + dfm802[1].length);
     return s;
   }
   function svNextPointRow77(ptId) {
@@ -21308,7 +21346,7 @@ var TTBrowserMp4Exporter = (function () {
     var core = splitCode(code).core;
     if (!core) return [];
     var lc = core.toLowerCase();
-    if (/^(?:df|123d?|12d)$/.test(lc)) return ["f1", "s2"];
+    if (/^(?:df|123d?|12d)[nwg]*$/.test(lc)) return ["f1", "s2"];
     if (/^(?:1a|2a)$/.test(lc)) return ["srv"];
     if (lc === "12a") return ["f1", "s2"];
     var parts = parseCoreParts(core);
@@ -21811,7 +21849,7 @@ var TTBrowserMp4Exporter = (function () {
   var retime75 = null; // { id, code, times, count, hitters, slots, start }
   function retimeIsDf794(code) {
     var core = splitCode(code).core.toLowerCase();
-    return /^(?:df|123d?|12d)$/.test(core);
+    return /^(?:df|123d?|12d)[nwg]*$/.test(core);
   }
   /* v0.79.5: index of the first slot after every serve (srv / f1 / s2): the return, a rally shot or the ending. */
   function retimeStartIdx794(slots) {
@@ -22048,7 +22086,7 @@ var TTBrowserMp4Exporter = (function () {
   function st761Finished() {
     var core = st761Core();
     if (!core) return false;
-    if (/^(?:df|123d?|12d)$/i.test(core) || /^(?:1|2|12)a$/i.test(core)) return true;
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(core) || /^(?:1|2|12)a$/i.test(core)) return true;
     return Boolean(parseCoreParts(core).outcome);
   }
   // S stamps Start on an empty point or a finished point; during an unfinished rally S stays Srv Winner.
