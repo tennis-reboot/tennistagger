@@ -6,7 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.81.7
+  TennisTracker Tagger  v0.81.8
+  v0.81.8: The bottom Save & New button is back. It saves this point and adds a new point right after it, anywhere in the match, then opens the new point. Left Shift alone no longer plays or pauses the video; use Z or K. Shift + Left / Right still skips 2 seconds. Below Prev and Next, the plain + Point label sits between two white square arrow buttons that insert a new point before or after this point in one click (Shift+[ or Shift+]). The Point Entry header shows the point and score above the server, returner and court side, with navigation to the right. Ctrl+Z removes the added point.
   v0.81.7: Clear beside the point code box clears only the code and keeps the End time; Ctrl+Z undoes it. Library file wording instead of backup. PowerShell export scripts handle curly apostrophes and odd names safely. Bigger Match Setup labels, taller top nav links, TT tab icon.
   v0.81.6: While winner repair choices are open, the code box shows the current code again, as it did in v0.81.4. The Backspace button is grayed when Backspace performs another action. The bottom Save & Insert / Save & New button is removed; + Point at the top, left of Prev and Next, saves the current point and asks whether to insert before or after it.
   v0.81.5: The code box shows a pending conflicting S or R without saving it. Cancel or Backspace outside the code box restores the previous point and leaves the video paused. Clicking the code box starts typing mode, freezes shortcuts, and dims Point Entry; Esc or the first click elsewhere leaves typing mode, and Enter commits the text and leaves it. The code box shows when typing mode is on. The Hit By label has more room.
@@ -1993,7 +1994,7 @@
 <script>
 (function () {
   "use strict";
-  var page="tagger", version="0.81.7", outdated=false;
+  var page="tagger", version="0.81.8", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -2430,13 +2431,59 @@
   #winnerSwap button.ws-cancel > .kbcap66 { top: 50%; right: 5px; left: auto; transform: translateY(-50%); }
   #winnerSwap .ws-backspace-cue816 { grid-column: 3; justify-self: start; margin-left: 8px; flex: 0 0 auto; font-size: 20px; line-height: 1; color: #3c4043; user-select: none; }
   #btnGoBackShot.kbcorner66 > .kbcap66.bs-hidden816 { display: none !important; }
-  #btnEntryAddPoint { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 0 8px; white-space: nowrap; }
+  /* v0.81.8: Prev / Next and the insert arrows form one aligned block */
+  .pe-head .r1 .pe-code-nav797 { flex: 1 0 auto; }
+  .pe-head .r1 .pe-code-nav797 button#btnPrevPoint, .pe-head .r1 .pe-code-nav797 button#btnNextPoint { flex: 1 0 auto; box-sizing: border-box; height: 28px; border: 1px solid #8ab4f8; border-radius: 6px; font-family: inherit; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+  .pe-add-row818 { display: flex; justify-content: flex-end; margin-top: 5px; }
+  .pe-add818 { display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; gap: 6px; align-items: stretch; box-sizing: border-box; height: 28px; max-width: 100%; position: relative; border: 0; background: transparent; font-family: inherit; font-size: 13px; }
+  .pe-head #peAddPoint818 > button.kbcorner66 { box-sizing: border-box; width: 28px; min-width: 28px; max-width: 28px; height: 28px; min-height: 28px; max-height: 28px; margin: 0; padding: 0; border: 1px solid #8ab4f8; border-radius: 6px; background: #ffffff; color: #3c4043; box-shadow: none; font-family: inherit; font-size: 13px; font-weight: 700; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 0; position: relative; white-space: nowrap; }
+  .pe-head #peAddPoint818 > button.kbcorner66 > span { display: block; transform: none; pointer-events: none; }
+  .pe-head #peAddPoint818 > button.kbcorner66:hover { background: #f1f3f4; border-color: #8ab4f8; }
+  .pe-head #peAddPoint818 > button.kbcorner66:active { background: #e8eaed; }
+  .pe-head #peAddPoint818 > button.kbcorner66:focus-visible { outline: 2px solid #174ea6; outline-offset: -2px; }
+  .pe-add-label818 { display: inline-flex; align-items: center; justify-content: center; padding: 0 4px; border: 0; background: transparent; color: #5f6368; font-size: 13px; font-weight: 400; white-space: nowrap; user-select: none; cursor: default; }
+  /* v0.81.8: two-line title on the left, compact navigation on the right, at every panel width */
+  #peHeadCard { container-type: inline-size; container-name: peHead818; }
+  #peHeadCard > .r1 { display: grid; grid-template-columns: minmax(0, 1fr) 156px; grid-template-rows: 28px 28px; column-gap: 8px; row-gap: 5px; align-items: center; margin-bottom: 4px; }
+  #peHeadCard .r1 > .pe-title818 { grid-column: 1; grid-row: 1 / span 2; align-self: stretch; min-width: 0; display: grid; grid-template-rows: 28px 28px; row-gap: 5px; align-items: center; }
+  #peHeadCard .pe-title-line818 { display: flex; align-items: baseline; gap: 5px; min-width: 0; width: 100%; white-space: nowrap; overflow: hidden; }
+  #peHeadCard .pe-title-line818 > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #peHeadCard .pe-title-line818 > .pn { flex: 0 0 auto; line-height: 22px; }
+  #peHeadCard .pe-title-line818 > .sg, #peHeadCard .pe-title-line818 > .pe-srv797 { flex: 0 1 auto; }
+  #peHeadCard .r1 > .pe-code-nav797 { grid-column: 2; grid-row: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 0; min-width: 0; width: 100%; }
+  #peHeadCard .r1 .pe-code-nav797 button#btnPrevPoint, #peHeadCard .r1 .pe-code-nav797 button#btnNextPoint { width: 100%; min-width: 0; box-sizing: border-box; padding: 0 2px; white-space: nowrap; font-size: 12px; }
+  #peHeadCard .r1 > .pe-add-row818 { grid-column: 2; grid-row: 2; margin: 0; min-width: 0; width: 100%; }
+  @container peHead818 (min-width: 440px) {
+    #peHeadCard > .r1 { grid-template-columns: minmax(0, 1fr) 200px; column-gap: 12px; }
+    #peHeadCard .r1 .pe-code-nav797 button#btnPrevPoint, #peHeadCard .r1 .pe-code-nav797 button#btnNextPoint { font-size: 13px; }
+  }
+  @container peHead818 (max-width: 329px) {
+    #peHeadCard > .r1 { grid-template-columns: minmax(0, 1fr) 138px; column-gap: 5px; }
+    #peHeadCard .pe-title-line818 { gap: 3px; }
+    #peHeadCard .pe-title-line818 > .pn { font-size: 14px; }
+    #peHeadCard .pe-title-line818 > .sg, #peHeadCard .pe-title-line818 > .pe-srv797 { font-size: 10.5px; }
+    #peHeadCard .r1 .pe-code-nav797 button#btnPrevPoint, #peHeadCard .r1 .pe-code-nav797 button#btnNextPoint { font-size: 11.5px; }
+  }
+  #peHeadCard #peRoles818 { gap: 4px; }
+  #peHeadCard .pe-title-line818 > #peCourt818 { flex: 0 0 auto; }
+  #peHeadCard .pe-title-line818 > .pe-srv797:empty { display: none; }
+  /* v0.81.8: bigger set, game and score text so line 1 fills its space */
+  #peHeadCard .pe-title-line818 > .sg { font-size: 13.5px; }
+  @container peHead818 (min-width: 440px) { #peHeadCard .pe-title-line818 > .sg { font-size: 15.5px; } }
+  @container peHead818 (max-width: 329px) { #peHeadCard .pe-title-line818 > .sg { font-size: 12px; } }
+  @container peHead818 (max-width: 329px) {
+    #peHeadCard #peRoles818 { gap: 3px; }
+  }
+  @container peHead818 (max-width: 329px) {
+    #peHeadCard #peRoles818 > .pe-srv797 { font-size: 11px; letter-spacing: -0.15px; }
+    #peHeadCard #peRoles818 { gap: 2px; }
+  }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.81.7</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.81.8</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2617,15 +2664,28 @@
         <div id="entryBody" class="hidden">
           <div class="card pe-head" id="peHeadCard">
             <div class="r1">
-              <span class="pn" id="pePointNum">Point -</span>
-              <span class="sg" id="peSetGame"></span>
-              <span class="pe-srv797" id="peSrv797"></span>
-              <span class="pe-srv797 pe-rcv7918" id="peRcv7918"></span>
+              <div class="pe-title818" id="peTitle818">
+                <div class="pe-title-line818">
+                  <span class="pn" id="pePointNum">Point -</span>
+                  <span class="sg" id="peSetGame"></span>
+                </div>
+                <div class="pe-title-line818" id="peRoles818">
+                  <span class="pe-srv797" id="peSrv797"></span>
+                  <span class="pe-srv797 pe-rcv7918" id="peRcv7918"></span>
+                  <span class="pe-srv797" id="peCourt818"></span>
+                </div>
+              </div>
               <span class="pe-code-nav797" id="peCodeNav797">
-                <button type="button" class="btn-small" id="btnEntryAddPoint" title="Save this point and add a point before or after it">+ Point</button>
                 <button type="button" class="btn-small kbcorner66" id="btnPrevPoint" title="Previous point (key [)">&#9664; Prev <kbd class="kbcap66">[</kbd></button>
                 <button type="button" class="btn-small kbcorner66" id="btnNextPoint" title="Next point (key ])">Next &#9654; <kbd class="kbcap66">]</kbd></button>
               </span>
+            <div class="pe-add-row818">
+              <div class="pe-add818" id="peAddPoint818" role="group" aria-labelledby="btnEntryAddPoint">
+                <button type="button" class="kbcorner66" id="btnEntryAddBefore" title="Save and insert a new point before this one (Shift+[)" aria-label="Save and insert a new point before this one" aria-keyshortcuts="Shift+BracketLeft"><span aria-hidden="true">&#9664;</span></button>
+                <span class="pe-add-label818" id="btnEntryAddPoint" title="Click the left arrow to add a point before this one, or the right arrow to add a point after it">+ Point</span>
+                <button type="button" class="kbcorner66" id="btnEntryAddAfter" title="Save and insert a new point after this one (Shift+])" aria-label="Save and insert a new point after this one" aria-keyshortcuts="Shift+BracketRight"><span aria-hidden="true">&#9654;</span></button>
+              </div>
+            </div>
             </div>
             <div class="se-row" id="peStartEnd"><span class="se-times"><span>Start <b id="peStartVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span><span class="se-sep">&middot;</span><span>End <b id="peEndVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span></span><span class="pe-twarn60 hidden" id="peTimeWarn60"></span><span class="pe-gap7915 hidden" id="peGap7915"></span><label class="tag2nd-inline" id="tag2ndWrap" title="When checked, after a 1st-serve fault, pressing T marks when the 2nd serve starts, so the dead time between serves can be cut. Space always adds a Rally Shot. On a finished 2nd-serve or double-fault point, F marks the 1st-serve fault and the next T marks the 2nd serve start, even when this is unchecked."><input type="checkbox" id="chkTag2nd"> Tag Serve Gaps</label><span class="pe-merge71" id="peMerge71"><button type="button" class="btn-small hidden" id="btnMergePrev71" title="Join the previous point and this point into one point. Keeps the previous point's Start and this point's End. Ctrl+Z splits them back.">Merge prev</button><button type="button" class="btn-small hidden" id="btnMergeNext71" title="Join this point and the next point into one point. Keeps this point's Start and the next point's End. Ctrl+Z splits them back.">Merge next</button></span></div>
             <div class="r2">
@@ -2762,8 +2822,8 @@
           <details class="shortcut-help">
             <summary>Keyboard shortcuts</summary>
             Before the point ends: <kbd>2</kbd> 2nd serve, <kbd>3</kbd> double fault (<kbd>123</kbd>), <kbd>F</kbd> Fault (1st-serve fault, press again for double fault), <kbd>A</kbd> Ace, <kbd>Space</kbd> Rally Shot, <span class="dbl-only76"><kbd>M</kbd> Rally Shot hit by me / <kbd>P</kbd> Rally Shot hit by my partner (doubles only), </span><kbd>X</kbd> / <kbd>Q</kbd> Error, <kbd>S</kbd> Srv Winner, <kbd>R</kbd> Ret Winner. During the rally: <kbd>W</kbd>/<kbd>A</kbd>/<kbd>G</kbd> Weak/Avg/Good return. After an ending: <kbd>F</kbd> FH, <kbd>B</kbd> BH, <kbd>A</kbd> Approach, <kbd>V</kbd> Volley, <kbd>H</kbd> Half Vol, <kbd>O</kbd> Overhead, <kbd>L</kbd> Lob, <kbd>D</kbd> Dropshot; after an Error, <kbd>W</kbd> Wide, <kbd>N</kbd> Net, <kbd>G</kbd> Long, <kbd>C</kbd> COD.<br>
-            Video: <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 5s, <kbd>J</kbd> back 5s, <kbd>K</kbd> / <kbd>Z</kbd> or a quick tap of <kbd>Left Shift</kbd> Play/Pause, <kbd>Shift</kbd> + <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 2s, <kbd>Backspace</kbd> Go back 1 shot after an Error, once per Error (otherwise deletes the last character).<br>
-            Points: <kbd>Enter</kbd> Save &amp; Next / Save &amp; New, <kbd>E</kbd> sets the point's End to the current video time (the End is also set automatically when a final shot is entered), <kbd>S</kbd> Tag Start on an empty point or a finished point (<kbd>S</kbd> is Srv Winner during an unfinished rally), <kbd>T</kbd> Tag Start (on a new point, and on a point that already has a code, where it resets the Start without changing the code), <kbd>1</kbd> Tag Start on a new point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>, and puts <kbd>1</kbd> in the code box if it is empty); after a 1st-serve fault, when "Tag Serve Gaps" is checked, <kbd>T</kbd> or <kbd>2</kbd> marks when the 2nd serve starts. On a finished point, <kbd>F</kbd> is Forehand as usual. To add serve times to a finished 2nd-serve or double-fault point, click <b>Replay</b>: the point replays from its Start, then <kbd>F</kbd> at the 1st-serve fault and <kbd>T</kbd> (or <kbd>2</kbd>) at the 2nd serve start. After the 2nd serve is marked, <kbd>F</kbd> is Forehand again. <kbd>Esc</kbd> or <b>Cancel</b> stops serve-gap tagging. On that point <kbd>1</kbd> or <kbd>T</kbd> sets the Start, <kbd>2</kbd> marks the 2nd serve start, and <kbd>E</kbd> sets the End. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
+            Video: <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 5s, <kbd>J</kbd> back 5s, <kbd>K</kbd> / <kbd>Z</kbd> Play/Pause, <kbd>Shift</kbd> + <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 2s, <kbd>Backspace</kbd> Go back 1 shot after an Error, once per Error (otherwise deletes the last character).<br>
+            Points: <kbd>[</kbd> / <kbd>]</kbd> previous / next point, <kbd>Shift</kbd> + <kbd>[</kbd> saves and inserts a new point before this one, <kbd>Shift</kbd> + <kbd>]</kbd> saves and inserts a new point after this one, <kbd>Enter</kbd> saves and moves to the next point (or adds one after the last point), <b>Save &amp; New</b> saves and adds a new point right after this one, <kbd>E</kbd> sets the point's End to the current video time (the End is also set automatically when a final shot is entered), <kbd>S</kbd> Tag Start on an empty point or a finished point (<kbd>S</kbd> is Srv Winner during an unfinished rally), <kbd>T</kbd> Tag Start (on a new point, and on a point that already has a code, where it resets the Start without changing the code), <kbd>1</kbd> Tag Start on a new point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>, and puts <kbd>1</kbd> in the code box if it is empty); after a 1st-serve fault, when "Tag Serve Gaps" is checked, <kbd>T</kbd> or <kbd>2</kbd> marks when the 2nd serve starts. On a finished point, <kbd>F</kbd> is Forehand as usual. To add serve times to a finished 2nd-serve or double-fault point, click <b>Replay</b>: the point replays from its Start, then <kbd>F</kbd> at the 1st-serve fault and <kbd>T</kbd> (or <kbd>2</kbd>) at the 2nd serve start. After the 2nd serve is marked, <kbd>F</kbd> is Forehand again. <kbd>Esc</kbd> or <b>Cancel</b> stops serve-gap tagging. On that point <kbd>1</kbd> or <kbd>T</kbd> sets the Start, <kbd>2</kbd> marks the 2nd serve start, and <kbd>E</kbd> sets the End. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
           </details>
           <button type="button" id="btnBackToBuilder" class="btn-back-builder hidden" title="Save this point and jump back to Builder">&larr; Back to Builder</button>
           </div>
@@ -3025,7 +3085,7 @@
     <div class="pe-footer" id="peFooter">
       <button type="button" id="btnDeletePoint" title="Delete this point">Delete Point</button>
       <button type="button" id="btnMoveChron7912" class="hidden" title="Move this point to its chronological spot and recalculate the score. Ctrl+Z moves it back.">Move between</button>
-      <button type="button" id="btnSaveNext" class="hidden" hidden>Save</button>
+      <button type="button" id="btnSaveNext">Save &amp; New</button>
       <label class="fp-wrap" id="fpWrap" title="Check this on the final point of the match (the last point you want to tag in this match). It does not end a set. The main button then just saves, with no new blank point. Tagger checks it for you when the match ends at the end of the video."><input type="checkbox" id="chkFinalPoint"> Final point</label>
       <button type="button" id="btnSaveOnly" title="Save this point without adding a new point">Save</button>
     </div>
@@ -3058,7 +3118,7 @@
     <div class="ff-note">Preview Tight-Cut plays the match the way the tight-cut video will look. To trim single points, open <b>Polish</b> and choose <b>All points</b>.</div>
     <h3>Shortcuts</h3>
     <ul class="trim-help-list">
-      <li><kbd>Space</kbd> / <kbd>Z</kbd> / <kbd>Left Shift</kbd>: Play / Pause</li>
+      <li><kbd>Space</kbd> / <kbd>Z</kbd>: Play / Pause</li>
       <li><kbd>,</kbd> / <kbd>.</kbd>: step one frame back / forward</li>
       <li><kbd>T</kbd> / <kbd>S</kbd> / <kbd>1</kbd>: Tag Start to the current video time (<kbd>T</kbd> right after <kbd>F</kbd> on a 2nd-serve or double-fault point sets 2nd Serve instead)</li>
       <li><kbd>E</kbd>: Tag End to the current video time (these keys keep the video playing)</li>
@@ -4807,6 +4867,14 @@
         if (elAssistHint) elAssistHint.classList.toggle("hidden", !(inferred && sp.flags.indexOf("-ast") < 0));
       }
     }
+    if (typeof updateCourt818 === "function" && el("peCourt818")) {
+      var courtPoint818 = typeof activeRow === "function" ? activeRow() : null;
+      if (courtPoint818) {
+        try {
+          if (headerCourtInfo818 && headerCourtInfo818.row && headerCourtInfo818.row.id === courtPoint818.id) updateCourt818(headerCourtInfo818, courtPoint818);
+        } catch (eCourt818) {}
+      }
+    }
     // v0.08: display-only (df) badge whenever core code is 123
     var showDfBadge = /^123[nwg]*$/i.test(sp.core); // v0.80.2: also 123n / 123w / 123g
     if (el("dfBadge")) el("dfBadge").classList.toggle("hidden", !showDfBadge);
@@ -5197,18 +5265,24 @@
   function fpReset() { fpManual = null; fpPointId = ""; }
   function updateSaveNextLabel() {
     var btn = el("btnSaveNext");
+    if (!btn) return;
     var p = activeRow();
+    var pts = pointRows();
+    var idx = p ? pts.indexOf(p) : -1;
     var fin = fpIsFinal(p);
     var chk = el("chkFinalPoint");
     if (chk) chk.checked = fin;
     if (el("fpWrap")) el("fpWrap").classList.toggle("on", fin);
-    // The former main button remains only as Save for the final point.
-    if (btn) {
-      btn.classList.toggle("hidden", !fin);
-      btn.hidden = !fin;
+    btn.classList.remove("hidden");
+    btn.hidden = false;
+    if (el("btnSaveOnly")) el("btnSaveOnly").classList.toggle("hidden", fin); // the main button is the Save button now
+    if (fin) { btn.textContent = "Save"; btn.title = "Save this final point (Enter)"; return; }
+    btn.textContent = "Save & New";
+    if (p && idx >= 0 && idx < pts.length - 1) {
+      btn.title = "Saves this point, adds a new blank point right after it, and opens the new point. Ctrl+Z removes the added point. Enter saves this point and moves to the next existing point.";
+    } else {
+      btn.title = "Saves this point, adds a new blank point at the end of the match, and opens the new point. Enter does the same here.";
     }
-    if (el("btnSaveOnly")) el("btnSaveOnly").classList.toggle("hidden", fin);
-    if (btn && fin) { btn.textContent = "Save"; btn.title = "Save this final point (Enter)"; }
   }
   function markPointDirty() {
     if (!pointDirty) { pointDirty = true; updateSaveNextLabel(); }
@@ -5311,7 +5385,7 @@
     var info = infoForRow(p.id) || {};
     el("pePointNum").textContent = "Point " + (info.pointNo || "-");
     var sg632 = "S" + (info.setNo || 1) + (/^Game /.test(String(info.sectionLabel || "")) ? " G" + info.gameNo : (info.sectionLabel ? " " + info.sectionLabel : "")); // v0.63.2: compact like the scoreboard
-    var tbSide7917 = (info.inTb && info.scoreBefore) ? " (" + (info.court === "ad" ? "Ad" : "Deuce") + ")" : ""; // v0.79.17: tiebreak side after the score
+    var tbSide7917 = ""; // v0.81.8: court side is shown on the second header line
     el("peSetGame").textContent = sg632 + (info.scoreBefore ? " \u00b7 " + info.scoreBefore + tbSide7917 : "") + (isLetCode63(elCodeInput.value || p.code) ? "  \u00b7  Let (ignored in score, stats, and tight cuts)" : ""); // v0.63
     if (document.activeElement !== el("tsInput")) el("tsInput").value = tsBoxText779(p); // v0.77.9
     var idx = pts.indexOf(p);
@@ -5319,8 +5393,11 @@
     el("btnNextPoint").disabled = idx < 0 || idx >= pts.length - 1;
     mergeUpdateButtons71(); // v0.71
     var srv797 = srvName53(info); // v0.79.7: server on the top header line; the bottom roles line is gone
-    el("peSrv797").textContent = srv797 ? "\u00b7 Srv: " + srv797 : "";
+    el("peSrv797").peFullName818 = srv797 ? String(srv797) : "";
+    el("peSrv797").textContent = srv797 ? "Srv: " + srv797 : "";
+    el("peSrv797").title = srv797 ? "Who served this point: " + srv797 : "";
     updateRcv7918(info, p); // v0.79.18
+    updateCourt818(info, p);
     updateSaveNextLabel();
     updateJnStrip();
   }
@@ -6161,18 +6238,103 @@
     appendPointAtEnd7912();
     this.blur();
   });
-  function openInsertFromEntry803() {
-    if (!pointRows().length || !activeRow()) return;
-    saveActivePoint();
-    var sel = activeRow();
-    if (!sel) return;
-    ptInsertOpen7912(sel);
-    el("btnEntryAddPoint").blur();
+  /* v0.81.8: keep the + Point control as wide as the Prev / Next row above it. */
+  (function () {
+    function align() {
+      var nav = el("peCodeNav797"), group = el("peAddPoint818");
+      if (!nav || !group) return;
+      var w = nav.getBoundingClientRect().width;
+      if (w > 0) {
+        var v = w + "px";
+        if (group.style.width !== v) group.style.width = v;
+      }
+    }
+    if (typeof ResizeObserver === "function") {
+      var ro = new ResizeObserver(align);
+      if (el("peCodeNav797")) ro.observe(el("peCodeNav797"));
+    }
+    window.addEventListener("resize", align);
+    align();
+  })();
+
+  /* v0.81.8: insert a blank point directly after an earlier point, inside the right game. */
+  function insertAfter818(p, advance) {
+    var at = rowIndex(p.id) + 1;
+    var evs = advanceEvents(), mine = null;
+    for (var k = 0; k < evs.length; k++) if (evs[k].id === p.id) { mine = evs[k]; break; }
+    // When this point ended a game or set, the new point starts the following game or set.
+    if (mine && mine.done) {
+      while (at < M.rows.length && M.rows[at].type !== "point") at++;
+    }
+    var nt = insertPointTime7912(at);
+    var rawT = Math.max(0, Number(nt) || 0);
+    var np = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: Math.round(rawT * 10) / 10, code: "", notes: "" };
+    M.rows.splice(at, 0, np);
+    recalculateAutoMarkers();
+    selectPoint(np.id, true);
+    save();
+    renderPointsList();
+    refreshEntryHeader();
+    updateJnStrip();
+    try { shotPushUndo75({ insPoint7912: true, id: np.id, index: rowIndex(np.id), activeBefore: p.id, matchId: libCurId }); } catch (xU) {}
+    setStatus("ok", "Inserted blank point #" + ptNo7912(np.id) + " after the selected point. Tag it now. (Ctrl+Z to undo)");
+    if (!advance) return np;
+
+    var videoOn = VP.mode === "local" || (VP.mode === "yt" && VP.ytReady);
+    if (videoOn && Math.abs((Number(playerTime()) || 0) - rawT) > 0.05) playerSeek(rawT);
+    var js = jnState();
+    if (mine && mine.done && mine.setNo === 1 && mine.sectionGameNo === 1 && js && js.type === "g1") holdPaused = true;
+    if (isNoAdDecidingPoint()) holdPaused = true;
+    syncButtonHighlights();
+    refreshEntryHeader();
+    updateJnStrip();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    lastEndingPointId = "";
+    if (holdPaused) playerPause();
+    else resumeAfterAdvance();
+    return np;
   }
-  el("btnEntryAddPoint").addEventListener("click", function () {
-    openInsertFromEntry803();
-    this.blur();
-  });
+
+  /* The last point uses the same flow as Enter always had, and the buttons add an undo step for the new point. */
+  function addAfterLast818() {
+    var p = activeRow();
+    var before = {};
+    pointRows().forEach(function (r) { before[r.id] = true; });
+    saveAndAdvanceClick803();
+    var now = activeRow();
+    if (p && now && !before[now.id]) {
+      try { shotPushUndo75({ insPoint7912: true, id: now.id, index: rowIndex(now.id), activeBefore: p.id, matchId: libCurId }); } catch (xU) {}
+    }
+  }
+
+  function entryAdd818(where) {
+    var p = activeRow();
+    if (!p) return;
+    if (typeof s2GapId43 !== "undefined") { if (typeof s2FixRestore778 === "function") s2FixRestore778(); s2GapId43 = null; }
+    if (where === "before") {
+      insertBlankPoint7912("before");
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      return;
+    }
+    holdPaused = false;
+    saveActivePoint();
+    p = activeRow();
+    if (!p) return;
+    var afterSave = pointRows();
+    if (!afterSave.length || afterSave[afterSave.length - 1].id === p.id) {
+      insertBlankPoint7912("after");
+      return;
+    }
+    var waiting = jnState();
+    if (waiting && waiting.type !== "g1" && waiting.ev && waiting.ev.id === p.id) {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      refreshEntryHeader();
+      updateJnStrip();
+      playerPause();
+      return;
+    }
+    insertAfter818(p, true);
+  }
 
   /* v0.79.12: an out-of-order point that fits cleanly in a different chronological slot can be moved there. */
   function chronNo7912(id) { return ptNo7912(id); }
@@ -7080,9 +7242,42 @@
   }
   var holdPaused = false;
   var saveAndAdvanceClick803 = saveAndAdvance;
-  el("btnSaveNext").addEventListener("click", function (ev) {
+  function saveAndNew818(ev) {
     var p = activeRow();
-    if (p && fpIsFinal(p)) return saveAndAdvanceClick803.call(this, ev);
+    if (!p) return;
+    if (fpIsFinal(p)) return saveAndAdvanceClick803.call(this, ev);
+    var pts = pointRows();
+    if (pts.length && pts[pts.length - 1].id === p.id) return addAfterLast818();
+    entryAdd818("after");
+  }
+  el("btnSaveNext").addEventListener("click", function (ev) {
+    return saveAndNew818(ev);
+  });
+  el("btnEntryAddBefore").addEventListener("click", function () {
+    entryAdd818("before");
+  });
+  // v0.81.8: Shift+[ / Shift+] insert before / after, the same as the two arrows.
+  document.addEventListener("keydown", function (ev) {
+    if (!ev.shiftKey || (ev.code !== "BracketLeft" && ev.code !== "BracketRight")) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing || ev.defaultPrevented) return;
+    if (currentTab !== "entry" || !activeRow()) return;
+    if (isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement)) return;
+    if (typeof retime75 !== "undefined" && retime75) return;
+    if (document.querySelector('.ff-modal:not(.hidden)')) return;
+    var sr = el("srOverlay791");
+    if (sr && sr.getClientRects().length) return;
+    if (window.TTVersion && window.TTVersion.outdated()) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (ev.repeat) return;
+    el(ev.code === "BracketLeft" ? "btnEntryAddBefore" : "btnEntryAddAfter").click();
+  });
+  el("btnEntryAddAfter").addEventListener("click", function () {
+    var p = activeRow();
+    if (!p) return;
+    var pts = pointRows();
+    if (pts.length && pts[pts.length - 1].id === p.id) return addAfterLast818();
+    entryAdd818("after");
   });
   // v0.29: Final point checkbox = the user's own choice for this point (auto-detect stops overriding it).
   el("chkFinalPoint").addEventListener("change", function () {
@@ -7393,36 +7588,6 @@
   Array.prototype.forEach.call(document.querySelectorAll("#tabs button"), function (b) {
     b.addEventListener("click", function () { saveActivePoint(); showTab(b.getAttribute("data-tab")); });
   });
-
-  /* v0.06: a solo tap of Left Shift (pressed and released with no other key in between) = Play/Pause.
-     Shift + Left/Right arrow (skip 2 seconds) or typing a capital letter presses another key first, so it never toggles. */
-  var leftShiftSolo = false;
-  document.addEventListener("keydown", function (ev) {
-    if (ev.code === "ShiftRight") { leftShiftSolo = false; return; } // v0.79.11: Left Shift + Right Shift is not a solo tap
-    if (ev.code === "ShiftLeft" || ev.key === "Shift") {
-      if (ev.code !== "ShiftLeft" || ev.repeat) return;
-      var typingShift = isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement);
-      leftShiftSolo = !typingShift && !ev.ctrlKey && !ev.altKey && !ev.metaKey;
-      return;
-    }
-    leftShiftSolo = false;
-  }, true);
-  window.addEventListener("blur", function () { leftShiftSolo = false; });
-  // v0.79.11: Shift + mouse (click, drag, right-click, double-click, wheel) is not a solo Shift tap.
-  ["pointerdown", "mousedown", "wheel"].forEach(function (type7911) {
-    document.addEventListener(type7911, function () { leftShiftSolo = false; }, true);
-  });
-  document.addEventListener("keyup", function (ev) {
-    if (ev.code !== "ShiftLeft") return;
-    var wasSolo = leftShiftSolo;
-    leftShiftSolo = false;
-    if (!wasSolo) return;
-    if (isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement)) return;
-    if (el("ffmpegModal") && !el("ffmpegModal").classList.contains("hidden")) return;
-    if (!(VP.mode === "yt" || VP.mode === "local")) return;
-    playerToggle();
-  }, true);
-
 
   /* =====================================================================
      v0.71: Merge neighbouring points, [ / ] point navigation, remembered arrow skip
@@ -13725,21 +13890,121 @@
     }
     return false;
   }
+  function headerName818(node) { return node && typeof node.peFullName818 === "string" ? node.peFullName818 : ""; }
+  function cutHeaderNames818(a, b, total) {
+    var x = Array.from(a), y = Array.from(b);
+    if (x.length + y.length <= total) return [a, b];
+    if (!x.length) return ["", y.slice(0, total).join("")];
+    if (!y.length) return [x.slice(0, total).join(""), ""];
+    var short = Math.min(x.length, y.length);
+    if (total - short >= short) {
+      if (x.length > y.length) return [x.slice(0, total - y.length).join(""), b];
+      return [a, y.slice(0, total - x.length).join("")];
+    }
+    var n = Math.floor(total / 2);
+    return [x.slice(0, n).join(""), y.slice(0, n).join("")];
+  }
   function fitRcv7918() {
     var span = el("peRcv7918");
     if (!span) return;
-    if (!span.textContent) { span.style.display = "none"; return; }
-    var row = span.parentElement;
-    if (!row || row.clientWidth === 0) return; // header not visible; checked again when it shows
-    span.style.display = "";
-    if (peHeaderClipped7918(row)) span.style.display = "none";
+    span.style.display = span.textContent ? "" : "none";
+    var sg = el("peSetGame");
+    if (sg) sg.title = sg.textContent || "";
+    var line = el("peRoles818"), side = el("peCourt818"), srv = el("peSrv797");
+    if (!line || !side) return;
+    side.style.display = side.textContent ? "" : "none";
+    if (!srv || typeof srv.peFullName818 !== "string") return;
+    var a = headerName818(srv), b = headerName818(span);
+    var label = typeof side.peFullSide818 === "string" ? side.peFullSide818 : "";
+    function set(node, text) { if (node.textContent !== text) node.textContent = text; }
+    function show(names, shortSide) {
+      var x = names[0], y = names[1];
+      set(srv, a ? "Srv: " + x : "");
+      set(span, b ? (a ? "\u00b7 Rcv: " : "Rcv: ") + y : "");
+      var c = shortSide && label === "Deuce" ? "Deu" : label;
+      set(side, c ? (a || b ? "\u00b7 " : "") + c : "");
+    }
+    show([a, b], false);
+    if (line.clientWidth === 0) return;
+    var style = getComputedStyle(line);
+    var gap = parseFloat(style.columnGap) || 0;
+    function num(v) { return parseFloat(v) || 0; }
+    var box = line.getBoundingClientRect();
+    var left = box.left + num(style.borderLeftWidth) + num(style.paddingLeft);
+    var right = box.right - num(style.borderRightWidth) - num(style.paddingRight);
+    var available = right - left;
+    function fits() {
+      var children = Array.prototype.filter.call(line.children, function (c) {
+        return c.textContent && getComputedStyle(c).display !== "none";
+      });
+      var needed = Math.max(0, children.length - 1) * gap, clipped = false;
+      children.forEach(function (c) {
+        var range = document.createRange();
+        range.selectNodeContents(c);
+        var r = range.getBoundingClientRect(), cb = c.getBoundingClientRect();
+        var cs = getComputedStyle(c);
+        var extra = num(cs.paddingLeft) + num(cs.paddingRight) + num(cs.borderLeftWidth) + num(cs.borderRightWidth);
+        needed += r.width + extra + num(cs.marginLeft) + num(cs.marginRight);
+        if (r.left < left - 0.01 || r.right > right + 0.01 || cb.left < left - 0.01 || cb.right > right + 0.01) clipped = true;
+        if (r.width > cb.width + 0.05) clipped = true;
+      });
+      return !clipped && needed <= available + 0.01;
+    }
+    if (fits()) return;
+    if (label === "Deuce") {
+      show([a, b], true);
+      if (fits()) return;
+    }
+    var total = Array.from(a).length + Array.from(b).length;
+    var previous = "";
+    for (var t = total - 1; t >= 0; t--) {
+      var names = cutHeaderNames818(a, b, t);
+      if (names[0] !== a) names[0] = names[0].replace(/\s+$/, "");
+      if (names[1] !== b) names[1] = names[1].replace(/\s+$/, "");
+      var key = JSON.stringify(names);
+      if (key === previous) continue;
+      previous = key;
+      show(names, true);
+      if (fits()) return;
+    }
+    // Even with no name characters, keep both labels and the court side.
+    show(["", ""], true);
+  }
+  var headerCourtInfo818 = null;
+  function updateCourt818(info, p) {
+    var side = el("peCourt818");
+    if (!side) return;
+    headerCourtInfo818 = info;
+    var c = "";
+    try {
+      if (info && info.sectionLabel !== "(no game)") {
+        if (info.inTb) c = info.court === "ad" ? "ad" : (info.court === "deuce" ? "deuce" : "");
+        else {
+          var raw = (elCodeInput && elCodeInput.value) || (p ? p.code : "");
+          var flags = splitCode(raw || "").flags;
+          var deciding = info.isNoAdDeciding || (info.isNoAdSet && /, 40-40$/.test(String(info.scoreBefore || "")));
+          if (deciding) c = dfCourtSide7925(info, flags);
+          else c = info.court === "ad" ? "ad" : (info.court === "deuce" ? "deuce" : "");
+        }
+      }
+    } catch (eC818) { c = ""; }
+    var label = c === "deuce" ? "Deuce" : (c === "ad" ? "Ad" : "");
+    side.peFullSide818 = label;
+    var hasBefore = Boolean(el("peSrv797").textContent || el("peRcv7918").textContent);
+    var text = label ? (hasBefore ? "\u00b7 " : "") + label : "";
+    if (side.textContent !== text) side.textContent = text;
+    side.title = label ? "Court side: " + label : "";
+    side.setAttribute("data-tiebreak", info && info.inTb ? "1" : "0");
+    side.style.display = label ? "" : "none";
+    fitRcv7918();
   }
   function updateRcv7918(info, p) {
     var span = el("peRcv7918");
     if (!span) return;
     var n = "";
     try { n = rcvName7918(info, p); } catch (eR7918) { n = ""; }
-    span.textContent = n ? "\u00b7 Rcv: " + n : "";
+    span.peFullName818 = n ? String(n) : "";
+    span.textContent = n ? (el("peSrv797").textContent ? "\u00b7 Rcv: " : "Rcv: ") + n : "";
     span.title = n ? "Who received this point: " + n : "";
     fitRcv7918();
   }
@@ -13747,7 +14012,7 @@
     var row = document.querySelector("#peHeadCard .r1");
     if (!row) return;
     if (typeof ResizeObserver === "function") {
-      try { new ResizeObserver(function () { fitRcv7918(); }).observe(row); } catch (eO7918) {}
+      try { var rolesObserver818 = new ResizeObserver(function () { fitRcv7918(); }); rolesObserver818.observe(row); if (el("peRoles818")) rolesObserver818.observe(el("peRoles818")); } catch (eO7918) {}
     }
     var t7918 = null;
     window.addEventListener("resize", function () { clearTimeout(t7918); t7918 = setTimeout(fitRcv7918, 60); });
@@ -17063,7 +17328,7 @@
     ppArm55 = { id: r.id, start: st, target: tg.target, why: tg.why };
   }
   function clearPointPause55() { ppArm55 = null; }
-  /* v0.63.2: normal playback (main Play button, Space, Shift) also pauses at a point's End.
+  /* v0.63.2: normal playback (main Play button, Space) also pauses at a point's End.
      Only a small forward step during playback counts, so jumps / seeks never pause on arrival. */
   var ppLastT632 = null, ppLastPlaying632 = false;
   /* v0.77.3: skip auto-pause at the old End while re-tagging, or after the user resumes playback at/past the End. */
@@ -25415,7 +25680,7 @@ var TTBrowserMp4Exporter = (function () {
     if (!v) return;
     v.addEventListener("pointerdown", function () { setTimeout(function () { try { if (document.activeElement === v) v.blur(); } catch (e) {} }, 0); });
     v.addEventListener("focus", function () { setTimeout(function () { try { if (document.activeElement === v) v.blur(); } catch (e) {} }, 0); });
-    /* v0.77.5: Space never belongs to the video player's own controls (Play/Pause is Z / K / Left Shift).
+    /* v0.77.5: Space never belongs to the video player's own controls (Play/Pause is Z / K).
        Capture phase + preventDefault (no stopPropagation) cancels the player's play/pause toggle, and the key still
        reaches Point Entry's Rally Shot handler. */
     try { v.setAttribute("tabindex", "-1"); } catch (eT) {}
