@@ -6,7 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.81.10
+  TennisTracker Tagger  v0.82.0
+  v0.82.0: Point Entry shows the shot code and the tags in two separate boxes. The shot code box is on the left, then Backspace and Clear, then the tags box on the right. Backspace edits only the shot code and never removes tags. Clear clears only the shot code and keeps the tags. A small x inside the tags box clears only the tags. Both can be undone with Ctrl+Z. The point is still saved as one combined code, so existing libraries load and split as before. Click the tags box to type tags. Fault (F) only moves forward, from no fault to 1st fault to double fault, and stops there. Backspace removes one fault at a time.
   v0.81.10: Start/End and Fault/2nd serve lines in black and aligned in columns. The Fault button tooltip now describes what the next press does. Grayed Serve and Rally buttons explain why they are unavailable and how to retag the point.
   v0.81.9: + Point label boxed and darker; Merge prev / Merge next moved under + Point. The Tag Serve Gaps checkbox is now a Serve Gap Tracking On / Off button. The toggle sits on the left above Start/End, under the server and returner line.
     Clicking the header version opens Doubles Tools in the same tab.
@@ -1948,6 +1949,8 @@
   ["keydown", "keypress", "keyup"].forEach(function (type) {
     window.addEventListener(type, function (ev) {
       var ci = document.getElementById("codeInput");
+      var ti820 = document.getElementById("tagsInput");
+      if (ti820 && ci && ev.target !== ci && document.activeElement !== ci && (ev.target === ti820 || document.activeElement === ti820)) ci = ti820; // v0.82.0: tags box types like the code box
       if (type === "keyup" && swallowKeyUp && (ev.key === swallowKeyUp || ev.code === swallowKeyUp)) {
         swallowKeyUp = "";
         ev.stopPropagation(); ev.stopImmediatePropagation();
@@ -1976,6 +1979,8 @@
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     var ci = document.getElementById("codeInput");
     if (ci && (ev.target === ci || document.activeElement === ci)) return;
+    var ti820 = document.getElementById("tagsInput");
+    if (ti820 && (ev.target === ti820 || document.activeElement === ti820)) return; // v0.82.0
     if (ev.repeat && repairBackspace) {
       ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
       return;
@@ -1995,7 +2000,7 @@
 <script>
 (function () {
   "use strict";
-  var page="tagger", version="0.81.10", outdated=false;
+  var page="tagger", version="0.82.0", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -2562,11 +2567,35 @@
   .tip-wrap8110 > .tok-btn { flex: 1 1 auto; width: 100%; min-width: 0; }
   .tip-wrap8110.has-tip8110 > .tok-btn:disabled { pointer-events: none; }
 </style>
+<style id="tt820style">
+  /* v0.82.0: shot code box, Backspace, Clear, then the tags box on the right */
+  #codeInputWrap { flex: 1 1 0; min-width: 0; }
+  .tags-input-wrap820 { position: relative; flex: 0 0 104px; width: 104px; min-width: 0; display: flex; align-items: center; margin-left: auto; }
+  .tags-input-wrap820 .tags-input820 { width: 100%; padding: 3px 22px 3px 6px; box-sizing: border-box; }
+  #tagsInputWrap #tagsInput.tags-input820:focus { outline: 2px solid #1a73e8; outline-offset: 1px; border-color: #1a73e8; box-shadow: none; background: #ffffff; }
+  .tags-clear820 { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); width: 18px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #5f6368; font-size: 17px; font-weight: 600; line-height: 20px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .tags-clear820:hover { background: #f1f3f4; color: #202124; }
+  .tags-clear820.hidden { display: none; }
+  #tagsInputWrap.typing820 .tags-clear820 { visibility: hidden; }
+  #tagsInputWrap.typing820 .tags-input820 { padding-right: 6px; }
+  /* wider rows give the tags box more room for longer tag lists */
+  .code-row820.tags-wide820 .tags-input-wrap820 { flex-basis: 150px; width: 150px; }
+  /* the Typing badge hides when its box is too narrow to show it beside the text */
+  #codeInputWrap.badge-tight820 .code-typing815, #tagsInputWrap.badge-tight820 .code-typing815 { display: none; }
+  .code-row820.tags-below820 { flex-wrap: wrap; row-gap: 4px; }
+  .code-row820.tags-below820 .tags-input-wrap820 { flex: 1 1 100%; width: 100%; margin-left: 0; }
+  .dim815 .tags-clear820 { pointer-events: none; }
+  #paneEntry .inline-row > .sf-wrap79 { flex: 1.7 1 0; gap: 4px; }
+  #paneEntry #btnServeFault.tok-btn.kbcorner66 { padding-left: 4px; padding-right: 17px; gap: 3px; }
+  #btnServeFault .fault-bs-cue820 { display: inline-flex; align-items: center; flex: 0 0 auto; font-size: 18px; font-weight: 700; line-height: 1; pointer-events: none; user-select: none; }
+  #btnServeFault .fault-bs-cue820.hidden { display: none; }
+  #btnServeFault #serveFaultLbl { overflow: visible; text-overflow: clip; white-space: nowrap; }
+</style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.81.10</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.82.0</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2785,14 +2814,19 @@
           <div class="jn-strip hidden" id="jnStrip"><div class="jn-text" id="jnText"></div><div class="jn-btns" id="jnBtns"></div><div class="jn-note hidden" id="jnNote"></div></div>
 
           <div class="card">
-            <div class="inline-row">
+            <div class="inline-row code-row820" id="codeRow820">
               <div class="code-input-wrap" id="codeInputWrap">
-                <input id="codeInput" class="code-input" type="text" tabindex="-1" autocomplete="off" spellcheck="false" placeholder="Tap buttons or type code">
+                <input id="codeInput" class="code-input" type="text" tabindex="-1" autocomplete="off" spellcheck="false" placeholder="Code" aria-label="Shot code" title="Shot code. Click to type.">
                 <span id="dfBadge" class="df-badge hidden" aria-hidden="true">(df)</span>
                 <span id="codeTyping815" class="code-typing815 hidden" title="Enter or Esc to finish typing">Typing <kbd>Esc</kbd></span>
               </div>
               <button type="button" id="btnBackspace" class="btn-small" title="Backspace">&#9003;</button>
-              <button type="button" id="btnClearDraft" class="btn-small" title="Clear Draft">Clear</button>
+              <button type="button" id="btnClearDraft" class="btn-small" title="Clear the shot code and keep the tags (Ctrl+Z undoes)">Clear</button>
+              <div class="tags-input-wrap820" id="tagsInputWrap">
+                <input id="tagsInput" class="code-input tags-input820" type="text" tabindex="-1" autocomplete="off" spellcheck="false" placeholder="Tags" aria-label="Tags" title="Tags for this point. Click to type tags.">
+                <button type="button" id="btnClearTags820" class="tags-clear820" tabindex="-1" title="Clear tags (Ctrl+Z undoes)" aria-label="Clear tags">&#215;</button>
+                <span id="tagsTyping820" class="code-typing815 hidden" title="Enter or Esc to finish typing">Typing <kbd>Esc</kbd></span>
+              </div>
             </div>
             <div id="svSpellRow77" class="sv-spell-row77 hidden" aria-live="polite">
               <span id="svSpellBadge77" class="sv-spell-badge77"></span>
@@ -2815,7 +2849,7 @@
           <div class="card">
             <div class="inline-row">
               <span class="inline-lbl">Serve</span>
-              <span class="sf-wrap79"><button type="button" class="tok-btn kbcorner66 sf-btn79 st-1st" id="btnServeFault" data-action="serve-fault" title="Tag 1st serve fault (F)"><span class="lbl" id="serveFaultLbl">Fault</span><kbd class="kbcap66">F</kbd></button><span class="sf-badge79 st-1st" id="serveStateBadge79" title="Current serve state">1st</span></span>
+              <span class="sf-wrap79"><button type="button" class="tok-btn kbcorner66 sf-btn79 st-1st" id="btnServeFault" data-action="serve-fault" title="Tag 1st serve fault (F)"><span class="lbl" id="serveFaultLbl">Fault</span><kbd class="kbcap66">F</kbd><span id="faultBsCue820" class="fault-bs-cue820 hidden" aria-hidden="true" title="Backspace removes a fault">&#9003;</span></button><span class="sf-badge79 st-1st" id="serveStateBadge79" title="Current serve state">1st</span></span>
               <button type="button" class="tok-btn" id="btnAce" data-action="ace"><span class="lbl">Ace</span><span class="code" id="aceCode" title="Keyboard: A">A</span></button>
               <span class="serve-wait800 hidden" id="serveWait800" aria-live="polite" title="What Tagger is waiting for on this point"></span>
             </div>
@@ -3732,9 +3766,29 @@
   }
   function backspaceCode(raw) {
     var sp = splitCode(raw);
+    // v0.82.0: Backspace edits only the shot code and never removes tags.
+    var fault = backFault820(raw);
+    if (fault != null) return fault;
     if (sp.core.length > 0) return joinCode(sp.core.slice(0, -1), sp.flags);
-    if (sp.flags.length > 0) return joinCode("", sp.flags.slice(0, -1));
-    return "";
+    return joinCode("", sp.flags);
+  }
+  // v0.82.0: remove one fault when the serve itself is the last thing in the shot code.
+  function backFault820(raw) {
+    var sp = splitCode(raw);
+    var c = String(sp.core || "").toLowerCase();
+    if (/^(?:df|123d?|12d)[nwg]*$/.test(c)) return joinCode("12", sp.flags);
+    if (c === "12" || c === "2") return joinCode("1", sp.flags);
+    return null;
+  }
+  function faultAtEnd820(raw) {
+    var c = String(splitCode(raw).core || "").toLowerCase();
+    return c === "12a" || /^(?:df|123d?|12d)[nwg]*$/.test(c);
+  }
+  var keepServeGaps820 = false;
+  function keepGapsWhile820(fn) {
+    var old = keepServeGaps820;
+    keepServeGaps820 = true;
+    try { return fn(); } finally { keepServeGaps820 = old; }
   }
   function getExpectedNextRally(core) {
     if (!core || /^(?:(?:df|123d?|12d)[nwg]*|1a|2a|12a)$/i.test(core)) return "";
@@ -3758,12 +3812,12 @@
     var sp = splitCode(raw);
     var c = sp.core.toLowerCase();
     if (c === "1a" || c === "2a") return joinCode("12a", sp.flags);
-    if (c === "12a") return joinCode("1a", sp.flags);
+    if (c === "12a") return raw; // v0.82.0: Fault only moves forward
     if (c && !/^(?:1|2|12|(?:df|123d?|12d)[nwg]*)$/i.test(c)) return raw; // v0.81.1: once a return or rally shot exists, Fault does nothing (it used to toggle 1st / 2nd serve)
     var st = getServeState(sp.core);
     if (st === 0) return applyServeToken(raw, "12");
     if (st === 1) return stripServeQualNA78(joinCode("123", sp.flags.filter(function (f) { return f !== "-ast"; })));
-    return joinCode("1", sp.flags);
+    return raw; // v0.82.0: stop at double fault; Backspace removes a fault
   }
   /* v0.81.1: true when the code already has a return, rally shot or ending, so Fault no longer applies. */
   function faultNotApplicable811(raw) {
@@ -4711,22 +4765,51 @@
   var elCodeInput = el("codeInput");
   var pendingDisplay815 = null;
   var codeValue815 = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
-  function visibleCode815() { return codeValue815.get.call(elCodeInput); }
+  /* v0.82.0: the code box shows only the shot code and the tags box shows only the tags.
+     The combined code (shot code + tags) is kept here, so every reader and writer of
+     elCodeInput.value still sees the same combined string as before. */
+  var combined820 = "";
+  var elTagsInput820 = el("tagsInput");
+  var tagsRaw820 = null; // text as typed in the tags box while it is being edited
+  function coreShown820(combined) {
+    var s = String(combined == null ? "" : combined);
+    var i = s.indexOf("-");
+    return (i < 0 ? s : s.slice(0, i)).replace(/\s+/g, "");
+  }
+  function tagsText820(combined) { return splitCode(combined).flags.join(" "); }
+  function paintSplit820(shownCombined) {
+    var core = coreShown820(shownCombined);
+    if (codeValue815.get.call(elCodeInput) !== core) codeValue815.set.call(elCodeInput, core);
+    if (elTagsInput820 && tagsRaw820 === null) {
+      var t = tagsText820(shownCombined);
+      if (elTagsInput820.value !== t) elTagsInput820.value = t;
+    }
+    syncTagsClear820();
+  }
+  function syncTagsClear820() {
+    var b = el("btnClearTags820");
+    if (!b || !elTagsInput820) return;
+    var empty = !String(elTagsInput820.value || "").trim();
+    b.classList.toggle("hidden", empty);
+  }
+  function visibleCode815() { return combined820; }
   Object.defineProperty(elCodeInput, "value", {
     configurable: true, enumerable: codeValue815.enumerable,
     get: function () {
-      var v = codeValue815.get.call(this);
+      var v = combined820;
       if (pendingDisplay815 && v === pendingDisplay815.shown) return pendingDisplay815.base;
       return v;
     },
     set: function (v) {
       var text = v == null ? "" : String(v);
       if (pendingDisplay815 && pendingWinnerSwap === pendingDisplay815.owner && text === pendingDisplay815.base) {
-        if (codeValue815.get.call(this) !== pendingDisplay815.shown) codeValue815.set.call(this, pendingDisplay815.shown);
+        combined820 = text;
+        paintSplit820(pendingDisplay815.shown);
         return;
       }
       pendingDisplay815 = null;
-      codeValue815.set.call(this, v);
+      combined820 = text;
+      paintSplit820(text);
     }
   });
   function syncPendingDisplay815() {
@@ -4736,23 +4819,23 @@
       if (pendingDisplay815) {
         var old = pendingDisplay815;
         pendingDisplay815 = null;
-        if (visibleCode815() === old.shown) codeValue815.set.call(elCodeInput, old.base);
+        if (visibleCode815() === old.shown) { combined820 = old.base; paintSplit820(old.base); }
       }
       if (visibleCode815() !== base) return;
       var shown = base;
       pendingDisplay815 = { owner: pendingWinnerSwap, base: base, shown: shown };
-      codeValue815.set.call(elCodeInput, shown);
+      paintSplit820(shown);
     } else if (pendingDisplay815) {
       var prev = pendingDisplay815;
       pendingDisplay815 = null;
-      if (visibleCode815() === prev.shown) codeValue815.set.call(elCodeInput, prev.base);
+      if (visibleCode815() === prev.shown) { combined820 = prev.base; paintSplit820(prev.base); }
     }
   }
   function clearPendingDisplay815() {
     if (!pendingDisplay815) return;
     var prev = pendingDisplay815;
     pendingDisplay815 = null;
-    if (visibleCode815() === prev.shown) codeValue815.set.call(elCodeInput, prev.base);
+    if (visibleCode815() === prev.shown) { combined820 = prev.base; paintSplit820(prev.base); }
   }
   var elNextHint = el("nextHint");
   var elServeFaultLbl = el("serveFaultLbl");
@@ -5086,9 +5169,9 @@
       var ending = phase === "ace" ? "This point ended with an ace." : phase === "df" ? "This point ended with a double fault." : "This point has ended.";
       if (fault) {
         var st = getServeState(sp.core);
-        var tip = st === 2 ? "Clear faults, back to 1st serve (F)" : st === 1 ? "Tag double fault (F)" : "Tag 1st serve fault (F)";
-        if (core === "12a") tip = "Clear faults, back to 1st serve (F)";
-        if (core === "2a") tip = "Mark this ace as a 2nd serve ace (F)";
+        var tip = st === 2 ? "Double fault tagged. Backspace removes a fault" : st === 1 ? "Tag double fault (F). Backspace removes a fault" : "Tag 1st serve fault (F)";
+        if (core === "12a") tip = "2nd serve ace tagged. Backspace removes the ace first";
+        if (core === "1a" || core === "2a") tip = "Mark this ace as a 2nd serve ace (F)";
         if (faultNotApplicable811(raw)) {
           tip = phase === "mid" ? "Fault can only be changed before the rally starts." + clear :
             ended ? ending + " Fault is unavailable." + clear :
@@ -5284,6 +5367,7 @@
     var act = btn.getAttribute("data-action");
     var val = btn.getAttribute("data-val");
     var cur = elCodeInput.value;
+    if (act === "serve-fault" && faultAtEnd820(cur)) return; // v0.82.0: further Fault presses do nothing
     // v0.08: clicking a Hit By player while the 4-option winner conflict prompt is open in Doubles records a tentative pick.
     if (act === "final-hitter" && pendingWinnerSwap && isDoubles() && pendingWinnerSwap.draft === cur) {
       var pickSl = btn.getAttribute("data-slot") || "";
@@ -5300,7 +5384,7 @@
     }
     if (act === "serve-fault") {
       elCodeInput.value = cycleServeFault(cur);
-      noteServeFaultChange(cur, elCodeInput.value);
+      keepGapsWhile820(function () { noteServeFaultChange(cur, elCodeInput.value); });
     } else if (act === "ace") {
       elCodeInput.value = toggleAce(cur);
     } else if (act === "rally-next") {
@@ -5365,7 +5449,8 @@
       }
     }
     syncButtonHighlights();
-    commitDraft();
+    if (act === "serve-fault") keepGapsWhile820(commitDraft);
+    else commitDraft();
   });
 
   /* v0.35: true only for places where letters are typed (text boxes, text areas, drop-down lists, editable text).
@@ -5466,7 +5551,7 @@
     p.code = elCodeInput.value.trim();
     try { shotTimesAfterCodeChange75(p, stBefore75, p.code); } catch (eSt75) {} // v0.75
     try { shotHittersAfterCodeChange76(p, stBefore75, p.code); } catch (eSh76) {} // v0.76
-    syncSecondServeFields(p, p.code);
+    syncSecondServeFields(p, p.code, stBefore75);
     save();
     renderPointsList();
     refreshEntryHeader();
@@ -5486,9 +5571,10 @@
   function saveActivePoint() {
     var p = activeRow();
     if (!p) return;
+    var beforeSave820 = p.code || "";
     p.code = finalCodeForSave();
     elCodeInput.value = p.code;
-    syncSecondServeFields(p, p.code);
+    syncSecondServeFields(p, p.code, beforeSave820);
     p.notes = el("notesInput").value;
     // v0.77.9: a typed Start is committed to the point that was open while typing (see commitTypedTs779).
     commitTypedTs779();
@@ -7211,9 +7297,28 @@
     renderPointsList();
   });
   // Manual edits are normal text edits. Reopen, update, or close the repair choices to match the resulting text.
+  // v0.82.0: combine the typed shot code with the current tags. Tags typed into the shot code
+  // box (anything from a dash on) move over to the tags box.
+  function combineTypedCore820() {
+    var typed = codeValue815.get.call(elCodeInput);
+    var spT = splitCode(typed);
+    var flags = splitCode(combined820).flags;
+    if (String(typed).indexOf("-") >= 0 && spT.flags.length) flags = spT.flags;
+    var core = spT.core;
+    if (String(typed).indexOf("-") >= 0) {
+      var caret = elCodeInput.selectionStart;
+      codeValue815.set.call(elCodeInput, core);
+      if (caret != null) { caret = Math.min(caret, core.length); try { elCodeInput.setSelectionRange(caret, caret); } catch (eC) {} }
+    }
+    combined820 = joinCode(core, flags);
+    tagsRaw820 = null;
+    if (elTagsInput820) { var t = flags.join(" "); if (elTagsInput820.value !== t) elTagsInput820.value = t; }
+    syncTagsClear820();
+    return combined820;
+  }
   elCodeInput.addEventListener("input", function () {
     var previous815 = pendingWinnerSwap;
-    var actual815 = visibleCode815();
+    var actual815 = combineTypedCore820();
     var p815 = activeRow();
     pendingDisplay815 = null;
     pendingWinnerFix = null;
@@ -7227,12 +7332,13 @@
       pendingWinnerSwap = { winner: typed815.winner, draft: typed815.draft, pickedSlot: previous815 ? previous815.pickedSlot : "" };
       pendingDisplay815 = { owner: pendingWinnerSwap, base: typed815.draft, shown: typed815.draft };
       var caret816 = elCodeInput.selectionStart;
-      codeValue815.set.call(elCodeInput, typed815.draft);
+      paintSplit820(typed815.draft); // v0.82.0
       if (document.activeElement === elCodeInput && caret816 != null) {
+        var dCore816 = coreShown820(typed815.draft), aCore816 = coreShown820(actual815);
         var at816 = 0;
-        while (at816 < typed815.draft.length && at816 < actual815.length && typed815.draft.charAt(at816) === actual815.charAt(at816)) at816++;
-        var moved816 = caret816 > at816 ? Math.max(at816, caret816 - (actual815.length - typed815.draft.length)) : caret816;
-        moved816 = Math.min(moved816, typed815.draft.length);
+        while (at816 < dCore816.length && at816 < aCore816.length && dCore816.charAt(at816) === aCore816.charAt(at816)) at816++;
+        var moved816 = caret816 > at816 ? Math.max(at816, caret816 - (aCore816.length - dCore816.length)) : caret816;
+        moved816 = Math.min(moved816, dCore816.length);
         elCodeInput.setSelectionRange(moved816, moved816);
       }
       syncButtonHighlights();
@@ -7286,8 +7392,11 @@
       if (c815) { c815.click(); this.blur(); return; }
     }
     pendingWinnerFix = null; closeWinnerSwap();
+    var keepB820 = backFault820(elCodeInput.value) != null;
     elCodeInput.value = backspaceCode(elCodeInput.value);
-    syncButtonHighlights(); commitDraft(); this.blur();
+    syncButtonHighlights();
+    if (keepB820) keepGapsWhile820(commitDraft); else commitDraft();
+    this.blur();
   });
   el("btnGoBackShot").addEventListener("click", function () {
     var gb = goBackAlreadyUsed() ? null : trimOneRallyShot(elCodeInput.value);
@@ -7304,21 +7413,93 @@
     var p = activeRow();
     // audit fix: Clear clears only the code. The End time (endTime / endTimeRaw) stays as it was.
     var beforeClear = p ? String(p.code || "").trim() : "";
-    elCodeInput.value = "1"; // v0.77.5: Clear leaves the 1st-serve "1" in place
+    // v0.82.0: Clear clears only the shot code and keeps the tags.
+    var keptFlags820 = splitCode(elCodeInput.value).flags;
+    var cleared820 = joinCode("1", keptFlags820);
+    elCodeInput.value = cleared820; // v0.77.5: Clear leaves the 1st-serve "1" in place
     if (typeof s2NextT42 !== "undefined") s2NextT42 = null; // v0.42
     if (typeof s2GapId43 !== "undefined") s2GapId43 = null; // v0.43
     syncButtonHighlights(); commitDraft(); this.blur();
     // audit fix: the code change above puts an undo step on the Ctrl+Z stack; make sure one is there, then say so.
     try {
-      if (p && beforeClear !== "1") {
+      if (p && beforeClear !== cleared820) {
         var topU = shotUndo75.length ? shotUndo75[shotUndo75.length - 1] : null;
-        if (!topU || topU.id !== p.id || topU.afterCode !== "1" || topU.beforeCode !== beforeClear) {
-          shotPushUndo75({ id: p.id, beforeCode: beforeClear, before: null, afterCode: "1", after: Array.isArray(p.shotTimes) ? p.shotTimes.slice() : null });
+        if (!topU || topU.id !== p.id || topU.afterCode !== cleared820 || topU.beforeCode !== beforeClear) {
+          shotPushUndo75({ id: p.id, beforeCode: beforeClear, before: null, afterCode: cleared820, after: Array.isArray(p.shotTimes) ? p.shotTimes.slice() : null });
         }
         setStatus("info", "Cleared, Ctrl+Z to undo");
       } else setStatus("", "");
     } catch (eClr) { setStatus("", ""); }
   });
+
+  /* v0.82.0: tags box. Tags are parsed the same way the combined code is parsed: each
+     dash group is a flag, letters are lowercased. A missing leading dash is added. */
+  function parseTagsText820(text) {
+    var s = String(text || "").trim();
+    if (!s) return [];
+    if (s.indexOf("-") < 0) s = "-" + s.replace(/\s+/g, " -");
+    else if (s.charAt(0) !== "-") s = "-" + s;
+    return splitCode("1 " + s).flags;
+  }
+  function setTags820(flags) {
+    var core = splitCode(elCodeInput.value).core;
+    pendingWinnerFix = null;
+    elCodeInput.value = joinCode(core, flags);
+    syncButtonHighlights();
+    commitDraft();
+  }
+  if (elTagsInput820) {
+    elTagsInput820.addEventListener("input", function () {
+      tagsRaw820 = elTagsInput820.value;
+      var core = splitCode(combined820).core;
+      var flags = parseTagsText820(tagsRaw820);
+      pendingDisplay815 = null;
+      combined820 = joinCode(core, flags);
+      syncTagsClear820();
+      syncButtonHighlights();
+      commitDraft();
+    });
+    elTagsInput820.addEventListener("blur", function () {
+      tagsRaw820 = null;
+      var t = tagsText820(combined820);
+      if (elTagsInput820.value !== t) elTagsInput820.value = t;
+      syncTagsClear820();
+    });
+    elTagsInput820.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") { ev.preventDefault(); ev.stopPropagation(); elTagsInput820.blur(); }
+    });
+    elTagsInput820.addEventListener("tt-code-enter", function () { elTagsInput820.blur(); });
+    elTagsInput820.addEventListener("tt-code-escape", function () { elTagsInput820.blur(); });
+  }
+  if (el("btnClearTags820")) {
+    el("btnClearTags820").addEventListener("mousedown", function (ev) { ev.preventDefault(); });
+    el("btnClearTags820").addEventListener("click", function (ev) {
+      ev.preventDefault(); ev.stopPropagation();
+      var sp = splitCode(elCodeInput.value);
+      if (!sp.flags.length) { this.blur(); return; }
+      tagsRaw820 = null;
+      setTags820([]);
+      this.blur();
+      setStatus("info", "Tags cleared, Ctrl+Z to undo");
+    });
+  }
+  (function () {
+    var row = el("codeRow820");
+    if (!row) return;
+    function fit820() {
+      var w = row.getBoundingClientRect().width;
+      if (!w) return;
+      row.classList.toggle("tags-below820", w < 236);
+      row.classList.toggle("tags-wide820", w >= 330);
+      var cw = el("codeInputWrap"), tw = el("tagsInputWrap");
+      if (cw) cw.classList.toggle("badge-tight820", cw.getBoundingClientRect().width < 140);
+      if (tw) tw.classList.add("badge-tight820"); /* the tags box is never wide enough for the badge beside the tags */
+    }
+    if (window.ResizeObserver) { try { new ResizeObserver(fit820).observe(row); } catch (eR) {} }
+    window.addEventListener("resize", fit820);
+    setInterval(fit820, 800);
+    fit820();
+  })();
 
   function saveAndAdvance() {
     var p = activeRow();
@@ -8205,8 +8386,10 @@
       var gb = goBackAlreadyUsed() ? null : trimOneRallyShot(elCodeInput.value);
       pendingWinnerFix = null; closeWinnerSwap();
       if (gb != null) markGoBackUsed();
+      var keepK820 = gb == null && backFault820(elCodeInput.value) != null;
       elCodeInput.value = (gb != null) ? gb : backspaceCode(elCodeInput.value);
-      syncButtonHighlights(); commitDraft();
+      syncButtonHighlights();
+      if (keepK820) keepGapsWhile820(commitDraft); else commitDraft();
       return;
     }
 
@@ -8402,10 +8585,17 @@
   function clearSecondServeFields(p) { if (p) { S2_FIELDS.forEach(function (k) { delete p[k]; }); delete p.sgWarnOk; } } // v0.79.6: clearing the gap marks clears Looks OK
 
   // If the code is no longer a 2nd-serve / double-fault code, forget the fault and 2nd-serve marks.
-  function syncSecondServeFields(p, codeStr) {
+  // v0.82.0: Fault and Backspace presses keep existing serve gap timestamps.
+  function syncSecondServeFields(p, codeStr, previous) {
     if (!p) return;
     var k = serveKindOf(codeStr);
-    if (k !== "12" && k !== "df") clearSecondServeFields(p);
+    if (k === "12" || k === "df") return;
+    if (keepServeGaps820) return;
+    if (previous !== undefined) {
+      var pk = serveKindOf(previous);
+      if (pk !== "12" && pk !== "df") return; // keep timestamps retained by an earlier Backspace
+    }
+    clearSecondServeFields(p);
   }
 
   // Remember the moment of the 1st-serve fault (1 -> 12). Going back to 1st serve clears the marks.
@@ -8420,9 +8610,9 @@
         p.faultTimeRaw = Math.round(now * 10) / 10;
         delete p.sgWarnOk; // v0.79.6
       }
-      if (tag2ndOn) { delete p.secondServeStart; delete p.secondServeStartRaw; }
+      if (tag2ndOn && !keepServeGaps820) { delete p.secondServeStart; delete p.secondServeStartRaw; }
     } else if (ka === "1") {
-      clearSecondServeFields(p);
+      if (!keepServeGaps820) clearSecondServeFields(p);
     }
   }
 
@@ -10006,6 +10196,86 @@
       // A new keyboard action means any unfinished pointer sequence is over.
       swallowClick = false;
     }, true);
+  })();
+
+  /* v0.82.0: the tags box follows the same typing rules as the code box. */
+  (function () {
+    var ti = el("tagsInput");
+    if (!ti) return;
+    var pointerAllowed = false;
+    var swallowClick = false;
+    var badge = el("tagsTyping820");
+    var wrap = el("tagsInputWrap");
+    var originalTitle = ti.getAttribute("title");
+    function insideTags(t) { return Boolean(t && (t === ti || (wrap && wrap.contains(t) && !(t.closest && t.closest("#btnClearTags820"))))); }
+    function insideEntry(t) {
+      var pane = el("paneEntry"), footer = el("peFooter");
+      return Boolean(t && ((pane && pane.contains(t)) || (footer && footer.contains(t))));
+    }
+    function setDim(on) {
+      Array.prototype.forEach.call(document.querySelectorAll(".dim815"), function (n) { n.classList.remove("dim815"); });
+      var pane = el("paneEntry"), footer = el("peFooter");
+      if (on && pane) {
+        var n = wrap || ti;
+        while (n && n !== pane && n.parentElement) {
+          Array.prototype.forEach.call(n.parentElement.children, function (sib) {
+            if (sib !== n && sib.tagName !== "SCRIPT" && sib.tagName !== "STYLE") sib.classList.add("dim815");
+          });
+          n = n.parentElement;
+        }
+        if (footer && !pane.contains(footer)) footer.classList.add("dim815");
+      }
+      if (badge) badge.classList.toggle("hidden", !on);
+      if (wrap) wrap.classList.toggle("typing820", on);
+      if (on) ti.setAttribute("title", "Enter or Esc to finish typing");
+      else if (originalTitle !== null) ti.setAttribute("title", originalTitle);
+      else ti.removeAttribute("title");
+    }
+    ti.focus = function (opts) {
+      if (document.activeElement === ti || pointerAllowed) return HTMLElement.prototype.focus.call(ti, opts);
+    };
+    ti.addEventListener("focus", function () {
+      if (!pointerAllowed) { ti.blur(); setDim(false); return; }
+      setDim(true);
+    });
+    ti.addEventListener("blur", function () { pointerAllowed = false; setDim(false); });
+    ["pointerdown", "mousedown", "touchstart"].forEach(function (type) {
+      window.addEventListener(type, function (ev) {
+        if (insideTags(ev.target)) {
+          pointerAllowed = true;
+          if (type === "pointerdown") swallowClick = false;
+          return;
+        }
+        var focused = document.activeElement === ti;
+        if (!focused) {
+          pointerAllowed = false;
+          if (type === "pointerdown") swallowClick = false;
+          return;
+        }
+        if (insideEntry(ev.target)) {
+          swallowClick = true;
+          if (type !== "touchstart") ev.preventDefault();
+          ev.stopPropagation(); ev.stopImmediatePropagation();
+          ti.blur();
+        } else {
+          ti.blur();
+        }
+      }, { capture: true, passive: false });
+    });
+    ["pointerup", "mouseup", "click", "dblclick", "contextmenu"].forEach(function (type) {
+      window.addEventListener(type, function (ev) {
+        if (!swallowClick) {
+          if (type === "click" && ev.detail > 0 && document.activeElement === ti && !insideTags(ev.target)) ti.blur();
+          return;
+        }
+        ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+        if (type === "click" || type === "contextmenu") {
+          swallowClick = false;
+          if (document.activeElement === ti) ti.blur();
+        }
+      }, true);
+    });
+    window.addEventListener("keydown", function () { swallowClick = false; }, true);
   })();
 
   /* ---- Auto-pause on endings ---- */
@@ -22868,11 +23138,17 @@ var TTBrowserMp4Exporter = (function () {
     shotApplying75 = true;
     try {
       if (M.activeId !== p.id) selectPoint(p.id, true);
+      var undoBefore820 = p.code || "";
       p.code = code;
       elCodeInput.value = code;
       shotSet75(p, times);
       if (arguments.length > 3) hitSet76(p, arguments[3]); // v0.76
-      syncSecondServeFields(p, p.code);
+      // v0.82.0: undoing or redoing a fault edit keeps the serve gap timestamps.
+      var uc820 = String(undoBefore820 || ""), un820 = String(p.code || "");
+      var faultMove820 = (backFault820(uc820) != null && splitCode(backFault820(uc820)).core === splitCode(un820).core) ||
+        (backFault820(un820) != null && splitCode(backFault820(un820)).core === splitCode(uc820).core);
+      if (faultMove820) keepGapsWhile820(function () { syncSecondServeFields(p, p.code, undoBefore820); });
+      else syncSecondServeFields(p, p.code, undoBefore820);
       pendingWinnerFix = null;
       syncButtonHighlights();
       save(); renderPointsList(); refreshEntryHeader(); renderSecondServeBar();
@@ -25882,6 +26158,7 @@ var TTBrowserMp4Exporter = (function () {
       var outcome = currentOutcomeOf(raw);
       var used = Boolean(outcome && goBackUsed.id === p.id && goBackUsed.outcome === outcome);
       if (!used && trimOneRallyShot(raw) != null) return "error";
+      if (backFault820(raw) != null) return "fault";
       return "";
     }
     function update816() {
@@ -25894,6 +26171,11 @@ var TTBrowserMp4Exporter = (function () {
         var hide = Boolean(st) && /backspace/i.test(k.textContent || "");
         if (k.classList.contains("bs-hidden816") !== hide) k.classList.toggle("bs-hidden816", hide);
       });
+      var fc = el("faultBsCue820");
+      if (fc && fc.classList.contains("hidden") === (st === "fault")) {
+        fc.classList.toggle("hidden", st !== "fault");
+        el("btnServeFault").classList.toggle("has-bs820", st === "fault");
+      }
       var gb = el("btnGoBackShot");
       if (gb) Array.prototype.forEach.call(gb.querySelectorAll("kbd"), function (k) {
         var hide = st !== "error";
