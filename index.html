@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.81.5
+  TennisTracker Tagger  v0.81.6
+  v0.81.6: While winner repair choices are open, the code box shows the current code again, as it did in v0.81.4. The Backspace button is grayed when Backspace performs another action. The bottom Save & Insert / Save & New button is removed; + Point at the top, left of Prev and Next, saves the current point and asks whether to insert before or after it.
   v0.81.5: The code box shows a pending conflicting S or R without saving it. Cancel or Backspace outside the code box restores the previous point and leaves the video paused. Clicking the code box starts typing mode, freezes shortcuts, and dims Point Entry; Esc or the first click elsewhere leaves typing mode, and Enter commits the text and leaves it. The code box shows when typing mode is on. The Hit By label has more room.
   v0.81.4: Cancel on the winner repair choices leaves the video paused and restores the point as it was before S or R, so the user can resume or keep tagging without restarting. Outside text fields, Backspace does the same as Cancel while those choices are open.
   v0.81.3: The No-Ad 40-40 Deuce / Ad (pick returner) row sits right above the Serve section. The "Game 1 done. Scoring is set to ..." check shows only when scoring is still the default Ads and only once per match; if scoring was changed in Match Setup it never shows. Answering that check resumes playback if the video was playing before it appeared. With "Pause when a point ends" on, S or R pauses right away even when it opens the winner repair choices, and the End is taken at that key press, not when the repair is picked. Enter in Final Shot Review closes the review and saves and moves to the next point, like normal Enter.
@@ -2417,11 +2418,21 @@
   #paneEntry #finalShotCard #finalShotGrid button[data-action="final-hitter"].kbcorner66 { padding-left: 6px; padding-right: 23px; }
   #finalShotCard #finalShotGrid [data-action="final-hitter"] > .kbcap66 { position: absolute; top: 50%; right: 4px; left: auto; transform: translateY(-50%); }
 </style>
+<style id="tt816style">
+  #btnBackspace.bs-hijacked816 { opacity: 0.35 !important; background: #f1f3f4 !important; border-color: #e0e0e0 !important; color: #9aa0a6 !important; box-shadow: none !important; }
+  #btnBackspace.bs-hijacked816 kbd.bs-hidden816 { display: none !important; }
+  #winnerSwap .ws-cancel-row816 { display: grid; grid-template-columns: minmax(0, 1fr) 60% minmax(0, 1fr); align-items: center; gap: 0; margin-top: 3px; }
+  #winnerSwap button.ws-cancel { grid-column: 2; width: 100%; min-width: 0; margin: 0; padding: 3px 54px !important; }
+  #winnerSwap button.ws-cancel > .kbcap66 { top: 50%; right: 5px; left: auto; transform: translateY(-50%); }
+  #winnerSwap .ws-backspace-cue816 { grid-column: 3; justify-self: start; margin-left: 8px; flex: 0 0 auto; font-size: 20px; line-height: 1; color: #3c4043; user-select: none; }
+  #btnGoBackShot.kbcorner66 > .kbcap66.bs-hidden816 { display: none !important; }
+  #btnEntryAddPoint { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 0 8px; white-space: nowrap; }
+</style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.81.5</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.81.6</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2607,6 +2618,7 @@
               <span class="pe-srv797" id="peSrv797"></span>
               <span class="pe-srv797 pe-rcv7918" id="peRcv7918"></span>
               <span class="pe-code-nav797" id="peCodeNav797">
+                <button type="button" class="btn-small" id="btnEntryAddPoint" title="Save this point and add a point before or after it">+ Point</button>
                 <button type="button" class="btn-small kbcorner66" id="btnPrevPoint" title="Previous point (key [)">&#9664; Prev <kbd class="kbcap66">[</kbd></button>
                 <button type="button" class="btn-small kbcorner66" id="btnNextPoint" title="Next point (key ])">Next &#9654; <kbd class="kbcap66">]</kbd></button>
               </span>
@@ -3009,7 +3021,7 @@
     <div class="pe-footer" id="peFooter">
       <button type="button" id="btnDeletePoint" title="Delete this point">Delete Point</button>
       <button type="button" id="btnMoveChron7912" class="hidden" title="Move this point to its chronological spot and recalculate the score. Ctrl+Z moves it back.">Move between</button>
-      <button type="button" id="btnSaveNext">Save &amp; New</button>
+      <button type="button" id="btnSaveNext" class="hidden" hidden>Save</button>
       <label class="fp-wrap" id="fpWrap" title="Check this on the final point of the match (the last point you want to tag in this match). It does not end a set. The main button then just saves, with no new blank point. Tagger checks it for you when the match ends at the end of the video."><input type="checkbox" id="chkFinalPoint"> Final point</label>
       <button type="button" id="btnSaveOnly" title="Save this point without adding a new point">Save</button>
     </div>
@@ -3168,9 +3180,9 @@
     <div class="ff-note" id="ptInsertBody7912" style="font-size:13px; line-height:1.5; margin-bottom:14px;"></div>
     <div class="v23-btns" style="flex-wrap:wrap;">
       <button type="button" class="btn" id="btnPtInsertCancel7912">Cancel</button>
-      <button type="button" class="btn" id="btnPtInsertEnd7912" title="Add a new blank point after the last point of the match.">Add at end</button>
-      <button type="button" class="btn" id="btnPtInsertAfter7912" title="Add a new blank point right after the selected point.">Insert after #N</button>
-      <button type="button" class="btn primary" id="btnPtInsertBefore7912" title="Add a new blank point right before the selected point, in the same game or tiebreak.">Insert before #N</button>
+      <button type="button" class="btn hidden" id="btnPtInsertEnd7912" hidden>Add at end</button>
+      <button type="button" class="btn" id="btnPtInsertAfter7912" title="Add a blank point after this point">Insert after #N</button>
+      <button type="button" class="btn primary" id="btnPtInsertBefore7912" title="Add a blank point before this point">Insert before #N</button>
     </div>
   </div>
 </div>
@@ -4578,7 +4590,7 @@
         if (visibleCode815() === old.shown) codeValue815.set.call(elCodeInput, old.base);
       }
       if (visibleCode815() !== base) return;
-      var shown = applyOutcomeToken(base, pendingWinnerSwap.winner);
+      var shown = base;
       pendingDisplay815 = { owner: pendingWinnerSwap, base: base, shown: shown };
       codeValue815.set.call(elCodeInput, shown);
     } else if (pendingDisplay815) {
@@ -4943,7 +4955,7 @@
       '<button type="button" class="' + wsCls(m.errorCode) + '" data-ws="error"><span class="ws-lbl">' + m.errorLabel + '</span><span class="ws-prev">' + errorPrev + '</span></button>' +
       '<button type="button" class="' + wsCls(m.otherCode) + '" data-ws="other"><span class="ws-lbl">' + m.otherLabel + '</span><span class="ws-prev">' + otherPrev + '</span></button>' +
       '</div>' +
-      '<button type="button" class="ws-btn ws-cancel kbcorner66" data-ws="cancel"><span class="ws-lbl">Cancel</span><span class="ws-prev">' + escapeHtmlV6(m.head + m.last) + flagsHtml + '</span><kbd class="kbcap66 kbwide691">Backspace</kbd></button>';
+      '<div class="ws-cancel-row816"><button type="button" class="ws-btn ws-cancel kbcorner66" data-ws="cancel"><span class="ws-lbl">Cancel</span><span class="ws-prev">' + escapeHtmlV6(m.head + m.last) + flagsHtml + '</span><kbd class="kbcap66 kbwide691">Backspace</kbd></button><span class="ws-backspace-cue816" aria-hidden="true">&#9003;</span></div>';
     elOutcomeGrid.classList.add("hidden");
     elWinnerSwap.classList.remove("hidden");
     syncPendingDisplay815();
@@ -5181,24 +5193,18 @@
   function fpReset() { fpManual = null; fpPointId = ""; }
   function updateSaveNextLabel() {
     var btn = el("btnSaveNext");
-    if (!btn) return;
     var p = activeRow();
-    var pts = pointRows();
-    var idx = p ? pts.indexOf(p) : -1;
-    var isLast = idx === pts.length - 1;
     var fin = fpIsFinal(p);
     var chk = el("chkFinalPoint");
     if (chk) chk.checked = fin;
     if (el("fpWrap")) el("fpWrap").classList.toggle("on", fin);
-    if (el("btnSaveOnly")) el("btnSaveOnly").classList.toggle("hidden", fin); // the main button is the Save button now
-    if (fin) { btn.textContent = "Save"; btn.title = "Save this final point (Enter)"; return; }
-    if (p && idx >= 0 && !isLast) { // v0.80.3: one button; mid match it inserts a missed point
-      btn.textContent = "Save & Insert";
-      btn.title = "Save & Insert: saves this point, then lets you add a missed blank point before or after it. Ctrl+Z removes the inserted point. Enter saves and moves to the next point.";
-      return;
+    // The former main button remains only as Save for the final point.
+    if (btn) {
+      btn.classList.toggle("hidden", !fin);
+      btn.hidden = !fin;
     }
-    btn.textContent = "Save & New";
-    btn.title = "Save & New: saves this point and adds a new point at the end of the match (Enter)";
+    if (el("btnSaveOnly")) el("btnSaveOnly").classList.toggle("hidden", fin);
+    if (btn && fin) { btn.textContent = "Save"; btn.title = "Save this final point (Enter)"; }
   }
   function markPointDirty() {
     if (!pointDirty) { pointDirty = true; updateSaveNextLabel(); }
@@ -6113,11 +6119,10 @@
     var n = ptNo7912(sel.id);
     el("ptInsertTitle7912").textContent = "Insert a point";
     el("ptInsertBody7912").textContent = "Point #" + n + " is selected. Choose where the new blank point goes.";
+    el("btnPtInsertBefore7912").title = "Add a blank point before this point";
     el("btnPtInsertBefore7912").textContent = "Insert before #" + n;
     el("btnPtInsertAfter7912").textContent = "Insert after #" + n;
-    var pts803 = pointRows();
-    var mid803 = pts803.length > 0 && pts803[pts803.length - 1].id !== sel.id;
-    el("btnPtInsertEnd7912").classList.toggle("hidden", mid803); // v0.80.3: mid match, only before or after
+    el("btnPtInsertEnd7912").classList.add("hidden");
     el("ptInsertModal7912").classList.remove("hidden");
     el("btnPtInsertBefore7912").focus();
   }
@@ -6153,14 +6158,17 @@
     this.blur();
   });
   function openInsertFromEntry803() {
-    var pts = pointRows();
-    if (!pts.length) return;
+    if (!pointRows().length || !activeRow()) return;
     saveActivePoint();
-    var sel = activeRow() || pts[pts.length - 1];
-    if (M.activeId !== sel.id) selectPoint(sel.id, true);
+    var sel = activeRow();
+    if (!sel) return;
     ptInsertOpen7912(sel);
-    el("btnSaveNext").blur();
+    el("btnEntryAddPoint").blur();
   }
+  el("btnEntryAddPoint").addEventListener("click", function () {
+    openInsertFromEntry803();
+    this.blur();
+  });
 
   /* v0.79.12: an out-of-order point that fits cleanly in a different chronological slot can be moved there. */
   function chronNo7912(id) { return ptNo7912(id); }
@@ -6884,7 +6892,16 @@
         conflictEnd813 = { id: p815.id, hadEnd: true, endTime: p815.endTime, endTimeRaw: p815.endTimeRaw, paused: false };
       }
       pendingWinnerSwap = { winner: typed815.winner, draft: typed815.draft, pickedSlot: previous815 ? previous815.pickedSlot : "" };
-      pendingDisplay815 = { owner: pendingWinnerSwap, base: typed815.draft, shown: actual815 };
+      pendingDisplay815 = { owner: pendingWinnerSwap, base: typed815.draft, shown: typed815.draft };
+      var caret816 = elCodeInput.selectionStart;
+      codeValue815.set.call(elCodeInput, typed815.draft);
+      if (document.activeElement === elCodeInput && caret816 != null) {
+        var at816 = 0;
+        while (at816 < typed815.draft.length && at816 < actual815.length && typed815.draft.charAt(at816) === actual815.charAt(at816)) at816++;
+        var moved816 = caret816 > at816 ? Math.max(at816, caret816 - (actual815.length - typed815.draft.length)) : caret816;
+        moved816 = Math.min(moved816, typed815.draft.length);
+        elCodeInput.setSelectionRange(moved816, moved816);
+      }
       syncButtonHighlights();
       commitDraft();
       return;
@@ -7050,10 +7067,8 @@
   var holdPaused = false;
   var saveAndAdvanceClick803 = saveAndAdvance;
   el("btnSaveNext").addEventListener("click", function (ev) {
-    var p = activeRow(), pts = pointRows();
-    var idx = p ? pts.indexOf(p) : -1;
-    if (p && idx >= 0 && idx < pts.length - 1 && !fpIsFinal(p)) { openInsertFromEntry803(); return; } // v0.80.3
-    return saveAndAdvanceClick803.call(this, ev);
+    var p = activeRow();
+    if (p && fpIsFinal(p)) return saveAndAdvanceClick803.call(this, ev);
   });
   // v0.29: Final point checkbox = the user's own choice for this point (auto-detect stops overriding it).
   el("chkFinalPoint").addEventListener("change", function () {
@@ -25299,6 +25314,80 @@ var TTBrowserMp4Exporter = (function () {
     var _hbSync812 = syncButtonHighlights;
     syncButtonHighlights = function () { var r = _hbSync812.apply(this, arguments); try { hbApply812(); } catch (e) {} return r; };
     try { hbApply812(); } catch (e) {}
+  })();
+
+  (function () {
+    var btn = el("btnBackspace");
+    if (!btn) return;
+    var queued = false;
+    function state816() {
+      var p = activeRow();
+      if (currentTab === "entry" && pendingWinnerSwap && elWinnerSwap && !elWinnerSwap.classList.contains("hidden") &&
+          elWinnerSwap.querySelector('[data-ws="cancel"]')) return "repair";
+      if (typeof srOpen791 !== "undefined" && srOpen791) return "review";
+      var ff = el("ffmpegModal");
+      if (ff && !ff.classList.contains("hidden")) return "modal";
+      if (polishTrim70() || (typeof previewState !== "undefined" && previewState.running)) return "frozen";
+      if (!p || currentTab !== "entry") return "inactive";
+      var raw = elCodeInput.value;
+      var outcome = currentOutcomeOf(raw);
+      var used = Boolean(outcome && goBackUsed.id === p.id && goBackUsed.outcome === outcome);
+      if (!used && trimOneRallyShot(raw) != null) return "error";
+      return "";
+    }
+    function update816() {
+      var st = state816();
+      if (btn.classList.contains("bs-hijacked816") !== Boolean(st)) btn.classList.toggle("bs-hijacked816", Boolean(st));
+      if ((btn.getAttribute("data-bs-state") || "") !== st) {
+        if (st) btn.setAttribute("data-bs-state", st); else btn.removeAttribute("data-bs-state");
+      }
+      Array.prototype.forEach.call(btn.querySelectorAll("kbd"), function (k) {
+        var hide = Boolean(st) && /backspace/i.test(k.textContent || "");
+        if (k.classList.contains("bs-hidden816") !== hide) k.classList.toggle("bs-hidden816", hide);
+      });
+      var gb = el("btnGoBackShot");
+      if (gb) Array.prototype.forEach.call(gb.querySelectorAll("kbd"), function (k) {
+        var hide = st !== "error";
+        if (k.classList.contains("bs-hidden816") !== hide) k.classList.toggle("bs-hidden816", hide);
+      });
+    }
+    function safe816() { try { update816(); } catch (e) {} }
+    function queue816() {
+      if (queued) return;
+      queued = true;
+      Promise.resolve().then(function () { queued = false; safe816(); });
+    }
+    function schedule816() {
+      window.requestAnimationFrame(safe816);
+    }
+    syncButtonHighlights = (function (orig) { return function () { var r = orig.apply(this, arguments); safe816(); return r; }; })(syncButtonHighlights);
+    updateGoBackShot = (function (orig) { return function () { var r = orig.apply(this, arguments); queue816(); return r; }; })(updateGoBackShot);
+    showTab = (function (orig) { return function () { var r = orig.apply(this, arguments); safe816(); return r; }; })(showTab);
+    save = (function (orig) { return function () { var r = orig.apply(this, arguments); queue816(); return r; }; })(save);
+    refreshEntryHeader = (function (orig) { return function () { var r = orig.apply(this, arguments); queue816(); return r; }; })(refreshEntryHeader);
+    updatePreviewUi = (function (orig) { return function () { var r = orig.apply(this, arguments); safe816(); return r; }; })(updatePreviewUi);
+    var obs = new MutationObserver(function (records) {
+      for (var i = 0; i < records.length; i++) {
+        var t = records[i].target;
+        if (t === btn || btn.contains(t)) {
+          if (records[i].attributeName === "data-bs-state" || records[i].attributeName === "class" || records[i].attributeName === "bs-hidden816") continue;
+        }
+        queue816();
+        return;
+      }
+    });
+    [elWinnerSwap, el("btnGoBackShot"), el("srOverlay791"), el("ffmpegModal"), el("paneEntry"), el("panePoints"), btn].forEach(function (n) {
+      if (!n) return;
+      var subtree = n === elWinnerSwap || n === el("btnGoBackShot") || n === btn;
+      obs.observe(n, { attributes: true, attributeFilter: ["class"], childList: subtree, subtree: subtree });
+    });
+    ["click", "keydown", "keyup", "input", "change", "focusin", "focusout"].forEach(function (type) {
+      window.addEventListener(type, function () { queue816(); schedule816(); }, true);
+    });
+    document.addEventListener("visibilitychange", safe816);
+    window.addEventListener("pageshow", safe816);
+    setInterval(safe816, 250);
+    safe816();
   })();
 
 })();
