@@ -6,7 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v0.13.15
+  TennisTracker Library v0.13.16
+  - v0.13.16: The .xlsx export recognizes -sw, -sa, -sg, -let and -rp flags and the d dropshot shot, carrying them through as entered. Other dash flags are also carried through without a warning. It also fills in who served and returned from the web match.
   - v0.13.15: Says "library file" instead of "backup" (Save library file, Library file not connected, Connect library file). The reminder hint is hidden on Library itself. Narrow windows show each match on two planned rows, info on top and all buttons below. Taller top nav links, TT tab icon.
   - v0.13.14: The Import / Merge button and its messages say "library file" instead of ".json".
   - v0.13.13: Focused text fields keep what you type while the library syncs or redraws. Changes save on Enter, when leaving the field, or after a short pause. Older library copies no longer replace newer edits, and an outdated tab asks you to refresh.
@@ -362,7 +363,7 @@
 <script>
 (function () {
   "use strict";
-  var page="library", version="0.13.15", outdated=false;
+  var page="library", version="0.13.16", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -756,7 +757,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v0.13.15</small></div>
+  <div class="brand">TennisTracker <small>Library v0.13.16</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -1607,9 +1608,10 @@
       else if (f === "t1p1" || f === "t1p2" || f === "t2p1" || f === "t2p2") {
         if (allowNoAd) { if (slot && slot !== f) warnings.push("Multiple final-shot player flags; using '-" + f + "'."); slot = f; }
         else warnings.push("Flag '-" + f + "' only applies to doubles points.");
-      } else if (f === "ast" || f === "assist" || f === "fe") { /* accepted cleanly */ }
+      } else if (f === "sw" || f === "sa" || f === "sg" || f === "let" || f === "rp") { /* v0.13.16: recognized and carried through as entered */ }
+      else if (f === "ast" || f === "assist" || f === "fe") { /* accepted cleanly */ }
       else if (f === "1n" || f === "1w" || f === "1g" || f === "1net" || f === "1wide" || f === "1long") { /* v0.13.12: optional 1st serve fault miss, accepted cleanly */ }
-      else warnings.push("Unknown flag '-" + m[1] + "'.");
+      else { /* v0.13.16: other flags are carried through as entered, without a warning */ }
     }
     var trailing = tailRaw.slice(lastEnd).trim();
     if (trailing) warnings.push("Unexpected text '" + trailing + "' in flags.");
@@ -1642,7 +1644,7 @@
       expected = ch === "r" ? "s" : "r";
     }
     if (ti < 0) { res.warnings.push(seq.length === 0 ? "Incomplete point: add r, x, S, or R after the serve." : "Incomplete point: no final x, S, or R marker."); return res; }
-    var desc = rest.slice(ti + 1).toLowerCase(), allowed = "fbvholngwca", dset = {};
+    var desc = rest.slice(ti + 1).toLowerCase(), allowed = "fbvholngwcad", dset = {};
     for (i = 0; i < desc.length; i++) {
       ch = desc[i];
       if (allowed.indexOf(ch) < 0) res.warnings.push("Unknown decisive-shot descriptor '" + ch + "'.");
@@ -1681,7 +1683,7 @@
   function xwExpandDoubled(text, dbl) {
     var fl = xwFlags(text, dbl), core = fl.core;
     if (/[xSR+]/.test(core)) return text;
-    var m = core.match(/^(12|1|2)([rs]+)()([fbvholngwca]*)$/);
+    var m = core.match(/^(12|1|2)([rs]+)()([fbvholngwcad]*)$/);
     if (!m) return text;
     var shots = m[2], n = shots.length, i;
     if (n < 2 || shots[n - 1] !== shots[n - 2]) return text;
@@ -1690,7 +1692,7 @@
   }
   /* Port of *_mergePointNotationAmendment_ for codes that carry +x... / +S... / +R... amendments. */
   function xwMerge(existing, command, dbl) {
-    var fl = xwFlags(existing, dbl), core = fl.core, mm = command.trim().match(/^\+([xSR])([fbvholngwca]+)$/);
+    var fl = xwFlags(existing, dbl), core = fl.core, mm = command.trim().match(/^\+([xSR])([fbvholngwcad]+)$/);
     if (!mm) return { ok: false, message: "Invalid amendment. Use +x..., +S..., or +R... followed by descriptors (f/b/v/h/o/l/g/a/n/w/c)." };
     var tm = core.match(/[xSR]/);
     if (!tm) return { ok: false, message: "Cannot apply " + command + ": the existing code has no point-ending marker." };
@@ -1745,6 +1747,127 @@
     res = ["", "", "", ""]; res[server] = "s"; res[partner] = "sp"; res[serving.rd] = "rd"; res[serving.ra] = "ra";
     return res;
   }
+  /* v0.13.16: fill the exported role setup from the web match without changing the saved match. */
+  function xwSingleRoles(server) { return server === 0 ? ["s", "r"] : ["r", "s"]; }
+  function xwCompleteRoles(roles, dbl) {
+    var n = (roles || []).slice(0, dbl ? 4 : 2).map(xwNorm);
+    while (n.length < (dbl ? 4 : 2)) n.push("");
+    if (xwValidRoles(n, dbl)) return n;
+    if (!dbl) {
+      if (n[0] === "s" && n[1] === "") return ["s", "r"];
+      if (n[1] === "s" && n[0] === "") return ["r", "s"];
+      if (n[0] === "r" && n[1] === "") return ["r", "s"];
+      if (n[1] === "r" && n[0] === "") return ["s", "r"];
+    }
+    return null;
+  }
+  function xwCfgRoles(cfg, k, dbl) {
+    if (!dbl) return xwSingleRoles(((Number(cfg.singlesFirst) === 1 ? 1 : 0) + k) % 2);
+    var firstTeam = Number(cfg.firstTeam) === 2 ? 2 : 1;
+    var team = k % 2 === 0 ? firstTeam : (firstTeam === 1 ? 2 : 1);
+    var base = team === 1 ? 0 : 2;
+    var first = Number(team === 1 ? cfg.t1First : cfg.t2First) === 1 ? 1 : 0;
+    var srv = base + (first + Math.floor(k / 2)) % 2;
+    var recv = team === 1 ? 2 : 0;
+    var swap = Boolean(team === 1 ? cfg.t2Swap : cfg.t1Swap);
+    var roles = ["", "", "", ""];
+    roles[srv] = "s"; roles[base + (1 - (srv - base))] = "sp";
+    roles[recv + (swap ? 1 : 0)] = "rd";
+    roles[recv + (swap ? 0 : 1)] = "ra";
+    return roles;
+  }
+  function xwTbPointRoles(tb, n, dbl) {
+    if (!tb || !tb.startRoles || n < 1) return null;
+    var k = n === 1 ? 0 : Math.floor((n - 2) / 2) + 1;
+    var start = tb.startRoles, cfg = tb.cfg, srv = start.indexOf("s");
+    if (!dbl) return xwSingleRoles((srv + k) % 2);
+    function partner(i) { return i < 2 ? 1 - i : 5 - i; }
+    var order;
+    if (cfg) {
+      var ft = Number(cfg.firstTeam) === 2 ? 2 : 1;
+      var a = (ft === 1 ? 0 : 2) + (Number(ft === 1 ? cfg.t1First : cfg.t2First) === 1 ? 1 : 0);
+      var b = (ft === 1 ? 2 : 0) + (Number(ft === 1 ? cfg.t2First : cfg.t1First) === 1 ? 1 : 0);
+      order = [a, b, partner(a), partner(b)];
+    } else order = [srv, start.indexOf("rd"), start.indexOf("sp"), start.indexOf("ra")];
+    var server = order[(order.indexOf(srv) + k) % 4];
+    var opp = server < 2 ? [2, 3] : [0, 1], rd = -1, ra = -1;
+    opp.forEach(function (i) { if (start[i] === "rd") rd = i; if (start[i] === "ra") ra = i; });
+    if (rd < 0 || ra < 0) {
+      rd = opp[0]; ra = opp[1];
+      if (cfg && (opp[0] === 0 ? cfg.t1Swap : cfg.t2Swap)) { rd = opp[1]; ra = opp[0]; }
+      else if (!cfg && tb.otherRoles) {
+        opp.forEach(function (i) { if (tb.otherRoles[i] === "rd") rd = i; if (tb.otherRoles[i] === "ra") ra = i; });
+        if (rd < 0 || ra < 0) { rd = opp[0]; ra = opp[1]; }
+      }
+    }
+    var res = ["", "", "", ""];
+    res[server] = "s"; res[partner(server)] = "sp"; res[rd] = "rd"; res[ra] = "ra";
+    return res;
+  }
+  function xwFillRoles(body, dbl) {
+    var sets = [], cur = null;
+    body.forEach(function (b) {
+      if (b.k === "set" || !cur) { cur = { cfg: b.k === "set" && b.cfg && typeof b.cfg === "object" ? b.cfg : null, markers: [] }; sets.push(cur); }
+      if (b.k === "game" || b.k === "tb") cur.markers.push(b);
+    });
+    sets.forEach(function (set) {
+      var ms = set.markers;
+      var known = ms.map(function (b) { return xwCompleteRoles(b.roles, dbl); });
+      function derive(k) {
+        var cfg = set.cfg;
+        // Doubles rotation needs the set's picks when a whole game is missing.
+        if (dbl && cfg) return xwCfgRoles(cfg, k, true);
+        for (var d = 1; d < ms.length; d++) {
+          var candidates = [k - d, k + d];
+          for (var c = 0; c < candidates.length; c++) {
+            var j = candidates[c];
+            if (j < 0 || j >= ms.length || !known[j]) continue;
+            if (!dbl) return xwSingleRoles((known[j].indexOf("s") + d) % 2);
+          }
+        }
+        if (cfg) return xwCfgRoles(cfg, k, dbl);
+        if (dbl) {
+          // Use two known consecutive games to repeat the four game doubles rotation.
+          for (var step = 0; step < ms.length; step++) {
+            if (!known[step] || (step - k) % 2 !== 0) continue;
+            var next = step + 1 < ms.length ? known[step + 1] : null;
+            var prev = step > 0 ? known[step - 1] : null;
+            var other = next || prev;
+            if (!other) continue;
+            var sameTeam = known[step].indexOf("s");
+            var sameOther = known[step][sameTeam < 2 ? 0 : 2] === "s" ? sameTeam : sameTeam;
+            var flip = (((k - step) / 2) % 2) !== 0;
+            var out = known[step].slice();
+            if (flip) {
+              var p = sameOther < 2 ? 1 - sameOther : 5 - sameOther;
+              out[sameOther] = "sp"; out[p] = "s";
+            }
+            return out;
+          }
+          return null;
+        }
+        return null;
+      }
+      ms.forEach(function (b, k) {
+        var roles = known[k];
+        // Only infer when the row is empty. Conflicting saved roles stay visible as a warning.
+        var empty = (b.roles || []).slice(0, dbl ? 4 : 2).every(function (v) { return xwNorm(v) === ""; });
+        if (!roles && empty) roles = derive(k);
+        if (!roles) return;
+        if (b.k === "game") b.roles = roles.slice();
+        else {
+          b.tbSetup = { startRoles: roles.slice(), cfg: set.cfg, otherRoles: null };
+          for (var j = ms.length - 1; j >= 0 && !b.tbSetup.otherRoles; j--) {
+            if (known[j] && dbl) {
+              var s0 = roles.indexOf("s"), s1 = known[j].indexOf("s");
+              if ((s0 < 2) !== (s1 < 2)) b.tbSetup.otherRoles = known[j];
+            }
+          }
+        }
+      });
+    });
+  }
+
   function xwGameScore(p1, p2) {
     if (p1 >= 3 && p2 >= 3) { if (p1 === p2) return "40:40"; if (p1 === p2 + 1) return "Ad:40"; if (p2 === p1 + 1) return "40:Ad"; }
     var labels = ["0", "15", "30", "40"];
@@ -1753,7 +1876,7 @@
   /* Fills b.o on every point row of body: code, parse, roles, Score (G), Score (S), Shot, Validation. Same walk as onEdit.gs. */
   function xwAnnotate(body, dbl, players) {
     var names = [0, 1, 2, 3].map(function (i) { return String(players[i] == null ? "" : players[i]).trim(); });
-    var setNoAd = false, gamesInSet = [], tbKind = "", tbCount = 0, curRoles = null, inGame = false, inTb = false;
+    var setNoAd = false, gamesInSet = [], tbKind = "", tbCount = 0, curRoles = null, inGame = false, inTb = false, curTb = null, useTbSetup = false;
     var games1 = 0, games2 = 0, p1 = 0, p2 = 0, tb1 = 0, tb2 = 0, tbTarget = 7, count = 0;
     body.forEach(function (b) {
       if (b.k === "set") {
@@ -1762,6 +1885,21 @@
         return;
       }
       if (b.k === "tb") {
+        curTb = b; useTbSetup = false;
+        if (b.tbSetup) {
+          if (b.a !== "TB7") useTbSetup = true;
+          else {
+            var legacy = xwTbRoles(gamesInSet[0], gamesInSet[1], 1, dbl);
+            var web = xwTbPointRoles(b.tbSetup, 1, dbl);
+            if (!legacy || legacy.join(",") !== web.join(",")) useTbSetup = true;
+            if (!useTbSetup && dbl && b.tbSetup.cfg) {
+              for (var tbn = 2; tbn <= 4; tbn++) {
+                var lg = xwTbRoles(gamesInSet[0], gamesInSet[1], tbn, dbl), wg = xwTbPointRoles(b.tbSetup, tbn, dbl);
+                if (!lg || lg.join(",") !== wg.join(",")) useTbSetup = true;
+              }
+            }
+          }
+        }
         tbKind = b.a; tbCount = 0; curRoles = null; inGame = false; inTb = true;
         p1 = 0; p2 = 0; tb1 = 0; tb2 = 0; tbTarget = b.a === "TB10" ? 10 : 7; count = 0;
         return;
@@ -1776,7 +1914,11 @@
       var pr = xwProcessCode(b.code, dbl), parsed = pr.parsed;
       var isPoint = b.secs != null || pr.code !== "";
       var roles = null;
-      if (tbKind) { if (isPoint) tbCount++; roles = tbKind === "TB7" ? xwTbRoles(gamesInSet[0], gamesInSet[1], tbCount, dbl) : null; }
+      if (tbKind) {
+        if (isPoint) tbCount++;
+        if (useTbSetup && curTb) roles = xwTbPointRoles(curTb.tbSetup, tbCount, dbl);
+        else roles = tbKind === "TB7" ? xwTbRoles(gamesInSet[0], gamesInSet[1], tbCount, dbl) : null;
+      }
       else roles = curRoles;
       var o = { code: pr.code, parsed: parsed, roles: roles, rolesOk: !!roles && xwValidRoles(roles, dbl), game: "", set: "", shot: parsed ? parsed.shot : "", court: "" };
       // validation text
@@ -1868,7 +2010,7 @@
     var src = Array.isArray(m.rows) ? m.rows : [], body = [], setNo = 0, gameNo = 0, nPts = 0;
     src.forEach(function (r) {
       if (!r) return;
-      if (r.type === "set") { setNo++; gameNo = 0; body.push({ k: "set", a: "Set " + setNo, ads: r.ads !== false }); }
+      if (r.type === "set") { setNo++; gameNo = 0; body.push({ k: "set", a: "Set " + setNo, ads: r.ads !== false, cfg: r.cfg || null }); }
       else if (r.type === "game") { gameNo++; body.push({ k: "game", a: "Game " + gameNo, roles: Array.isArray(r.roles) ? r.roles : [] }); }
       else if (r.type === "tiebreak" || r.type === "tb") {
         var lab = String(r.tb || r.label || "").toUpperCase();
@@ -1878,6 +2020,21 @@
     });
     if (!body.length || body[0].k !== "set") body.unshift({ k: "set", a: "Set 1", ads: m.ads !== false });
     if (!body.some(function (b) { return b.k === "game" || b.k === "tb"; })) body.splice(1, 0, { k: "game", a: "Game 1", roles: [] });
+    // A set that starts straight into points gets a game row, but only if its saved setup says who served first.
+    for (var fi = 0; fi < body.length; fi++) {
+      if (body[fi].k === "set" && body[fi].cfg && body[fi + 1] && body[fi + 1].k === "point") {
+        var hasGame = false;
+        for (var fj = fi + 1; fj < body.length && body[fj].k !== "set"; fj++) if (body[fj].k === "game" || body[fj].k === "tb") hasGame = true;
+        if (!hasGame) { body.splice(fi + 1, 0, { k: "game", a: "Game 1", roles: [] }); fi++; }
+      }
+    }
+    // Points saved before the first Game/Set row: give them a starting game when the set setup is known.
+    if (body.length > 2 && body[0].k === "set" && !body[0].cfg && body[1].k === "point") {
+      var firstCfg = null;
+      for (var fc = 0; fc < body.length && !firstCfg; fc++) if (body[fc].k === "set" && body[fc].cfg) firstCfg = body[fc].cfg;
+      if (firstCfg) body.splice(1, 0, { k: "game", a: "Game 1", roles: xwCfgRoles(firstCfg, 0, dbl) });
+    }
+    xwFillRoles(body, dbl);
     xwAnnotate(body, dbl, players);
     body.forEach(function (b, i) {
       var r = 3 + i;
