@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.81.3
+  TennisTracker Tagger  v0.81.4
+  v0.81.4: Cancel on the winner repair choices leaves the video paused and restores the point as it was before S or R, so the user can resume or keep tagging without restarting. Outside text fields, Backspace does the same as Cancel while those choices are open.
   v0.81.3: The No-Ad 40-40 Deuce / Ad (pick returner) row sits right above the Serve section. The "Game 1 done. Scoring is set to ..." check shows only when scoring is still the default Ads and only once per match; if scoring was changed in Match Setup it never shows. Answering that check resumes playback if the video was playing before it appeared. With "Pause when a point ends" on, S or R pauses right away even when it opens the winner repair choices, and the End is taken at that key press, not when the repair is picked. Enter in Final Shot Review closes the review and saves and moves to the next point, like normal Enter.
   v0.81.2: Point Entry Hit By names stay clearly readable during the rally (before the point ends) and show the two players whose turn it is to hit next, outlined as next to hit. Q is a keyboard alias for X (Error) in Point Entry and writes x in the code, never q. The Error button shows separate X and Q keycap badges.
   v0.81.1: Polish Final shot details save each shot type or error detail click right away, the same way Point Entry saves, so Edit in Point Entry, switching points, switching tabs and reload all keep the edit. The Polish button that used to say Save & Next now reads Next and only moves on. Fault pressed after a return or rally shot is ignored with a short note, and never turns the point into a 2nd serve. Point Entry shows Start and End together on one line in both modes; with Tag Serve Gaps on, a second line shows Fault and 2nd serve, with not set until tagged. Every new match starts with Tag Serve Gaps off; existing matches keep their saved setting. Back to Polish comes back when you return to the point you opened from Polish. Point Entry: the Serve / Return review button and Final Shot Review match the size of the nearby buttons, Final Shot Review sits in the Hit By row, and there is more space after the Shot Type card.
@@ -2352,7 +2353,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.81.3</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.81.4</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -9342,8 +9343,31 @@
       markPointDirty(); save();
       try { v25RenderStartEnd(); } catch (eE813) {}
     }
-    if (rec.paused && !playerIsPlaying()) { pausedForEntry = false; playerPlay(); }
+    // v0.81.4: leave the video paused; the user resumes it when ready.
   }
+
+  // v0.81.4: while the winner repair choices are open, Backspace outside text fields does the same as Cancel.
+  var backspaceCancel814 = false;
+  window.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Backspace" || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.repeat && backspaceCancel814) {
+      ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+      return;
+    }
+    backspaceCancel814 = false;
+    if (currentTab !== "entry" || !pendingWinnerSwap || !elWinnerSwap || elWinnerSwap.classList.contains("hidden")) return;
+    var focused = document.activeElement;
+    if (isTextEntryTargetV35(ev.target) || (ev.target && ev.target.isContentEditable)) return;
+    if (focused && (isTextEntryTargetV35(focused) || focused.isContentEditable)) return;
+    var cancel = elWinnerSwap.querySelector('[data-ws="cancel"]');
+    if (!cancel) return;
+    ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+    backspaceCancel814 = true;
+    cancel.click();
+  }, true);
+  window.addEventListener("keyup", function (ev) {
+    if (ev.key === "Backspace") backspaceCancel814 = false;
+  }, true);
 
   /* ---- Auto-pause on endings ---- */
   var pausedForEntry = false;
