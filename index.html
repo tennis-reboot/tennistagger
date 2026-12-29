@@ -6,7 +6,9 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.81.8
+  TennisTracker Tagger  v0.81.9
+  v0.81.9: + Point label boxed and darker; Merge prev / Merge next moved under + Point. The Tag Serve Gaps checkbox is now a Serve Gap Tracking On / Off button. The toggle sits on the left above Start/End, under the server and returner line.
+    Clicking the header version opens Doubles Tools in the same tab.
   v0.81.8: The bottom Save & New button is back. It saves this point and adds a new point right after it, anywhere in the match, then opens the new point. Left Shift alone no longer plays or pauses the video; use Z or K. Shift + Left / Right still skips 2 seconds. Below Prev and Next, the plain + Point label sits between two white square arrow buttons that insert a new point before or after this point in one click (Shift+[ or Shift+]). The Point Entry header shows the point and score above the server, returner and court side, with navigation to the right. Ctrl+Z removes the added point.
   v0.81.7: Clear beside the point code box clears only the code and keeps the End time; Ctrl+Z undoes it. Library file wording instead of backup. PowerShell export scripts handle curly apostrophes and odd names safely. Bigger Match Setup labels, taller top nav links, TT tab icon.
   v0.81.6: While winner repair choices are open, the code box shows the current code again, as it did in v0.81.4. The Backspace button is grayed when Backspace performs another action. The bottom Save & Insert / Save & New button is removed; + Point at the top, left of Prev and Next, saves the current point and asks whether to insert before or after it.
@@ -1541,9 +1543,7 @@
   }
   .cbtn.seekb.arrowmem71 { outline: 2px solid #aecbfa; outline-offset: 1px; } /* v0.71: skip buttons the Left / Right arrows use */
   .pe-head .nav .btn-small, .trim-meta-row .btn-small { white-space: nowrap; } /* v0.71 */
-  .pe-head .se-row .pe-merge71 { display: inline-flex; gap: 4px; margin-left: 6px; } /* v0.71: Merge prev / Merge next on the Start / End line, not the point header line */
-  .pe-head .se-row .pe-merge71 .btn-small { height: 22px; padding: 0 8px; font-size: 12px; }
-  .pe-head .se-row .pe-merge71:not(:has(button:not(.hidden))) { display: none; }
+  /* v0.81.9: Merge prev / Merge next moved under + Point */
   .goback-btn.kbcorner66 { position: relative; padding-right: 70px; padding-left: 70px; } /* v0.71: room for the Backspace corner badge, text stays centered */
   .kbnote66 { margin-top: 5px; font-size: 11px; color: #9aa0a6; font-weight: 400; } /* v0.66 */
   .rapid-done .rd-undo66 { margin-left: 10px; font-weight: 400; } /* v0.66 */
@@ -1994,7 +1994,7 @@
 <script>
 (function () {
   "use strict";
-  var page="tagger", version="0.81.8", outdated=false;
+  var page="tagger", version="0.81.9", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -2441,7 +2441,7 @@
   .pe-head #peAddPoint818 > button.kbcorner66:hover { background: #f1f3f4; border-color: #8ab4f8; }
   .pe-head #peAddPoint818 > button.kbcorner66:active { background: #e8eaed; }
   .pe-head #peAddPoint818 > button.kbcorner66:focus-visible { outline: 2px solid #174ea6; outline-offset: -2px; }
-  .pe-add-label818 { display: inline-flex; align-items: center; justify-content: center; padding: 0 4px; border: 0; background: transparent; color: #5f6368; font-size: 13px; font-weight: 400; white-space: nowrap; user-select: none; cursor: default; }
+  .pe-add-label818 { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 28px; padding: 0 8px; border: 1px solid #c4c7c5; border-radius: 6px; background: #f1f3f4; color: #202124; font-size: 13px; font-weight: 600; white-space: nowrap; user-select: none; cursor: default; }
   /* v0.81.8: two-line title on the left, compact navigation on the right, at every panel width */
   #peHeadCard { container-type: inline-size; container-name: peHead818; }
   #peHeadCard > .r1 { display: grid; grid-template-columns: minmax(0, 1fr) 156px; grid-template-rows: 28px 28px; column-gap: 8px; row-gap: 5px; align-items: center; margin-bottom: 4px; }
@@ -2478,12 +2478,48 @@
     #peHeadCard #peRoles818 > .pe-srv797 { font-size: 11px; letter-spacing: -0.15px; }
     #peHeadCard #peRoles818 { gap: 2px; }
   }
+  /* v0.81.9: thin merge buttons under + Point; Serve Gap Tracking toggle */
+  #peHeadCard > .r1 > #peMerge71 { grid-column: 2; grid-row: 3; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; align-items: stretch; margin: 0; padding: 0; min-width: 0; width: 100%; height: 22px; }
+  #peHeadCard > .r1 > #peMerge71:not(:has(button:not(.hidden))) { display: none; }
+  #peHeadCard > .r1 > #peMerge71 > button.btn-small { box-sizing: border-box; width: 100%; min-width: 0; height: 22px; min-height: 22px; max-height: 22px; margin: 0; padding: 0 2px; border: 1px solid #8ab4f8; border-radius: 6px; background: #ffffff; color: #3c4043; box-shadow: none; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+  #peHeadCard > .r1 > #peMerge71 > #btnMergePrev71 { grid-column: 1; }
+  #peHeadCard > .r1 > #peMerge71 > #btnMergeNext71 { grid-column: 2; }
+  #peHeadCard > .r1 > #peMerge71 > button.btn-small.hidden { display: none !important; }
+  #peHeadCard > .r1 > #peMerge71 > button.btn-small:hover { background: #f1f3f4; border-color: #8ab4f8; }
+  #peHeadCard > .r1 > #peMerge71 > button.btn-small:active { background: #e8eaed; }
+  #peHeadCard > .r1 > #peMerge71 > button.btn-small:focus-visible { outline: 2px solid #174ea6; outline-offset: -2px; }
+  @container peHead818 (max-width: 329px) {
+    #peHeadCard > .r1 > #peMerge71 > button.btn-small { font-size: 11.5px; padding: 0; }
+  }
+  #peHeadCard .se-row { justify-content: flex-start; flex-wrap: wrap; gap: 4px 8px; }
+  #peHeadCard .se-row > #sg2nd810 { order: 1; flex: 0 0 100%; margin: 0; }
+  #peHeadCard .se-row > #sg2nd810 .se-sep { color: #b0b4b8; padding: 0; }
+  #peHeadCard > .r1 > #tag2ndWrap { grid-column: 1; grid-row: 3; justify-self: start; align-self: center; width: max-content; text-align: center; position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; flex: 0 0 auto; height: 28px; margin: 0; padding: 0 10px; border: 1px solid #bdc1c6; border-radius: 6px; background: #ffffff; color: #5f6368; font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; user-select: none; }
+  #peHeadCard #chkTag2nd { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+  #tag2ndWrap .sgt-icon819 { width: 22px; height: 14px; flex: 0 0 auto; }
+  #tag2ndWrap .sgt-text819 { display: grid; }
+  #tag2ndWrap .sgt-text819 > span { grid-area: 1 / 1; }
+  #tag2ndWrap .sgt-on819 { visibility: hidden; }
+  #peHeadCard > .r1 > #tag2ndWrap:hover { background: #f1f3f4; }
+  #peHeadCard > .r1 > #tag2ndWrap:has(#chkTag2nd:checked) { background: #1a73e8; border-color: #1a73e8; color: #ffffff; }
+  #peHeadCard > .r1 > #tag2ndWrap:has(#chkTag2nd:checked):hover { background: #1765cc; }
+  #tag2ndWrap:has(#chkTag2nd:checked) .sgt-off819 { visibility: hidden; }
+  #tag2ndWrap:has(#chkTag2nd:checked) .sgt-on819 { visibility: visible; }
+  #tag2ndWrap:has(#chkTag2nd:checked) .sgt-dot819 { transform: translateX(10px); }
+  #tag2ndWrap:has(#chkTag2nd:focus-visible) { outline: 2px solid #174ea6; outline-offset: 1px; }
+  #peHeadCard > .r1 > #tag2ndWrap.sgt-compact819 { padding-left: 5px; padding-right: 5px; gap: 4px; }
+  #peHeadCard > .r1 > #tag2ndWrap.sgt-stacked819 { grid-column: 1 / -1; grid-row: 4; }
+  #peHeadCard > .r1 > #tag2ndWrap.sgt-stacked819.sgt-norow819 { grid-row: 3; }
+  @container peHead818 (max-width: 439.98px) {
+    #peHeadCard .se-row { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 4px; }
+    #peHeadCard .se-row > #sg2nd810 { width: 100%; }
+  }
 </style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.81.8</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.81.9</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2675,6 +2711,7 @@
                   <span class="pe-srv797" id="peCourt818"></span>
                 </div>
               </div>
+              <label class="tag2nd-inline" id="tag2ndWrap" title="Click to turn serve gap tracking on or off. When it is on, after a 1st-serve fault, pressing T marks when the 2nd serve starts, so the time between serves can be cut. Space always adds a Rally Shot. You can still mark both serves on a finished point when this is off."><input type="checkbox" id="chkTag2nd" aria-label="Serve Gap Tracking"><svg class="sgt-icon819" viewBox="0 0 24 14" aria-hidden="true"><rect x="1" y="1" width="22" height="12" rx="6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle class="sgt-dot819" cx="7" cy="7" r="3.6" fill="currentColor"/></svg><span class="sgt-text819" aria-hidden="true"><span class="sgt-off819">Serve Gap Tracking: Off</span><span class="sgt-on819">Serve Gap Tracking: On</span></span></label>
               <span class="pe-code-nav797" id="peCodeNav797">
                 <button type="button" class="btn-small kbcorner66" id="btnPrevPoint" title="Previous point (key [)">&#9664; Prev <kbd class="kbcap66">[</kbd></button>
                 <button type="button" class="btn-small kbcorner66" id="btnNextPoint" title="Next point (key ])">Next &#9654; <kbd class="kbcap66">]</kbd></button>
@@ -2686,8 +2723,9 @@
                 <button type="button" class="kbcorner66" id="btnEntryAddAfter" title="Save and insert a new point after this one (Shift+])" aria-label="Save and insert a new point after this one" aria-keyshortcuts="Shift+BracketRight"><span aria-hidden="true">&#9654;</span></button>
               </div>
             </div>
+            <span class="pe-merge71" id="peMerge71" role="group" aria-label="Merge points"><button type="button" class="btn-small hidden" id="btnMergePrev71" title="Join the previous point and this point into one point. Keeps the previous point's Start and this point's End. Ctrl+Z splits them back.">Merge prev</button><button type="button" class="btn-small hidden" id="btnMergeNext71" title="Join this point and the next point into one point. Keeps this point's Start and the next point's End. Ctrl+Z splits them back.">Merge next</button></span>
             </div>
-            <div class="se-row" id="peStartEnd"><span class="se-times"><span>Start <b id="peStartVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span><span class="se-sep">&middot;</span><span>End <b id="peEndVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span></span><span class="pe-twarn60 hidden" id="peTimeWarn60"></span><span class="pe-gap7915 hidden" id="peGap7915"></span><label class="tag2nd-inline" id="tag2ndWrap" title="When checked, after a 1st-serve fault, pressing T marks when the 2nd serve starts, so the dead time between serves can be cut. Space always adds a Rally Shot. On a finished 2nd-serve or double-fault point, F marks the 1st-serve fault and the next T marks the 2nd serve start, even when this is unchecked."><input type="checkbox" id="chkTag2nd"> Tag Serve Gaps</label><span class="pe-merge71" id="peMerge71"><button type="button" class="btn-small hidden" id="btnMergePrev71" title="Join the previous point and this point into one point. Keeps the previous point's Start and this point's End. Ctrl+Z splits them back.">Merge prev</button><button type="button" class="btn-small hidden" id="btnMergeNext71" title="Join this point and the next point into one point. Keeps this point's Start and the next point's End. Ctrl+Z splits them back.">Merge next</button></span></div>
+            <div class="se-row" id="peStartEnd"><span class="se-times"><span>Start <b id="peStartVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span><span class="se-sep">&middot;</span><span>End <b id="peEndVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span></span><span class="pe-twarn60 hidden" id="peTimeWarn60"></span><span class="pe-gap7915 hidden" id="peGap7915"></span></div>
             <div class="r2">
               <input id="tsInput" class="ts-input" type="text" autocomplete="off" spellcheck="false" placeholder="m:ss" title="Point timestamp (whole seconds)">
               <button type="button" class="btn-small" id="btnSeekPoint" title="Jump the video to this point's timestamp and play">&#9654; Replay</button>
@@ -2823,7 +2861,7 @@
             <summary>Keyboard shortcuts</summary>
             Before the point ends: <kbd>2</kbd> 2nd serve, <kbd>3</kbd> double fault (<kbd>123</kbd>), <kbd>F</kbd> Fault (1st-serve fault, press again for double fault), <kbd>A</kbd> Ace, <kbd>Space</kbd> Rally Shot, <span class="dbl-only76"><kbd>M</kbd> Rally Shot hit by me / <kbd>P</kbd> Rally Shot hit by my partner (doubles only), </span><kbd>X</kbd> / <kbd>Q</kbd> Error, <kbd>S</kbd> Srv Winner, <kbd>R</kbd> Ret Winner. During the rally: <kbd>W</kbd>/<kbd>A</kbd>/<kbd>G</kbd> Weak/Avg/Good return. After an ending: <kbd>F</kbd> FH, <kbd>B</kbd> BH, <kbd>A</kbd> Approach, <kbd>V</kbd> Volley, <kbd>H</kbd> Half Vol, <kbd>O</kbd> Overhead, <kbd>L</kbd> Lob, <kbd>D</kbd> Dropshot; after an Error, <kbd>W</kbd> Wide, <kbd>N</kbd> Net, <kbd>G</kbd> Long, <kbd>C</kbd> COD.<br>
             Video: <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 5s, <kbd>J</kbd> back 5s, <kbd>K</kbd> / <kbd>Z</kbd> Play/Pause, <kbd>Shift</kbd> + <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> back/forward 2s, <kbd>Backspace</kbd> Go back 1 shot after an Error, once per Error (otherwise deletes the last character).<br>
-            Points: <kbd>[</kbd> / <kbd>]</kbd> previous / next point, <kbd>Shift</kbd> + <kbd>[</kbd> saves and inserts a new point before this one, <kbd>Shift</kbd> + <kbd>]</kbd> saves and inserts a new point after this one, <kbd>Enter</kbd> saves and moves to the next point (or adds one after the last point), <b>Save &amp; New</b> saves and adds a new point right after this one, <kbd>E</kbd> sets the point's End to the current video time (the End is also set automatically when a final shot is entered), <kbd>S</kbd> Tag Start on an empty point or a finished point (<kbd>S</kbd> is Srv Winner during an unfinished rally), <kbd>T</kbd> Tag Start (on a new point, and on a point that already has a code, where it resets the Start without changing the code), <kbd>1</kbd> Tag Start on a new point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>, and puts <kbd>1</kbd> in the code box if it is empty); after a 1st-serve fault, when "Tag Serve Gaps" is checked, <kbd>T</kbd> or <kbd>2</kbd> marks when the 2nd serve starts. On a finished point, <kbd>F</kbd> is Forehand as usual. To add serve times to a finished 2nd-serve or double-fault point, click <b>Replay</b>: the point replays from its Start, then <kbd>F</kbd> at the 1st-serve fault and <kbd>T</kbd> (or <kbd>2</kbd>) at the 2nd serve start. After the 2nd serve is marked, <kbd>F</kbd> is Forehand again. <kbd>Esc</kbd> or <b>Cancel</b> stops serve-gap tagging. On that point <kbd>1</kbd> or <kbd>T</kbd> sets the Start, <kbd>2</kbd> marks the 2nd serve start, and <kbd>E</kbd> sets the End. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
+            Points: <kbd>[</kbd> / <kbd>]</kbd> previous / next point, <kbd>Shift</kbd> + <kbd>[</kbd> saves and inserts a new point before this one, <kbd>Shift</kbd> + <kbd>]</kbd> saves and inserts a new point after this one, <kbd>Enter</kbd> saves and moves to the next point (or adds one after the last point), <b>Save &amp; New</b> saves and adds a new point right after this one, <kbd>E</kbd> sets the point's End to the current video time (the End is also set automatically when a final shot is entered), <kbd>S</kbd> Tag Start on an empty point or a finished point (<kbd>S</kbd> is Srv Winner during an unfinished rally), <kbd>T</kbd> Tag Start (on a new point, and on a point that already has a code, where it resets the Start without changing the code), <kbd>1</kbd> Tag Start on a new point (works before any serve/rally code is entered, even with <kbd>-ad</kbd>/<kbd>-deuce</kbd>, and puts <kbd>1</kbd> in the code box if it is empty); after a 1st-serve fault, when "Serve Gap Tracking" is on, <kbd>T</kbd> or <kbd>2</kbd> marks when the 2nd serve starts. On a finished point, <kbd>F</kbd> is Forehand as usual. To add serve times to a finished 2nd-serve or double-fault point, click <b>Replay</b>: the point replays from its Start, then <kbd>F</kbd> at the 1st-serve fault and <kbd>T</kbd> (or <kbd>2</kbd>) at the 2nd serve start. After the 2nd serve is marked, <kbd>F</kbd> is Forehand again. <kbd>Esc</kbd> or <b>Cancel</b> stops serve-gap tagging. On that point <kbd>1</kbd> or <kbd>T</kbd> sets the Start, <kbd>2</kbd> marks the 2nd serve start, and <kbd>E</kbd> sets the End. Games, tiebreaks and sets move on by themselves when you advance. <b>Replay</b> jumps to the point's timestamp and plays; <b>Prev</b> / <b>Next</b> jump to that point's timestamp. Point shortcuts are frozen on the <b>Trim</b> tab and pause while you type in a text box.
           </details>
           <button type="button" id="btnBackToBuilder" class="btn-back-builder hidden" title="Save this point and jump back to Builder">&larr; Back to Builder</button>
           </div>
@@ -10682,7 +10720,7 @@
       if (c) c.disabled = !has;
       if (w) {
         if (w.getAttribute("data-title621") == null) w.setAttribute("data-title621", w.getAttribute("title") || "");
-        w.setAttribute("title", has ? w.getAttribute("data-title621") : (!tag2ndOn ? "Turn on Tag Serve Gaps to use serve gaps" : "Add serve-gap marks first"));
+        w.setAttribute("title", has ? w.getAttribute("data-title621") : (!tag2ndOn ? "Turn on Serve Gap Tracking to use serve gaps" : "Add serve-gap marks first"));
         w.classList.toggle("sgopt-off621", !has);
       }
     }
@@ -14106,12 +14144,12 @@
     defs.push(["continuity", "Continuity (" + contN55 + ")", "Finished points whose start or end times are missing, go backward, repeat, or overlap the point before, plus Game rows with no server or the same server as the Game before", auditFilter46 === "continuity"]);
     if (auditFilter46 === "servegaps" && !tag2ndOn) { auditFilter46 = "all"; rapidSelId46 = ""; } // v0.65.3: Serve gaps only while Tag Serve Gaps is on
     if (tag2ndOn) { var sgN57 = sgList57(a).length; defs.push(["servegaps", "Serve gaps (" + sgN57 + ")", "Every 2nd-serve (12) and double-fault (df) point: check the gap between the 1st fault and the 2nd serve, and nudge its start and end", auditFilter46 === "servegaps"]); } // v0.57
-    else defs.push(["servegaps", "Serve gaps", "Serve gaps is off for this match. Click to turn on Tag Serve Gaps", false, true]); // v0.65.3: grayed out, no count
+    else defs.push(["servegaps", "Serve gaps", "Serve gaps is off for this match. Click to turn on Serve Gap Tracking", false, true]); // v0.65.3: grayed out, no count
     var rstN794 = rstCount794(); // v0.79.4
     defs.push(["rallytiming", "Rally shot timing (" + rstN794 + ")", "Points whose return, rally shots or ending are missing shot times. Serves are not counted; START and Serve gaps handle them. Aces, double faults and Let points are left out.", auditFilter46 === "rallytiming"]);
     var h = "";
     for (var d = 0; d < defs.length; d++) {
-      if (defs[d][4]) { h += '<button type="button" data-afilter="' + defs[d][0] + '" data-sgoff653="1" class="sgdis653" title="' + defs[d][2] + '">' + defs[d][1] + '</button>'; continue; } // v0.65.3: muted but clickable (asks to turn Tag Serve Gaps on)
+      if (defs[d][4]) { h += '<button type="button" data-afilter="' + defs[d][0] + '" data-sgoff653="1" class="sgdis653" title="' + defs[d][2] + '">' + defs[d][1] + '</button>'; continue; } // v0.65.3: muted but clickable (asks to turn Serve Gap Tracking on)
       h += '<button type="button" data-afilter="' + defs[d][0] + '" class="' + (defs[d][3] ? "on" : "") + '" title="' + defs[d][2] + '">' + defs[d][1] + '</button>';
     }
     el("audFilterSeg").innerHTML = h;
@@ -14493,7 +14531,7 @@
       var f = b.getAttribute("data-afilter");
       if (["all", "missing-all", "verify", "final-shot", "continuity", "servegaps", "rallytiming"].indexOf(f) < 0) return; // v0.79.4
       if (f === "servegaps" && !tag2ndOn) { // v0.65.3: muted Serve gaps asks to turn Tag Serve Gaps on for this match
-        if (!window.confirm("Turn on Tag Serve Gaps for this match?")) { b.blur(); return; }
+        if (!window.confirm("Turn on Serve Gap Tracking for this match?")) { b.blur(); return; }
         tag2ndOn = true; M.tagServeGaps = true;
         saveTrimPrefs(); renderTrimPrefs(); save();
         syncButtonHighlights(); renderSecondServeBar();
@@ -15721,7 +15759,7 @@
     document.addEventListener("click", onLink, false);
     document.addEventListener("auxclick", onLink, false);
 
-    window.TTTabs = { switchTo: switchToTool, peerAlive: peerAlive, peerBye: peerBye, refs: refs, myTool: MY_TOOL };
+    window.TTTabs = { saveBeforeLeaving: saveHereBeforeLeaving, switchTo: switchToTool, peerAlive: peerAlive, peerBye: peerBye, refs: refs, myTool: MY_TOOL };
   })();
 
 
@@ -25483,7 +25521,8 @@ var TTBrowserMp4Exporter = (function () {
   var seRow = E("peStartEnd");
   var line2 = document.createElement("div"); line2.className = "sg810 sg811-line2"; line2.id = "sg2nd810";
   line2.innerHTML = '<span class="sg810-slot">Fault <b id="sgFaultVal811"></b></span><span class="se-sep">&middot;</span><span class="sg810-slot">2nd serve <b id="sg2Val810"></b></span>';
-  if (seRow && seRow.parentNode) seRow.parentNode.insertBefore(line2, seRow.nextSibling);
+  if (seRow) seRow.appendChild(line2);
+  else if (seRow && seRow.parentNode) seRow.parentNode.insertBefore(line2, seRow.nextSibling);
   function setSlot(b, v) {
     if (!b) return;
     if (v == null) { b.textContent = "not set"; b.classList.add("empty810"); }
@@ -25525,6 +25564,55 @@ var TTBrowserMp4Exporter = (function () {
   var css2 = document.createElement("style");
   css2.textContent = ".sg810.sg811-line2{visibility:hidden} .sg810.sg811-line2.on{visibility:visible} .sg811-line2 .se-sep{color:#b0b4b8} .sg810-hidetimes{display:none !important} body.sg810-gaps #s2Ctx57 > span{display:none} .pe-head .se-row b.empty810{font-weight:500;color:#b0b4b8;font-style:italic}";
   document.head.appendChild(css2);
+
+  // v0.81.9: Serve Gap Tracking stays on the left, above Start/End, based on the actual panel width.
+  (function () {
+    var wrap = document.getElementById("tag2ndWrap");
+    var left = document.getElementById("peTitle818");
+    if (!wrap || !left) return;
+    var row = wrap.parentElement;
+    var merge = document.getElementById("peMerge71");
+    function width() { return wrap.getBoundingClientRect().width; }
+    function shrink(avail) {
+      for (var f = 11.5; f >= 11; f -= 0.5) {
+        wrap.style.fontSize = f + "px";
+        if (width() <= avail + 0.1) return true;
+      }
+      return false;
+    }
+    function fit() {
+      var avail = left.getBoundingClientRect().width;
+      var full = row.getBoundingClientRect().width;
+      if (!avail || !full) return;
+      wrap.classList.remove("sgt-compact819", "sgt-stacked819", "sgt-norow819");
+      wrap.style.removeProperty("font-size");
+      if (width() <= avail + 0.1) return;
+      wrap.classList.add("sgt-compact819");
+      if (width() <= avail + 0.1 || shrink(avail)) return;
+      wrap.classList.remove("sgt-compact819");
+      wrap.style.removeProperty("font-size");
+      wrap.classList.add("sgt-stacked819");
+      if (!merge || getComputedStyle(merge).display === "none") wrap.classList.add("sgt-norow819");
+      if (width() > full + 0.1) {
+        wrap.classList.add("sgt-compact819");
+        if (width() > full + 0.1) shrink(full);
+      }
+    }
+    fit();
+    if (typeof ResizeObserver === "function") {
+      var pending = false;
+      var observer = new ResizeObserver(function () {
+        if (pending) return;
+        pending = true;
+        requestAnimationFrame(function () { pending = false; fit(); });
+      });
+      observer.observe(row);
+      observer.observe(left);
+      if (merge) observer.observe(merge);
+    }
+    window.addEventListener("resize", fit);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  })();
 
   // ---- I: flash tagged player name on M / P ----
   var flash = document.createElement("span"); flash.className = "me-flash810"; flash.id = "meFlash810";
@@ -25843,5 +25931,18 @@ var TTBrowserMp4Exporter = (function () {
   window.addEventListener("resize", function () { if (fsr && fsr.parentNode !== grid.parentNode) {} place(); });
   if (window.ResizeObserver && grid) { try { new ResizeObserver(function () { place(); }).observe(grid.parentNode.parentNode); } catch (e) {} }
   setInterval(place, 1000);
+})();
+</script>
+<script>
+(function () {
+  "use strict";
+  var v = document.querySelector(".app-bar .brand small");
+  if (!v) return;
+  v.setAttribute("title", "Doubles Tools (beta)");
+  v.addEventListener("click", function () {
+    if (document.activeElement && v.contains(document.activeElement)) document.activeElement.blur();
+    if (window.TTTabs && typeof window.TTTabs.saveBeforeLeaving === "function") window.TTTabs.saveBeforeLeaving();
+    var w = window.open("./doubles.html", "tt-doubles"); if (w) { try { w.focus(); } catch (eF) {} } else { window.location.href = "./doubles.html"; }
+  });
 })();
 </script>
