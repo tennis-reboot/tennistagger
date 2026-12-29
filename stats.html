@@ -6,7 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.26.21
+  TennisTracker Stats v0.26.22
+  - v0.26.22: Service winners (not aces) counts serves that forced a return error (tagged with -fe). Unreturned serves, missed returns and return errors are unchanged.
   - v0.26.21: Return points and return points won (overall, vs 1st serve, vs 2nd serve, Deuce and Ad side, Deep Dive lists) leave out opponent double faults, so the three numbers add up. Returns in play vs 2nd serve leaves out aces. Export CSV shows names and titles that start with = + - or @ as plain text. Library file wording instead of backup. Rally Length labels say shots. Taller top nav links, TT tab icon.
   - v0.26.20: Focused text fields keep what you type while the library syncs or redraws. Changes save on Enter, when leaving the field, or after a short pause. Older library copies no longer replace newer edits, and an outdated tab asks you to refresh.
   - v0.26.19: Double faults can carry an optional miss detail: dfn / dfw / dfg, 123n / 123w / 123g and combinations such as dfng. They count as double faults everywhere, Deep Dive Miss detail Net / Wide / Long matches them, and Deep Dive summaries add the detail, for example "Double fault (Net) by Ken (deuce side)." Deep Dive also gets a Serve fault filter with a scope choice (Any / 1st serve / 2nd serve) and Net / Wide / Long buttons. 1st serve matches -1n / -1net, -1w / -1wide or -1g / -1long in the point code or Notes; 2nd serve matches a double fault tagged with that miss; Any matches either. Review Points / Build Reel sends this filter to Builder. Deep Dive summaries show a tagged 1st serve fault. Overview is unchanged.
@@ -677,7 +678,7 @@
 <script>
 (function () {
   "use strict";
-  var page="stats", version="0.26.21", outdated=false;
+  var page="stats", version="0.26.22", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -1071,7 +1072,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.26.21</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.26.22</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -1720,6 +1721,13 @@
     return res;
   }
 
+  // v0.26.22: a serve that forced a return error. It is a service winner for the server and stays a return error for the returner.
+  var SVC_WINNER_HELP = "Counts serves that forced a return error (tagged with -fe), on either the first or second serve. Aces are not included.";
+  function isServiceWinner(pt) {
+    var p = pt.p;
+    return !p.ace && !p.df && p.shotCount === 2 && p.ending === "Error" && p.serverWon && hasFlag(pt.code, "fe");
+  }
+
   function slotIdx(slot) { return { t1p1: 0, t1p2: 1, t2p1: 2, t2p2: 3 }[slot]; }
 
   // Who hit the final shot. Returns { idx, side, n, untagged } ; idx = -1 when a doubles shot 3+ has no hitter flag.
@@ -1886,7 +1894,7 @@
         if (secondPt) { st.secondAtt++; if (p.secondIn) st.secondIn++; st.srv2Pts++; if (p.secondIn && p.serverWon) st.srv2Won++; }
         if (p.ace) st.aces++;
         if (p.df) st.dfs++;
-        if (!p.ace && !p.df && p.shotCount === 1 && p.ending === "Winner") st.svcWinners++;
+        if (isServiceWinner(pt)) st.svcWinners++;
         if (!p.ace && !p.df && p.shotCount === 2 && p.ending === "Error") st.unret++;
         if (!p.df && p.shotCount === 3 && p.ending === "Error") st.missedS1++;
         if (p.serveQual && !p.df && st.sq[p.serveQual]) { // v0.24: Serve Quality (aces allowed)
@@ -1905,7 +1913,7 @@
           if (secondPt) { ss264.secondAtt++; if (p.secondIn) ss264.secondIn++; ss264.srv2Pts++; if (p.secondIn && p.serverWon) ss264.srv2Won++; }
           if (p.ace) ss264.aces++;
           if (p.df) ss264.dfs++;
-          if (!p.ace && !p.df && p.shotCount === 1 && p.ending === "Winner") ss264.svcWinners++;
+          if (isServiceWinner(pt)) ss264.svcWinners++;
           if (!p.ace && !p.df && p.shotCount === 2 && p.ending === "Error") ss264.unret++;
           if (!p.df && p.shotCount === 3 && p.ending === "Error") ss264.missedS1++;
           if (p.serveQual && !p.df && ss264.sq[p.serveQual]) {
@@ -2270,7 +2278,7 @@
     rows.forEach(function (r) {
       if (r.sec) { h += '<tr class="sec"><td colspan="' + (columns.length + 1) + '">' + esc(r.label) + '</td></tr>'; return; }
       var dk = r.drill ? ' data-drill="' + esc(r.drill) + '"' : "";
-      h += '<tr' + (r.drill ? ' class="drill' + (r.total ? " total" : "") + '" title="' + DRILL_TIP + '"' : (r.total ? ' class="total"' : "")) + dk + '><td' + (r.sub ? ' class="sub"' : "") + '>' + (r.help265 ? '<button type="button" class="row-help265" data-help265="1" title="' + esc(r.help265) + '" aria-label="' + esc(r.help265) + '" aria-expanded="false">?</button>' : "") + (r.labelHtml ? r.labelHtml : (r.drill ? '<button type="button" class="stat-link" title="' + DRILL_TIP + '">' + esc(r.label) + '</button>' : esc(r.label))) + '</td>' +
+      h += '<tr' + (r.drill ? ' class="drill' + (r.total ? " total" : "") + '" title="' + DRILL_TIP + '"' : (r.total ? ' class="total"' : "")) + dk + '><td' + (r.sub ? ' class="sub"' : "") + '>' + (r.help265 ? '<button type="button" class="row-help265" data-help265="1" title="' + esc(r.help265) + '" aria-label="' + esc(r.help265) + '" aria-expanded="false">?</button>' : "") + (r.labelHtml ? r.labelHtml : (r.drill ? '<button type="button" class="stat-link" title="' + (r.drill === "svcWinners" ? esc(SVC_WINNER_HELP + " ") : "") + DRILL_TIP + '">' + esc(r.label) + '</button>' : esc(r.label))) + '</td>' +
         (r.spanHtml265 != null ? '<td colspan="' + columns.length + '" class="shot-span265">' + r.spanHtml265 + '</td>' // v0.26.5
           : r.cells265 ? r.cells265.map(function (x) { return '<td class="' + (x.focus ? "focus" : "") + (x.cls ? " " + x.cls : "") + '"' + (x.attr || "") + '>' + x.html + '</td>'; }).join("") // v0.26.5
           : columns.map(function (c) { return '<td class="' + (c.focus ? "focus" : "") + (c.drillName ? " drill-cell" : "") + '"' + (c.drillName ? ' data-drill-player="' + esc(c.drillName) + '"' : "") + '>' + (r.html ? r.html(c.st) : esc(r.fn(c.st))) + '</td>'; }).join("")) + '</tr>';
@@ -2737,7 +2745,7 @@
       { drill: "secondAtt", label: "2nd serve points won", help265: DF_NOTE265, fn: function (s) { return cp(s.srv2Won, s.srv2Pts); } },
       { drill: "aces", label: "Aces", fn: function (s) { return s.aces; } },
       { drill: "dfs", label: "Double faults", help265: DF_NOTE265, fn: function (s) { return s.dfs; } },
-      { drill: "svcWinners", label: "Service winners (not aces)", fn: function (s) { return s.svcWinners; } },
+      { drill: "svcWinners", label: "Service winners (not aces)", help265: SVC_WINNER_HELP, fn: function (s) { return s.svcWinners; } },
       { drill: "unret", label: "Unreturned serves (return missed)", fn: function (s) { return s.unret; } },
       { drill: "missedS1", label: "Missed shot after serve", fn: function (s) { return s.missedS1; } }
     ];
@@ -3962,7 +3970,7 @@
     secondIn: { label: "2nd serve in", filters: { role: "s", serve: "second" } },
     aces: { label: "Aces", filters: { role: "s", serve: "ace" } },
     dfs: { label: "Double faults", filters: { role: "s", serve: "df" } },
-    svcWinners: { label: "Service winners (not aces)", filters: { role: "s", ending: "winner" }, test: function (r) { var p = r.pt.p; return !p.ace && !p.df && p.shotCount === 1; } },
+    svcWinners: { label: "Service winners (not aces)", filters: { role: "s", ending: "fe" }, test: function (r) { return isServiceWinner(r.pt); }, note: "serves that forced a return error (tagged with -fe)" },
     unret: { label: "Unreturned serves (return missed)", filters: { role: "s" }, test: function (r) { var p = r.pt.p; return !p.ace && !p.df && p.shotCount === 2 && p.ending === "Error"; } },
     missedS1: { label: "Missed shot after serve", filters: { role: "s" }, test: function (r) { var p = r.pt.p; return !p.df && p.shotCount === 3 && p.ending === "Error"; } },
     ret: { label: "Return points", filters: {}, test: function (r) { return dIsReturner(r) && !r.pt.p.df; }, note: "points where the player was the returner, opponent double faults left out" },
