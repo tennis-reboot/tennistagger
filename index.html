@@ -6,7 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.82.0
+  TennisTracker Tagger  v0.83.0
+  v0.83.0: Optional ball view for the rally (beta, off by default). Turn on Show rally as balls in Match Setup, or use the small button beside the shot code box, to see the point as circles: serves on the server's row, rally shots zigzagging between the two sides, a deeper color for a winner and a faded dashed circle for an error. Initials show the server, the returner and the last hitter. Color by team or Color by shot order. New Blank Match moved under Save to Library File in Match Setup. Saved codes and library data are unchanged.
   v0.82.0: Point Entry shows the shot code and the tags in two separate boxes. The shot code box is on the left, then Backspace and Clear, then the tags box on the right. Backspace edits only the shot code and never removes tags. Clear clears only the shot code and keeps the tags. A small x inside the tags box clears only the tags. Both can be undone with Ctrl+Z. The point is still saved as one combined code, so existing libraries load and split as before. Click the tags box to type tags. Fault (F) only moves forward, from no fault to 1st fault to double fault, and stops there. Backspace removes one fault at a time.
   v0.81.10: Start/End and Fault/2nd serve lines in black and aligned in columns. The Fault button tooltip now describes what the next press does. Grayed Serve and Rally buttons explain why they are unavailable and how to retag the point.
   v0.81.9: + Point label boxed and darker; Merge prev / Merge next moved under + Point. The Tag Serve Gaps checkbox is now a Serve Gap Tracking On / Off button. The toggle sits on the left above Start/End, under the server and returner line.
@@ -2000,7 +2001,7 @@
 <script>
 (function () {
   "use strict";
-  var page="tagger", version="0.82.0", outdated=false;
+  var page="tagger", version="0.83.0", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -2591,11 +2592,258 @@
   #btnServeFault .fault-bs-cue820.hidden { display: none; }
   #btnServeFault #serveFaultLbl { overflow: visible; text-overflow: clip; white-space: nowrap; }
 </style>
+<style id="ballMockStyle">
+  #btnBallMock { flex: 0 0 30px; width: 30px; min-width: 30px; height: 34px; padding: 0; box-sizing: border-box; border: 1.5px solid #bdc1c6; border-radius: 6px; background: #fff; color: #202124; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font: 700 15px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+  #btnBallMock:hover { background: #eef3fa; border-color: #1a73e8; }
+  #btnBallMock svg { width: 22px; height: 22px; display: block; }
+  #ballMockView { display: none; width: 100%; min-width: 0; box-sizing: border-box; min-height: 34px; padding: 5px 7px; border: 1.5px solid #bdc1c6; border-radius: 6px; background: #fff; align-items: center; }
+  #codeRow820.bm-on { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 4px; }
+  #codeRow820.bm-on #codeInputWrap { flex: 0 0 auto; min-width: 0; }
+  #codeRow820.bm-on #codeInputWrap { order: 0; flex: 1 1 0; }
+  #codeRow820.bm-on #btnBallMock { order: 1; align-self: stretch; height: auto; min-height: 34px; }
+  #codeRow820.bm-on::after { content: ""; order: 2; flex: 0 0 100%; height: 0; margin: -2.5px 0; }
+  #codeRow820.bm-on #btnBackspace { order: 3; flex: 0 0 auto; }
+  #codeRow820.bm-on #btnClearDraft { order: 4; flex: 0 0 auto; }
+  #codeRow820.bm-on #tagsInputWrap { order: 5; flex: 1 1 0; width: auto; margin-left: 0; }
+  #codeRow820.bm-on #ballMockView { display: grid; grid-template-columns: repeat(var(--bm-cols, 8), 28px); gap: 7px 0; justify-content: start; column-gap: var(--bm-gap, 5px); }
+  #codeRow820.bm-on #codeInput,
+  #codeRow820.bm-on #dfBadge { display: none !important; }
+  #codeRow820.bm-edit #ballMockView { display: none; }
+  #codeRow820.bm-edit #codeInput { display: block !important; min-height: 100%; }
+  .bm-ball { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid transparent; font: 800 14px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; user-select: none; }
+  .bm-ball svg { position: absolute; width: 25px; height: 25px; left: 50%; top: 50%; transform: translate(-50%,-50%); pointer-events: none; }
+  .bm-ball span { position: relative; z-index: 1; }
+  .bm-serve1 { background: #3cb65d; border-color: #258d42; color: #102b16; }
+  .bm-serve2 { background: #f4d43c; border-color: #c6a914; color: #352b00; }
+  .bm-fault1 { background: #d9f1df; border: 1.5px dashed #3a9954; color: #173d22; }
+  .bm-fault2 { background: #fcf3c8; border: 1.5px dashed #c6a914; color: #352b00; }
+  .bm-ace1 { background: #0d6b32; border-color: #084d23; color: #fff; }
+  .bm-ace2 { background: #d99b00; border-color: #a66e00; color: #211600; }
+  .bm-mine { background: #397fd8; border-color: #2864b5; color: #fff; }
+  .bm-opp { background: #e45b52; border-color: #c34139; color: #fff; }
+  .bm-mine.bm-win { background: #0d348f; border-color: #09276b; color: #fff; }
+  .bm-opp.bm-win { background: #930f1b; border-color: #6c0912; color: #fff; }
+  .bm-mine.bm-err { background: #d5e5fa; border-color: #b3cbed; color: #133d78; }
+  .bm-opp.bm-err { background: #f8d9d5; border-color: #ecc0bb; color: #7c1715; }
+  .bm-df { background: transparent; border: 2.5px solid #d52f35; }
+  .bm-ball.bm-win { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--bm-ring); }
+  .bm-mine.bm-win { --bm-ring: #0d348f; }
+  .bm-opp.bm-win { --bm-ring: #930f1b; }
+    .bm-ball .bm-seam { fill: none; stroke: rgba(255,255,255,.48); stroke-width: 1.35; }
+  .bm-serve2 .bm-seam { stroke: rgba(255,255,255,.72); }
+  .bm-fault1 .bm-seam { stroke: rgba(58,153,84,.35); }
+  .bm-fault2 .bm-seam { stroke: rgba(180,150,10,.35); }
+  .bm-err .bm-seam { stroke: rgba(255,255,255,.9); }
+  .bm-df .bm-seam { stroke: rgba(213,47,53,.65); }
+  .bm-fallback { grid-column: 1 / -1; font: 600 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #3c4043; overflow-wrap: anywhere; }
+  #codeInputWrap.sv-match77 #ballMockView { border-color: #1a73e8; }
+  #codeInputWrap.sv-conflict77 #ballMockView { border-color: #d93025; }
+
+  #codeRow820.bm-on { display:grid; grid-template-columns:auto auto minmax(0,1fr) auto; gap:5px 4px; align-items:center; }
+  #codeRow820.bm-on #codeInputWrap { grid-column:1 / 4; grid-row:1; align-self:stretch; }
+  #codeRow820.bm-on #btnBallMock { grid-column:4; grid-row:1; align-self:stretch; height:auto; }
+  #codeRow820.bm-on::after { display:none; }
+  #codeRow820.bm-on #btnBackspace { grid-column:1; grid-row:3; }
+  #codeRow820.bm-on #btnClearDraft { grid-column:2; grid-row:3; }
+  #codeRow820.bm-on #tagsInputWrap { grid-column:3 / 5; grid-row:3; width:auto; margin:0; }
+  #codeRow820.bm-on #btnBallColorMock { grid-column:1 / -1; grid-row:2; }
+  #btnBallColorMock { display:flex; align-items:center; gap:8px; width:100%; min-height:30px; box-sizing:border-box; padding:4px 7px; border:1px solid #dadce0; border-radius:6px; background:#f8f9fa; color:#202124; font:500 12.5px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; cursor:pointer; text-align:left; white-space:nowrap; }
+  #btnBallColorMock.hidden { display:none !important; }
+  #btnBallColorMock:hover { border-color:#1a73e8; }
+  .bm-color-title { font-weight:600; flex:1 0 auto; }
+  .bm-caret { margin-left:auto; font-size:12px; color:#5f6368; }
+  .bm-key { display:inline-flex; align-items:center; gap:4px; min-width:0; font-size:13px; line-height:1.2; }
+  #btnBallColorMock .bm-key { font-size:12.5px; }
+  .bm-mini { display:inline-flex; position:relative; flex:0 0 16px; width:16px; height:16px; box-sizing:border-box; border-radius:50%; }
+  .bm-mini svg { width:100%; height:100%; position:absolute; left:0; top:0; }
+  .bm-mini.bm-df { border-width:2px; }
+  .bm-mini.bm-win { box-shadow:none; }
+  .card.bm-card { position:relative; }
+  #ballMockPopover { position:absolute; z-index:200; left:5px; right:5px; box-sizing:border-box; padding:7px; background:#fff; border:1px solid #bdc1c6; border-radius:8px; box-shadow:0 6px 20px rgba(0,0,0,.2); color:#202124; font:13px/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; }
+  #ballMockPopover .bm-option { display:flex; align-items:flex-start; gap:8px; width:100%; box-sizing:border-box; text-align:left; padding:8px; margin:0 0 4px; border:1px solid transparent; border-radius:6px; background:#fff; color:#202124; cursor:pointer; font-family:inherit; font-size:14px; white-space:normal; }
+  #ballMockPopover .bm-option:hover { background:#f5f8fd; }
+  #ballMockPopover .bm-option.active { background:#eef4fd; border-color:#aecbfa; }
+  .bm-radio { flex:0 0 15px; width:15px; height:15px; margin-top:1px; border:1.5px solid #80868b; border-radius:50%; box-sizing:border-box; }
+  .bm-option.active .bm-radio { border:4.5px solid #1a73e8; }
+  .bm-option-body { display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .bm-option-keys { display:flex; gap:14px; flex-wrap:wrap; }
+  .bm-team-keys { display:flex; flex-direction:column; gap:5px; }
+  .bm-legend { display:grid; grid-template-columns:1fr 1fr; gap:10px 6px; border-top:1px solid #dadce0; margin-top:6px; padding:9px 3px 3px; }
+  .bm-pair { display:inline-flex; gap:2px; }
+</style>
+<style id="ballMockStyle2">
+  #ballMockFooter { display:flex; align-items:center; gap:6px; }
+  #ballMockFooter .code-english { flex:1 1 auto; min-width:0; }
+  #ballMockFooter #btnBallMock { margin-left:auto; margin-top:4px; height:30px; width:34px; flex:0 0 34px; }
+  #codeRow820.bm-on #ballMockView { display:flex; flex-wrap:nowrap; align-items:center; gap:7px; padding:4px 7px; overflow:visible; align-self:stretch; }
+  .bm-serves { display:flex; flex:0 0 26px; width:26px; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
+  .bm-serves-3 { gap:1.5px; }
+  .bm-rally { display:flex; flex:1 1 auto; min-width:0; flex-wrap:nowrap; align-items:center; padding:3px 0 3px 7px; border-left:1px solid #e0e2e5; }
+  .bm-ball { flex:0 0 auto; }
+  #ballMockView .bm-ball svg { max-width:none; }
+  .bm-mini .bm-seam { fill:none; stroke:rgba(255,255,255,.8); stroke-width:1.8; }
+  .bm-mini.bm-fault1 .bm-seam { stroke:rgba(58,153,84,.55); }
+  .bm-mini.bm-df .bm-seam { stroke:rgba(213,47,53,.7); }
+  .bm-mine { background:#2f72cc; }
+  .bm-opp { background:#d4473e; }
+  .bm-df { background:#fff; }
+  #ballMockView .bm-ball.bm-win { box-shadow:0 0 0 1px #fff,0 0 0 2.5px var(--bm-ring); }
+  .bm-overlapping .bm-ball { box-shadow: -1px 0 0 #fff; }
+  .bm-overlapping .bm-ball.bm-win { box-shadow:0 0 0 1px #fff,0 0 0 2px var(--bm-ring); z-index:1; }
+  #btnBallColorMock { gap:6px; }
+  #btnBallColorMock .bm-key { font-size:13px; }
+  .bm-color-title { font-size:13px; }
+</style>
+
+<style id="ballMockStyle3">
+  #ballMockView .bm-ball.bm-lit {
+    transform: scale(1.22);
+    z-index: 5;
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px #ff9800, 0 0 10px 5px rgba(255, 171, 0, .85);
+  }
+</style>
+
+<style id="ballMockStyle4">
+ .bm-fault1 { background:#bfe7c9; border-color:#38a354; }
+ .bm-fault2 { background:#f9e99a; border-color:#c2a719; }
+ #ballMockView .bm-rally { box-sizing:border-box; }
+ #btnBallColorMock { gap:8px; }
+ .bm-caret { margin-left:2px; }
+</style>
+
+<style id="ballMockStyle5">
+ #ballMockPopover { z-index:10000; }
+ #ballMockPopover .bm-option { padding:6px 8px; }
+ .bm-option-body { gap:4px; }
+ .bm-team-keys { gap:3px; }
+ .bm-legend { gap:7px 6px; margin-top:4px; padding-top:7px; }
+</style>
+
+<style id="ballMockStyle6">
+ #codeRow820.bm-on #ballMockView { display:flex; flex-direction:column; align-items:stretch; gap:3px; }
+ .bm-line { display:flex; flex-wrap:nowrap; align-items:center; gap:7px; width:100%; min-width:0; }
+ .bm-final { display:block; width:100%; text-align:left; font:600 13.5px/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; color:#202124; white-space:normal; overflow-wrap:anywhere; }
+ #ballMockFooter.bm-combined .code-english { display:none !important; }
+</style>
+
+<style id="ballMockStyle7">
+ .bm-line { align-items:center; min-height:58px; }
+ .bm-serves { height:58px; justify-content:space-between; padding:1px 0; box-sizing:border-box; gap:1px; }
+ .bm-serves-1 { justify-content:center; }
+ #ballMockView .bm-rally { flex:1 1 auto; align-self:stretch; padding:0; min-height:58px; box-sizing:border-box; }
+ #ballMockView .bm-rally .bm-ball { z-index:1; }
+ #ballMockView .bm-rally .bm-ball.bm-win { z-index:2; }
+ #ballMockView .bm-rally .bm-ball.bm-lit { z-index:5; }
+</style>
+
+<style id="ballMockStyle8">
+ #ballMockView .bm-track { display:block; position:relative; width:100%; height:58px; min-height:58px; }
+ #ballMockView .bm-track .bm-ball { z-index:1; }
+ #ballMockView .bm-track .bm-ball.bm-win { z-index:2; }
+ #ballMockView .bm-track .bm-ball.bm-lit { z-index:5; }
+ .bm-final { margin-top:1px; }
+</style>
+
+<style id="ballMockStyle8">
+ #ballMockView .bm-track { display:block; position:relative; width:100%; height:58px; min-height:58px; }
+ #ballMockView .bm-track .bm-ball { z-index:1; }
+ #ballMockView .bm-track .bm-ball.bm-win { z-index:2; }
+ #ballMockView .bm-track .bm-ball.bm-lit { z-index:5; }
+ .bm-final { margin-top:1px; }
+</style>
+
+<style id="ballMockStyle9">
+ #codeRow820.bm-on #btnBackspace,
+ #codeRow820.bm-on #btnClearDraft,
+ #codeRow820.bm-on #tagsInputWrap { grid-row:2; }
+
+ #setupStrip #ballMockSettings {
+   flex:1 1 570px; min-width:0; align-self:flex-start;
+   padding:2px 0 2px 14px; border-left:1px solid #dadce0;
+   gap:8px; box-sizing:border-box;
+ }
+ .bm-settings-row { display:flex; flex-wrap:wrap; align-items:stretch; gap:10px 16px; }
+ .bm-setting { display:flex; flex-direction:column; gap:4px; min-width:0; max-width:100%; }
+ #ballMockSettings .glbl { font-size:12.5px; color:#3c4043; }
+ #ballMockSettings #ballMockColors { max-width:100%; }
+ #ballMockSettings .seg { height:auto; align-items:stretch; max-width:100%; }
+ #ballMockSettings [data-bm-show] { min-width:58px; }
+ #ballMockSettings .seg button { font-family:inherit; font-size:13px; font-weight:600; line-height:1.2; padding:7px 14px; }
+ #ballMockColors .seg { display:grid; grid-template-columns:1fr 1fr; }
+ #ballMockSettings #ballMockColors button { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:4px; padding:6px 10px; text-align:left; }
+ .bm-seg-title { font-size:13px; font-weight:700; }
+ .bm-seg-keys { display:flex; flex-direction:column; gap:3px; }
+ #ballMockSettings .bm-key { font-size:12.5px; }
+ #ballMockSettings .seg button.on .bm-key { color:#fff; }
+ #ballMockSettings #ballMockColors .seg.bm-disabled { opacity:1; background:#f1f3f4; filter:grayscale(1); }
+ #ballMockSettings #ballMockColors .seg.bm-disabled button { background:#f1f3f4; color:#80868b; cursor:not-allowed; pointer-events:none; }
+ #ballMockSettings #ballMockColors .seg.bm-disabled button.on { background:#dfe1e5; color:#5f6368; }
+ #ballMockSettings #ballMockColors .bm-disabled .bm-key { color:#80868b; }
+ .bm-setup-legend { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; }
+ #ballMockSettings .bm-mini { flex-basis:16px; }
+ @media (max-width: 1500px) {
+   #setupStrip #ballMockSettings { flex:1 1 100%; padding:8px 0 2px; border-left:0; border-top:1px solid #e0e2e5; }
+ }
+</style>
+<style id="ballMockStyle10">
+ .bm-mine { background:#a9d3fc; border-color:#6eaddf; color:#102e52; }
+ .bm-opp { background:#f8bdb8; border-color:#e3948e; color:#611b19; }
+ .bm-mine.bm-win { background:#1255d6; border-color:#0c3fae; color:#fff; --bm-ring:#1255d6; }
+ .bm-opp.bm-win { background:#d51f35; border-color:#af1328; color:#fff; --bm-ring:#d51f35; }
+ .bm-mine.bm-err { background:#f3f8fe; border-color:#568fbe; color:#264c70; }
+ .bm-opp.bm-err { background:#fff5f4; border-color:#d17b75; color:#713c38; }
+ .bm-ball.bm-err, .bm-mini.bm-err { border-style:dashed; }
+ .bm-mine:not(.bm-win):not(.bm-err) .bm-seam { stroke:rgba(40,105,170,.45); }
+ .bm-opp:not(.bm-win):not(.bm-err) .bm-seam { stroke:rgba(170,65,60,.43); }
+ .bm-mine.bm-err .bm-seam, .bm-opp.bm-err .bm-seam { stroke:rgba(120,120,120,.22); }
+ #ballMockView .bm-overlapping .bm-ball.bm-err { background-clip:padding-box; }
+</style>
+<style id="ballMockStyle11">
+ .bm-ball.bm-mine:not(.bm-win):not(.bm-err),
+ .bm-ball.bm-opp:not(.bm-win):not(.bm-err) { color:#000; }
+ .bm-ball.bm-mine.bm-win,
+ .bm-ball.bm-opp.bm-win { color:#fff; }
+ .bm-ball.bm-err { color:#000; }
+</style>
+<style id="ballMockStyle12">
+ @media (max-width:1500px) {
+  #setupStrip #ballMockSettings { flex:1 1 570px; padding:2px 0 2px 14px; border-left:1px solid #dadce0; border-top:0; }
+ }
+ @media (max-width:600px) {
+  #setupStrip #ballMockSettings { flex:1 1 100%; padding:8px 0 2px; border-left:0; border-top:1px solid #e0e2e5; }
+ }
+</style>
+
+<style id="ballMockStyle13">
+ .bm-ball.bm-serve1, .bm-ball.bm-serve2,
+ .bm-ball.bm-fault1, .bm-ball.bm-fault2 { color:#000; }
+ .bm-ball.bm-ace1 { color:#fff; }
+</style>
+
+<style id="ballView830">
+ /* v0.83.0: plain circles. Only the yellow 2nd serve keeps the tennis ball seams. */
+ #setupStrip #ballMockSettings {
+   flex: 0 1 auto; margin-left: auto; align-self: flex-start;
+   padding: 2px 0 2px 14px; border-left: 1px solid #dadce0;
+ }
+ #ballMockSettings .seg button { font-size: 12px; }
+ #ballMockSettings .bm-seg-title { font-size: 12.5px; }
+ #ballMockSettings .bm-key { font-size: 12px; }
+ #setupStrip #btnReset.blank-under-save830 { width: 230px; height: 28px; margin-top: 6px; font-size: 12.5px; font-weight: 600; align-self: flex-start; }
+ #setupStrip #ballMockSettings { max-width: 100%; }
+ @media (max-width: 900px) {
+   #setupStrip #ballMockSettings { margin-left: 0; padding-left: 0; border-left: 0; }
+ }
+ @media (max-width: 600px) {
+   #setupStrip #ballMockSettings { margin-left: 0; }
+ }
+</style>
+
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.82.0</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.83.0</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2636,6 +2884,7 @@
     <input type="date" id="setupMatchDate" title="The date this match was played. Shown next to the match name in the Match Library list.">
     <div class="hint" id="nickHint">Match name becomes the sheet tab name.</div>
     <button type="button" class="btn setup-save-lib772" id="btnLibSaveFile" title="Save this match in the Match Library and show it in the Match Library list up top. If a library file is linked, also writes all matches to that file.">Save to Library File</button>
+    <button type="button" class="btn danger blank-under-save830" id="btnReset" title="Starts a new blank match. The match open now stays saved in the Match Library.">New Blank Match</button>
     <div class="sync-callout7922 hidden" id="syncCallout7922" role="alert"><b class="sync-callout-lbl7922">FILE OUT OF SYNC</b><span id="syncCalloutText7922"></span></div>
   </div>
   <div class="grp">
@@ -2691,9 +2940,6 @@
       <div class="hint" style="color:#5f6368;">Stays on your computer. Nothing is uploaded.</div>
     </div>
     <div class="src-toggle-row hidden" id="srcToggleRow"><span class="src-toggle-lbl">Show:</span><span class="src-toggle" id="srcToggle" role="group" aria-label="Local or YouTube video"><button type="button" data-src="local" title="Show the local video file (default when a match has both)">Local</button><button type="button" data-src="yt" title="Show the YouTube video">YouTube</button></span></div>
-    <div class="grp reset-grp" id="resetGrp" style="margin-left:auto; align-self:flex-end; display:flex; flex-direction:row; gap:8px; flex-wrap:wrap; align-items:center;">
-      <button type="button" class="btn danger" id="btnReset" title="Starts a new blank match. The match open now stays saved in the Match Library.">New Blank Match</button>
-    </div>
   </div>
 
 </div>
@@ -10278,6 +10524,443 @@
     window.addEventListener("keydown", function () { swallowClick = false; }, true);
   })();
 
+
+  /* v0.83.0: optional rally view drawn as balls from the current point code (beta, off by default). */
+  (function () {
+    var row = el("codeRow820"), wrap = el("codeInputWrap");
+    if (!row || !wrap) return;
+    var BALLS_ON_KEY830 = "tennisTracker.tagger.rallyBalls";
+    var BALLS_COLOR_KEY830 = "tennisTracker.tagger.rallyBallColors";
+    function readPref830(k, dflt) { try { var v = localStorage.getItem(k); return v == null ? dflt : v; } catch (e) { return dflt; } }
+    function savePref830(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    var enabled = readPref830(BALLS_ON_KEY830, "0") === "1", lastKey = "", lastImg = "";
+    var view = document.createElement("div");
+    view.id = "ballMockView";
+    view.setAttribute("role", "img");
+    wrap.appendChild(view);
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.id = "btnBallMock"; btn.tabIndex = -1;
+    wrap.insertAdjacentElement("afterend", btn);
+
+    var seams = '<svg viewBox="0 0 28 28" aria-hidden="true"><path class="bm-seam" d="M5.2 3.7C11.3 8.5 11.3 19.5 5.2 24.3M22.8 3.7C16.7 8.5 16.7 19.5 22.8 24.3"/></svg>';
+
+    var colorMode = readPref830(BALLS_COLOR_KEY830, "team") === "order" ? "order" : "team";
+    var footer = document.createElement("div");
+    footer.id = "ballMockFooter";
+    var summary = el("codeEnglishSummary");
+    summary.insertAdjacentElement("beforebegin", footer);
+    footer.appendChild(summary);
+
+    function placeToggle() {
+      var narrow = row.getBoundingClientRect().width < 420;
+      var useFooter = !enabled && narrow;
+      if (useFooter) {
+        if (btn.parentNode !== footer) footer.appendChild(btn);
+      } else {
+        if (btn.parentNode !== row) wrap.insertAdjacentElement("afterend", btn);
+      }
+      footer.classList.toggle("bm-has-toggle", useFooter);
+    }
+    function teamName(t) {
+      var ids = t === 1 ? (isDoubles() ? [0, 1] : [0]) : (isDoubles() ? [2, 3] : [1]);
+      var names = ids.map(function (i) { return String(M.players[i] || "").trim(); }).filter(Boolean);
+      return "Team " + t + (names.length ? " (" + names.join(" / ") + ")" : "");
+    }
+    function mini(cls) { return '<span class="bm-mini ' + cls + '">' + (cls === "bm-serve2" || cls === "bm-fault2" ? seams : "") + '</span>'; }
+    function swatch(cls, label) { return '<span class="bm-key">' + mini(cls) + '<span>' + esc(label) + '</span></span>'; }
+
+    var settings = document.createElement("div");
+    settings.id = "ballMockSettings";
+    settings.className = "grp";
+    var setup = el("setupStrip");
+    setup.appendChild(settings);
+    var selectorKey = "";
+    function paintSelector() {
+      var k = JSON.stringify([enabled, colorMode, M.players, M.matchType]);
+      if (k === selectorKey) return;
+      selectorKey = k;
+      function opt(m, name, b, r) {
+        var on = colorMode === m;
+        var tip = !enabled ? "Turn on Show rally as balls to choose colors" :
+          (m === "team" ? "Team 1 is blue on the top row. Team 2 is red on the bottom row." : "The serving side is blue on the top row. The returning side is red on the bottom row.");
+        return '<button type="button" role="radio" aria-checked="' + on + '" data-bm-mode="' + m + '" class="' + (on ? 'on' : '') + '"' + (enabled ? '' : ' disabled') + ' title="' + esc(tip) + '">' +
+          '<span class="bm-seg-title">' + name + '</span>' +
+          '<span class="bm-seg-keys">' + swatch("bm-mine", b) + swatch("bm-opp", r) + '</span></button>';
+      }
+      settings.innerHTML =
+        '<div class="bm-settings-row">' +
+          '<div class="bm-setting"><span class="glbl">Show rally as balls</span>' +
+            '<div class="seg" role="group" aria-label="Show rally as balls">' +
+              '<button type="button" data-bm-show="1" aria-pressed="' + enabled + '" class="' + (enabled ? 'on' : '') + '">On</button>' +
+              '<button type="button" data-bm-show="0" aria-pressed="' + !enabled + '" class="' + (!enabled ? 'on' : '') + '">Off</button>' +
+            '</div></div>' +
+          '<div class="bm-setting"><span class="glbl">Ball colors</span>' +
+            '<div id="ballMockColors" title="' + (enabled ? 'Choose how rally balls are colored' : 'Turn on Show rally as balls to choose colors') + '">' +
+              '<div class="seg' + (enabled ? '' : ' bm-disabled') + '" role="radiogroup" aria-label="Ball colors" aria-disabled="' + !enabled + '">' +
+                opt("team","Color by team",teamName(1),teamName(2)) +
+                opt("order","Color by shot order","Server","Returner") +
+              '</div></div></div>' +
+        '</div>' +
+        '<div class="bm-setup-legend">' +
+          swatch("bm-serve1","1st serve") + swatch("bm-serve2","2nd serve") +
+          swatch("bm-fault1","1st serve fault") + swatch("bm-df","Double fault") +
+          '<span class="bm-key"><span class="bm-pair">' + mini("bm-mine bm-win") + mini("bm-opp bm-win") + '</span><span>Winner</span></span>' +
+          '<span class="bm-key"><span class="bm-pair">' + mini("bm-mine bm-err") + mini("bm-opp bm-err") + '</span><span>Error</span></span>' +
+        '</div>';
+    }
+    var ballIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#d9e94c" stroke="#59621b" stroke-width="1.5"/><path d="M4.4 5.5C10 8.3 10 15.7 4.4 18.5M19.6 5.5C14 8.3 14 15.7 19.6 18.5" fill="none" stroke="#fff" stroke-width="1.8"/></svg>';
+
+    function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+    function info() {
+      var p = activeRow();
+      return (state.context && state.context.info) || (p && infoForRow(p.id)) || {};
+    }
+    function renderBalls(force) {
+      var p = activeRow();
+      var core = codeValue815.get.call(elCodeInput) || "";
+      var flags = splitCode(visibleCode815()).flags;
+      var inf = {};
+      try { inf = info(); } catch (e) {}
+      var roles = inf.roles || [];
+      var si = roles.indexOf("s");
+      var mineTeam = meTeam76();
+      // Team 1 is the owner's team unless Tagger identifies the owner on Team 2.
+      var serverTeam = si >= 0 ? (isDoubles() ? (si < 2 ? 1 : 2) : (si === 0 ? 1 : 2)) : 1;
+      var hits = p && Array.isArray(p.shotHitters) ? p.shotHitters : [];
+      var editing = document.activeElement === elCodeInput;
+      var width = view.getBoundingClientRect().width;
+      var key = JSON.stringify([enabled, editing, core, flags, p && p.id, hits, serverTeam, mineTeam, M.matchType, M.players, meRole76(), Math.round(wrap.getBoundingClientRect().width), colorMode, summary.textContent]);
+      if (!force && key === lastKey) return;
+      lastKey = key;
+      var wasOn = row.classList.contains("bm-on");
+      row.classList.toggle("bm-on", enabled);
+      placeToggle();
+      paintSelector();
+            row.classList.toggle("bm-edit", enabled && editing);
+      footer.classList.toggle("bm-combined", enabled && ["df","ace","winner","error"].indexOf(getDraftPhase(core)) >= 0);
+      btn.innerHTML = enabled ? "Aa" : ballIcon;
+      btn.title = enabled ? "Show the point as code" : "Show the point as balls";
+      btn.setAttribute("aria-label", btn.title);
+      btn.setAttribute("aria-pressed", enabled ? "true" : "false");
+      if (!enabled) return;
+      if (!core) { view.innerHTML = '<span class="bm-fallback" style="color:#6b7075;font-family:inherit;font-weight:500">No shots yet</span>'; view.setAttribute("aria-label", "No shots yet"); return; }
+
+      var phase = getDraftPhase(core);
+      if (phase === "other") {
+        view.innerHTML = '<span class="bm-fallback">' + esc(core) + '</span>';
+        view.setAttribute("aria-label", core);
+        return;
+      }
+      var slots = shotSlots75(core);
+      var parts = parseCoreParts(core);
+      var end = parseEndingSummary(core);
+      var df = phase === "df", ace = phase === "ace";
+      var rallyIndex = -1, shotNo = 0;
+      var html = [], labels = [];
+      var explicit = isDoubles() ? extractExplicitSlot(flags) : "";
+
+      // Colors follow the code itself: s = serving side (blue), r = returning side (red).
+      var restCode = /^12/.test(parts.prefix) ? parts.prefix.slice(2) : parts.prefix.slice(1);
+      var letters = restCode.replace(/[^rs]/gi, "").toLowerCase();
+      slots.forEach(function (slot, i) {
+        var cls = "", desc = "", isLast = i === slots.length - 1;
+        if (slot === "f1") {
+          cls = "bm-fault1";
+          desc = "1st serve fault";
+        } else if (slot === "srv") {
+          cls = core[0] === "2" ? "bm-serve2" : "bm-serve1";
+          desc = core[0] === "2" ? "2nd serve" : "1st serve";
+          shotNo++;
+        } else if (slot === "s2") {
+          cls = df ? "bm-fault2" : "bm-serve2";
+          desc = df ? "2nd serve fault" : "2nd serve";
+          if (!df) shotNo++;
+        } else {
+          rallyIndex++;
+          shotNo++;
+          var side;
+          if (slot === "e") side = end.hitSide === "server" ? "s" : "r";
+          else side = letters[rallyIndex];
+          if (colorMode === "team") {
+            var team = side === "s" ? serverTeam : 3 - serverTeam;
+            cls = team === 1 ? "bm-mine" : "bm-opp";
+            desc = "Shot " + shotNo + ": " + teamName(team);
+          } else {
+            cls = side === "s" ? "bm-mine" : "bm-opp";
+            desc = "Shot " + shotNo + ": " + (side === "s" ? "serving side" : "returning side");
+          }
+        }
+
+        if (isLast && slot === "e") {
+          if (parts.outcome === "x") cls += " bm-err";
+          else cls += " bm-win";
+          desc += ", " + (parts.outcome === "x" && flags.indexOf("-fe") >= 0 ? "forced " : "") + engShotWords(parts.desc, parts.outcome).toLowerCase();
+        }
+        if (isLast && ace) {
+          cls = cls === "bm-serve2" ? "bm-ace2" : "bm-ace1";
+          desc += ", ace";
+        }
+
+        var who = "", mark = "", whoIndex = -1;
+        var isServeBall = slot === "srv" || slot === "f1" || slot === "s2";
+        if (isDoubles()) who = hits[i] || "";
+        if (isServeBall) {
+          who = "";
+          if ((slot === "srv" || slot === "f1") && si >= 0) {
+            whoIndex = si;
+          }
+        } else if ((slot === "r" || slot === "e") && rallyIndex === 0 && si >= 0) {
+          if (!isDoubles()) whoIndex = 1 - si;
+          else {
+            var courtNow = inf.court;
+            if (inf.isNoAdDeciding && flags.indexOf("-ad") >= 0) courtNow = "ad";
+            else if (inf.isNoAdDeciding && flags.indexOf("-deuce") >= 0) courtNow = "deuce";
+            var returnRole = courtNow === "ad" ? "ra" : "rd";
+            for (var ri = 0; ri < roles.length && ri < 4; ri++) {
+              if (String(roles[ri] || "").toLowerCase() === returnRole) {
+                who = HIT_ROLES76[ri];
+                break;
+              }
+            }
+          }
+        }
+        var finalHitter = isLast && slot === "e" ? extractExplicitSlot(flags) : "";
+        if (finalHitter) {
+          who = finalHitter;
+          whoIndex = -1;
+        }
+        if (!isDoubles() && !isServeBall && rallyIndex > 0) who = finalHitter || "";
+        if (isLast && slot === "e" && !who && whoIndex < 0) {
+          if (!isDoubles()) {
+            if (si >= 0) whoIndex = end.hitSide === "server" ? si : 1 - si;
+          } else {
+            var fsModel = computeFinalShotState(visibleCode815(), state.context, "");
+            if (fsModel && fsModel.selectedSlot) who = fsModel.selectedSlot;
+            else if (p && p.notes) {
+              var candidates = [];
+              for (var ci = 0; ci < 4; ci++) {
+                var crl = String(roles[ci] || "").toLowerCase();
+                var serving = crl === "s" || crl === "sp";
+                var returning = crl === "rd" || crl === "ra";
+                if ((end.hitSide === "server" && serving) || (end.hitSide === "return" && returning)) {
+                  candidates.push({ idx: ci, name: playerName(ci), rawName: String(M.players[ci] || "").trim() });
+                }
+              }
+              var noteMatches = matchNotesPlayers(p.notes, candidates);
+              if (noteMatches.length === 1) whoIndex = noteMatches[0].idx;
+              else if (candidates.length === 1) whoIndex = candidates[0].idx;
+            }
+          }
+        }
+        if (who) {
+          whoIndex = engSlotIndex(who);
+          if (whoIndex == null) whoIndex = -1;
+          if (!isDoubles() && whoIndex >= 2) whoIndex = 1;
+        }
+        if (whoIndex >= 0) {
+          var fullName = String(M.players[whoIndex] || "").trim();
+          var initial = fullName ? Array.from(fullName)[0].toUpperCase() : "";
+          var clash = initial && M.players.slice(0, isDoubles() ? 4 : 2).some(function (name, idx) {
+            name = String(name || "").trim();
+            return idx !== whoIndex && name && Array.from(name)[0].toUpperCase() === initial;
+          });
+          if (initial && !clash) mark = initial;
+          else {
+            var fallbackWho = !isDoubles() ? (whoIndex === 0 ? "t1p1" : "t2p1") : who;
+            if (fallbackWho === meRole76()) mark = "M";
+            else if (isDoubles() && fallbackWho === partnerRole76()) mark = "P";
+            else if (clash) {
+              var opponentIds = isDoubles() ? (mineTeam === 1 ? [2, 3] : [0, 1]) : (mineTeam === 1 ? [1] : [0]);
+              var opponentOrder = opponentIds.indexOf(whoIndex);
+              if (opponentOrder >= 0) mark = "O" + (opponentOrder + 1);
+            }
+          }
+          if (fullName) desc += ", " + fullName;
+        }
+        labels.push(desc);
+        html.push('<span class="bm-ball ' + cls + '" title="' + esc(desc) + '">' + seams + (mark ? "<span>" + mark + "</span>" : "") + "</span>");
+        if (cls.split(" ")[0] !== "bm-serve2" && cls.split(" ")[0] !== "bm-fault2") html[html.length - 1] = html[html.length - 1].replace(seams, "");
+      });
+      if (df) {
+        var miss = dfMissWords802(core);
+        var d = "Double fault" + (miss.length ? " (" + miss.join("/") + ")" : "");
+        labels.push(d);
+        html.push('<span class="bm-ball bm-df" title="' + esc(d) + '"></span>');
+      }
+      var finalText = "";
+      var baseSummary = summary.textContent || "";
+      var byIndex = baseSummary.indexOf(" by ");
+      var byText = byIndex >= 0 ? baseSummary.slice(byIndex).split(" · ")[0] : "";
+      if (phase === "df") {
+        var dfDetails = dfMissWords802(core);
+        finalText = "Double fault" + (dfDetails.length ? " (" + dfDetails.join("/") + ")" : "") + byText;
+      } else if (phase === "ace") {
+        finalText = "Ace" + byText;
+      } else if (phase === "winner" || phase === "error") {
+        var dd = parts.desc.toLowerCase();
+        var words = [];
+        if (dd.indexOf("f") >= 0) words.push("FH");
+        else if (dd.indexOf("b") >= 0) words.push("BH");
+        var detailNames = [["a","Approach"],["v","Volley"],["h","Half Volley"],["o","Overhead"],["l","Lob"],["d","Dropshot"]];
+        detailNames.forEach(function (pair) { if (dd.indexOf(pair[0]) >= 0) words.push(pair[1]); });
+        if (phase === "error") {
+          var misses = [["n","Net"],["w","Wide"],["g","Long"],["c","Change Direction"]];
+          misses.forEach(function (pair) { if (dd.indexOf(pair[0]) >= 0) words.push(pair[1]); });
+          if (flags.indexOf("-fe") >= 0) words.push("forced");
+          words.push(end.isReturn ? "missed return" : "error");
+        } else words.push("winner");
+        finalText = words.join(" ") + byText;
+        finalText = finalText.charAt(0).toUpperCase() + finalText.slice(1);
+      }
+      if (finalText && flags.indexOf("-let") >= 0) finalText += " · Let (unscored)";
+
+      var serveCount = slots.filter(function (sl) { return sl === "srv" || sl === "f1" || sl === "s2"; }).length + (df ? 1 : 0);
+      var serveBottom = colorMode === "team" && serverTeam === 2;
+      view.innerHTML = '<span class="bm-line bm-track" data-serve-count="' + serveCount + '" data-serve-bottom="' + (serveBottom ? "1" : "0") + '">' + html.join("") + '</span>' +
+        (finalText ? '<span class="bm-final">' + esc(finalText) + '</span>' : '');
+      view.setAttribute("aria-label", labels.join(". "));
+      layoutBalls(html.length);
+    }
+
+    function lightPlayback() {
+      var p = activeRow(), idx = -1;
+      var balls = Array.prototype.slice.call(view.querySelectorAll(".bm-ball"));
+      if (enabled && p && shotKnown75(p.shotTimes)) {
+        var now = playerTime();
+        var latest = -Infinity;
+        var slots = shotSlots75(visibleCode815());
+        if (splitCode(p.code || "").core === coreShown820(visibleCode815())) {
+          for (var i = 0; i < slots.length && i < p.shotTimes.length; i++) {
+            var t = p.shotTimes[i];
+            if (typeof t === "number" && isFinite(t) && t <= now && t >= latest) {
+              latest = t; idx = i;
+            }
+          }
+          if (idx >= 0) {
+            var hasLater = p.shotTimes.slice(idx + 1).some(function (t) { return typeof t === "number" && isFinite(t); });
+            if (!hasLater && now > latest + 1.2) idx = -1;
+          }
+        }
+      }
+      balls.forEach(function (b, i) { b.classList.toggle("bm-lit", i === idx); });
+    }
+    function lightFrame() { lightPlayback(); requestAnimationFrame(lightFrame); }
+    requestAnimationFrame(lightFrame);
+
+    function setBallSize(b, size) {
+      b.style.width = b.style.height = size + "px";
+      b.style.flex = "0 0 " + size + "px";
+      b.style.borderWidth = (size < 20 ? 1.25 : 1.5) + "px";
+      if (b.classList.contains("bm-df")) b.style.borderWidth = "2px";
+      var svg = b.querySelector("svg");
+      if (svg) { svg.style.width = svg.style.height = Math.max(4, size - 3) + "px"; }
+      var letter = b.querySelector("span");
+      if (letter) {
+        letter.style.display = size >= 22 ? "" : "none";
+        letter.style.fontSize = (size >= 26 ? 14 : 13) + "px";
+        if (letter.textContent.length > 1) {
+          letter.style.fontSize = (size >= 26 ? 12 : 11) + "px";
+          letter.style.letterSpacing = "-0.6px";
+          letter.style.whiteSpace = "nowrap";
+        }
+      }
+    }
+    function layoutBalls(n) {
+      var cs = getComputedStyle(view);
+      var avail = view.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      if (avail <= 0) return;
+      var track = view.querySelector(".bm-track");
+      if (!track) return;
+      var balls = Array.prototype.slice.call(track.children);
+      var serveCount = Number(track.getAttribute("data-serve-count"));
+      var serveBottom = track.getAttribute("data-serve-bottom") === "1";
+      var rallyCount = balls.length - serveCount;
+      var room = avail - 6;
+
+      // Serves share one row and need a full ball width between them.
+      // Each rally shot alternates rows and moves right by a smaller step.
+      var serveRatio = 1.14, rallyRatio = 0.68;
+      var units = 1 + Math.max(0, serveCount - 1) * serveRatio + rallyCount * rallyRatio;
+      var size = Math.min(26, room / units);
+      var serveStep, rallyStep;
+      if (size >= 22 || rallyCount === 0) {
+        size = Math.max(size, 15);
+        serveStep = size * serveRatio;
+        rallyStep = size * rallyRatio;
+        // Keep a comfortable, even zigzag for ordinary rallies.
+        rallyStep = Math.min(rallyStep, 19);
+      } else {
+        // Compress horizontal spacing before shrinking to the minimum.
+        size = Math.max(17, Math.min(22, room / (1 + Math.max(0, serveCount - 1) * 1.08 + rallyCount * 0.52)));
+        serveStep = size * 1.08;
+        rallyStep = (room - size - Math.max(0, serveCount - 1) * serveStep) / rallyCount;
+        rallyStep = Math.min(rallyStep, size * rallyRatio);
+      }
+      size = Math.floor(size * 10) / 10;
+      var overlap = rallyCount > 1 && rallyStep * 2 < size;
+      view.classList.toggle("bm-overlapping", overlap);
+      var x = 2;
+      balls.forEach(function (b, i) {
+        if (i > 0) x += i < serveCount ? serveStep : rallyStep;
+        setBallSize(b, size);
+        var blue = i < serveCount ? !serveBottom : b.classList.contains("bm-mine");
+        b.style.position = "absolute";
+        b.style.marginLeft = "0";
+        b.style.left = x + "px";
+        b.style.top = (blue ? 2 : 58 - size - 2) + "px";
+      });
+    }
+    settings.addEventListener("click", function (e) {
+      var show = e.target.closest("[data-bm-show]");
+      var mode = e.target.closest("[data-bm-mode]");
+      if (show) {
+        enabled = show.getAttribute("data-bm-show") === "1";
+        savePref830(BALLS_ON_KEY830, enabled ? "1" : "0");
+        renderBalls(true);
+      } else if (mode && enabled && !mode.disabled) {
+        colorMode = mode.getAttribute("data-bm-mode");
+        savePref830(BALLS_COLOR_KEY830, colorMode);
+        renderBalls(true);
+      }
+    });
+    btn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    btn.addEventListener("click", function () {
+      if (document.activeElement === elCodeInput) elCodeInput.blur();
+      enabled = !enabled;
+      savePref830(BALLS_ON_KEY830, enabled ? "1" : "0");
+      renderBalls(true);
+    });
+    // v0.83.0: in balls view the code box area is display only. A click on it starts typing the code,
+    // following the same click-to-focus rule as the code box itself.
+    function ballsShown830() { return enabled && row.classList.contains("bm-on") && !row.classList.contains("bm-edit"); }
+    view.style.cursor = "text";
+    view.title = "Shot code shown as balls. Click to type the code.";
+    view.addEventListener("pointerdown", function () {
+      if (!ballsShown830()) return;
+      row.classList.add("bm-edit");
+      try { elCodeInput.focus({ preventScroll: true }); } catch (e) { elCodeInput.focus(); }
+    });
+    view.addEventListener("mousedown", function (e) {
+      if (!enabled) return;
+      // Keep the click from moving focus away from the code box, then focus it.
+      e.preventDefault();
+      row.classList.add("bm-edit");
+      if (document.activeElement !== elCodeInput) { try { elCodeInput.focus({ preventScroll: true }); } catch (e2) { elCodeInput.focus(); } }
+    });
+    view.addEventListener("click", function () {
+      if (!enabled || document.activeElement === elCodeInput) return;
+      row.classList.add("bm-edit");
+      try { elCodeInput.focus({ preventScroll: true }); } catch (e) { elCodeInput.focus(); }
+    });
+    elCodeInput.addEventListener("focus", function () { renderBalls(true); });
+    elCodeInput.addEventListener("blur", function () { setTimeout(function () { renderBalls(true); }, 0); });
+    if (window.ResizeObserver) { var ro=new ResizeObserver(function () { renderBalls(false); }); ro.observe(row); ro.observe(wrap); }
+    window.addEventListener("load", function () { renderBalls(true); });
+    setInterval(function () { renderBalls(false); }, 120);
+    window.ballMock = { render: function () { renderBalls(true); }, set: function (on) { enabled = !!on; renderBalls(true); }, get: function () { return enabled; }, mode: function (m) { colorMode=m; renderBalls(true); } };
+    setTimeout(function () { renderBalls(true); }, 0);
+  })();
+
   /* ---- Auto-pause on endings ---- */
   var pausedForEntry = false;
   function codeEnding(code) {
@@ -15221,6 +15904,7 @@
     return serveTxt + " \u00b7 " + what + " by " + hitter + (isLetCode63(raw) ? " \u00b7 Let (unscored)" : "");
   }
   function updateCodeEnglish44() {
+    if (window.ballMock) queueMicrotask(window.ballMock.render);
     var box = el("codeEnglishSummary");
     if (!box) return;
     var p = activeRow();
