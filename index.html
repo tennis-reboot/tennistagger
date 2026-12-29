@@ -6,7 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.81.9
+  TennisTracker Tagger  v0.81.10
+  v0.81.10: Start/End and Fault/2nd serve lines in black and aligned in columns. The Fault button tooltip now describes what the next press does. Grayed Serve and Rally buttons explain why they are unavailable and how to retag the point.
   v0.81.9: + Point label boxed and darker; Merge prev / Merge next moved under + Point. The Tag Serve Gaps checkbox is now a Serve Gap Tracking On / Off button. The toggle sits on the left above Start/End, under the server and returner line.
     Clicking the header version opens Doubles Tools in the same tab.
   v0.81.8: The bottom Save & New button is back. It saves this point and adds a new point right after it, anywhere in the match, then opens the new point. Left Shift alone no longer plays or pauses the video; use Z or K. Shift + Left / Right still skips 2 seconds. Below Prev and Next, the plain + Point label sits between two white square arrow buttons that insert a new point before or after this point in one click (Shift+[ or Shift+]). The Point Entry header shows the point and score above the server, returner and court side, with navigation to the right. Ctrl+Z removes the added point.
@@ -1994,7 +1995,7 @@
 <script>
 (function () {
   "use strict";
-  var page="tagger", version="0.81.9", outdated=false;
+  var page="tagger", version="0.81.10", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -2515,11 +2516,57 @@
     #peHeadCard .se-row > #sg2nd810 { width: 100%; }
   }
 </style>
+<style id="tt8110style">
+  /* v0.81.10: readable, aligned time columns and tooltips for unavailable buttons */
+  #peHeadCard #peStartEnd > .se-times,
+  #peHeadCard #peStartEnd > #sg2nd810.on {
+    display: inline-grid;
+    grid-template-columns: max-content max-content max-content;
+    align-items: center;
+    justify-content: start;
+    gap: 6px;
+    color: #202124;
+    white-space: nowrap;
+  }
+  #peHeadCard #peStartEnd > :is(.se-times, #sg2nd810) > span:not(.se-sep),
+  #peHeadCard #peStartEnd > :is(.se-times, #sg2nd810) span,
+  #peHeadCard #peStartEnd > :is(.se-times, #sg2nd810) b {
+    color: #202124;
+  }
+  #peHeadCard #peStartEnd > .se-times b.pe-ts632.jump632:hover {
+    color: #174ea6;
+  }
+  #peHeadCard #peStartEnd > :is(.se-times, #sg2nd810) .se-sep {
+    padding: 0 2px;
+    justify-self: center;
+  }
+  #peHeadCard #peStartEnd .se-first8110 {
+    display: grid;
+    grid-template-columns: max-content;
+    align-items: center;
+  }
+  #peHeadCard #peStartEnd .se-first8110 > span {
+    grid-area: 1 / 1;
+    justify-self: start;
+  }
+  #peHeadCard #peStartEnd .se-reserve8110 {
+    visibility: hidden;
+    height: 0;
+    overflow: hidden;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .tip-wrap8110 { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .inline-row > .tip-wrap8110 { flex: 1 1 12px; } /* Keep the Ace button's original padding and border contribution. */
+  .tip-wrap8110 > .tok-btn { flex: 1 1 auto; width: 100%; min-width: 0; }
+  .tip-wrap8110.has-tip8110 > .tok-btn:disabled { pointer-events: none; }
+</style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.81.9</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.81.10</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2768,7 +2815,7 @@
           <div class="card">
             <div class="inline-row">
               <span class="inline-lbl">Serve</span>
-              <span class="sf-wrap79"><button type="button" class="tok-btn kbcorner66 sf-btn79 st-1st" id="btnServeFault" data-action="serve-fault" title="Cycle serve fault: 1st -> 2nd -> DF -> 1st (key F)"><span class="lbl" id="serveFaultLbl">Fault</span><kbd class="kbcap66">F</kbd></button><span class="sf-badge79 st-1st" id="serveStateBadge79" title="Current serve state">1st</span></span>
+              <span class="sf-wrap79"><button type="button" class="tok-btn kbcorner66 sf-btn79 st-1st" id="btnServeFault" data-action="serve-fault" title="Tag 1st serve fault (F)"><span class="lbl" id="serveFaultLbl">Fault</span><kbd class="kbcap66">F</kbd></button><span class="sf-badge79 st-1st" id="serveStateBadge79" title="Current serve state">1st</span></span>
               <button type="button" class="tok-btn" id="btnAce" data-action="ace"><span class="lbl">Ace</span><span class="code" id="aceCode" title="Keyboard: A">A</span></button>
               <span class="serve-wait800 hidden" id="serveWait800" aria-live="polite" title="What Tagger is waiting for on this point"></span>
             </div>
@@ -5008,7 +5055,89 @@
       Array.prototype.forEach.call(document.querySelectorAll('[data-action="flag-sq"], [data-action="flag-rq"]'), function (b) { b.classList.toggle("qual-muted811", mid811 && !b.disabled); });
     } catch (eQ811) {}
     checkTypedWinnerOrder(phase);
+    updateServeRallyTips8110();
   }
+  /* v0.81.10: contextual tooltips for Serve and Rally buttons */
+  var updateServeRallyTips8110 = (function () {
+    var fault = el("btnServeFault"), ace = el("btnAce"), rally = el("btnRally");
+    var items = [];
+    var buttons = [ace, rally].concat(Array.prototype.slice.call(document.querySelectorAll('#outcomeGrid [data-action="outcome"]')));
+    buttons.forEach(function (b) {
+      if (!b) return;
+      var wrap = document.createElement("span");
+      wrap.className = "tip-wrap8110";
+      b.parentNode.insertBefore(wrap, b);
+      wrap.appendChild(b);
+      var children = Array.prototype.slice.call(b.querySelectorAll("[title]")).map(function (c) { return { el: c, title: c.getAttribute("title") }; });
+      items.push({ b: b, wrap: wrap, title: b.getAttribute("title"), children: children, locked: false });
+    });
+    function title(node, value) {
+      if ((node.getAttribute("title") || "") === (value || "") && ((value == null) === !node.hasAttribute("title"))) return;
+      if (value == null) node.removeAttribute("title");
+      else node.setAttribute("title", value);
+    }
+    return function () {
+      var raw = elCodeInput.value;
+      var sp = splitCode(raw);
+      var phase = getDraftPhase(raw);
+      var core = String(sp.core || "").toLowerCase();
+      var clear = " Click Clear to retag this point from scratch (Ctrl+Z undoes).";
+      var ended = phase === "winner" || phase === "error" || phase === "ace" || phase === "df";
+      var ending = phase === "ace" ? "This point ended with an ace." : phase === "df" ? "This point ended with a double fault." : "This point has ended.";
+      if (fault) {
+        var st = getServeState(sp.core);
+        var tip = st === 2 ? "Clear faults, back to 1st serve (F)" : st === 1 ? "Tag double fault (F)" : "Tag 1st serve fault (F)";
+        if (core === "12a") tip = "Clear faults, back to 1st serve (F)";
+        if (core === "2a") tip = "Mark this ace as a 2nd serve ace (F)";
+        if (faultNotApplicable811(raw)) {
+          tip = phase === "mid" ? "Fault can only be changed before the rally starts." + clear :
+            ended ? ending + " Fault is unavailable." + clear :
+            "Fault can only be changed before the rally or ending." + clear;
+        }
+        title(fault, tip);
+      }
+      items.forEach(function (it) {
+        var b = it.b, tip = null;
+        var act = b.getAttribute("data-action");
+        if (b.disabled) {
+          if (act === "ace") {
+            if (phase === "mid") tip = "Ace is unavailable once a rally starts." + clear;
+            else if (ended) tip = ending + " Ace is unavailable." + clear;
+            else tip = "Ace is unavailable for this point code." + clear;
+          } else if (act === "rally-next") {
+            tip = ended ? ending + " You cannot add another rally shot." + clear :
+              "Rally Shot is unavailable for this point code." + clear;
+          } else if (act === "outcome") {
+            if (phase === "first") {
+              tip = b.getAttribute("data-val") === "x" ?
+                "Error becomes available after you tag a return or rally shot." :
+                "Srv Winner becomes available after you tag a return. For a serve winner, use Ace.";
+            } else if (ended) {
+              tip = ending + " You cannot choose a different ending." + clear;
+            } else {
+              tip = "This ending is unavailable for the current point code." + clear;
+            }
+          }
+        }
+        if (tip) {
+          it.wrap.classList.add("has-tip8110");
+          it.wrap.style.cursor = "not-allowed";
+          title(it.wrap, tip);
+          title(b, tip);
+          it.children.forEach(function (c) { title(c.el, null); });
+          it.locked = true;
+        } else if (it.locked) {
+          it.wrap.classList.remove("has-tip8110");
+          it.wrap.style.cursor = "";
+          title(it.wrap, null);
+          title(b, it.title);
+          it.children.forEach(function (c) { title(c.el, c.title); });
+          it.locked = false;
+        }
+      });
+    };
+  })();
+
   function checkTypedWinnerOrder(phase) {
     if (phase !== "winner") { typedFixDismissedFor = null; return; }
     if (pendingWinnerFix) return;
@@ -25523,6 +25652,57 @@ var TTBrowserMp4Exporter = (function () {
   line2.innerHTML = '<span class="sg810-slot">Fault <b id="sgFaultVal811"></b></span><span class="se-sep">&middot;</span><span class="sg810-slot">2nd serve <b id="sg2Val810"></b></span>';
   if (seRow) seRow.appendChild(line2);
   else if (seRow && seRow.parentNode) seRow.parentNode.insertBefore(line2, seRow.nextSibling);
+  // v0.81.10: both time lines reserve the same first column for unset values and timestamps.
+  if (seRow) (function () {
+    var firstLines = [seRow.querySelector(".se-times"), line2].filter(Boolean);
+    var parts = [];
+    firstLines.forEach(function (line) {
+      var first = line.firstElementChild;
+      var actual = document.createElement("span");
+      while (first.firstChild) actual.appendChild(first.firstChild);
+      first.classList.add("se-first8110");
+      first.appendChild(actual);
+      var reserved = document.createElement("span");
+      reserved.className = "se-reserve8110";
+      reserved.setAttribute("aria-hidden", "true");
+      reserved.innerHTML = 'Start <b class="pe-ts632 jump632">00:00.0</b>';
+      first.appendChild(reserved);
+      var unset = document.createElement("span");
+      unset.className = "se-reserve8110";
+      unset.setAttribute("aria-hidden", "true");
+      unset.innerHTML = 'Start <b class="empty810">not set</b>';
+      first.appendChild(unset);
+      var mirror = document.createElement("span");
+      mirror.className = "se-reserve8110";
+      mirror.setAttribute("aria-hidden", "true");
+      first.appendChild(mirror);
+      parts.push({ actual: actual, mirror: mirror });
+    });
+    function syncSizes() {
+      parts.forEach(function (part, i) {
+        var other = parts[1 - i];
+        if (!other) return;
+        var source = other.actual.querySelector("b");
+        if (!source) return;
+        var label = other.actual.firstChild ? other.actual.firstChild.nodeValue : "";
+        var cls = source.className;
+        var key = label + "|" + source.textContent + "|" + cls;
+        if (part.mirror.getAttribute("data-size") === key) return;
+        part.mirror.setAttribute("data-size", key);
+        part.mirror.textContent = label;
+        var b = document.createElement("b");
+        b.className = cls;
+        b.textContent = source.textContent;
+        part.mirror.appendChild(b);
+      });
+    }
+    syncSizes();
+    var observer = new MutationObserver(syncSizes);
+    parts.forEach(function (part) {
+      observer.observe(part.actual, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class"] });
+    });
+  })();
+
   function setSlot(b, v) {
     if (!b) return;
     if (v == null) { b.textContent = "not set"; b.classList.add("empty810"); }
@@ -25562,7 +25742,7 @@ var TTBrowserMp4Exporter = (function () {
     } catch (e) {}
   }, 250);
   var css2 = document.createElement("style");
-  css2.textContent = ".sg810.sg811-line2{visibility:hidden} .sg810.sg811-line2.on{visibility:visible} .sg811-line2 .se-sep{color:#b0b4b8} .sg810-hidetimes{display:none !important} body.sg810-gaps #s2Ctx57 > span{display:none} .pe-head .se-row b.empty810{font-weight:500;color:#b0b4b8;font-style:italic}";
+  css2.textContent = ".sg810.sg811-line2{visibility:hidden} .sg810.sg811-line2.on{visibility:visible} .sg811-line2 .se-sep{color:#b0b4b8} .sg810-hidetimes{display:none !important} body.sg810-gaps #s2Ctx57 > span{display:none} .pe-head .se-row b.empty810{font-weight:500;color:#202124;font-style:italic}";
   document.head.appendChild(css2);
 
   // v0.81.9: Serve Gap Tracking stays on the left, above Start/End, based on the actual panel width.
