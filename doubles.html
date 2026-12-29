@@ -3,9 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Doubles Tools</title>
 <!--
-  TennisTracker Doubles Tools  v0.01.4
+  TennisTracker Doubles Tools  v0.01.5
+  v0.01.5: Normal TT top nav (Tagger, Stats, Builder, Library, Help). Keyboard shortcuts is a full width Show / Hide section with a border above and below. A full browser storage now shows a loud warning instead of looking saved. TT tab icon.
   v0.01.4: Focused text fields keep what you type while the library syncs or redraws. Changes save on Enter, when leaving the field, or after a short pause. Older library copies no longer replace newer edits, and an outdated tab asks you to refresh.
   v0.01.3: Double faults with an optional miss detail (dfn / dfw / dfg, 123n / 123w / 123g and combinations such as dfng) are read as double faults, so shot slots and the plain English summary stay right.
   v0.01.2: Legacy 2a ace is labeled "2nd serve ace", matching Tagger, Stats and Builder.
@@ -279,7 +281,7 @@
     border: 0;
     background: #fff;
     color: #3c4043;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     padding: 0 8px;
     cursor: pointer;
@@ -355,7 +357,7 @@
     border: 1px solid #dadce0;
     background: #f8f9fa;
     color: #3c4043;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
     transition: background 0.1s, border-color 0.1s;
@@ -420,7 +422,7 @@
     border: 0;
     background: #fff;
     color: #3c4043;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     padding: 6px 4px;
     cursor: pointer;
@@ -617,11 +619,23 @@
     transition: opacity 0.15s ease;
   }
   .toast.show { opacity: 1; }
+  /* audit fix 2026-12-29: normal TT top nav, taller and easier to hit */
+  .app-bar { flex-wrap: wrap; }
+  .tool-nav { display: flex; gap: 4px; padding: 2px; background: #f1f3f4; border: 1px solid #dadce0; border-radius: 999px; }
+  .tool-nav a { text-decoration: none; font-weight: 600; color: #3c4043; border-radius: 999px; white-space: nowrap; display: inline-flex; align-items: center; min-height: 30px; padding: 4px 9px; font-size: 13px; box-sizing: border-box; }
+  .tool-nav a:hover { background: #e8eaed; }
+  /* audit fix 2026-12-29: keyboard shortcuts as a full width section with a border above and below, easy to click */
+  .shortcuts-box { background: #fff; border: 0; border-top: 2px solid #dadce0; border-bottom: 2px solid #dadce0; border-radius: 0; padding: 0; }
+  .shortcuts-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 38px; padding: 8px 10px; border: 0; background: #fff; color: #202124; font: inherit; font-size: 13.5px; font-weight: 700; text-align: left; cursor: pointer; }
+  .shortcuts-toggle:hover { background: #f1f3f4; }
+  .shortcuts-toggle .st-verb { font-size: 12.5px; font-weight: 700; color: #174ea6; }
+  .shortcuts-body { padding: 2px 10px 10px; }
+  .shortcuts-body[hidden] { display: none; }
 </style>
 <script>
 (function () {
   "use strict";
-  var page="doubles", version="0.01.4", outdated=false;
+  var page="doubles", version="0.01.5", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -1016,7 +1030,8 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Doubles Tools v0.01.4</small></div>
+  <div class="brand">TennisTracker <small>Doubles Tools v0.01.5</small></div>
+  <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <button type="button" class="back-btn" id="btnBackTagger" title="Return to the Tagger tab without reloading it">&larr; Back to Tagger</button>
   <div class="match-sel-wrap">
     <label for="matchSelect">Doubles match</label>
@@ -1121,14 +1136,14 @@
       </div>
     </div>
 
-    <details class="shortcuts-box">
-      <summary>Keyboard shortcuts</summary>
-      <div style="margin-top:5px;">
+    <div class="shortcuts-box">
+      <button type="button" class="shortcuts-toggle" id="btnShortcutsToggle" aria-expanded="false" aria-controls="shortcutsBody"><span>Keyboard shortcuts</span><span class="st-verb" id="shortcutsVerb">Show</span></button>
+      <div class="shortcuts-body" id="shortcutsBody" hidden>
         Attribute &amp; auto-advance: <kbd>M</kbd> Me, <kbd>P</kbd> Partner, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> any player.<br>
         Step through shots: <kbd>S</kbd> or <kbd>Tab</kbd> Skip, <kbd>U</kbd> or <kbd>Backspace</kbd> Clear mark, <kbd>[</kbd>/<kbd>]</kbd> or <kbd>&uarr;</kbd>/<kbd>&darr;</kbd> Prev / Next, <kbd>Ctrl+Z</kbd> Undo.<br>
         Video: <kbd>Space</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> Play/Pause, <kbd>R</kbd> Replay shot, <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> nudge 0.5s (<kbd>Shift</kbd> + arrow = 0.1s).
       </div>
-    </details>
+    </div>
   </div>
 </div>
 
@@ -1659,7 +1674,33 @@
   /* =====================================================================
      Persistence & live BroadcastChannel sync
      ===================================================================== */
+  // audit fix: loud, persistent warning when browser storage is full and shot marks are not being saved.
+  var dblSaveOkAF = true;
+  function dblStorageFullAF() {
+    var b = el("ttStorageFullAF");
+    if (!b) {
+      b = document.createElement("div");
+      b.id = "ttStorageFullAF";
+      b.setAttribute("role", "alert");
+      b.style.cssText = "background:#b3261e;color:#fff;font-weight:700;font-size:14px;padding:10px 14px;margin:0;border-bottom:3px solid #7a1410;";
+      var bar = document.querySelector(".app-bar");
+      if (bar && bar.parentNode) bar.parentNode.insertBefore(b, bar.nextSibling); else document.body.insertBefore(b, document.body.firstChild);
+    }
+    b.textContent = "Browser storage is full, so your latest shot marks are NOT being saved. Free up browser storage, or open Library and use Save library file to keep your library, so you don't lose work.";
+    b.hidden = false;
+    var st = el("saveStatus");
+    if (st) { st.textContent = "NOT SAVED: browser storage is full"; st.classList.remove("muted"); st.style.color = "#b3261e"; st.style.fontWeight = "700"; }
+  }
+  function dblStorageOkAF() {
+    var b = el("ttStorageFullAF");
+    if (b && !b.hidden) {
+      b.hidden = true;
+      var st = el("saveStatus");
+      if (st) { st.style.color = ""; st.style.fontWeight = ""; }
+    }
+  }
   function persistShotHitter(shot, role) {
+    dblSaveOkAF = true;
     var m = currentMatch();
     if (!m) return;
 
@@ -1711,7 +1752,8 @@
         } else {
           localStorage.setItem(LIB_KEY, JSON.stringify(state.lib));
         }
-      } catch (_) { try { localStorage.setItem(LIB_KEY, JSON.stringify(state.lib)); } catch (_2) {} }
+      } catch (_) { try { localStorage.setItem(LIB_KEY, JSON.stringify(state.lib)); dblSaveOkAF = true; } catch (_2) { dblSaveOkAF = false; } }
+      if (dblSaveOkAF) dblStorageOkAF(); else dblStorageFullAF();
       try {
         var dPrev7924 = JSON.parse(localStorage.getItem("tt_lib_dirty_v1") || "null") || {};
         dPrev7924.dirty = true;
@@ -1752,7 +1794,7 @@
         updatedAt: nowIso
       });
     } else if (m.source === "store") {
-      try { localStorage.setItem(STORE_KEY, JSON.stringify(m.entry)); } catch (_) {}
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(m.entry)); } catch (_) { dblSaveOkAF = false; dblStorageFullAF(); }
       postSync({
         type: "doubles-shot-hitters",
         matchId: "",
@@ -1765,10 +1807,10 @@
 
     shot.hitter = role;
     var status = el("saveStatus");
-    if (status) {
+    if (status && dblSaveOkAF) {
       status.textContent = "Saved to Library";
       status.classList.remove("muted");
-    }
+    } else if (!dblSaveOkAF) dblStorageFullAF();
   }
 
   /* =====================================================================
@@ -2187,6 +2229,12 @@
      Event wiring
      ===================================================================== */
   el("btnBackTagger").addEventListener("click", switchBackToTagger);
+  el("btnShortcutsToggle").addEventListener("click", function () {
+    var body = el("shortcutsBody"), open = body.hidden;
+    body.hidden = !open;
+    this.setAttribute("aria-expanded", open ? "true" : "false");
+    el("shortcutsVerb").textContent = open ? "Hide" : "Show";
+  });
 
   el("matchSelect").addEventListener("change", function () {
     state.currentMatchId = this.value;

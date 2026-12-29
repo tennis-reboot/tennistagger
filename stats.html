@@ -3,9 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.26.20
+  TennisTracker Stats v0.26.21
+  - v0.26.21: Return points and return points won (overall, vs 1st serve, vs 2nd serve, Deuce and Ad side, Deep Dive lists) leave out opponent double faults, so the three numbers add up. Returns in play vs 2nd serve leaves out aces. Export CSV shows names and titles that start with = + - or @ as plain text. Library file wording instead of backup. Rally Length labels say shots. Taller top nav links, TT tab icon.
   - v0.26.20: Focused text fields keep what you type while the library syncs or redraws. Changes save on Enter, when leaving the field, or after a short pause. Older library copies no longer replace newer edits, and an outdated tab asks you to refresh.
   - v0.26.19: Double faults can carry an optional miss detail: dfn / dfw / dfg, 123n / 123w / 123g and combinations such as dfng. They count as double faults everywhere, Deep Dive Miss detail Net / Wide / Long matches them, and Deep Dive summaries add the detail, for example "Double fault (Net) by Ken (deuce side)." Deep Dive also gets a Serve fault filter with a scope choice (Any / 1st serve / 2nd serve) and Net / Wide / Long buttons. 1st serve matches -1n / -1net, -1w / -1wide or -1g / -1long in the point code or Notes; 2nd serve matches a double fault tagged with that miss; Any matches either. Review Points / Build Reel sends this filter to Builder. Deep Dive summaries show a tagged 1st serve fault. Overview is unchanged.
   - v0.26.18: Sync merges keep Delete permanently and Empty Recently Deleted from Library gone, keep the purge records when saving, and no longer pile up empty 1-point drafts in Recently Deleted. Library saves and reads retry quietly when Dropbox changes the file mid-save.
@@ -297,13 +299,13 @@
   .card { background: #fff; border: 1px solid #dadce0; border-radius: 10px; padding: 10px 12px; }
   .card h2 { margin: 0 0 8px; font-size: 13.5px; color: #174ea6; }
   .lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; color: #5f6368; display: block; margin-bottom: 2px; }
-  .btn { height: 28px; padding: 0 10px; font-size: 12px; font-weight: 600; border: 1px solid #dadce0; border-radius: 6px; background: #fff; color: #3c4043; cursor: pointer; white-space: nowrap; }
+  .btn { height: 28px; padding: 0 10px; font-size: 12.5px; font-weight: 600; border: 1px solid #dadce0; border-radius: 6px; background: #fff; color: #3c4043; cursor: pointer; white-space: nowrap; }
   .btn:hover:not(:disabled) { background: #f1f3f4; }
   .btn:disabled { opacity: 0.5; cursor: default; }
   .btn.primary { background: #174ea6; border-color: #174ea6; color: #fff; }
   .btn.primary:hover:not(:disabled) { background: #1a5cc0; }
   .btn.on { background: #e8f0fe; border-color: #aecbfa; color: #174ea6; }
-  .btn.small { height: 24px; padding: 0 8px; font-size: 11.5px; }
+  .btn.small { height: 24px; padding: 0 8px; font-size: 12px; }
   select { height: 28px; padding: 2px 7px; font-size: 12.5px; border: 1px solid #bdc1c6; border-radius: 6px; color: #202124; background: #fff; font-family: inherit; }
   .msg { font-size: 12px; color: #137333; margin-top: 6px; min-height: 15px; }
   .msg.err { color: #c5221f; }
@@ -461,7 +463,7 @@
     background: #fff; border: 1px solid #dadce0; border-radius: 10px; padding: 8px; min-width: 0; }
   .side-head { display: flex; align-items: center; gap: 6px; }
   .side-head .lbl { margin: 0; flex: 1 1 auto; }
-  .side .btn.tiny { height: 22px; padding: 0 6px; font-size: 11px; }
+  .side .btn.tiny { height: 22px; padding: 0 6px; font-size: 12px; }
   .side select { width: 100%; height: 27px; }
   .side .switch { padding: 2px 8px; font-size: 12px; margin-top: 4px; }
   .side .foot { margin-top: 2px; font-size: 11px; line-height: 1.3; }
@@ -477,7 +479,7 @@
   .side-divider { border-top: 1px solid #eceff1; margin: 2px 0 0; }
   .side .toolbar { gap: 3px; margin: 2px 0 0; }
   .side .toolbar h2 { font-size: 13px; color: #174ea6; }
-  .side .toolbar .btn.small { height: 22px; padding: 0 6px; font-size: 11px; }
+  .side .toolbar .btn.small { height: 22px; padding: 0 6px; font-size: 12px; }
   .side .mlist { flex: 1 1 auto; min-height: 120px; max-height: none; overflow-y: auto; padding: 2px; }
   .side .mrow { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 6px; row-gap: 0; align-items: center; padding: 3px 5px; }
   .side .mrow input { grid-row: 1 / span 2; margin: 0; }
@@ -552,7 +554,7 @@
   #results td.drill-cell { cursor: pointer; }
   .drill-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 5px 10px; background: #e8f0fe;
     border: 1px solid #aecbfa; border-radius: 8px; font-size: 12px; color: #174ea6; }
-  .drill-bar .btn { height: 24px; padding: 0 8px; font-size: 11.5px; }
+  .drill-bar .btn { height: 24px; padding: 0 8px; font-size: 12px; }
   .drill-bar .spacer { flex: 1 1 auto; }
   /* v0.10: separate clickable Winners / Errors numbers inside a row */
   #results .dl { cursor: pointer; border-radius: 4px; padding: 0 3px; color: #174ea6; text-decoration: underline dotted #8ab4f8; text-underline-offset: 2px; }
@@ -599,7 +601,7 @@
   /* v0.20.1: Shot Type buttons in two even rows of 4 */
   .tog-row.shot-grid { display: grid; grid-template-columns: repeat(4, max-content); justify-content: start; }
   .mode-seg { display: inline-flex; border: 1px solid #bdc1c6; border-radius: 999px; overflow: hidden; background: #fff; }
-  .mode-seg button { border: 0; background: transparent; color: #3c4043; font: inherit; font-size: 11px; font-weight: 700; padding: 1px 8px; cursor: pointer; }
+  .mode-seg button { border: 0; background: transparent; color: #3c4043; font: inherit; font-size: 12px; font-weight: 700; padding: 1px 8px; cursor: pointer; }
   .mode-seg button + button { border-left: 1px solid #bdc1c6; }
   .mode-seg button:hover { background: #f1f3f4; }
   .mode-seg button.on { background: #174ea6; color: #fff; }
@@ -669,11 +671,13 @@
   .fc-chip261.none { background: #f1f3f4; border-color: #dadce0; color: #5f6368; font-weight: 500; }
   .fc-count261 { font-size: 12.5px; font-weight: 700; color: #174ea6; white-space: nowrap; }
 
+  /* audit fixes 2026-12-29: taller, easier to hit top nav links */
+  .tool-nav a, .tt-suite-nav a { display: inline-flex; align-items: center; min-height: 30px; padding: 4px 9px; font-size: 13px; box-sizing: border-box; }
 </style>
 <script>
 (function () {
   "use strict";
-  var page="stats", version="0.26.20", outdated=false;
+  var page="stats", version="0.26.21", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -1067,7 +1071,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.26.20</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.26.21</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -1090,7 +1094,7 @@
     <span class="linked" id="linkedInfo"></span>
     <span class="spacer"></span>
     <button class="btn primary" id="btnSaveView" type="button" title="Save the owner, the chosen player and matches, and the Deep Dive filters into your library file">Save View</button>
-    <button class="btn" id="btnExportLib" type="button" title="Download a backup copy of your library">Download Backup</button>
+    <button class="btn" id="btnExportLib" type="button" title="Download a copy of your library file">Save library file</button>
     <div class="lib-tools hidden" id="libTools"></div>
     <span class="msg" id="loadMsg" role="status"></span>
     <span class="msg" id="saveMsg" role="status"></span>
@@ -1912,20 +1916,22 @@
       }
       // Return (only the actual returner)
       if (pt.returnerIdx === pi) {
-        st.retPts++;
-        if (!p.serverWon) st.retWon++;
+        if (!p.df) { // audit fix: opponent double faults are left out of return points and return points won
+          st.retPts++;
+          if (!p.serverWon) st.retWon++;
+        }
         if (!p.ace && !p.df) {
           st.retFacedPlayable++;
           if (!(p.shotCount === 2 && p.ending === "Error")) st.retInPlay++;
           if (p.shotCount === 2 && p.ending === "Error") st.missedRet++;
         }
         if (firstPt) { st.ret1Faced++; if (p.returnerWon) st.ret1Won++; }
-        else if (secondPt) { st.ret2Faced++; if (p.secondIn && !p.df && p.returnerWon) st.ret2Won++; }
+        else if (secondPt && !p.df) { st.ret2Faced++; if (p.returnerWon) st.ret2Won++; } // audit fix: double faults left out
         if (p.shotCount === 4 && p.ending === "Error" && !p.df) st.missedR1++;
         // v0.26.5: same rules as the Deuce / Ad side counts
         var missed265 = !p.ace && !p.df && p.shotCount === 2 && p.ending === "Error";
         if (firstPt) { if (!p.ace) { st.retF1++; if (!missed265) st.retIn1++; } }
-        else if (secondPt) { if (!p.df) { st.retF2++; if (!missed265) st.retIn2++; } }
+        else if (secondPt) { if (!p.df && !p.ace) { st.retF2++; if (!missed265) st.retIn2++; } } // audit fix: aces left out
         if (!p.ace && !p.df && p.shotCount === 2 && p.ending === "Winner" && p.returnerWon) { st.retWinners++; if (firstPt) st.retWin1++; else if (secondPt) st.retWin2++; } // v0.26.5
         if (missed265) { if (firstPt) st.missRet1++; else if (secondPt) st.missRet2++; } // v0.26.5
         if (p.returnQual && !p.ace && !p.df && st.rq[p.returnQual]) {
@@ -1937,16 +1943,18 @@
           var rs26 = st.retSide26[pt.side264];
           var playable26 = !p.ace && !p.df;
           var missed26 = playable26 && p.shotCount === 2 && p.ending === "Error";
-          rs26.pts++;
-          if (!p.serverWon) rs26.won++;
+          if (!p.df) { // audit fix: opponent double faults left out of return points and return points won
+            rs26.pts++;
+            if (!p.serverWon) rs26.won++;
+          }
           if (playable26) { rs26.playable++; if (missed26) rs26.missed++; else rs26.inPlay++; }
           if (missed26) { if (firstPt) rs26.m1++; else if (secondPt) rs26.m2++; } // v0.26.5
           if (firstPt) {
             rs26.p1++; if (p.returnerWon) rs26.w1++;
             if (!p.ace) { rs26.f1++; if (!missed26) rs26.in1++; }
           } else if (secondPt) {
-            rs26.p2++; if (p.secondIn && !p.df && p.returnerWon) rs26.w2++;
-            if (!p.df) { rs26.f2++; if (!missed26) rs26.in2++; }
+            if (!p.df) { rs26.p2++; if (p.returnerWon) rs26.w2++; } // audit fix: double faults left out
+            if (!p.df && !p.ace) { rs26.f2++; if (!missed26) rs26.in2++; } // audit fix: aces left out
           }
           if (playable26 && p.shotCount === 2) { if (p.ending === "Winner" && p.returnerWon) { rs26.winners++; if (firstPt) rs26.rw1++; else if (secondPt) rs26.rw2++; } else if (missed26) rs26.errors++; }
           if (p.shotCount === 4 && p.ending === "Error" && !p.df) rs26.missedR1++; // v0.26.4: same rule as the total
@@ -2520,6 +2528,8 @@
 
   /* ---------- Export CSV ---------- */
   function csvCell21(v) { v = v == null ? "" : String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  // audit fix: text typed by people (names, titles) that starts with = + - @ or a tab is shown as plain text in Excel and Google Sheets, never run as a formula.
+  function csvTextCell21(v) { v = v == null ? "" : String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return v; } // the row writer quotes the cell once
   function csvLine21(arr) { return arr.map(csvCell21).join(","); }
   function plainFoot21(html) { var d = document.createElement("div"); d.innerHTML = html || ""; return (d.textContent || "").trim(); }
   function buildStatsCsv21() {
@@ -2537,11 +2547,11 @@
     var used = comparing ? sel : statsFor(sel, player).used;
     var lines = [];
     lines.push(csvLine21(["TennisTracker Stats Report"]));
-    lines.push(csvLine21(["Player", comparing ? "All players (compared)" : player]));
+    lines.push(csvLine21(["Player", csvTextCell21(comparing ? "All players (compared)" : player)]));
     lines.push(csvLine21(["Matches", used.length]));
-    chronoEntries21(used).forEach(function (e) { lines.push(csvLine21(["Match", fmtDate(e.dateShow), e.title, e.m.dbl ? "Doubles" : "Singles"])); });
+    chronoEntries21(used).forEach(function (e) { lines.push(csvLine21(["Match", fmtDate(e.dateShow), csvTextCell21(e.title), e.m.dbl ? "Doubles" : "Singles"])); });
     lines.push("");
-    lines.push(csvLine21(["Summary"].concat(columns.map(function (c) { return c.name; }))));
+    lines.push(csvLine21(["Summary"].concat(columns.map(function (c) { return csvTextCell21(c.name); }))));
     function row(label, fn) { lines.push(csvLine21([label].concat(columns.map(function (c) { return fn(c.st); })))); }
     function cpv(a, b) { return b ? a + "/" + b + " (" + (100 * a / b).toFixed(0) + "%)" : "\u2014"; }
     row("Coded points", function (s) { return s.points; });
@@ -2580,7 +2590,7 @@
     }
     var pc = pressureColumns21(sel, comparing) || [];
     var anyTb = pc.some(function (c) { return c.pr.tbAll > 0; });
-    lines.push(csvLine21(["Pressure Points"].concat(pc.map(function (c) { return c.name; }))));
+    lines.push(csvLine21(["Pressure Points"].concat(pc.map(function (c) { return csvTextCell21(c.name); }))));
     PR_ROWS21.forEach(function (rw) {
       if (rw[0] === "tb" && !anyTb) return;
       lines.push(csvLine21([rw[1]].concat(pc.map(function (c) { return prCell21(c.pr[rw[0]]); }))));
@@ -2589,7 +2599,7 @@
       lines.push("");
       lines.push(csvLine21(["Multi-Match Trends (oldest first)", "Match", "1st Serve %", "Points Won %", "Winners", "Unforced Errors", "Double Faults"]));
       trendsData21(sel).forEach(function (t) {
-        lines.push(csvLine21([t.date, t.title, t.first == null ? "\u2014" : t.first.toFixed(1) + "%", t.won == null ? "\u2014" : t.won.toFixed(1) + "%", t.st.winners, t.st.ue, t.st.dfs]));
+        lines.push(csvLine21([t.date, csvTextCell21(t.title), t.first == null ? "\u2014" : t.first.toFixed(1) + "%", t.won == null ? "\u2014" : t.won.toFixed(1) + "%", t.st.winners, t.st.ue, t.st.dfs]));
       });
     }
     if (used.length >= 1) {
@@ -2601,7 +2611,7 @@
           var pi = playerIndex(e, nm); if (pi < 0) return;
           var st = newStats(); addMatchForPlayer(e, pi, st);
           var p1 = function (a, b) { return b ? (100 * a / b).toFixed(1) + "%" : "\u2014"; };
-          lines.push(csvLine21([fmtDate(e.dateShow), e.title, e.m.dbl ? "Doubles" : "Singles", st.points, p1(st.won, st.teamPts), p1(st.firstIn, st.srvPts), p1(st.srvWon, st.srvPts), p1(st.retWon, st.retPts), st.winners, st.errors].concat(comparing ? [nm] : [])));
+          lines.push(csvLine21([fmtDate(e.dateShow), csvTextCell21(e.title), e.m.dbl ? "Doubles" : "Singles", st.points, p1(st.won, st.teamPts), p1(st.firstIn, st.srvPts), p1(st.srvWon, st.srvPts), p1(st.retWon, st.retPts), st.winners, st.errors].concat(comparing ? [csvTextCell21(nm)] : [])));
         });
       });
     }
@@ -2960,7 +2970,7 @@
   // v0.26.19: Serve fault filter (Deep Dive only, not Overview). 1st serve fault miss comes from the code flags or the Notes;
   // 2nd serve fault miss is the double fault miss detail (dfw, 123w and so on).
   var DD_SF_MISS = [["n", "Net"], ["w", "Wide"], ["g", "Long"]];
-  var DD_SF_SCOPE = [["any", "Any"], ["first", "1st serve"], ["second", "2nd serve"]];
+  var DD_SF_SCOPE = [["any", "All"], ["first", "1st serve"], ["second", "2nd serve"]];
   var DD_F1_RE = { n: /(?:^|\s)-1(?:n|net)(?![a-z0-9])/i, w: /(?:^|\s)-1(?:w|wide)(?![a-z0-9])/i, g: /(?:^|\s)-1(?:g|long)(?![a-z0-9])/i };
   function ddFirstFaultHit2619(code, notes, c) {
     var re = DD_F1_RE[c];
@@ -2990,7 +3000,7 @@
     ["courtSide", "ddCourt2610", "Court Side", [["all", "All"], ["deuce", "Deuce side"], ["ad", "Ad side"]]], // v0.26.10
     ["serveQuality", "ddSQ24", "Serve Quality", [["all", "All"], ["weak", "Weak"], ["avg", "Average"], ["good", "Good"]]], // v0.24
     ["returnQuality", "ddRQ", "Return Quality", [["all", "All"], ["weak", "Weak"], ["avg", "Average"], ["good", "Good"]]],
-    ["rallyLength", "ddRally", "Rally Length", [["all", "All"], ["1-2", "1\u20132"], ["3-4", "3\u20134"], ["5-8", "5\u20138"], ["7+", "7+ shots"], ["9+", "9+"]]],
+    ["rallyLength", "ddRally", "Rally Length", [["all", "All"], ["1-2", "1\u20132 shots"], ["3-4", "3\u20134 shots"], ["5-8", "5\u20138 shots"], ["7+", "7+ shots"], ["9+", "9+ shots"]]],
     ["outcome", "ddOutcome", "Point Outcome", [["all", "All"], ["won", "Won"], ["lost", "Lost"]]],
     ["detail", "ddDetail", "Ending detail", []],
     ["attribution", "ddAttr", "Who hit the last shot", [["all", "All"], ["player", "Player's Shot"], ["partner", "Partner's Shot"], ["opponent", "Opponent's Shot"]]],
@@ -3955,12 +3965,12 @@
     svcWinners: { label: "Service winners (not aces)", filters: { role: "s", ending: "winner" }, test: function (r) { var p = r.pt.p; return !p.ace && !p.df && p.shotCount === 1; } },
     unret: { label: "Unreturned serves (return missed)", filters: { role: "s" }, test: function (r) { var p = r.pt.p; return !p.ace && !p.df && p.shotCount === 2 && p.ending === "Error"; } },
     missedS1: { label: "Missed shot after serve", filters: { role: "s" }, test: function (r) { var p = r.pt.p; return !p.df && p.shotCount === 3 && p.ending === "Error"; } },
-    ret: { label: "Return points", filters: {}, test: function (r) { return dIsReturner(r); }, note: "points where the player was the returner" },
+    ret: { label: "Return points", filters: {}, test: function (r) { return dIsReturner(r) && !r.pt.p.df; }, note: "points where the player was the returner, opponent double faults left out" },
     retInPlay: { label: "Returns in play", filters: {}, test: function (r) { var p = r.pt.p; return dIsReturner(r) && !p.ace && !p.df && !(p.shotCount === 2 && p.ending === "Error"); }, note: "aces, double faults and missed returns left out" },
     ret1: { label: "Return points vs 1st serve", filters: { serve: "first" }, test: function (r) { return dIsReturner(r); }, note: "points where the player was the returner" },
-    ret2: { label: "Return points vs 2nd serve", filters: {}, test: function (r) { return dIsReturner(r) && dSecondAtt(r.pt.p); }, note: "2nd serve in or double fault" },
+    ret2: { label: "Return points vs 2nd serve", filters: {}, test: function (r) { return dIsReturner(r) && dSecondAtt(r.pt.p) && !r.pt.p.df; }, note: "2nd serve in, double faults left out" },
     retInPlay1: { label: "Returns in play vs 1st serve", filters: { serve: "first" }, test: function (r) { var p = r.pt.p; return dIsReturner(r) && !p.ace && !p.df && !(p.shotCount === 2 && p.ending === "Error"); }, note: "aces and missed returns left out" }, // v0.26.5
-    retInPlay2: { label: "Returns in play vs 2nd serve", filters: {}, test: function (r) { var p = r.pt.p; return dIsReturner(r) && dSecondAtt(r.pt.p) && !p.df && !(p.shotCount === 2 && p.ending === "Error"); }, note: "double faults and missed returns left out" }, // v0.26.5
+    retInPlay2: { label: "Returns in play vs 2nd serve", filters: {}, test: function (r) { var p = r.pt.p; return dIsReturner(r) && dSecondAtt(r.pt.p) && !p.df && !p.ace && !(p.shotCount === 2 && p.ending === "Error"); }, note: "aces, double faults and missed returns left out" }, // v0.26.5
     retWinners: { label: "Return winners", filters: {}, test: function (r) { var p = r.pt.p; return dIsReturner(r) && !p.ace && !p.df && p.shotCount === 2 && p.ending === "Winner" && p.returnerWon; } }, // v0.26.5
     retWinners1: { label: "Return winners vs 1st serve", filters: { serve: "first" }, test: function (r) { var p = r.pt.p; return dIsReturner(r) && !p.ace && !p.df && p.shotCount === 2 && p.ending === "Winner" && p.returnerWon; } }, // v0.26.5
     retWinners2: { label: "Return winners vs 2nd serve", filters: {}, test: function (r) { var p = r.pt.p; return dIsReturner(r) && dSecondAtt(r.pt.p) && !p.df && p.shotCount === 2 && p.ending === "Winner" && p.returnerWon; } }, // v0.26.5
@@ -4641,8 +4651,8 @@
         if (disEl) disEl.hidden = true;
       } else {
         if (titleEl) { titleEl.textContent = ""; titleEl.hidden = true; }
-        if (msgEl) msgEl.textContent = "Auto-backup to a .json file is not set up yet.";
-        if (btnEl) btnEl.textContent = "Set up auto-backup...";
+        if (msgEl) msgEl.textContent = "Library file not connected.";
+        if (btnEl) btnEl.textContent = "Connect library file...";
         if (hintEl) hintEl.hidden = false;
         if (disEl) disEl.hidden = false;
       }
