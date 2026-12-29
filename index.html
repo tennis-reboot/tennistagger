@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.81.4
+  TennisTracker Tagger  v0.81.5
+  v0.81.5: The code box shows a pending conflicting S or R without saving it. Cancel or Backspace outside the code box restores the previous point and leaves the video paused. Clicking the code box starts typing mode, freezes shortcuts, and dims Point Entry; Esc or the first click elsewhere leaves typing mode, and Enter commits the text and leaves it. The code box shows when typing mode is on. The Hit By label has more room.
   v0.81.4: Cancel on the winner repair choices leaves the video paused and restores the point as it was before S or R, so the user can resume or keep tagging without restarting. Outside text fields, Backspace does the same as Cancel while those choices are open.
   v0.81.3: The No-Ad 40-40 Deuce / Ad (pick returner) row sits right above the Serve section. The "Game 1 done. Scoring is set to ..." check shows only when scoring is still the default Ads and only once per match; if scoring was changed in Match Setup it never shows. Answering that check resumes playback if the video was playing before it appeared. With "Pause when a point ends" on, S or R pauses right away even when it opens the winner repair choices, and the End is taken at that key press, not when the repair is picked. Enter in Final Shot Review closes the review and saves and moves to the next point, like normal Enter.
   v0.81.2: Point Entry Hit By names stay clearly readable during the rally (before the point ends) and show the two players whose turn it is to hit next, outlined as next to hit. Q is a keyboard alias for X (Error) in Point Entry and writes x in the code, never q. The Error button shows separate X and Q keycap badges.
@@ -1185,7 +1186,9 @@
   .winner-swap .ws-btn:hover { background: #f1f3f4; }
   .winner-swap .ws-lbl { font-size: 10.5px; font-weight: 600; text-align: center; }
   .winner-swap .ws-prev { margin-top: 2px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; color: #3c4043; word-break: break-all; }
-  .winner-swap .ws-cancel { width: 100%; min-height: 20px; padding: 1px 4px; margin-top: 3px; flex-direction: row; }
+  .winner-swap .ws-cancel { position: relative; box-sizing: border-box; width: 100%; min-height: 36px; padding: 3px 56px; margin-top: 3px; flex-direction: column; }
+  #winnerSwap button.ws-cancel.kbcorner66 { padding-left: 56px; padding-right: 56px; }
+  .winner-swap .ws-cancel > .kbcap66 { white-space: nowrap; }
   .diff-del { color: #dc2626; text-decoration: line-through; font-weight: 700; }
   .diff-add { color: #2563eb; font-weight: 700; }
   .notes-input { flex: 1 1 auto; min-width: 0; height: 26px; padding: 2px 6px; font-size: 12px; border: 1px solid #bdc1c6; border-radius: 6px; }
@@ -1934,6 +1937,56 @@
 </style>
 <script>
 (function () {
+  var swallowKeyUp = "";
+  ["keydown", "keypress", "keyup"].forEach(function (type) {
+    window.addEventListener(type, function (ev) {
+      var ci = document.getElementById("codeInput");
+      if (type === "keyup" && swallowKeyUp && (ev.key === swallowKeyUp || ev.code === swallowKeyUp)) {
+        swallowKeyUp = "";
+        ev.stopPropagation(); ev.stopImmediatePropagation();
+        return;
+      }
+      if (type === "keydown" && ev.repeat && swallowKeyUp && (ev.key === swallowKeyUp || ev.code === swallowKeyUp)) {
+        ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+        return;
+      }
+      if (!ci || (ev.target !== ci && document.activeElement !== ci)) return;
+      ev.stopPropagation(); ev.stopImmediatePropagation();
+      if (type === "keydown" && (ev.key === "Escape" || ev.key === "Enter") && !ev.isComposing) {
+        ev.preventDefault();
+        if (ev.repeat) return;
+        ci.dispatchEvent(new Event(ev.key === "Enter" ? "tt-code-enter" : "tt-code-escape"));
+        ci.blur();
+        swallowKeyUp = ev.key;
+      }
+    }, true);
+  });
+
+  // Unfocused repair choices: Backspace is Cancel, before any other Backspace handler.
+  var repairBackspace = false;
+  window.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Backspace" && ev.code !== "Backspace") return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    var ci = document.getElementById("codeInput");
+    if (ci && (ev.target === ci || document.activeElement === ci)) return;
+    if (ev.repeat && repairBackspace) {
+      ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+      return;
+    }
+    repairBackspace = false;
+    if (typeof window.ttRepairBackspace815 !== "function") return;
+    if (window.ttRepairBackspace815()) {
+      ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+      repairBackspace = true;
+    }
+  }, true);
+  window.addEventListener("keyup", function (ev) {
+    if (ev.key === "Backspace" || ev.code === "Backspace") repairBackspace = false;
+  }, true);
+})();
+</script>
+<script>
+(function () {
   "use strict";
   var page="tagger", version="0.80.5", outdated=false;
   var KEY="tennisTracker.pageVersions";
@@ -2349,11 +2402,26 @@
   .me-flash810 { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 10px; background: #1a73e8; color: #fff; font-size: 13px; font-weight: 700; opacity: 0; transition: opacity .15s; pointer-events: none; }
   .me-flash810.show { opacity: 1; }
 </style>
+<style id="tt815style">
+  #codeInputWrap #codeInput.code-input:focus { outline: 2px solid #1a73e8; outline-offset: 1px; border-color: #1a73e8; box-shadow: none; background: #ffffff; }
+  .code-typing815 { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); z-index: 2; display: inline-flex; align-items: center; gap: 4px; padding: 2px 5px; border-radius: 4px; background: #e8f0fe; color: #174ea6; font-size: 12px; font-weight: 700; line-height: 16px; white-space: nowrap; pointer-events: none; user-select: none; }
+  .code-typing815.hidden { display: none; }
+  .code-typing815 kbd { font-family: inherit; font-size: 11px; font-weight: 600; line-height: 13px; padding: 0 3px; border: 1px solid #aecbfa; border-bottom-width: 2px; border-radius: 3px; background: #ffffff; color: #174ea6; }
+  #codeInputWrap.typing815 .df-badge { right: auto; left: auto; visibility: hidden; }
+  #paneEntry .dim815, #peFooter.dim815, #peFooter .dim815 { opacity: 0.35 !important; filter: grayscale(1); }
+  .dim815, .dim815 * { cursor: default !important; }
+  #finalShotCard .hitby-row811, #finalShotCard .inline-row { gap: 10px; }
+  #finalShotCard .inline-row > .inline-lbl { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; flex: 0 0 auto; min-width: 0; max-width: 64px; width: auto; margin: 0; overflow: visible; white-space: normal; font-size: 11px; line-height: 1.25; }
+  #finalShotCard #finalShotStatus:not(.hidden) { display: block; max-width: 100%; overflow-wrap: anywhere; font-size: 11px; font-weight: 500; text-transform: none; letter-spacing: 0; line-height: 1.25; }
+  #paneEntry #finalShotCard #finalShotGrid button[data-action="final-hitter"] { position: relative; min-width: 0; overflow: hidden; box-sizing: border-box; padding: 4px 6px; }
+  #paneEntry #finalShotCard #finalShotGrid button[data-action="final-hitter"].kbcorner66 { padding-left: 6px; padding-right: 23px; }
+  #finalShotCard #finalShotGrid [data-action="final-hitter"] > .kbcap66 { position: absolute; top: 50%; right: 4px; left: auto; transform: translateY(-50%); }
+</style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.81.4</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.81.5</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2558,8 +2626,9 @@
           <div class="card">
             <div class="inline-row">
               <div class="code-input-wrap" id="codeInputWrap">
-                <input id="codeInput" class="code-input" type="text" autocomplete="off" spellcheck="false" placeholder="Tap buttons or type code">
+                <input id="codeInput" class="code-input" type="text" tabindex="-1" autocomplete="off" spellcheck="false" placeholder="Tap buttons or type code">
                 <span id="dfBadge" class="df-badge hidden" aria-hidden="true">(df)</span>
+                <span id="codeTyping815" class="code-typing815 hidden" title="Enter or Esc to finish typing">Typing <kbd>Esc</kbd></span>
               </div>
               <button type="button" id="btnBackspace" class="btn-small" title="Backspace">&#9003;</button>
               <button type="button" id="btnClearDraft" class="btn-small" title="Clear Draft">Clear</button>
@@ -3494,7 +3563,7 @@
   function updateGoBackShot() {
     var b = el("btnGoBackShot");
     if (!b) return;
-    var t = activeRow() ? trimOneRallyShot(elCodeInput.value) : null;
+    var t = activeRow() && !pendingWinnerSwap ? trimOneRallyShot(elCodeInput.value) : null;
     if (t != null && goBackAlreadyUsed()) t = null;
     if (t == null) { b.classList.add("hidden"); b.innerHTML = ""; return; }
     b.innerHTML = 'Remove 1 rally shot <kbd class="kbcap66 kbwide691">Backspace</kbd>'; // v0.81.0: no raw code
@@ -4479,6 +4548,51 @@
   var pendingWinnerSwap = null;
   var typedFixDismissedFor = null;
   var elCodeInput = el("codeInput");
+  var pendingDisplay815 = null;
+  var codeValue815 = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  function visibleCode815() { return codeValue815.get.call(elCodeInput); }
+  Object.defineProperty(elCodeInput, "value", {
+    configurable: true, enumerable: codeValue815.enumerable,
+    get: function () {
+      var v = codeValue815.get.call(this);
+      if (pendingDisplay815 && v === pendingDisplay815.shown) return pendingDisplay815.base;
+      return v;
+    },
+    set: function (v) {
+      var text = v == null ? "" : String(v);
+      if (pendingDisplay815 && pendingWinnerSwap === pendingDisplay815.owner && text === pendingDisplay815.base) {
+        if (codeValue815.get.call(this) !== pendingDisplay815.shown) codeValue815.set.call(this, pendingDisplay815.shown);
+        return;
+      }
+      pendingDisplay815 = null;
+      codeValue815.set.call(this, v);
+    }
+  });
+  function syncPendingDisplay815() {
+    if (pendingWinnerSwap) {
+      var base = pendingWinnerSwap.draft;
+      if (pendingDisplay815 && pendingDisplay815.owner === pendingWinnerSwap) return;
+      if (pendingDisplay815) {
+        var old = pendingDisplay815;
+        pendingDisplay815 = null;
+        if (visibleCode815() === old.shown) codeValue815.set.call(elCodeInput, old.base);
+      }
+      if (visibleCode815() !== base) return;
+      var shown = applyOutcomeToken(base, pendingWinnerSwap.winner);
+      pendingDisplay815 = { owner: pendingWinnerSwap, base: base, shown: shown };
+      codeValue815.set.call(elCodeInput, shown);
+    } else if (pendingDisplay815) {
+      var prev = pendingDisplay815;
+      pendingDisplay815 = null;
+      if (visibleCode815() === prev.shown) codeValue815.set.call(elCodeInput, prev.base);
+    }
+  }
+  function clearPendingDisplay815() {
+    if (!pendingDisplay815) return;
+    var prev = pendingDisplay815;
+    pendingDisplay815 = null;
+    if (visibleCode815() === prev.shown) codeValue815.set.call(elCodeInput, prev.base);
+  }
   var elNextHint = el("nextHint");
   var elServeFaultLbl = el("serveFaultLbl");
   var elServeFaultCode = el("serveFaultCode");
@@ -4788,7 +4902,7 @@
       : { conflict: true, missing: "s", winner: "R", typed: true, text: "Returner just hit \u2014", button: "Add Server shot (s) before R" };
     renderWinnerPrompt();
   }
-  function closeWinnerSwap() { pendingWinnerSwap = null; }
+  function closeWinnerSwap() { pendingWinnerSwap = null; clearPendingDisplay815(); }
   function hitSideOfSlot(slot) {
     if (!slot || !state.context || !state.context.players) return "";
     for (var i = 0; i < state.context.players.length; i++) {
@@ -4805,6 +4919,7 @@
     var m = pendingWinnerSwap ? winnerSwapModel(elCodeInput.value, pendingWinnerSwap.winner) : null;
     if (!m || pendingWinnerSwap.draft !== elCodeInput.value) {
       pendingWinnerSwap = null;
+      clearPendingDisplay815();
       elWinnerSwap.classList.add("hidden");
       elWinnerSwap.innerHTML = "";
       elOutcomeGrid.classList.remove("hidden");
@@ -4828,9 +4943,10 @@
       '<button type="button" class="' + wsCls(m.errorCode) + '" data-ws="error"><span class="ws-lbl">' + m.errorLabel + '</span><span class="ws-prev">' + errorPrev + '</span></button>' +
       '<button type="button" class="' + wsCls(m.otherCode) + '" data-ws="other"><span class="ws-lbl">' + m.otherLabel + '</span><span class="ws-prev">' + otherPrev + '</span></button>' +
       '</div>' +
-      '<button type="button" class="ws-btn ws-cancel" data-ws="cancel"><span class="ws-lbl">Cancel</span></button>';
+      '<button type="button" class="ws-btn ws-cancel kbcorner66" data-ws="cancel"><span class="ws-lbl">Cancel</span><span class="ws-prev">' + escapeHtmlV6(m.head + m.last) + flagsHtml + '</span><kbd class="kbcap66 kbwide691">Backspace</kbd></button>';
     elOutcomeGrid.classList.add("hidden");
     elWinnerSwap.classList.remove("hidden");
+    syncPendingDisplay815();
   }
   function renderWinnerPrompt() {
     if (!elWinnerPrompt) return;
@@ -4887,7 +5003,10 @@
           }
         }
       }
+      var canceling815 = pendingWinnerSwap;
       pendingWinnerSwap = null;
+      clearPendingDisplay815();
+      if (!chosenCode && canceling815) elCodeInput.value = canceling815.draft;
       syncButtonHighlights();
       commitDraft();
       if (!chosenCode) conflictEndCancel813(); // v0.81.3: Cancel keeps the point unfinished, so drop the End taken at the S / R press
@@ -5106,7 +5225,9 @@
 
   /* Final code for saving, applying SideBar v10's "Default: last pick" auto slot. */
   function finalCodeForSave() {
-    var code = stripServeQualNA78(elCodeInput.value.trim());
+    var rawSave815 = elCodeInput.value;
+    if (pendingWinnerSwap && visibleCode815() === (pendingDisplay815 && pendingDisplay815.shown)) rawSave815 = pendingWinnerSwap.draft;
+    var code = stripServeQualNA78(rawSave815.trim());
     var fsAuto = computeFinalShotState(code, state.context, state.lastManualSlot);
     if (fsAuto && fsAuto.autoSlot && !extractExplicitSlot(splitCode(code).flags)) code = toggleGroupFlag(code, "-" + fsAuto.autoSlot, SLOT_FLAGS);
     return code;
@@ -6748,11 +6869,72 @@
     syncButtonHighlights();
     renderPointsList();
   });
-  elCodeInput.addEventListener("input", function () { pendingWinnerFix = null; closeWinnerSwap(); syncButtonHighlights(); commitDraft(); });
-  elCodeInput.addEventListener("keydown", function (ev) {
-    if (ev.key === "Enter") { ev.preventDefault(); ev.stopPropagation(); elCodeInput.blur(); saveAndAdvance(); }
+  // Manual edits are normal text edits. Reopen, update, or close the repair choices to match the resulting text.
+  elCodeInput.addEventListener("input", function () {
+    var previous815 = pendingWinnerSwap;
+    var actual815 = visibleCode815();
+    var p815 = activeRow();
+    pendingDisplay815 = null;
+    pendingWinnerFix = null;
+    pendingWinnerSwap = null;
+    var typed815 = currentTab === "entry" && p815 ? typedPending815(actual815) : null;
+    if (typed815) {
+      if (!previous815) endingKeyConflict813(typed815.draft);
+      if (!conflictEnd813 && p815 && (isNum(p815.endTimeRaw) || isNum(p815.endTime))) {
+        conflictEnd813 = { id: p815.id, hadEnd: true, endTime: p815.endTime, endTimeRaw: p815.endTimeRaw, paused: false };
+      }
+      pendingWinnerSwap = { winner: typed815.winner, draft: typed815.draft, pickedSlot: previous815 ? previous815.pickedSlot : "" };
+      pendingDisplay815 = { owner: pendingWinnerSwap, base: typed815.draft, shown: actual815 };
+      syncButtonHighlights();
+      commitDraft();
+      return;
+    }
+    if (previous815) {
+      var rec815 = conflictEnd813;
+      if (!codeEnding(actual815)) {
+        conflictEndCancel813();
+      } else {
+        conflictEnd813 = null;
+      }
+    }
+    syncButtonHighlights();
+    commitDraft();
   });
-  el("btnBackspace").addEventListener("click", function () {
+  function typedPending815(raw) {
+    var text = String(raw || "");
+    var sp = splitCode(text);
+    var parts = parseCoreParts(sp.core);
+    if ((parts.outcome !== "S" && parts.outcome !== "R") || parts.desc) return null;
+    var dash = text.indexOf("-");
+    var core = dash < 0 ? text : text.slice(0, dash);
+    var at = core.lastIndexOf(parts.outcome);
+    if (at < 0) return null;
+    var draft = (text.slice(0, at) + text.slice(at + 1)).replace(/\s+$/, "");
+    if (dash >= 0) {
+      var tail = text.slice(at + 1);
+      draft = text.slice(0, at) + tail;
+    }
+    if (!winnerSwapModel(draft, parts.outcome)) return null;
+    return { winner: parts.outcome, draft: draft };
+  }
+  elCodeInput.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") { ev.preventDefault(); ev.stopPropagation(); finishCodeTyping815(true); }
+  });
+  function finishCodeTyping815(commit) {
+    var p = activeRow();
+    if (commit && p && currentTab === "entry") {
+      if (String(p.code || "") !== elCodeInput.value.trim()) commitDraft();
+    }
+    elCodeInput.blur();
+  }
+  elCodeInput.addEventListener("tt-code-enter", function () { finishCodeTyping815(true); });
+  elCodeInput.addEventListener("tt-code-escape", function () { finishCodeTyping815(false); });
+  el("btnBackspace").addEventListener("click", function (ev) {
+    if (pendingWinnerSwap && elWinnerSwap && !elWinnerSwap.classList.contains("hidden")) {
+      ev.preventDefault();
+      var c815 = elWinnerSwap.querySelector('[data-ws="cancel"]');
+      if (c815) { c815.click(); this.blur(); return; }
+    }
     pendingWinnerFix = null; closeWinnerSwap();
     elCodeInput.value = backspaceCode(elCodeInput.value);
     syncButtonHighlights(); commitDraft(); this.blur();
@@ -9317,6 +9499,8 @@
     if (codeEnding(cur)) return; // already ended, nothing new
     var had = isNum(p.endTimeRaw) || isNum(p.endTime);
     var rec = { id: p.id, hadEnd: had, endTime: p.endTime, endTimeRaw: p.endTimeRaw, paused: false };
+    rec.point815 = JSON.stringify(p);
+    rec.lastManualSlot815 = state.lastManualSlot;
     if (!had && (VP.mode === "yt" || VP.mode === "local")) {
       var etNow = Math.max(0, Math.round(playerTime() * 10) / 10);
       p.endTimeRaw = etNow;
@@ -9338,36 +9522,128 @@
     var p = activeRow();
     if (!p || p.id !== rec.id) return;
     if (codeEnding(elCodeInput.value)) return;
+    if (rec.point815 && elCodeInput.value === (pendingCancelDraft815 !== null ? pendingCancelDraft815 : elCodeInput.value)) {
+      var original815 = JSON.parse(rec.point815);
+      if (String(original815.code || "").trim() === elCodeInput.value.trim()) {
+        Object.keys(p).forEach(function (k) { if (!Object.prototype.hasOwnProperty.call(original815, k)) delete p[k]; });
+        Object.keys(original815).forEach(function (k) { p[k] = original815[k]; });
+        state.lastManualSlot = rec.lastManualSlot815;
+      }
+    }
     if (!rec.hadEnd) {
       delete p.endTime; delete p.endTimeRaw;
-      markPointDirty(); save();
-      try { v25RenderStartEnd(); } catch (eE813) {}
     }
+    markPointDirty(); save();
+    try { v25RenderStartEnd(); } catch (eE813) {}
+    syncButtonHighlights();
     // v0.81.4: leave the video paused; the user resumes it when ready.
   }
+  var pendingCancelDraft815 = null;
 
-  // v0.81.4: while the winner repair choices are open, Backspace outside text fields does the same as Cancel.
-  var backspaceCancel814 = false;
-  window.addEventListener("keydown", function (ev) {
-    if (ev.key !== "Backspace" || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    if (ev.repeat && backspaceCancel814) {
-      ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
-      return;
-    }
-    backspaceCancel814 = false;
-    if (currentTab !== "entry" || !pendingWinnerSwap || !elWinnerSwap || elWinnerSwap.classList.contains("hidden")) return;
+  window.ttRepairBackspace815 = function () {
+    if (currentTab !== "entry" || !pendingWinnerSwap || !elWinnerSwap || elWinnerSwap.classList.contains("hidden")) return false;
     var focused = document.activeElement;
-    if (isTextEntryTargetV35(ev.target) || (ev.target && ev.target.isContentEditable)) return;
-    if (focused && (isTextEntryTargetV35(focused) || focused.isContentEditable)) return;
+    if (focused && focused !== elCodeInput && (isTextEntryTargetV35(focused) || focused.isContentEditable)) return false;
     var cancel = elWinnerSwap.querySelector('[data-ws="cancel"]');
-    if (!cancel) return;
-    ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
-    backspaceCancel814 = true;
+    if (!cancel) return false;
     cancel.click();
-  }, true);
-  window.addEventListener("keyup", function (ev) {
-    if (ev.key === "Backspace") backspaceCancel814 = false;
-  }, true);
+    return true;
+  };
+
+  /* v0.81.5: the code box receives focus only through a direct pointer action. */
+  (function () {
+    var pointerAllowed = false;
+    var swallowClick = false;
+    var badge = el("codeTyping815");
+    var wrap = el("codeInputWrap");
+    var originalTitle = elCodeInput.getAttribute("title");
+
+    function insideCode(t) { return Boolean(t && (t === elCodeInput || (wrap && wrap.contains(t)))); }
+    function insideEntry(t) {
+      var pane = el("paneEntry"), footer = el("peFooter");
+      return Boolean(t && ((pane && pane.contains(t)) || (footer && footer.contains(t))));
+    }
+    function setDim(on) {
+      Array.prototype.forEach.call(document.querySelectorAll(".dim815"), function (n) { n.classList.remove("dim815"); });
+      var pane = el("paneEntry"), footer = el("peFooter");
+      if (on && pane) {
+        var n = wrap || elCodeInput;
+        while (n && n !== pane && n.parentElement) {
+          Array.prototype.forEach.call(n.parentElement.children, function (sib) {
+            if (sib !== n && sib.tagName !== "SCRIPT" && sib.tagName !== "STYLE") sib.classList.add("dim815");
+          });
+          n = n.parentElement;
+        }
+        if (footer && !pane.contains(footer)) footer.classList.add("dim815");
+      }
+      if (badge) badge.classList.toggle("hidden", !on);
+      if (wrap) wrap.classList.toggle("typing815", on);
+      if (on) elCodeInput.setAttribute("title", "Enter or Esc to finish typing");
+      else if (originalTitle !== null) elCodeInput.setAttribute("title", originalTitle);
+      else elCodeInput.removeAttribute("title");
+      if (on && document.activeElement !== elCodeInput) return;
+    }
+    elCodeInput.focus = function (opts) {
+      if (document.activeElement === elCodeInput || pointerAllowed) return HTMLElement.prototype.focus.call(elCodeInput, opts);
+    };
+    elCodeInput.addEventListener("focus", function () {
+      if (!pointerAllowed) {
+        elCodeInput.blur();
+        setDim(false);
+        return;
+      }
+      setDim(true);
+    });
+    elCodeInput.addEventListener("blur", function () {
+      pointerAllowed = false;
+      setDim(false);
+    });
+
+    ["pointerdown", "mousedown", "touchstart"].forEach(function (type) {
+      window.addEventListener(type, function (ev) {
+        if (insideCode(ev.target)) {
+          if (type === "touchstart") {
+            pointerAllowed = true;
+            return;
+          }
+          pointerAllowed = true;
+          if (type === "pointerdown") swallowClick = false;
+          return;
+        }
+        var focused = document.activeElement === elCodeInput;
+        if (!focused) {
+          pointerAllowed = false;
+          if ((type === "pointerdown" || type === "mousedown") && ev.type === "pointerdown") swallowClick = false;
+          return;
+        }
+        if (insideEntry(ev.target)) {
+          swallowClick = true;
+          if (type !== "touchstart") ev.preventDefault();
+          ev.stopPropagation(); ev.stopImmediatePropagation();
+          elCodeInput.blur();
+        } else {
+          elCodeInput.blur();
+        }
+      }, { capture: true, passive: false });
+    });
+    ["pointerup", "mouseup", "click", "dblclick", "contextmenu"].forEach(function (type) {
+      window.addEventListener(type, function (ev) {
+        if (!swallowClick) {
+          if (type === "click" && ev.detail > 0 && document.activeElement === elCodeInput && !insideCode(ev.target)) elCodeInput.blur();
+          return;
+        }
+        ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+        if (type === "click" || type === "contextmenu") {
+          swallowClick = false;
+          if (document.activeElement === elCodeInput) elCodeInput.blur();
+        }
+      }, true);
+    });
+    window.addEventListener("keydown", function () {
+      // A new keyboard action means any unfinished pointer sequence is over.
+      swallowClick = false;
+    }, true);
+  })();
 
   /* ---- Auto-pause on endings ---- */
   var pausedForEntry = false;
@@ -24843,6 +25119,7 @@ var TTBrowserMp4Exporter = (function () {
   }
   window.addEventListener("keydown", function (ev) {
     if (ev.key !== "Backspace" || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (pendingWinnerSwap) return;
     var ci = E("codeInput");
     if (!ci || document.activeElement !== ci) return; // outside the code box the existing handler already removes one rally shot
     if (!hintShowing()) return;
@@ -25143,7 +25420,7 @@ var TTBrowserMp4Exporter = (function () {
     if (typeof ev.key !== "string" || ev.key.toLowerCase() !== "q") return;
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     var ci = E("codeInput");
-    if (!ci || (document.activeElement !== ci && ev.target !== ci)) return;
+    if (!ci || (document.activeElement !== ci && ev.target !== ci) || document.activeElement === ci) return;
     if (typeof currentTab !== "undefined" && currentTab !== "entry") return;
     ev.preventDefault(); ev.stopImmediatePropagation();
     if (ev.repeat) return;
