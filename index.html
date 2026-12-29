@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.81.2
+  TennisTracker Tagger  v0.81.3
+  v0.81.3: The No-Ad 40-40 Deuce / Ad (pick returner) row sits right above the Serve section. The "Game 1 done. Scoring is set to ..." check shows only when scoring is still the default Ads and only once per match; if scoring was changed in Match Setup it never shows. Answering that check resumes playback if the video was playing before it appeared. With "Pause when a point ends" on, S or R pauses right away even when it opens the winner repair choices, and the End is taken at that key press, not when the repair is picked. Enter in Final Shot Review closes the review and saves and moves to the next point, like normal Enter.
   v0.81.2: Point Entry Hit By names stay clearly readable during the rally (before the point ends) and show the two players whose turn it is to hit next, outlined as next to hit. Q is a keyboard alias for X (Error) in Point Entry and writes x in the code, never q. The Error button shows separate X and Q keycap badges.
   v0.81.1: Polish Final shot details save each shot type or error detail click right away, the same way Point Entry saves, so Edit in Point Entry, switching points, switching tabs and reload all keep the edit. The Polish button that used to say Save & Next now reads Next and only moves on. Fault pressed after a return or rally shot is ignored with a short note, and never turns the point into a 2nd serve. Point Entry shows Start and End together on one line in both modes; with Tag Serve Gaps on, a second line shows Fault and 2nd serve, with not set until tagged. Every new match starts with Tag Serve Gaps off; existing matches keep their saved setting. Back to Polish comes back when you return to the point you opened from Polish. Point Entry: the Serve / Return review button and Final Shot Review match the size of the nearby buttons, Final Shot Review sits in the Hit By row, and there is more space after the Shot Type card.
   v0.81.0: After re-tagging a point's Start, playback pauses at that point's End again. Backspace removes one rally shot while the Remove 1 rally shot hint is showing, even when the code box has focus; the hint is one line, taller, sized to its text, and clears after one removal or when the code is edited or another point is opened. The Waiting for cue sits on a thin line under the code box and follows the point: 1st serve start, Fault or return, 2nd serve start (with T) when Tag Serve Gaps is on, then it clears. With Tag Serve Gaps on, Point Entry shows Start at the top and, under the Serve row, the 2nd serve time (after a 1st serve fault) and the End, with not set shown dim. Player name boxes in Match Setup open their name list only from the arrow or while typing. New Match no longer keeps the previous match's video file name. Doubles: pressing M or P briefly shows the tagged player's name by the Rally row.
@@ -2351,7 +2352,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.81.2</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.81.3</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2571,6 +2572,15 @@
             <div id="statusBox" class="status-box"></div>
           </div>
 
+          <div class="card hidden" id="noAdCard813">
+            <div class="inline-row" id="noAdWrap">
+              <span class="inline-lbl">No-Ad</span>
+              <button type="button" class="pill-btn" data-action="flag-noad" data-val="-deuce">Deuce</button>
+              <button type="button" class="pill-btn" data-action="flag-noad" data-val="-ad">Ad</button>
+              <span id="noAdHint" class="assist-hint hidden" style="flex:0.9 1 0; text-align:right;" title="No-Ad 40-40: pick returner">pick returner</span>
+            </div>
+          </div>
+
           <div class="card">
             <div class="inline-row">
               <span class="inline-lbl">Serve</span>
@@ -2652,12 +2662,6 @@
               </span>
               <button type="button" class="pill-btn" id="btnForcedErr" data-action="flag-fe" data-val="-fe" title="Forced Error (-fe)">Forced Err</button>
               <button type="button" class="pill-btn" id="btnLet" data-action="flag-let" data-val="-let" title="Let: ignored in score, stats, and tight cuts (-let)">Let</button>
-            </div>
-            <div class="inline-row" id="noAdWrap">
-              <span class="inline-lbl">No-Ad</span>
-              <button type="button" class="pill-btn" data-action="flag-noad" data-val="-deuce">Deuce</button>
-              <button type="button" class="pill-btn" data-action="flag-noad" data-val="-ad">Ad</button>
-              <span id="noAdHint" class="assist-hint hidden" style="flex:0.9 1 0; text-align:right;" title="No-Ad 40-40: pick returner">pick returner</span>
             </div>
           </div>
 
@@ -3147,6 +3151,7 @@
       autoPause: true,
       ads: true,            // v0.07: match-wide scoring (true = Ads, false = No-Ad)
       g1ReminderDone: false, // v0.07: Game 1 of Set 1 Ads / No-Ad check answered
+      scoringSetInSetup813: false, // v0.81.3: scoring was changed in Match Setup (or the Polish Ads? box), so the Game 1 scoring check never shows
       cutBetweenServes: true, // v0.18: cut dead time between 1st-serve fault and 2nd serve
       tagServeGaps: null, // v0.65.3: Tag Serve Gaps saved with the match (null = not saved yet, e.g. older matches)
       skipMissedFirstServes: false, // v0.46: Generate: start 2nd-serve points at the 2nd serve (drops the missed 1st serve)
@@ -3239,6 +3244,7 @@
         M.ads = s1 ? s1.ads !== false : true;
       }
       M.g1ReminderDone = Boolean(o.g1ReminderDone);
+      M.scoringSetInSetup813 = o.scoringSetInSetup813 === true; // v0.81.3: older matches have no flag (false)
       M.cutBetweenServes = o.cutBetweenServes === undefined ? true : Boolean(o.cutBetweenServes); // v0.18
       M.tagServeGaps = typeof o.tagServeGaps === "boolean" ? o.tagServeGaps : null; // v0.65.3
       applyMatchTagServeGaps653(o); // v0.65.3
@@ -4678,6 +4684,7 @@
     if (elNoAdWrap) {
       var showNoAdRow = isNoAdDecidingPoint() || noAdReturnerPicked(sp);
       elNoAdWrap.classList.toggle("hidden", !showNoAdRow);
+      if (el("noAdCard813")) el("noAdCard813").classList.toggle("hidden", !showNoAdRow); // v0.81.3
     }
     if (elNoAdHint) {
       var noAdNeed = isNoAdDecidingPoint() && !noAdReturnerPicked(splitCode(elCodeInput.value));
@@ -4882,6 +4889,8 @@
       pendingWinnerSwap = null;
       syncButtonHighlights();
       commitDraft();
+      if (!chosenCode) conflictEndCancel813(); // v0.81.3: Cancel keeps the point unfinished, so drop the End taken at the S / R press
+      else conflictEnd813 = null;
       return;
     }
     var wp = closestEl(ev.target, "[data-wp]");
@@ -4913,6 +4922,7 @@
     }
     pendingWinnerFix = null;
     pendingWinnerSwap = null;
+    conflictEnd813 = null; // v0.81.3
     if (act === "serve-fault" && faultNotApplicable811(cur)) { // v0.81.1: ignore, change nothing (code and quality flags stay as they are)
       try { libToast("Fault only applies to the serve"); } catch (eF811) {}
       return;
@@ -4932,6 +4942,7 @@
       var conflict = (val === "S" || val === "R") ? winnerOrderConflict(cur, val) : { conflict: false };
       if (conflict.conflict && (val === "S" || val === "R") && getDraftPhase(cur) === "mid") pendingWinnerSwap = { winner: val, draft: cur };
       else if (conflict.conflict) pendingWinnerFix = conflict;
+      if (conflict.conflict && (val === "S" || val === "R")) endingKeyConflict813(cur); // v0.81.3
       else elCodeInput.value = applyOutcomeToken(cur, val);
     } else if (act === "desc") {
       var dr = toggleDescriptorToken(cur, val);
@@ -5212,6 +5223,7 @@
       setStatus("", "");
       var showNoAdInit = isNoAdDecidingPoint() || noAdReturnerPicked(splitCode(p.code || ""));
       elNoAdWrap.classList.toggle("hidden", !showNoAdInit);
+      if (el("noAdCard813")) el("noAdCard813").classList.toggle("hidden", !showNoAdInit); // v0.81.3
       elAssistWrap.classList.toggle("hidden", !isDoubles());
       el("flagsRow").classList.toggle("hidden", false);
       syncButtonHighlights();
@@ -9294,6 +9306,45 @@
   bindSeg("segT2Swap", function (c, v) { c.t2Swap = v === 1; });
   el("btnConfirmRoles").addEventListener("click", function () { confirmCurrentSet(); this.blur(); });
 
+  /* v0.81.3: S / R pressed in a state that opens the winner repair choices. Pause right away (when "Pause when a
+     point ends" is on) and take the End now, at the key press, instead of when the repair is picked. */
+  var conflictEnd813 = null; // { id, hadEnd, endTime, endTimeRaw, paused }
+  function endingKeyConflict813(cur) {
+    var p = activeRow();
+    if (!p) return;
+    conflictEnd813 = null;
+    if (codeEnding(cur)) return; // already ended, nothing new
+    var had = isNum(p.endTimeRaw) || isNum(p.endTime);
+    var rec = { id: p.id, hadEnd: had, endTime: p.endTime, endTimeRaw: p.endTimeRaw, paused: false };
+    if (!had && (VP.mode === "yt" || VP.mode === "local")) {
+      var etNow = Math.max(0, Math.round(playerTime() * 10) / 10);
+      p.endTimeRaw = etNow;
+      p.endTime = Math.floor(etNow);
+      markPointDirty();
+      try { v25RenderStartEnd(); } catch (eE813) {}
+    }
+    if (M.autoPause !== false && playerIsPlaying()) {
+      playerPause();
+      pausedForEntry = true;
+      rec.paused = true;
+    }
+    conflictEnd813 = rec;
+  }
+  function conflictEndCancel813() {
+    var rec = conflictEnd813;
+    conflictEnd813 = null;
+    if (!rec) return;
+    var p = activeRow();
+    if (!p || p.id !== rec.id) return;
+    if (codeEnding(elCodeInput.value)) return;
+    if (!rec.hadEnd) {
+      delete p.endTime; delete p.endTimeRaw;
+      markPointDirty(); save();
+      try { v25RenderStartEnd(); } catch (eE813) {}
+    }
+    if (rec.paused && !playerIsPlaying()) { pausedForEntry = false; playerPlay(); }
+  }
+
   /* ---- Auto-pause on endings ---- */
   var pausedForEntry = false;
   function codeEnding(code) {
@@ -9457,10 +9508,17 @@
     return { id: uid(), type: "set", ads: M.ads !== false, rolesConfirmed: false, cfg: cfg, auto: true };
   }
 
+  /* v0.81.3: the Game 1 scoring check is only for a match still on the default Ads that was never changed in setup.
+     Older matches have no scoringSetInSetup813 flag: skip if they are on No-Ad (someone chose it) or already answered. */
+  function g1Skip813() {
+    if (M.scoringSetInSetup813 === true) return true;
+    if (M.ads === false) return true;
+    return false;
+  }
   function jnState() {
     var pend = pendingAdvance();
     if (pend && (pend.kind === "tie" || pend.kind === "setEnd")) return { type: pend.kind, ev: pend };
-    if (!M.g1ReminderDone) {
+    if (!M.g1ReminderDone && !g1Skip813()) { // v0.81.3
       var evs = advanceEvents();
       for (var k = 0; k < evs.length; k++) {
         var e = evs[k];
@@ -9481,11 +9539,15 @@
     var ci = rowIndex(st.ev.id), ai = rowIndex(a.id);
     return ci >= 0 && ai >= ci;
   }
+  var g1WasPlaying813 = false, g1Shown813 = false; // v0.81.3
   function updateJnStrip() {
     var strip = el("jnStrip");
     if (!strip) return;
     var st = activeRow() ? jnState() : null;
     if (st && !jnActiveAtEnd(st)) st = null; // v0.34: never show the question while reviewing an earlier point
+    // v0.81.3: remember whether the video was playing when the Game 1 scoring check appeared (before it pauses).
+    if (st && st.type === "g1") { if (!g1Shown813) { g1WasPlaying813 = playerIsPlaying(); g1Shown813 = true; } }
+    else g1Shown813 = false;
     strip.classList.toggle("hidden", !st);
     if (!st) return;
     var e = st.ev, text = "", btns = "", note = "";
@@ -9553,6 +9615,9 @@
       save();
       selectPoint(M.activeId, true);
       updateJnStrip();
+      // v0.81.3: resume playback if it was playing before the check appeared.
+      if (g1WasPlaying813 && !playerIsPlaying() && (VP.mode === "yt" || VP.mode === "local")) { pausedForEntry = false; playerPlay(); }
+      g1WasPlaying813 = false; g1Shown813 = false;
       return;
     }
     if (action === "allTracked" && st.type === "setEnd") {
@@ -9615,7 +9680,7 @@
     if (!pend) return false;
     if (pend.kind === "normal") {
       jnInsertAfter(pend.id, [{ id: uid(), type: "game", roles: rolesForMarkerAfter(pend.id), auto: true }]);
-      return pend.setNo === 1 && pend.sectionGameNo === 1 && !M.g1ReminderDone;
+      return pend.setNo === 1 && pend.sectionGameNo === 1 && !M.g1ReminderDone && !g1Skip813(); // v0.81.3
     }
     return "wait";
   }
@@ -9683,6 +9748,7 @@
   function setMatchAds(on, skipSelect) {
     var v = on !== false;
     var changed = (M.ads !== false) !== v;
+    if (changed && !skipSelect) M.scoringSetInSetup813 = true; // v0.81.3: changed in Match Setup or Polish, not by the Game 1 check
     M.ads = v;
     M.rows.forEach(function (r) { if (r.type === "set") r.ads = v; });
     if (changed) recalculateAutoMarkers();
@@ -11363,6 +11429,7 @@
       M.ads = (s1l && s1l._srcAds != null) ? s1l._srcAds : true;
     }
     M.rows.forEach(function (r) { if (r.type === "set") { r.ads = M.ads; delete r._srcAds; } });
+    M.scoringSetInSetup813 = o.scoringSetInSetup813 === true; // v0.81.3
     if (!M.rows.length) startPointOne();
     if (typeof syncAutoMarkers === "function") syncAutoMarkers();
     var pts = pointRows();
@@ -23287,7 +23354,10 @@ var TTBrowserMp4Exporter = (function () {
       if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation(); fsrClose800(); return; }
       if (ev.key === "Enter") {
         ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
-        if (!ev.repeat) fsrAdvance800();
+        if (ev.repeat) return;
+        // v0.81.3: Enter always goes to the next point: close Final Shot Review, then save and advance like normal Enter.
+        fsrClose800();
+        if (activeRow()) { if (currentTab !== "entry") showTab("entry"); saveAndAdvance(); }
         return;
       }
       var k = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
