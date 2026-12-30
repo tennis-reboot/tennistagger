@@ -6,7 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.83.3
+  TennisTracker Tagger  v0.83.4
+  v0.83.4: Match Setup ball settings stack vertically: Rally styling is now a ball or Codes toggle, Player legend sits under it, and beside them the key is labeled Shot legend and grouped into In serves, Out serves, and Final shots.
   v0.83.3: Double fault is shown by two dashed serves; the extra red circle is gone. Ball colors are always by team (Team 1 blue on top, Team 2 red on the bottom); the shot order option is removed. The Match Setup key shows each player with their initial on a team colored ball.
   v0.83.2: Match Setup ball legend lists the player initials, and flags two players with the same letter.
   v0.83.1: Ball view polish: smaller balls and a subtle, lighter initial inside each ball. Balls always show the player initial (no M/P); hover shows the full name.
@@ -1612,7 +1613,7 @@
   .lib-bar .lib-owner { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: #5f6368; white-space: nowrap; }
   .lib-bar .lib-owner input { width: 96px; height: 24px; padding: 1px 6px; font-size: 12px; border: 1px solid #bdc1c6; border-radius: 6px; background: #fff; color: #202124; }
   /* v0.15: YouTube Video and Local Video stacked in one column */
-  .setup .video-stack { display: flex; flex-direction: column; gap: 8px; flex: 0 1 420px; width: 420px; max-width: 100%; }
+  .setup .video-stack { display: flex; flex-direction: column; gap: 8px; flex: 0 1 350px; width: 350px; max-width: 100%; }
   .setup .video-block { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .setup .video-stack .yt-row, .setup .video-stack .local-row { flex-wrap: nowrap; min-width: 0; }
   .setup .video-stack #ytInput { flex: 1 1 200px; width: auto; min-width: 120px; }
@@ -2012,7 +2013,7 @@
 <script>
 (function () {
   "use strict";
-  var page="tagger", version="0.83.3", outdated=false;
+  var page="tagger", version="0.83.4", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -2769,16 +2770,25 @@
  #codeRow820.bm-on #tagsInputWrap { grid-row:2; }
 
  #setupStrip #ballMockSettings {
-   flex:1 1 570px; min-width:0; align-self:flex-start;
+   flex:0 1 auto; min-width:0; align-self:flex-start;
    padding:2px 0 2px 14px; border-left:1px solid #dadce0;
    gap:8px; box-sizing:border-box;
  }
- .bm-settings-row { display:flex; flex-wrap:wrap; align-items:stretch; gap:10px 16px; }
+ .bm-settings-row { display:grid; grid-template-columns:auto auto; align-items:start; justify-content:start; gap:14px 22px; }
+ .bm-settings-row > .bm-setting { grid-column:1; }
+ .bm-settings-row > .bm-shot-col { grid-column:2; grid-row:1 / span 2; }
+ #ballMockSettings .bm-settings-row .seg { display:flex; width:100%; }
+ #ballMockSettings .bm-settings-row .seg [data-bm-show] { flex:1 1 0; }
+ #ballMockSettings .bm-keyrow { display:grid; grid-template-columns:auto auto; gap:8px 18px; align-items:center; justify-content:start; }
+ .bm-setup-legend { display:grid; grid-template-columns:auto auto auto; gap:8px 12px; align-items:center; justify-content:start; }
+ #ballMockSettings .bm-keyrow .bm-lettered { margin-left:0; }
  .bm-setting { display:flex; flex-direction:column; gap:4px; min-width:0; max-width:100%; }
  #ballMockSettings .glbl { font-size:12.5px; color:#3c4043; }
  #ballMockSettings #ballMockColors { max-width:100%; }
  #ballMockSettings .seg { height:auto; align-items:stretch; max-width:100%; }
  #ballMockSettings [data-bm-show] { min-width:58px; }
+ #ballMockSettings .bm-show-ball { display:inline-flex; align-items:center; justify-content:center; }
+ #ballMockSettings .bm-show-ball .bm-mini { width:18px; height:18px; }
  #ballMockSettings .seg button { font-family:inherit; font-size:13px; font-weight:600; line-height:1.2; padding:7px 14px; }
  #ballMockColors .seg { display:grid; grid-template-columns:1fr 1fr; }
  #ballMockSettings #ballMockColors button { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:4px; padding:6px 10px; text-align:left; }
@@ -2790,7 +2800,8 @@
  #ballMockSettings #ballMockColors .seg.bm-disabled button { background:#f1f3f4; color:#80868b; cursor:not-allowed; pointer-events:none; }
  #ballMockSettings #ballMockColors .seg.bm-disabled button.on { background:#dfe1e5; color:#5f6368; }
  #ballMockSettings #ballMockColors .bm-disabled .bm-key { color:#80868b; }
- .bm-setup-legend { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; }
+ .bm-setup-legend { margin-top:2px; }
+.bm-setup-legend .bm-grp { font-size:12.5px; color:#3c4043; font-weight:600; }
  #ballMockSettings .bm-mini { flex-basis:16px; }
  @media (max-width: 1500px) {
    #setupStrip #ballMockSettings { flex:1 1 100%; padding:8px 0 2px; border-left:0; border-top:1px solid #e0e2e5; }
@@ -2854,7 +2865,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.83.3</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.83.4</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -10592,7 +10603,7 @@
       selectorKey = k;
       function opt(m, name, b, r) {
         var on = colorMode === m;
-        var tip = !enabled ? "Turn on Show rally as balls to choose colors" :
+        var tip = !enabled ? "Pick the ball under Rally styling to choose colors" :
           (m === "team" ? "Team 1 is blue on the top row. Team 2 is red on the bottom row." : "The serving side is blue on the top row. The returning side is red on the bottom row.");
         return '<button type="button" role="radio" aria-checked="' + on + '" data-bm-mode="' + m + '" class="' + (on ? 'on' : '') + '"' + (enabled ? '' : ' disabled') + ' title="' + esc(tip) + '">' +
           '<span class="bm-seg-title">' + name + '</span>' +
@@ -10600,21 +10611,23 @@
       }
       settings.innerHTML =
         '<div class="bm-settings-row">' +
-          '<div class="bm-setting"><span class="glbl">Show rally as balls</span>' +
-            '<div class="seg" role="group" aria-label="Show rally as balls">' +
-              '<button type="button" data-bm-show="1" aria-pressed="' + enabled + '" class="' + (enabled ? 'on' : '') + '">On</button>' +
-              '<button type="button" data-bm-show="0" aria-pressed="' + !enabled + '" class="' + (!enabled ? 'on' : '') + '">Off</button>' +
+          '<div class="bm-setting"><span class="glbl">Rally styling</span>' +
+            '<div class="seg" role="group" aria-label="Rally styling">' +
+              '<button type="button" data-bm-show="1" aria-pressed="' + enabled + '" class="bm-show-ball ' + (enabled ? 'on' : '') + '" title="Show rally as balls" aria-label="Balls">' + mini("bm-serve2") + '</button>' +
+              '<button type="button" data-bm-show="0" aria-pressed="' + !enabled + '" class="' + (!enabled ? 'on' : '') + '" title="Show rally as codes">Codes</button>' +
             '</div></div>' +
           '<div class="bm-setting"><span class="glbl">Player legend</span>' +
             '<div id="ballMockColors" class="bm-teamkey" title="Team 1 is blue on the top row. Team 2 is red on the bottom row. Letters are player initials.">' +
               playerKeyRow(0, "bm-mine") + playerKeyRow(1, "bm-opp") +
             '</div></div>' +
-        '</div>' +
+          '<div class="bm-setting bm-shot-col"><span class="glbl">Shot legend</span>' +
         '<div class="bm-setup-legend">' +
-          swatch("bm-serve1","1st serve") + swatch("bm-serve2","2nd serve") +
-          swatch("bm-fault1","1st serve fault") + swatch("bm-fault2","Double fault") +
+          '<span class="bm-grp">In serves</span>' + swatch("bm-serve1","1st serve") + swatch("bm-serve2","2nd serve") +
+          '<span class="bm-grp">Out serves</span>' + swatch("bm-fault1","1st serve fault") + swatch("bm-fault2","Double fault") +
+          '<span class="bm-grp">Final shots</span>' +
           '<span class="bm-key"><span class="bm-pair">' + mini("bm-mine bm-win") + mini("bm-opp bm-win") + '</span><span>Winner</span></span>' +
           '<span class="bm-key"><span class="bm-pair">' + mini("bm-mine bm-err") + mini("bm-opp bm-err") + '</span><span>Error</span></span>' +
+        '</div></div>' +
         '</div>' + lettersLegend();
     }
     function playerKeyRow(team, cls) {
@@ -10622,7 +10635,7 @@
       ids.forEach(function (i) {
         var nm = String(M.players[i] || "").trim(); if (!nm) return;
         var L = Array.from(nm)[0].toUpperCase();
-        out.push('<span class="bm-key"><span>' + esc(nm) + '</span><span class="bm-mini bm-lettered ' + cls + '"><b>' + esc(L) + '</b></span></span>');
+        out.push('<span class="bm-key"><span class="bm-mini bm-lettered ' + cls + '"><b>' + esc(L) + '</b></span><span>' + esc(nm) + '</span></span>');
       });
       return '<div class="bm-keyrow">' + out.join("") + '</div>';
     }
