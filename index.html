@@ -6,7 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.83.1
+  TennisTracker Tagger  v0.83.2
+  v0.83.2: Match Setup ball legend lists the player initials, and flags two players with the same letter.
   v0.83.1: Ball view polish: smaller balls and a subtle, lighter initial inside each ball. Balls always show the player initial (no M/P); hover shows the full name.
   v0.83.0: Optional ball view for the rally (beta, off by default). Turn on Show rally as balls in Match Setup, or use the small button beside the shot code box, to see the point as circles: serves on the server's row, rally shots zigzagging between the two sides, a deeper color for a winner and a faded dashed circle for an error. Initials show the server, the returner and the last hitter. Color by team or Color by shot order. New Blank Match moved under Save to Library File in Match Setup. Saved codes and library data are unchanged.
   v0.82.0: Point Entry shows the shot code and the tags in two separate boxes. The shot code box is on the left, then Backspace and Clear, then the tags box on the right. Backspace edits only the shot code and never removes tags. Clear clears only the shot code and keeps the tags. A small x inside the tags box clears only the tags. Both can be undone with Ctrl+Z. The point is still saved as one combined code, so existing libraries load and split as before. Click the tags box to type tags. Fault (F) only moves forward, from no fault to 1st fault to double fault, and stops there. Backspace removes one fault at a time.
@@ -1944,6 +1945,10 @@
   .pe-footer.pe-wrap803 > :is(#btnDeletePoint, #btnMoveChron7912, #btnSaveNext, #btnSaveOnly) { flex: 1 1 auto; }
   /* audit fixes 2026-12-29: taller, easier to hit top nav links */
   .tool-nav a, .tt-suite-nav a { display: inline-flex; align-items: center; min-height: 30px; padding: 4px 9px; font-size: 13px; box-sizing: border-box; }
+/* v0.83.2: initials legend */
+#ballMockSettings .bm-letters { margin-top:6px; font-size:12.5px; color:#3c4043; display:flex; flex-wrap:wrap; gap:4px 10px; align-items:center; justify-content:flex-start; }
+#ballMockSettings .bm-lt b { display:inline-flex; align-items:center; justify-content:center; width:17px; height:17px; border-radius:50%; background:#e8eaed; font-weight:600; font-size:11px; margin-right:3px; }
+#ballMockSettings .bm-lt-clash { color:#b06000; }
 </style>
 <script>
 (function () {
@@ -2002,7 +2007,7 @@
 <script>
 (function () {
   "use strict";
-  var page="tagger", version="0.83.1", outdated=false;
+  var page="tagger", version="0.83.2", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -2844,7 +2849,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.83.1</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.83.2</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -10607,7 +10612,20 @@
           swatch("bm-fault1","1st serve fault") + swatch("bm-df","Double fault") +
           '<span class="bm-key"><span class="bm-pair">' + mini("bm-mine bm-win") + mini("bm-opp bm-win") + '</span><span>Winner</span></span>' +
           '<span class="bm-key"><span class="bm-pair">' + mini("bm-mine bm-err") + mini("bm-opp bm-err") + '</span><span>Error</span></span>' +
-        '</div>';
+        '</div>' + lettersLegend();
+    }
+    function lettersLegend() {
+      var n = M.matchType === "singles" ? 2 : 4, seen = {}, items = [], clash = false;
+      for (var i = 0; i < n; i++) {
+        var nm = String(M.players[i] || "").trim(); if (!nm) continue;
+        var L = Array.from(nm)[0].toUpperCase();
+        if (seen[L]) clash = true; seen[L] = 1;
+        items.push({ L: L, nm: nm });
+      }
+      if (!items.length) return "";
+      return '<div class="bm-letters" title="Letters on the balls are player initials. Hover a ball to see the full name.">Letters: ' +
+        items.map(function (it) { return '<span class="bm-lt"><b>' + esc(it.L) + '</b> ' + esc(it.nm) + '</span>'; }).join(" ") +
+        (clash ? ' <span class="bm-lt-clash">Same letter for two players. Hover a ball to see who.</span>' : '') + '</div>';
     }
     var ballIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#d9e94c" stroke="#59621b" stroke-width="1.5"/><path d="M4.4 5.5C10 8.3 10 15.7 4.4 18.5M19.6 5.5C14 8.3 14 15.7 19.6 18.5" fill="none" stroke="#fff" stroke-width="1.8"/></svg>';
 
