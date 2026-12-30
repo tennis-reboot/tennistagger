@@ -6,7 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v0.45.20
+  TennisTracker Builder v0.45.21
+  v0.45.21: If the library file changes during a save (Dropbox or another TT tab), the page re-reads it and tries once more before showing the out-of-sync banner.
   - v0.45.20: Click the version in the header to open Doubles Tools in the same tab.
   - v0.45.19: Player role adds Server's partner, Returner (deuce side) and Returner (ad side), and Miss detail adds No miss detail marked, matching Stats Deep Dive. Filter choices say All, and serve labels match Stats. PowerShell export scripts handle curly apostrophes, line breaks and odd names safely. Library file wording instead of backup. Taller top nav links, TT tab icon.
   - v0.45.18: Focused text fields keep what you type while the library syncs or redraws. Changes save on Enter, when leaving the field, or after a short pause. Older library copies no longer replace newer edits, and an outdated tab asks you to refresh.
@@ -746,7 +747,7 @@
 <script>
 (function () {
   "use strict";
-  var page="builder", version="0.45.20", outdated=false;
+  var page="builder", version="0.45.21", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -1140,7 +1141,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v0.45.20</small></div>
+  <div class="brand">TennisTracker <small>Builder v0.45.21</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html" class="active">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -9562,6 +9563,7 @@ var TTBrowserMp4Exporter = (function () {
     }
     ttjNote(noteText);
   }
+  var ttjSyncRetry836 = false;
   function ttjSync(h, reason) {
     if (ttj.syncing) return Promise.resolve("busy");
     ttj.syncing = true;
@@ -9612,6 +9614,14 @@ var TTBrowserMp4Exporter = (function () {
             ttjApplyMergedUI7927(w.compact, res.stats, noteText);
             return "merged";
           }).catch(function (writeErr) {
+            // v0.83.6: the file changed mid-write (Dropbox or another TT tab). Re-read and try once more before showing the banner.
+            if (writeErr && writeErr.name === "InvalidStateError" && !ttjSyncRetry836) {
+              ttjSyncRetry836 = true;
+              return new Promise(function (res) { setTimeout(res, 1500); }).then(function () {
+                ttj.syncing = false;
+                return ttjSync(h, reason);
+              }).then(function (r) { ttjSyncRetry836 = false; return r; }, function (e) { ttjSyncRetry836 = false; throw e; });
+            }
             if (writeErr && (writeErr.name === "NotAllowedError" || writeErr.name === "SecurityError")) {
               ttj.perm = "prompt";
               ttjClearMismatch7922();

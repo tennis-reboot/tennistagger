@@ -6,7 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.83.5
+  TennisTracker Tagger  v0.83.6
+  v0.83.6: The ball view (Rally styling) is parked for now and hidden. Nothing about saved points changes. If the library file changes during a save (Dropbox or another TT tab), the page re-reads it and tries once more before showing the out-of-sync banner.
   v0.83.5: Match Setup is narrower so everything fits on one row at full width: the empty names grid no longer takes space, the video column is narrower, and labels are shorter (Team 1 (T1), Serves first, T1 serve order, and serve order buttons read like Ken 1st).
   v0.83.4: Match Setup ball settings stack vertically: Rally styling is now a ball or Codes toggle, Player legend sits under it, and beside them the key is labeled Shot legend and grouped into In serves, Out serves, and Final shots.
   v0.83.3: Double fault is shown by two dashed serves; the extra red circle is gone. Ball colors are always by team (Team 1 blue on top, Team 2 red on the bottom); the shot order option is removed. The Match Setup key shows each player with their initial on a team colored ball.
@@ -2015,7 +2016,7 @@
 <script>
 (function () {
   "use strict";
-  var page="tagger", version="0.83.5", outdated=false;
+  var page="tagger", version="0.83.6", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -2867,7 +2868,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.83.5</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.83.6</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -10551,6 +10552,8 @@
 
   /* v0.83.0: optional rally view drawn as balls from the current point code (beta, off by default). */
   (function () {
+    var BALL_VIEW_PARKED836 = true; // v0.83.6: ball view parked by Ken (Dec 29, 2026). Code kept to revisit; set false to bring it back.
+    if (BALL_VIEW_PARKED836) return;
     var row = el("codeRow820"), wrap = el("codeInputWrap");
     if (!row || !wrap) return;
     var BALLS_ON_KEY830 = "tennisTracker.tagger.rallyBalls";
@@ -10700,7 +10703,7 @@
       var end = parseEndingSummary(core);
       var df = phase === "df", ace = phase === "ace";
       var rallyIndex = -1, shotNo = 0;
-      var html = [], labels = [];
+      var html = [], labels = [], hitterMismatch836 = false;
       var explicit = isDoubles() ? extractExplicitSlot(flags) : "";
 
       // Colors follow the code itself: s = serving side (blue), r = returning side (red).
@@ -10801,6 +10804,12 @@
           if (whoIndex == null) whoIndex = -1;
           if (!isDoubles() && whoIndex >= 2) whoIndex = 1;
         }
+        if (whoIndex >= 0 && !isServeBall) {
+          // v0.83.6: never put a player's initial on the other team's ball (e.g. after a rally shot is removed)
+          var ballTeam = cls.indexOf("bm-mine") >= 0 ? 0 : cls.indexOf("bm-opp") >= 0 ? 1 : -1;
+          var playerTeam = isDoubles() ? (whoIndex < 2 ? 0 : 1) : (whoIndex === 0 ? 0 : 1);
+          if (ballTeam >= 0 && ballTeam !== playerTeam) { whoIndex = -1; if (isLast) hitterMismatch836 = true; }
+        }
         if (whoIndex >= 0) {
           var fullName = String(M.players[whoIndex] || "").trim();
           var initial = fullName ? Array.from(fullName)[0].toUpperCase() : "";
@@ -10824,7 +10833,7 @@
       var finalText = "";
       var baseSummary = summary.textContent || "";
       var byIndex = baseSummary.indexOf(" by ");
-      var byText = byIndex >= 0 ? baseSummary.slice(byIndex).split(" · ")[0] : "";
+      var byText = byIndex >= 0 && !hitterMismatch836 ? baseSummary.slice(byIndex).split(" · ")[0] : "";
       if (phase === "df") {
         var dfDetails = dfMissWords802(core);
         finalText = "Double fault" + (dfDetails.length ? " (" + dfDetails.join("/") + ")" : "") + byText;
@@ -26165,6 +26174,7 @@ var TTBrowserMp4Exporter = (function () {
     }
     ttjNote(noteText);
   }
+  var ttjSyncRetry836 = false;
   function ttjSync(h, reason) {
     if (ttj.syncing) return Promise.resolve("busy");
     ttj.syncing = true;
@@ -26215,6 +26225,14 @@ var TTBrowserMp4Exporter = (function () {
             ttjApplyMergedUI7927(w.compact, res.stats, noteText);
             return "merged";
           }).catch(function (writeErr) {
+            // v0.83.6: the file changed mid-write (Dropbox or another TT tab). Re-read and try once more before showing the banner.
+            if (writeErr && writeErr.name === "InvalidStateError" && !ttjSyncRetry836) {
+              ttjSyncRetry836 = true;
+              return new Promise(function (res) { setTimeout(res, 1500); }).then(function () {
+                ttj.syncing = false;
+                return ttjSync(h, reason);
+              }).then(function (r) { ttjSyncRetry836 = false; return r; }, function (e) { ttjSyncRetry836 = false; throw e; });
+            }
             if (writeErr && (writeErr.name === "NotAllowedError" || writeErr.name === "SecurityError")) {
               ttj.perm = "prompt";
               ttjClearMismatch7922();

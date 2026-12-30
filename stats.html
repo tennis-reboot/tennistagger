@@ -6,7 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v0.26.23
+  TennisTracker Stats v0.26.24
+  v0.26.24: If the library file changes during a save (Dropbox or another TT tab), the page re-reads it and tries once more before showing the out-of-sync banner.
   - v0.26.23: Click the version in the header to open Doubles Tools in the same tab.
   - v0.26.22: Service winners (not aces) counts serves that forced a return error (tagged with -fe). Unreturned serves, missed returns and return errors are unchanged.
   - v0.26.21: Return points and return points won (overall, vs 1st serve, vs 2nd serve, Deuce and Ad side, Deep Dive lists) leave out opponent double faults, so the three numbers add up. Returns in play vs 2nd serve leaves out aces. Export CSV shows names and titles that start with = + - or @ as plain text. Library file wording instead of backup. Rally Length labels say shots. Taller top nav links, TT tab icon.
@@ -679,7 +680,7 @@
 <script>
 (function () {
   "use strict";
-  var page="stats", version="0.26.23", outdated=false;
+  var page="stats", version="0.26.24", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -1073,7 +1074,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v0.26.23</small></div>
+  <div class="brand">TennisTracker <small>Stats v0.26.24</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -5494,6 +5495,7 @@
     }
     ttjNote(noteText);
   }
+  var ttjSyncRetry836 = false;
   function ttjSync(h, reason) {
     if (ttj.syncing) return Promise.resolve("busy");
     ttj.syncing = true;
@@ -5544,6 +5546,14 @@
             ttjApplyMergedUI7927(w.compact, res.stats, noteText);
             return "merged";
           }).catch(function (writeErr) {
+            // v0.83.6: the file changed mid-write (Dropbox or another TT tab). Re-read and try once more before showing the banner.
+            if (writeErr && writeErr.name === "InvalidStateError" && !ttjSyncRetry836) {
+              ttjSyncRetry836 = true;
+              return new Promise(function (res) { setTimeout(res, 1500); }).then(function () {
+                ttj.syncing = false;
+                return ttjSync(h, reason);
+              }).then(function (r) { ttjSyncRetry836 = false; return r; }, function (e) { ttjSyncRetry836 = false; throw e; });
+            }
             if (writeErr && (writeErr.name === "NotAllowedError" || writeErr.name === "SecurityError")) {
               ttj.perm = "prompt";
               ttjClearMismatch7922();
