@@ -6,7 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.83.2
+  TennisTracker Tagger  v0.83.3
+  v0.83.3: Double fault is shown by two dashed serves; the extra red circle is gone. Ball colors are always by team (Team 1 blue on top, Team 2 red on the bottom); the shot order option is removed. The Match Setup key shows each player with their initial on a team colored ball.
   v0.83.2: Match Setup ball legend lists the player initials, and flags two players with the same letter.
   v0.83.1: Ball view polish: smaller balls and a subtle, lighter initial inside each ball. Balls always show the player initial (no M/P); hover shows the full name.
   v0.83.0: Optional ball view for the rally (beta, off by default). Turn on Show rally as balls in Match Setup, or use the small button beside the shot code box, to see the point as circles: serves on the server's row, rally shots zigzagging between the two sides, a deeper color for a winner and a faded dashed circle for an error. Initials show the server, the returner and the last hitter. Color by team or Color by shot order. New Blank Match moved under Save to Library File in Match Setup. Saved codes and library data are unchanged.
@@ -1949,6 +1950,10 @@
 #ballMockSettings .bm-letters { margin-top:6px; font-size:12.5px; color:#3c4043; display:flex; flex-wrap:wrap; gap:4px 10px; align-items:center; justify-content:flex-start; }
 #ballMockSettings .bm-lt b { display:inline-flex; align-items:center; justify-content:center; width:17px; height:17px; border-radius:50%; background:#e8eaed; font-weight:600; font-size:11px; margin-right:3px; }
 #ballMockSettings .bm-lt-clash { color:#b06000; }
+#ballMockSettings .bm-teamkey { display:flex; flex-direction:column; gap:4px; padding:4px 0; font-size:13px; }
+#ballMockSettings .bm-keyrow { display:flex; gap:12px; align-items:center; }
+#ballMockSettings .bm-lettered { width:18px; height:18px; flex:0 0 18px; align-items:center; justify-content:center; margin-left:4px; }
+#ballMockSettings .bm-lettered b { font-weight:500; font-size:11px; color:#202124; opacity:.85; }
 </style>
 <script>
 (function () {
@@ -2007,7 +2012,7 @@
 <script>
 (function () {
   "use strict";
-  var page="tagger", version="0.83.2", outdated=false;
+  var page="tagger", version="0.83.3", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -2849,7 +2854,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.83.2</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.83.3</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -10550,7 +10555,7 @@
 
     var seams = '<svg viewBox="0 0 28 28" aria-hidden="true"><path class="bm-seam" d="M5.2 3.7C11.3 8.5 11.3 19.5 5.2 24.3M22.8 3.7C16.7 8.5 16.7 19.5 22.8 24.3"/></svg>';
 
-    var colorMode = readPref830(BALLS_COLOR_KEY830, "team") === "order" ? "order" : "team";
+    var colorMode = "team"; // v0.83.3: always color by team (Team 1 blue top, Team 2 red bottom)
     var footer = document.createElement("div");
     footer.id = "ballMockFooter";
     var summary = el("codeEnglishSummary");
@@ -10600,19 +10605,26 @@
               '<button type="button" data-bm-show="1" aria-pressed="' + enabled + '" class="' + (enabled ? 'on' : '') + '">On</button>' +
               '<button type="button" data-bm-show="0" aria-pressed="' + !enabled + '" class="' + (!enabled ? 'on' : '') + '">Off</button>' +
             '</div></div>' +
-          '<div class="bm-setting"><span class="glbl">Ball colors</span>' +
-            '<div id="ballMockColors" title="' + (enabled ? 'Choose how rally balls are colored' : 'Turn on Show rally as balls to choose colors') + '">' +
-              '<div class="seg' + (enabled ? '' : ' bm-disabled') + '" role="radiogroup" aria-label="Ball colors" aria-disabled="' + !enabled + '">' +
-                opt("team","Color by team",teamName(1),teamName(2)) +
-                opt("order","Color by shot order","Server","Returner") +
-              '</div></div></div>' +
+          '<div class="bm-setting"><span class="glbl">Player legend</span>' +
+            '<div id="ballMockColors" class="bm-teamkey" title="Team 1 is blue on the top row. Team 2 is red on the bottom row. Letters are player initials.">' +
+              playerKeyRow(0, "bm-mine") + playerKeyRow(1, "bm-opp") +
+            '</div></div>' +
         '</div>' +
         '<div class="bm-setup-legend">' +
           swatch("bm-serve1","1st serve") + swatch("bm-serve2","2nd serve") +
-          swatch("bm-fault1","1st serve fault") + swatch("bm-df","Double fault") +
+          swatch("bm-fault1","1st serve fault") + swatch("bm-fault2","Double fault") +
           '<span class="bm-key"><span class="bm-pair">' + mini("bm-mine bm-win") + mini("bm-opp bm-win") + '</span><span>Winner</span></span>' +
           '<span class="bm-key"><span class="bm-pair">' + mini("bm-mine bm-err") + mini("bm-opp bm-err") + '</span><span>Error</span></span>' +
         '</div>' + lettersLegend();
+    }
+    function playerKeyRow(team, cls) {
+      var ids = M.matchType === "singles" ? [team] : [team * 2, team * 2 + 1], out = [];
+      ids.forEach(function (i) {
+        var nm = String(M.players[i] || "").trim(); if (!nm) return;
+        var L = Array.from(nm)[0].toUpperCase();
+        out.push('<span class="bm-key"><span>' + esc(nm) + '</span><span class="bm-mini bm-lettered ' + cls + '"><b>' + esc(L) + '</b></span></span>');
+      });
+      return '<div class="bm-keyrow">' + out.join("") + '</div>';
     }
     function lettersLegend() {
       var n = M.matchType === "singles" ? 2 : 4, seen = {}, items = [], clash = false;
@@ -10623,9 +10635,7 @@
         items.push({ L: L, nm: nm });
       }
       if (!items.length) return "";
-      return '<div class="bm-letters" title="Letters on the balls are player initials. Hover a ball to see the full name.">Letters: ' +
-        items.map(function (it) { return '<span class="bm-lt"><b>' + esc(it.L) + '</b> ' + esc(it.nm) + '</span>'; }).join(" ") +
-        (clash ? ' <span class="bm-lt-clash">Same letter for two players. Hover a ball to see who.</span>' : '') + '</div>';
+      return clash ? '<div class="bm-letters"><span class="bm-lt-clash">Two players share a letter. Hover a ball to see who.</span></div>' : '';
     }
     var ballIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#d9e94c" stroke="#59621b" stroke-width="1.5"/><path d="M4.4 5.5C10 8.3 10 15.7 4.4 18.5M19.6 5.5C14 8.3 14 15.7 19.6 18.5" fill="none" stroke="#fff" stroke-width="1.8"/></svg>';
 
@@ -10793,8 +10803,8 @@
       if (df) {
         var miss = dfMissWords802(core);
         var d = "Double fault" + (miss.length ? " (" + miss.join("/") + ")" : "");
-        labels.push(d);
-        html.push('<span class="bm-ball bm-df" title="' + esc(d) + '"></span>');
+        labels.push(d); // v0.83.3: no separate red circle; two dashed serves show the double fault
+        if (html.length) html[html.length - 1] = html[html.length - 1].replace(/title="([^"]*)"/, function (m0, t) { return 'title="' + t + ', ' + esc(d) + '"'; });
       }
       var finalText = "";
       var baseSummary = summary.textContent || "";
@@ -10823,7 +10833,7 @@
       }
       if (finalText && flags.indexOf("-let") >= 0) finalText += " · Let (unscored)";
 
-      var serveCount = slots.filter(function (sl) { return sl === "srv" || sl === "f1" || sl === "s2"; }).length + (df ? 1 : 0);
+      var serveCount = slots.filter(function (sl) { return sl === "srv" || sl === "f1" || sl === "s2"; }).length;
       var serveBottom = colorMode === "team" && serverTeam === 2;
       view.innerHTML = '<span class="bm-line bm-track" data-serve-count="' + serveCount + '" data-serve-bottom="' + (serveBottom ? "1" : "0") + '">' + html.join("") + '</span>' +
         (finalText ? '<span class="bm-final">' + esc(finalText) + '</span>' : '');
@@ -10929,7 +10939,7 @@
         savePref830(BALLS_ON_KEY830, enabled ? "1" : "0");
         renderBalls(true);
       } else if (mode && enabled && !mode.disabled) {
-        colorMode = mode.getAttribute("data-bm-mode");
+        colorMode = "team";
         savePref830(BALLS_COLOR_KEY830, colorMode);
         renderBalls(true);
       }
