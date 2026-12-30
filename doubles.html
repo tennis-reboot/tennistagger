@@ -6,8 +6,9 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Doubles Tools</title>
 <!--
-  TennisTracker Doubles Tools  v0.01.7
-  v0.01.7: Pre-roll slider goes below zero (down to minus 3 seconds) so video can start after the saved shot time.
+  TennisTracker Doubles Tools  v0.01.8
+  v0.01.8: Pre-roll is now Time adjustment, from minus 5 to plus 3 seconds in 0.1 second steps. Minus starts video earlier than the saved shot time, plus starts it later. One frame steps (comma and period) and Set contact (C), which sets Time adjustment from where you paused on a shot's contact.
+  v0.01.7: Pre-roll slider goes below zero so video can start after the saved shot time.
   v0.01.6: Return hitter (R1) is filled in automatically from the serve order and can still be changed by hand. Pre-roll is now a slider from 0 to 5 seconds, starts at 2 seconds, and remembers your setting.
   v0.01.5: Normal TT top nav (Tagger, Stats, Builder, Library, Help). Keyboard shortcuts is a full width Show / Hide section with a border above and below. A full browser storage now shows a loud warning instead of looking saved. TT tab icon.
   v0.01.4: Focused text fields keep what you type while the library syncs or redraws. Changes save on Enter, when leaving the field, or after a short pause. Older library copies no longer replace newer edits, and an outdated tab asks you to refresh.
@@ -668,7 +669,7 @@
 <script>
 (function () {
   "use strict";
-  var page="doubles", version="0.01.7", outdated=false;
+  var page="doubles", version="0.01.8", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -1063,7 +1064,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Doubles Tools v0.01.7</small></div>
+  <div class="brand">TennisTracker <small>Doubles Tools v0.01.8</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <button type="button" class="back-btn" id="btnBackTagger" title="Return to the Tagger tab without reloading it">&larr; Back to Tagger</button>
   <div class="match-sel-wrap">
@@ -1093,15 +1094,18 @@
       <button type="button" class="btn-small kbcorner66" id="btnReplayShot" title="Jump back to this shot and play">Replay <kbd class="kbcap66">R</kbd></button>
       <button type="button" class="btn-small kbcorner66" id="btnNudgeBack" title="Step back 0.5s (Shift for 0.1s)">&minus;0.5s <kbd class="kbcap66">&larr;</kbd></button>
       <button type="button" class="btn-small kbcorner66" id="btnNudgeFwd" title="Step forward 0.5s (Shift for 0.1s)">+0.5s <kbd class="kbcap66">&rarr;</kbd></button>
+      <button type="button" class="btn-small kbcorner66" id="btnFrameBack" title="Pause and step back one frame">&minus;1 frame <kbd class="kbcap66">,</kbd></button>
+      <button type="button" class="btn-small kbcorner66" id="btnFrameFwd" title="Pause and step forward one frame">+1 frame <kbd class="kbcap66">.</kbd></button>
+      <button type="button" class="btn-small kbcorner66" id="btnSyncContact" title="Make this spot the contact for this shot. Sets Time adjustment, which applies to every shot in the match.">Set contact <kbd class="kbcap66">C</kbd></button>
       <span class="sep"></span>
       <span class="time-readout" id="timeReadout">0:00.0</span>
       <label class="auto-play-lbl" title="Briefly play when jumping to a shot instead of pausing on the frame">
         <input type="checkbox" id="chkAutoPlay"> Auto-play on jump
       </label>
       <div class="preroll-wrap">
-        <label for="preRollSlider">Pre-roll</label>
-        <input type="range" id="preRollSlider" min="-3" max="5" step="0.5" value="2" title="How early video starts before each shot. Below zero starts after the saved shot time.">
-        <output id="preRollValue" for="preRollSlider">2.0s</output>
+        <label for="preRollSlider">Time adjustment</label>
+        <input type="range" id="preRollSlider" min="-5" max="3" step="0.1" value="-2" title="Shifts where video starts for each shot. Minus starts earlier, plus starts later.">
+        <output id="preRollValue" for="preRollSlider">-2.00s</output>
       </div>
     </div>
 
@@ -1171,7 +1175,7 @@
       <div class="shortcuts-body" id="shortcutsBody" hidden>
         Attribute &amp; auto-advance: <kbd>M</kbd> Me, <kbd>P</kbd> Partner, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> any player.<br>
         Step through shots: <kbd>S</kbd> or <kbd>Tab</kbd> Skip, <kbd>U</kbd> or <kbd>Backspace</kbd> Clear mark, <kbd>[</kbd>/<kbd>]</kbd> or <kbd>&uarr;</kbd>/<kbd>&darr;</kbd> Prev / Next, <kbd>Ctrl+Z</kbd> Undo.<br>
-        Video: <kbd>Space</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> Play/Pause, <kbd>R</kbd> Replay shot, <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> nudge 0.5s (<kbd>Shift</kbd> + arrow = 0.1s).
+        Video: <kbd>Space</kbd> / <kbd>K</kbd> / <kbd>Z</kbd> Play/Pause, <kbd>R</kbd> Replay shot, <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> nudge 0.5s (<kbd>Shift</kbd> + arrow = 0.1s), <kbd>,</kbd>/<kbd>.</kbd> one frame, <kbd>C</kbd> Set contact here.
       </div>
     </div>
   </div>
@@ -2720,16 +2724,38 @@
   });
 
   var PRE_ROLL_KEY = "tennisTracker.doubles.preRoll";
+  var FRAME_SEC = 1 / 30;
+  function frameStep(dir) {
+    if (!videoLoaded()) return;
+    try { videoEl.pause(); } catch (_) {}
+    videoEl.currentTime = Math.max(0, videoEl.currentTime + dir * FRAME_SEC);
+    updateTimeReadout();
+  }
+  function syncContactHere() {
+    var s = currentShot();
+    if (!videoLoaded() || !s) return;
+    if (!s.isExactTime || s.shotTime == null) { showToast("This shot has no saved time to sync"); return; }
+    var adj = videoEl.currentTime - s.shotTime;
+    var v = validPreRoll(String(-adj));
+    if (v == null) { showToast("Too far from the saved time (minus 5 to plus 3 seconds)"); return; }
+    savePreRoll(v);
+    var a = -v;
+    showToast("Time adjustment set to " + (a > 0 ? "+" : "") + a.toFixed(2) + "s");
+  }
+  el("btnFrameBack").addEventListener("click", function () { frameStep(-1); this.blur(); });
+  el("btnFrameFwd").addEventListener("click", function () { frameStep(1); this.blur(); });
+  el("btnSyncContact").addEventListener("click", function () { syncContactHere(); this.blur(); });
+
   function validPreRoll(raw) {
     if (raw == null || String(raw).trim() === "") return null;
     var v = Number(raw);
     if (!isFinite(v) || v < -3 || v > 5) return null;
-    return Math.round(v * 2) / 2;
+    return Math.round(v * 100) / 100;
   }
   function showPreRoll() {
-    el("preRollSlider").value = String(state.preRoll);
-    el("preRollValue").textContent = state.preRoll.toFixed(1) + "s";
-    el("preRollSlider").setAttribute("aria-valuetext", state.preRoll.toFixed(1) + " seconds");
+    el("preRollSlider").value = String(-state.preRoll);
+    var adj = -state.preRoll; el("preRollValue").textContent = (adj > 0 ? "+" : "") + adj.toFixed(2) + "s";
+    el("preRollSlider").setAttribute("aria-valuetext", adj.toFixed(1) + " seconds");
   }
   function savePreRoll(v) {
     state.preRoll = v;
@@ -2746,11 +2772,11 @@
   var preRollPointer = false;
   el("preRollSlider").addEventListener("pointerdown", function () { preRollPointer = true; });
   el("preRollSlider").addEventListener("input", function () {
-    var v = validPreRoll(this.value);
+    var v = validPreRoll(String(-Number(this.value)));
     if (v != null) savePreRoll(v);
   });
   el("preRollSlider").addEventListener("change", function () {
-    var v = validPreRoll(this.value);
+    var v = validPreRoll(String(-Number(this.value)));
     if (v != null) savePreRoll(v);
     seekToShot(currentShot(), false);
   });
@@ -2865,6 +2891,16 @@
       if (videoLoaded()) {
         if (videoEl.paused) videoEl.play().catch(function () {}); else videoEl.pause();
       }
+      return;
+    }
+    if (k === "," || k === ".") {
+      ev.preventDefault();
+      frameStep(k === "," ? -1 : 1);
+      return;
+    }
+    if (lk === "c") {
+      ev.preventDefault();
+      syncContactHere();
       return;
     }
     if (lk === "r") {
