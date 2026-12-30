@@ -6,7 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Doubles Tools</title>
 <!--
-  TennisTracker Doubles Tools  v0.01.6
+  TennisTracker Doubles Tools  v0.01.7
+  v0.01.7: Pre-roll slider goes below zero (down to minus 3 seconds) so video can start after the saved shot time.
   v0.01.6: Return hitter (R1) is filled in automatically from the serve order and can still be changed by hand. Pre-roll is now a slider from 0 to 5 seconds, starts at 2 seconds, and remembers your setting.
   v0.01.5: Normal TT top nav (Tagger, Stats, Builder, Library, Help). Keyboard shortcuts is a full width Show / Hide section with a border above and below. A full browser storage now shows a loud warning instead of looking saved. TT tab icon.
   v0.01.4: Focused text fields keep what you type while the library syncs or redraws. Changes save on Enter, when leaving the field, or after a short pause. Older library copies no longer replace newer edits, and an outdated tab asks you to refresh.
@@ -667,7 +668,7 @@
 <script>
 (function () {
   "use strict";
-  var page="doubles", version="0.01.6", outdated=false;
+  var page="doubles", version="0.01.7", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -1062,7 +1063,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Doubles Tools v0.01.6</small></div>
+  <div class="brand">TennisTracker <small>Doubles Tools v0.01.7</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <button type="button" class="back-btn" id="btnBackTagger" title="Return to the Tagger tab without reloading it">&larr; Back to Tagger</button>
   <div class="match-sel-wrap">
@@ -1099,7 +1100,7 @@
       </label>
       <div class="preroll-wrap">
         <label for="preRollSlider">Pre-roll</label>
-        <input type="range" id="preRollSlider" min="0" max="5" step="0.5" value="2" title="How early video starts before each shot">
+        <input type="range" id="preRollSlider" min="-3" max="5" step="0.5" value="2" title="How early video starts before each shot. Below zero starts after the saved shot time.">
         <output id="preRollValue" for="preRollSlider">2.0s</output>
       </div>
     </div>
@@ -2722,7 +2723,7 @@
   function validPreRoll(raw) {
     if (raw == null || String(raw).trim() === "") return null;
     var v = Number(raw);
-    if (!isFinite(v) || v < 0 || v > 5) return null;
+    if (!isFinite(v) || v < -3 || v > 5) return null;
     return Math.round(v * 2) / 2;
   }
   function showPreRoll() {
