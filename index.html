@@ -2017,7 +2017,7 @@
 <script>
 (function () {
   "use strict";
-  var page="tagger", version="0.83.7", outdated=false;
+  var page="tagger", version="1.0.0", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -2036,7 +2036,7 @@
       var b=document.createElement("div");b.id="ttRefreshVersion";b.setAttribute("role","status");
       b.style.cssText="position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff8dc;color:#333;border:1px solid #c9b458;border-radius:6px;padding:8px 12px;font:15px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.15)";
       b.appendChild(document.createTextNode("A newer version is open in another tab. Refresh this tab to keep editing. "));
-      var btn=document.createElement("button");btn.type="button";btn.textContent="Refresh";btn.onclick=function(){location.reload();};
+      var btn=document.createElement("button");btn.type="button";btn.innerHTML='<span class="tt-reopen-ico100" aria-hidden="true">\u21bb</span> Refresh';btn.onclick=function(){location.reload();};
       b.appendChild(btn);document.body.appendChild(b);
     }
     if(document.body)show();else document.addEventListener("DOMContentLoaded",show);
@@ -2865,11 +2865,24 @@
  }
 </style>
 
+<style id="ttV100">
+  /* v1.0.0: persistent playback options bar above the Point Entry / Polish / Generate tabs */
+  .tt-persist-bar100 { flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 5px 10px; background: #ffffff; border-bottom: 1px solid #dadce0; }
+  .tt-persist-bar100 .ap-toggle { margin-left: 0; font-size: 13px; }
+  /* v1.0.0: dead zone controls sit in the video controls row, compact */
+  .crow .dz-inline100 { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin-left: 10px; padding: 2px 8px; border: 1px solid #dadce0; border-radius: 8px; background: #f8f9fa; max-width: 100%; }
+  .crow .dz-inline100 .dz-lbl { font-size: 12px; font-weight: 700; color: #174ea6; }
+  .crow .dz-inline100 .dz-btn { font-size: 12px; padding: 2px 9px; }
+</style>
+<style id="ttReopenIco100">
+  /* v1.0.0: Tagger's swirly reopen arrow on every reopen / reload control */
+  .tt-reopen-ico100 { display: inline-block; font-size: 15px; font-weight: 700; line-height: 1; margin-right: 5px; vertical-align: -1px; }
+</style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.83.7</small></div>
+  <div class="brand">TennisTracker <small>Tagger v1.0.0</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -2893,7 +2906,7 @@
   <span class="lib-sep"></span>
   <button type="button" class="setup-toggle setup-sect-toggle7922" id="btnSetupToggle" title="Show or hide Match Setup" aria-expanded="true" aria-controls="setupStrip"><span id="setupVerb7919">Hide Match Setup</span><span class="sum hidden" id="setupSummary" hidden></span></button>
 </div>
-<div class="lib-sync-banner hidden" id="libSyncBanner"><span id="libSyncText"></span><button type="button" class="btn-small" id="btnLibSyncReload">Reload latest</button><button type="button" class="btn-small" id="btnLibSyncHide" title="Hide this notice for now">Hide</button></div>
+<div class="lib-sync-banner hidden" id="libSyncBanner"><span id="libSyncText"></span><button type="button" class="btn-small" id="btnLibSyncReload"><span class="tt-reopen-ico100" aria-hidden="true">&#8635;</span> Reload latest</button><button type="button" class="btn-small" id="btnLibSyncHide" title="Hide this notice for now">Hide</button></div>
 
 <div class="resume-banner hidden" id="libVideoPrompt"><span id="libVideoPromptText"></span><span id="libVideoPromptOpens"></span><button type="button" id="btnLibAlias" title="Remember this file name for the match that is open now">Add as alias</button><button type="button" id="btnLibNewForVideo" title="Keep the current match saved and start a new match for this video">New match for this video</button><button type="button" class="x" id="btnLibPromptClose" title="Do nothing">&times;</button></div>
 
@@ -3012,19 +3025,17 @@
         <button type="button" class="cbtn seekb" data-seek="5" disabled>+5s</button>
         <button type="button" class="cbtn seekb" data-seek="10" disabled>+10s</button>
         <span class="time-read" id="timeRead">0:00 <small>/ 0:00</small></span>
-        <label class="ap-toggle" title="Pause the video automatically when a point ending (x, S, R, Ace, Double Fault) is entered. Enter saves and resumes."><input type="checkbox" id="autoPauseChk" checked> Pause when a point ends</label>
-        <label class="ap-toggle" title="Show a small scoreboard in the top-left corner of the video: which point is on screen, set, game, score, who served, and what happened. Says Between points in the dead time."><input type="checkbox" id="sbChk55" checked> Scoreboard</label>
-      </div>
-      <div class="crow dz-row" id="dzBar">
-        <span class="dz-lbl" title="Mark warmup, set breaks and other dead time. With Skip dead zones checked, playback jumps past them.">Start/stop dead zone</span>
-        <button type="button" class="dz-btn" id="btnDzMark" disabled title="Mark where a dead zone starts at the current video time. If an end is already open, this saves the dead zone.">Mark Start</button>
-        <button type="button" class="dz-btn" id="btnDzEnd" disabled title="Mark where a dead zone ends at the current video time. If a start is already open, this saves the dead zone.">Mark End</button>
-        <button type="button" class="dz-btn dz-cancel hidden" id="btnDzCancel" title="Stop editing this saved dead zone without changing it">Cancel</button>
-        <label class="dz-skip" title="When checked, normal playback jumps past dead zones. Scrubbing while paused is never changed."><input type="checkbox" id="dzSkipChk" checked> Skip dead zones</label>
-        <span class="dz-chips" id="dzChips"></span>
-        <span class="dz-other" id="dzOther"></span>
-        <span class="dz-msg" id="dzMsg" aria-live="polite"></span>
-        <span class="dz-ask7929 hidden" id="dzAsk7929"><span class="dz-ask-txt7929">Mark video before first point as a dead zone?</span><button type="button" class="dz-btn" id="btnDzAskYes7929" title="Add a dead zone from 0:00 to Point 1's Start">Yes</button><button type="button" class="dz-btn" id="btnDzAskNo7929" title="Leave the start of the video as it is. This question will not come back for this match.">No</button></span>
+    <span class="dz-row dz-inline100" id="dzBar">
+      <span class="dz-lbl" title="Mark warmup, set breaks and other dead time. With Skip dead zones checked, playback jumps past them.">Start/stop dead zone</span>
+      <button type="button" class="dz-btn" id="btnDzMark" disabled title="Mark where a dead zone starts at the current video time. If an end is already open, this saves the dead zone.">Mark Start</button>
+      <button type="button" class="dz-btn" id="btnDzEnd" disabled title="Mark where a dead zone ends at the current video time. If a start is already open, this saves the dead zone.">Mark End</button>
+      <button type="button" class="dz-btn dz-cancel hidden" id="btnDzCancel" title="Stop editing this saved dead zone without changing it">Cancel</button>
+      <label class="dz-skip" title="When checked, normal playback jumps past dead zones. Scrubbing while paused is never changed."><input type="checkbox" id="dzSkipChk" checked> Skip dead zones</label>
+      <span class="dz-chips" id="dzChips"></span>
+      <span class="dz-other" id="dzOther"></span>
+      <span class="dz-msg" id="dzMsg" aria-live="polite"></span>
+      <span class="dz-ask7929 hidden" id="dzAsk7929"><span class="dz-ask-txt7929">Mark video before first point as a dead zone?</span><button type="button" class="dz-btn" id="btnDzAskYes7929" title="Add a dead zone from 0:00 to Point 1's Start">Yes</button><button type="button" class="dz-btn" id="btnDzAskNo7929" title="Leave the start of the video as it is. This question will not come back for this match.">No</button></span>
+    </span>
       </div>
       <div class="crow reopen-row hidden" id="reopenRow">
         <button type="button" class="reopen-btn" id="btnReopenLocal2"></button>
@@ -3034,6 +3045,10 @@
   </div>
 
   <div class="right">
+    <div class="tt-persist-bar100" id="ttPersistBar100" role="group" aria-label="Playback options">
+      <label class="ap-toggle" title="Pause the video automatically when a point ending (x, S, R, Ace, Double Fault) is entered. Enter saves and resumes."><input type="checkbox" id="autoPauseChk" checked> Pause when a point ends</label>
+      <label class="ap-toggle" title="Show a small scoreboard in the top-left corner of the video: which point is on screen, set, game, score, who served, and what happened. Says Between points in the dead time."><input type="checkbox" id="sbChk55" checked> Scoreboard</label>
+    </div>
     <div class="tabs" id="tabs">
       <button type="button" data-tab="entry" class="on">Point Entry</button>
       <button type="button" data-tab="points" id="tabPoints">Polish (0)</button>
@@ -3234,7 +3249,7 @@
         </div>
         <div class="aud-filter hidden" id="audFilterBar" role="group" aria-label="Show only points that still need a shot type or a hitter, or check who hit the ones already tagged">
           <div class="aud-row"><span class="lbl" title="Pick which points to show">Show:</span>
-          <span class="aud-seg" id="audFilterSeg"></span><span id="fsrPolishBtns800"><button type="button" class="rv-entry800" id="btnFsrPolish800" title="Final Shot Review: walk through the match and check each final shot in place">Final Shot Review</button><button type="button" class="rv-entry800" id="btnSrPolish800" title="Serve / Return Review: walk through the match and grade Serve and Return quality">Serve / Return Review</button></span></div>
+          <span class="aud-seg" id="audFilterSeg"></span><span id="fsrPolishBtns800"><button type="button" class="rv-entry800" id="btnSrPolish800" title="Serve / Return Review: walk through the match and grade Serve and Return quality">Serve / Return Review</button><button type="button" class="rv-entry800" id="btnFsrPolish800" title="Final Shot Review: walk through the match and check each final shot in place">Final Shot Review</button></span></div>
           <div class="aud-row rst-timed-row7922 hidden" id="rstTimedRow7922"><label title="Also list rally points that already have shot times, so you can click one and use Re-time rally shots to fix it"><input type="checkbox" id="chkRstTimed7922"> Show already-timed points</label></div>
           <div class="aud-row hidden" id="audTeamRow52"><span class="lbl" title="Show the missing hitters for one team or both">Team:</span>
           <span class="aud-seg" id="audTeamSeg52"></span></div>
@@ -6554,7 +6569,7 @@
     ["btnReopenLocal", "btnReopenLocal2"].forEach(function (id) {
       var b = el(id);
       if (!b) return;
-      b.textContent = show ? ("\u21bb Reopen " + shortFileName(name)) : "";
+      b.innerHTML = show ? ('<span class="tt-reopen-ico100" aria-hidden="true">\u21bb</span> Reopen ' + escapeHtmlV6(shortFileName(name))) : "";
       b.title = show ? ("Open " + name + " again") : "";
     });
     if (el("reopenWrap")) el("reopenWrap").classList.toggle("hidden", !show);
@@ -16097,7 +16112,7 @@
   function lib16DeletedPending777() { return Boolean(lib16Pending && lib16Pending.deleted); }
   function lib16BannerButtons777(deleted) {
     var r = el("btnLibSyncReload"), h = el("btnLibSyncHide");
-    if (r) { r.textContent = deleted ? "Accept deletion" : "Reload latest"; r.title = deleted ? "Accept the deletion: drop this match here too and open another match from the library" : "Load the other tab's version of this match"; }
+    if (r) { if (deleted) r.textContent = "Accept deletion"; else r.innerHTML = '<span class="tt-reopen-ico100" aria-hidden="true">\u21bb</span> Reload latest'; r.title = deleted ? "Accept the deletion: drop this match here too and open another match from the library" : "Load the other tab's version of this match"; }
     if (h) { h.textContent = deleted ? "Keep" : "Hide"; h.title = deleted ? "Keep this match: save it back into the Match Library" : "Hide this notice for now"; }
   }
   function lib16NormLib(o) {
@@ -25336,7 +25351,7 @@ var TTBrowserMp4Exporter = (function () {
         if (ttjMismatch7922) ttjClearMismatch7922();
         if (titleEl) { titleEl.textContent = "Library not connected"; titleEl.hidden = false; }
         if (msgEl) msgEl.textContent = "Browser cannot access " + name + " without permission. Relinking merges changes made in the browser.";
-        if (btnEl) btnEl.textContent = "Relink Library";
+        if (btnEl) btnEl.innerHTML = '<span class="tt-reopen-ico100" aria-hidden="true">\u21bb</span> Relink Library';
         if (hintEl) hintEl.hidden = true;
         if (disEl) disEl.hidden = true;
       } else {
