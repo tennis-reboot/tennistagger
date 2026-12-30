@@ -6,7 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger  v0.83.6
+  TennisTracker Tagger  v0.83.7
+  v0.83.7: Shot times are saved exactly when you press the key, even while the video plays. The old 0.3s x playback speed adjustment on later rally shots is gone; Doubles Tools Time adjustment does the fine tuning.
   v0.83.6: The ball view (Rally styling) is parked for now and hidden. Nothing about saved points changes. If the library file changes during a save (Dropbox or another TT tab), the page re-reads it and tries once more before showing the out-of-sync banner.
   v0.83.5: Match Setup is narrower so everything fits on one row at full width: the empty names grid no longer takes space, the video column is narrower, and labels are shorter (Team 1 (T1), Serves first, T1 serve order, and serve order buttons read like Ken 1st).
   v0.83.4: Match Setup ball settings stack vertically: Rally styling is now a ball or Codes toggle, Player legend sits under it, and beside them the key is labeled Shot legend and grouped into In serves, Out serves, and Final shots.
@@ -2016,7 +2017,7 @@
 <script>
 (function () {
   "use strict";
-  var page="tagger", version="0.83.6", outdated=false;
+  var page="tagger", version="0.83.7", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -2868,7 +2869,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v0.83.6</small></div>
+  <div class="brand">TennisTracker <small>Tagger v0.83.7</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -23752,8 +23753,8 @@ var TTBrowserMp4Exporter = (function () {
   }
   function shotCompensate75(t) {
     var ps = shotPlayState75();
-    var lag = ps.playing ? 0.3 * ps.rate : 0;
-    return shotRound75((Number(t) || 0) - lag);
+    /* v0.83.7: shot times are saved raw; Doubles Tools Time adjustment does the fine tuning. */
+    return shotRound75(Number(t) || 0);
   }
   function shotNow75() { return shotCompensate75(playerTime()); }
   /* v0.79.2: serves and the return keep the exact video time; later shots use the playing offset.
