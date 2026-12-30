@@ -6,7 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Doubles Tools</title>
 <!--
-  TennisTracker Doubles Tools  v0.01.5
+  TennisTracker Doubles Tools  v0.01.6
+  v0.01.6: Return hitter (R1) is filled in automatically from the serve order and can still be changed by hand. Pre-roll is now a slider from 0 to 5 seconds, starts at 2 seconds, and remembers your setting.
   v0.01.5: Normal TT top nav (Tagger, Stats, Builder, Library, Help). Keyboard shortcuts is a full width Show / Hide section with a border above and below. A full browser storage now shows a loud warning instead of looking saved. TT tab icon.
   v0.01.4: Focused text fields keep what you type while the library syncs or redraws. Changes save on Enter, when leaving the field, or after a short pause. Older library copies no longer replace newer edits, and an outdated tab asks you to refresh.
   v0.01.3: Double faults with an optional miss detail (dfn / dfw / dfg, 123n / 123w / 123g and combinations such as dfng) are read as double faults, so shot slots and the plain English summary stay right.
@@ -269,6 +270,36 @@
     color: #5f6368;
     margin-left: auto;
   }
+  .preroll-wrap { gap: 7px; font-size: 13px; }
+  .preroll-wrap #preRollSlider {
+    width: 150px;
+    height: 30px;
+    margin: 0;
+    cursor: pointer;
+    accent-color: #174ea6;
+  }
+  .preroll-wrap #preRollSlider::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background: #dadce0;
+  }
+  .preroll-wrap #preRollSlider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    margin-top: -6px;
+    border-radius: 50%;
+    background: #174ea6;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px #174ea6;
+  }
+  .preroll-wrap #preRollValue {
+    display: inline-block;
+    min-width: 34px;
+    color: #202124;
+    font-variant-numeric: tabular-nums;
+  }
   .seg-inline {
     display: inline-flex;
     border: 1px solid #bdc1c6;
@@ -365,6 +396,7 @@
   .rseg:hover { background: #eef1f4; }
   .rseg.fixed { background: #f1f3f4; color: #5f6368; border-style: dashed; }
   .rseg.marked { background: #e6f4ea; border-color: #81c995; color: #137333; }
+  .auto-name { text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; }
   .rseg.unmarked { background: #fef7e0; border-color: #f9ab00; color: #b06000; }
   .rseg.active {
     background: #174ea6;
@@ -635,7 +667,7 @@
 <script>
 (function () {
   "use strict";
-  var page="doubles", version="0.01.5", outdated=false;
+  var page="doubles", version="0.01.6", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -1030,7 +1062,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Doubles Tools v0.01.5</small></div>
+  <div class="brand">TennisTracker <small>Doubles Tools v0.01.6</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <button type="button" class="back-btn" id="btnBackTagger" title="Return to the Tagger tab without reloading it">&larr; Back to Tagger</button>
   <div class="match-sel-wrap">
@@ -1066,12 +1098,9 @@
         <input type="checkbox" id="chkAutoPlay"> Auto-play on jump
       </label>
       <div class="preroll-wrap">
-        <span>Pre-roll</span>
-        <div class="seg-inline" id="preRollSeg">
-          <button type="button" data-pre="0.3" class="on">&minus;0.3s</button>
-          <button type="button" data-pre="0.5">&minus;0.5s</button>
-          <button type="button" data-pre="0">0s</button>
-        </div>
+        <label for="preRollSlider">Pre-roll</label>
+        <input type="range" id="preRollSlider" min="0" max="5" step="0.5" value="2" title="How early video starts before each shot">
+        <output id="preRollValue" for="preRollSlider">2.0s</output>
       </div>
     </div>
 
@@ -1412,7 +1441,17 @@
   }
 
   /* Plain-English point description — NEVER raw point codes */
-  function plainPointSummary(p, players, roles) {
+  function endedOnReturn(p) {
+    var parts = parseCoreParts(splitCode(p.code).core);
+    if (parts.outcome !== "x" && parts.outcome !== "R") return false;
+    var rest;
+    if (parts.prefix.indexOf("12") === 0) rest = parts.prefix.slice(2);
+    else if (parts.prefix[0] === "1" || parts.prefix[0] === "2") rest = parts.prefix.slice(1);
+    else return false;
+    return !/[rs]/.test(rest);
+  }
+
+  function plainPointSummary(p, players, roles, returnRole) {
     var sp = splitCode(p.code);
     var core = sp.core;
     if (!core) return "Point not coded yet";
@@ -1431,6 +1470,10 @@
     var rCount = 0;
     for (var i = 0; i < rest.length; i++) if (/[rs]/i.test(rest[i])) rCount++;
     var rallyTxt = rCount === 0 ? "Return shot" : (rCount + "-shot rally");
+    if (returnRole) {
+      var retName = playerNameForRole(players, returnRole);
+      rallyTxt = rCount === 0 ? "Return by " + retName : rCount + "-shot rally (return by " + retName + ")";
+    }
 
     var hitterFlag = "";
     for (var f = 0; f < sp.flags.length; f++) {
@@ -1438,6 +1481,7 @@
       if (HIT_ROLES.indexOf(fl) >= 0) { hitterFlag = fl; break; }
     }
     var hitterName = hitterFlag ? playerNameForRole(players, hitterFlag) : "";
+    if (!hitterName && returnRole && endedOnReturn(p)) hitterName = playerNameForRole(players, returnRole);
 
     var desc = (parts.desc || "").toLowerCase();
     var shotWords = [];
@@ -1472,7 +1516,7 @@
     currentMatchId: "",
     ownerName: "",
     filter: "unmarked", // "unmarked" | "all" | "myteam"
-    preRoll: 0.3,
+    preRoll: 2,
     autoPlay: false,
     allShots: [],       // every mid-rally shot in current match
     filteredShots: [],  // shots visible under current filter
@@ -1565,6 +1609,363 @@
     return state.doublesMatches[0] || null;
   }
 
+  /* v0.01.6: mirror of Tagger's match analysis. Returners are computed for display only. */
+  function deriveReturners(m) {
+    var src;
+    if (m.source === "store") src = m.entry;
+    else if (m.entry && m.entry.state && Array.isArray(m.entry.state.rows) && m.entry.state.rows.length) src = m.entry.state;
+    else src = (m.entry && m.entry.match) || {};
+    src = src || {};
+    var ads;
+    if (typeof src.ads === "boolean") ads = src.ads;
+    else {
+      var firstSet = null;
+      for (var q = 0; q < m.rows.length; q++) if (m.rows[q] && m.rows[q].type === "set") { firstSet = m.rows[q]; break; }
+      ads = firstSet ? firstSet.ads !== false : true;
+    }
+    function isDoubles() { return true; }
+    function gameScoreText() { return ""; }
+
+  function teamOfIdx(i) { return isDoubles() ? (i < 2 ? 1 : 2) : (i === 1 ? 2 : 1); } // v0.79.10: Singles Player 2 (index 1) is Team 2
+  function partnerIdx(i) { return i < 2 ? (1 - i) : (5 - i); }
+
+  /* Walks all rows once and returns per-row derived info. */
+  function analyze() {
+    var out = [];
+    var setNo = 0, gameNo = 0, ads = true;
+    var marker = null; // current game/tb row
+    var markerRoles = [];
+    var inTb = false;
+    var ptInSection = 0;
+    var g1 = 0, g2 = 0;     // games in set (team1, team2)
+    var p1 = 0, p2 = 0;     // points in current game/tb
+    var tbFirstServer = -1;
+    var tbOrder = [];
+    var lastRolesSetByUser = null;
+    var nPts = 0;
+    var setCfg7911 = null; // v0.79.11
+
+    for (var i = 0; i < M.rows.length; i++) {
+      var r = M.rows[i];
+      var info = { row: r };
+      if (r.type === "set") {
+        setNo++; gameNo = 0; ads = M.ads !== false; marker = null; markerRoles = r.cfg ? rolesFromCfg(r.cfg, 0) : []; setCfg7911 = r.cfg || null; inTb = false; /* v0.07; v0.79: reset markerRoles at set boundary */ ptInSection = 0; g1 = 0; g2 = 0; p1 = 0; p2 = 0;
+        info.label = "Set " + setNo; info.setNo = setNo; info.ads = ads;
+      } else if (r.type === "game" || r.type === "tb") {
+        if (setNo === 0) setNo = 1;
+        if (r.type === "game") gameNo++;
+        marker = r; inTb = r.type === "tb"; ptInSection = 0; p1 = 0; p2 = 0;
+        markerRoles = (r.roles || []).slice();
+        info.label = r.type === "tb" ? (r.tb || "TB7") : ("Game " + gameNo);
+        info.setNo = setNo; info.gameNo = gameNo;
+        info.gamesAtStart = g1 + "\u2013" + g2; // v0.13: set score in games when this game / tiebreak started
+        tbFirstServer = markerRoles.indexOf("s");
+        tbOrder = tbServeOrder7911(markerRoles, setCfg7911);
+        lastRolesSetByUser = markerRoles;
+      } else {
+        nPts++;
+        var roles = markerRoles.slice();
+        if (inTb && isDoubles() && tbFirstServer >= 0 && tbOrder.length === 4) roles = tbRolesForPoint(tbOrder, tbFirstServer, ptInSection + 1, markerRoles, setCfg7911);
+        if (inTb && !isDoubles() && tbFirstServer >= 0) roles = tbSinglesRoles(tbFirstServer, ptInSection + 1);
+        var court = (ptInSection % 2 === 0) ? "deuce" : "ad";
+        var noAdDeciding = isDoubles() && !ads && !inTb && marker && marker.type === "game" && p1 === 3 && p2 === 3;
+        if (noAdDeciding) {
+          var fl = splitCode(r.code).flags;
+          if (fl.indexOf("-ad") >= 0) court = "ad";
+          else if (fl.indexOf("-deuce") >= 0) court = "deuce";
+        }
+        info.pointNo = nPts;
+        info.setNo = setNo || 1;
+        info.gameNo = gameNo;
+        info.sectionLabel = marker ? (marker.type === "tb" ? (marker.tb || "TB7") : ("Game " + gameNo)) : "(no game)";
+        info.roles = roles;
+        info.court = court;
+        info.isNoAdDeciding = Boolean(noAdDeciding);
+        info.isNoAdSet = !ads; // v0.07: No-Ad works for Singles too
+        info.inTb = inTb;
+        info.scoreBefore = g1 + "-" + g2 + ", " + (inTb ? (p1 + "-" + p2) : (gameScoreText(p1, p2, !ads)));
+        var isLet63 = isLetPoint(r); // v0.63: a Let is ignored in the score, court and tiebreak server
+        info.isLet = isLet63;
+        var w = isLet63 ? 0 : pointWinnerTeam(r.code, roles);
+        if (!isLet63) ptInSection++;
+        if (w === 1) p1++; else if (w === 2) p2++;
+        if (marker && !isLet63) {
+          var done = false;
+          if (inTb) {
+            var need = (marker.tb === "TB10") ? 10 : 7;
+            done = (p1 >= need || p2 >= need) && Math.abs(p1 - p2) >= 2;
+          } else if (!ads) done = p1 >= 4 || p2 >= 4;
+          else done = (p1 >= 4 || p2 >= 4) && Math.abs(p1 - p2) >= 2;
+          if (done) { if (p1 > p2) g1++; else g2++; p1 = 0; p2 = 0; }
+        }
+      }
+      out.push(info);
+    }
+    return out;
+  }
+
+  function partnerIdx(i) { return i < 2 ? (1 - i) : (5 - i); }
+
+  function analyze() {
+    var out = [];
+    var setNo = 0, gameNo = 0, ads = true;
+    var marker = null; // current game/tb row
+    var markerRoles = [];
+    var inTb = false;
+    var ptInSection = 0;
+    var g1 = 0, g2 = 0;     // games in set (team1, team2)
+    var p1 = 0, p2 = 0;     // points in current game/tb
+    var tbFirstServer = -1;
+    var tbOrder = [];
+    var lastRolesSetByUser = null;
+    var nPts = 0;
+    var setCfg7911 = null; // v0.79.11
+
+    for (var i = 0; i < M.rows.length; i++) {
+      var r = M.rows[i];
+      var info = { row: r };
+      if (r.type === "set") {
+        setNo++; gameNo = 0; ads = M.ads !== false; marker = null; markerRoles = r.cfg ? rolesFromCfg(r.cfg, 0) : []; setCfg7911 = r.cfg || null; inTb = false; /* v0.07; v0.79: reset markerRoles at set boundary */ ptInSection = 0; g1 = 0; g2 = 0; p1 = 0; p2 = 0;
+        info.label = "Set " + setNo; info.setNo = setNo; info.ads = ads;
+      } else if (r.type === "game" || r.type === "tb") {
+        if (setNo === 0) setNo = 1;
+        if (r.type === "game") gameNo++;
+        marker = r; inTb = r.type === "tb"; ptInSection = 0; p1 = 0; p2 = 0;
+        markerRoles = (r.roles || []).slice();
+        info.label = r.type === "tb" ? (r.tb || "TB7") : ("Game " + gameNo);
+        info.setNo = setNo; info.gameNo = gameNo;
+        info.gamesAtStart = g1 + "\u2013" + g2; // v0.13: set score in games when this game / tiebreak started
+        tbFirstServer = markerRoles.indexOf("s");
+        tbOrder = tbServeOrder7911(markerRoles, setCfg7911);
+        lastRolesSetByUser = markerRoles;
+      } else {
+        nPts++;
+        var roles = markerRoles.slice();
+        if (inTb && isDoubles() && tbFirstServer >= 0 && tbOrder.length === 4) roles = tbRolesForPoint(tbOrder, tbFirstServer, ptInSection + 1, markerRoles, setCfg7911);
+        if (inTb && !isDoubles() && tbFirstServer >= 0) roles = tbSinglesRoles(tbFirstServer, ptInSection + 1);
+        var court = (ptInSection % 2 === 0) ? "deuce" : "ad";
+        var noAdDeciding = isDoubles() && !ads && !inTb && marker && marker.type === "game" && p1 === 3 && p2 === 3;
+        if (noAdDeciding) {
+          var fl = splitCode(r.code).flags;
+          if (fl.indexOf("-ad") >= 0) court = "ad";
+          else if (fl.indexOf("-deuce") >= 0) court = "deuce";
+        }
+        info.pointNo = nPts;
+        info.setNo = setNo || 1;
+        info.gameNo = gameNo;
+        info.sectionLabel = marker ? (marker.type === "tb" ? (marker.tb || "TB7") : ("Game " + gameNo)) : "(no game)";
+        info.roles = roles;
+        info.court = court;
+        info.isNoAdDeciding = Boolean(noAdDeciding);
+        info.isNoAdSet = !ads; // v0.07: No-Ad works for Singles too
+        info.inTb = inTb;
+        info.scoreBefore = g1 + "-" + g2 + ", " + (inTb ? (p1 + "-" + p2) : (gameScoreText(p1, p2, !ads)));
+        var isLet63 = isLetPoint(r); // v0.63: a Let is ignored in the score, court and tiebreak server
+        info.isLet = isLet63;
+        var w = isLet63 ? 0 : pointWinnerTeam(r.code, roles);
+        if (!isLet63) ptInSection++;
+        if (w === 1) p1++; else if (w === 2) p2++;
+        if (marker && !isLet63) {
+          var done = false;
+          if (inTb) {
+            var need = (marker.tb === "TB10") ? 10 : 7;
+            done = (p1 >= need || p2 >= need) && Math.abs(p1 - p2) >= 2;
+          } else if (!ads) done = p1 >= 4 || p2 >= 4;
+          else done = (p1 >= 4 || p2 >= 4) && Math.abs(p1 - p2) >= 2;
+          if (done) { if (p1 > p2) g1++; else g2++; p1 = 0; p2 = 0; }
+        }
+      }
+      out.push(info);
+    }
+    return out;
+  }
+
+  function serveOrderFrom(roles) {
+    var s = roles.indexOf("s"), sp = roles.indexOf("sp"), rd = roles.indexOf("rd"), ra = roles.indexOf("ra");
+    if (!isDoubles()) {
+      if (s < 0) return [];
+      return [s, 1 - s];
+    }
+    if (s < 0 || sp < 0 || rd < 0 || ra < 0) return [];
+    return [s, rd, sp, ra];
+  }
+
+  function tbServeOrder7911(markerRoles, cfg) {
+    if (!isDoubles() || !cfg || typeof cfg !== "object") return serveOrderFrom(markerRoles);
+    var c = normCfg(cfg);
+    var aBase = c.firstTeam === 1 ? 0 : 2, bBase = c.firstTeam === 1 ? 2 : 0;
+    var aFirst = aBase + (c.firstTeam === 1 ? c.t1First : c.t2First);
+    var bFirst = bBase + (c.firstTeam === 1 ? c.t2First : c.t1First);
+    return [aFirst, bFirst, partnerIdx(aFirst), partnerIdx(bFirst)];
+  }
+
+  function tbRolesForPoint(order, firstServer, n, startRoles, setCfg) {
+    var start = order.indexOf(firstServer);
+    var k = n === 1 ? 0 : Math.floor((n - 2) / 2) + 1;
+    var srv = order[(start + k) % 4];
+    var roles = ["", "", "", ""];
+    roles[srv] = "s";
+    roles[partnerIdx(srv)] = "sp";
+    // Returners keep their deuce/ad sides from the tiebreak's starting roles.
+    var opp = [0, 1, 2, 3].filter(function (i) { return teamOfIdx(i) !== teamOfIdx(srv); });
+    var rdIdx = -1, raIdx = -1;
+    opp.forEach(function (i) { if (startRoles[i] === "rd") rdIdx = i; if (startRoles[i] === "ra") raIdx = i; });
+    if (rdIdx < 0 || raIdx < 0) {
+      // The other team receives: use that team's return sides from this set's Player Names & Roles picks (v0.79.21).
+      // Only legacy sets without picks fall back to an earlier game, else left-to-right.
+      var fromCfg = tbReturnSidesFromCfg7921(opp, setCfg);
+      var prev = fromCfg || lastReturnSides(opp);
+      rdIdx = prev ? prev.rd : opp[0];
+      raIdx = prev ? prev.ra : opp[1];
+    }
+    roles[rdIdx] = "rd";
+    roles[raIdx] = "ra";
+    return roles;
+  }
+
+  function tbReturnSidesFromCfg7921(opp, cfg) {
+    if (!cfg || typeof cfg !== "object" || !opp || !opp.length) return null;
+    var c = normCfg(cfg);
+    var team = teamOfIdx(opp[0]);
+    var base = team === 1 ? 0 : 2;
+    var swap = team === 1 ? c.t1Swap : c.t2Swap;
+    return { rd: base + (swap ? 1 : 0), ra: base + (swap ? 0 : 1) };
+  }
+
+  function lastReturnSides(teamIdxs) {
+    for (var i = M.rows.length - 1; i >= 0; i--) {
+      var r = M.rows[i];
+      if ((r.type === "game" || r.type === "tb") && r.roles) {
+        var rd = r.roles.indexOf("rd"), ra = r.roles.indexOf("ra");
+        if (teamIdxs.indexOf(rd) >= 0 && teamIdxs.indexOf(ra) >= 0) return { rd: rd, ra: ra };
+      }
+    }
+    return null;
+  }
+
+  function pointWinnerTeam(code, roles) {
+    var c = splitCode(code).core;
+    if (!c) return 0;
+    var serverWon = null;
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(c)) serverWon = false;
+    else if (/^(?:1|2|12)a$/i.test(c)) serverWon = true;
+    else {
+      var end = parseEndingSummary(c);
+      if (!end.hasEnding) return 0;
+      var parts = parseCoreParts(c);
+      serverWon = parts.outcome === "x" ? end.hitSide !== "server" : end.hitSide === "server";
+    }
+    var s = roles.indexOf("s");
+    if (s < 0) return 0;
+    var serverTeam = teamOfIdx(s);
+    return serverWon ? serverTeam : (serverTeam === 1 ? 2 : 1);
+  }
+
+  function parseEndingSummary(core) {
+    var c = String(core || "").trim();
+    if (!c) return { hasEnding: false, shotCount: 0, hitSide: "", isServe: false, isReturn: false };
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(c)) return { hasEnding: true, shotCount: 1, hitSide: "server", isServe: true, isReturn: false };
+    if (/^(?:1|2|12)a$/i.test(c)) return { hasEnding: true, shotCount: 1, hitSide: "server", isServe: true, isReturn: false };
+    var parts = parseCoreParts(c);
+    if (!parts.outcome) return { hasEnding: false, shotCount: 0, hitSide: "", isServe: false, isReturn: false };
+    var rest = "";
+    if (parts.prefix.indexOf("12") === 0) rest = parts.prefix.slice(2);
+    else if (parts.prefix[0] === "1" || parts.prefix[0] === "2") rest = parts.prefix.slice(1);
+    else return { hasEnding: false, shotCount: 0, hitSide: "", isServe: false, isReturn: false };
+    var rallyCount = 0;
+    for (var i = 0; i < rest.length; i++) if (rest[i] === "r" || rest[i] === "s") rallyCount++;
+    var shotCount = 2 + rallyCount;
+    var hitSide = "";
+    if (parts.outcome === "S") hitSide = "server";
+    else if (parts.outcome === "R") hitSide = "return";
+    else hitSide = (rallyCount % 2 === 0) ? "return" : "server";
+    return { hasEnding: true, shotCount: shotCount, hitSide: hitSide, isServe: false, isReturn: shotCount === 2 && hitSide === "return" };
+  }
+
+  function defaultCfg() { return { firstTeam: 1, t1First: 0, t2First: 0, t1Swap: false, t2Swap: false, singlesFirst: 0 }; }
+
+  function normCfg(c) {
+    var d = defaultCfg();
+    if (!c || typeof c !== "object") return d;
+    d.firstTeam = Number(c.firstTeam) === 2 ? 2 : 1;
+    d.t1First = Number(c.t1First) === 1 ? 1 : 0;
+    d.t2First = Number(c.t2First) === 1 ? 1 : 0;
+    d.t1Swap = Boolean(c.t1Swap);
+    d.t2Swap = Boolean(c.t2Swap);
+    d.singlesFirst = Number(c.singlesFirst) === 1 ? 1 : 0;
+    return d;
+  }
+
+  function rolesFromCfg(cfg, k) {
+    cfg = normCfg(cfg);
+    var roles = ["", "", "", ""];
+    if (!isDoubles()) {
+      roles[(cfg.singlesFirst + k) % 2] = "s";
+      return roles;
+    }
+    var teamServing = (k % 2 === 0) ? cfg.firstTeam : (cfg.firstTeam === 1 ? 2 : 1);
+    var turn = Math.floor(k / 2); // how many service games this team has already had in the set
+    var base = teamServing === 1 ? 0 : 2;
+    var first = teamServing === 1 ? cfg.t1First : cfg.t2First;
+    var srv = base + ((first + turn) % 2);
+    roles[srv] = "s";
+    roles[partnerIdx(srv)] = "sp";
+    var recvBase = teamServing === 1 ? 2 : 0;
+    var swap = teamServing === 1 ? cfg.t2Swap : cfg.t1Swap;
+    roles[recvBase + (swap ? 1 : 0)] = "rd";
+    roles[recvBase + (swap ? 0 : 1)] = "ra";
+    return roles;
+  }
+
+  function isLetCode63(code) { return splitCode(code).flags.indexOf("-let") >= 0; }
+
+    var indices = [], normalized = [];
+    m.rows.forEach(function (r, i) {
+      if (!r || ["set","game","tb","point"].indexOf(r.type) < 0) return;
+      var c = r;
+      if (r.type === "set") { c = { type:"set", cfg:normCfg(r.cfg) }; }
+      else if (r.type === "game" || r.type === "tb") {
+        var rs = Array.isArray(r.roles) ? r.roles.slice(0,4).map(function(x){return String(x || "");}) : [];
+        while (rs.length < 4) rs.push("");
+        c = { type:r.type, roles:rs, legacyTb:r.type === "game" && Boolean(r.tb) };
+        if (r.type === "tb") c.tb = r.tb === "TB10" ? "TB10" : "TB7";
+      }
+      indices.push(i); normalized.push(c);
+    });
+    var M = { rows: normalized, ads: ads };
+    var infos = analyze();
+    var out = [], marker = null, sawSet = false;
+    infos.forEach(function (info, k) {
+      var r = info.row;
+      if (r.type === "set") { marker = null; sawSet = true; return; }
+      if (r.type === "game" || r.type === "tb") { marker = r; return; }
+      var roles = info.roles;
+      var want = info.court === "ad" ? "ra" : "rd";
+      var ri = roles.indexOf(want), si = roles.indexOf("s");
+      var known = Boolean(marker || sawSet);
+      if (marker && marker.legacyTb) known = false;
+      if (info.isNoAdDeciding) {
+        var flags = splitCode(r.code).flags;
+        if (flags.indexOf("-ad") < 0 && flags.indexOf("-deuce") < 0) known = false;
+      }
+      if (info.inTb && !r.let) {
+        var ms = marker && marker.roles ? marker.roles.indexOf("s") : -1;
+        if (ms < 0) known = false;
+        // Without a set marker Tagger can only rotate when all four starting roles are present.
+        if (!sawSet && ms >= 0 && serveOrderFrom(marker.roles).length !== 4) known = false;
+      }
+      if (ri < 0 || ri > 3 || si < 0 || si > 3) known = false;
+      else if (roles.lastIndexOf(want) !== ri || roles.lastIndexOf("s") !== si || (ri < 2) === (si < 2)) known = false;
+      var label = "";
+      if (info.inTb) {
+        var orig = m.rows[indices[normalized.indexOf(marker)]];
+        label = orig.label || marker.tb;
+      }
+      out[indices[k]] = { role: known ? HIT_ROLES[ri] : null, roles: roles, court: info.court, inTb: info.inTb, tbLabel: label };
+    });
+    return out;
+  }
+
   /* Build flat list of all mid-rally shots in the selected doubles match */
   function rebuildShotIndex() {
     var m = currentMatch();
@@ -1577,6 +1978,7 @@
     var curGame = "Game 1";
     var curRoles = ["s", "sp", "rd", "ra"];
     var pointIndex = -1;
+    var derived = deriveReturners(m);
 
     for (var rIdx = 0; rIdx < m.rows.length; rIdx++) {
       var row = m.rows[rIdx];
@@ -1600,7 +2002,14 @@
       var slots = shotSlots(row.code);
       if (!slots.length) continue;
 
-      var srvIdx = curRoles.indexOf("s");
+      var ptInfo = derived[rIdx] || null;
+      var pointRoles = curRoles;
+      var pointGame = curGame;
+      if (ptInfo && ptInfo.inTb) {
+        pointRoles = ptInfo.roles;
+        pointGame = ptInfo.tbLabel;
+      }
+      var srvIdx = pointRoles.indexOf("s");
       var srvTeam = srvIdx >= 0 ? (srvIdx < 2 ? 1 : 2) : null;
 
       var tStart = typeof row.tRaw === "number" ? row.tRaw : (typeof row.t === "number" ? row.t : parseTimestampSec(row.timestamp));
@@ -1618,6 +2027,7 @@
           estT = tStart + ((sIdx + 0.5) / Math.max(slots.length, 1)) * (tEnd - tStart);
         }
         var existing = (typeof shArr[sIdx] === "string" && HIT_ROLES.indexOf(shArr[sIdx]) >= 0) ? shArr[sIdx] : null;
+        var autoRet = (rallyK === 0 && ptInfo && ptInfo.role) ? ptInfo.role : null;
 
         state.allShots.push({
           key: pointIndex + ":" + sIdx,
@@ -1629,13 +2039,16 @@
           rallyNum: rallyK + 1, // 1 = return, 2 = 3rd ball, ...
           slots: slots,
           setLabel: curSet,
-          gameLabel: curGame,
-          roles: curRoles.slice(),
+          gameLabel: pointGame,
+          roles: pointRoles.slice(),
           srvTeam: srvTeam,
           hitTeam: hitTeam,
           shotTime: exactT != null ? exactT : estT,
           isExactTime: exactT != null,
-          hitter: existing
+          hitter: existing || autoRet,
+          autoReturner: autoRet,
+          isAuto: !existing && Boolean(autoRet),
+          returnInfo: ptInfo ? ptInfo.role : null
         });
         rallyK++;
       }
@@ -1805,7 +2218,8 @@
       });
     }
 
-    shot.hitter = role;
+    shot.isAuto = role == null && Boolean(shot.autoReturner);
+    shot.hitter = role != null ? role : (shot.autoReturner || null);
     var status = el("saveStatus");
     if (status && dblSaveOkAF) {
       status.textContent = "Saved to Library";
@@ -1895,7 +2309,7 @@
     var shot = currentShot();
     if (!shot) return;
     var prevIdx = currentShotIndex();
-    var prevRole = shot.hitter;
+    var prevRole = shot.isAuto ? null : shot.hitter;
     state.undoStack.push({
       key: shot.key,
       pointIndex: shot.pointIndex,
@@ -1913,6 +2327,7 @@
     var shot = currentShot();
     if (!shot) return;
     if (shot.hitter == null) { showToast("Already unmarked"); return; }
+    if (shot.isAuto) { showToast("Return is set by serve order. Pick a player to change it."); return; }
     state.undoStack.push({
       key: shot.key,
       pointIndex: shot.pointIndex,
@@ -1930,7 +2345,7 @@
     var shot = currentShot();
     if (!shot) return;
     var idx = currentShotIndex();
-    if (shot.hitter != null) {
+    if (shot.hitter != null && !shot.isAuto) {
       state.undoStack.push({
         key: shot.key,
         pointIndex: shot.pointIndex,
@@ -2063,7 +2478,14 @@
     ptTitle.textContent = "Point #" + shot.pointNum + " · " + shot.setLabel + ", " + shot.gameLabel;
     ptScore.textContent = "Server: " + srvName;
     ptScore.classList.remove("hidden");
-    ptPlain.textContent = plainPointSummary(row, m.players, shot.roles);
+    var retShot = null;
+    for (var q = 0; q < state.allShots.length; q++) {
+      if (state.allShots[q].pointIndex === shot.pointIndex && state.allShots[q].rallyNum === 1) { retShot = state.allShots[q]; break; }
+    }
+    var summaryRet = retShot ? retShot.hitter : (shot.returnInfo || null);
+    ptPlain.textContent = plainPointSummary(row, m.players, shot.roles, summaryRet);
+    if (retShot && retShot.isAuto) ptPlain.title = "Set by serve order";
+    else ptPlain.removeAttribute("title");
 
     if (row.notes && String(row.notes).trim()) {
       ptNote.textContent = "Note: " + String(row.notes).trim();
@@ -2102,13 +2524,22 @@
       } else if (kind === "r") {
         rNum++;
         var hRole = (typeof shArr[i] === "string" && HIT_ROLES.indexOf(shArr[i]) >= 0) ? shArr[i] : null;
+        var autoSeg = false;
+        if (!hRole && rNum === 1 && retShot && retShot.isAuto) { hRole = retShot.hitter; autoSeg = true; }
         var hName = hRole ? playerNameForRole(m.players, hRole) : "?";
         var isCur = (i === shot.slotIdx);
-        var cls = "rseg " + (isCur ? "active" : (hRole ? "marked" : "unmarked"));
-        html.push('<button type="button" class="' + cls + '" data-jump-key="' + shot.pointIndex + ':' + i + '" title="Jump to rally shot R' + rNum + '">R' + rNum + ': ' + esc(hName) + tsHtml + '</button>');
+        var cls = "rseg " + (isCur ? "active" : (hRole ? "marked" : "unmarked")) + (autoSeg ? " auto-return" : "");
+        var segTitle = autoSeg ? "Set by serve order. Click to change." : "Jump to rally shot R" + rNum;
+        var hHtml = autoSeg ? '<span class="auto-name">' + esc(hName) + '</span>' : esc(hName);
+        html.push('<button type="button" class="' + cls + '" data-jump-key="' + shot.pointIndex + ':' + i + '" title="' + segTitle + '">R' + rNum + ': ' + hHtml + tsHtml + '</button>');
       } else if (kind === "e") {
         var eName = endFlag ? playerNameForRole(m.players, endFlag) : "End";
-        html.push('<button type="button" class="rseg fixed" data-seek-slot="' + i + '" title="Jump to final shot">Final: ' + esc(eName) + tsHtml + '</button>');
+        var finalTitle = "Jump to final shot";
+        if (!endFlag && summaryRet && endedOnReturn(row)) {
+          eName = playerNameForRole(m.players, summaryRet);
+          finalTitle = "Set by serve order. Jump to final shot";
+        }
+        html.push('<button type="button" class="rseg fixed" data-seek-slot="' + i + '" title="' + finalTitle + '">Final: ' + esc(eName) + tsHtml + '</button>');
       }
     }
     strip.innerHTML = html.join("");
@@ -2171,12 +2602,13 @@
     function makePlayerBtn(role, subLabel, letterKey) {
       var nm = playerNameForRole(m.players, role);
       var sel = shot.hitter === role ? " selected" : "";
+      var autoAttr = shot.isAuto && shot.hitter === role ? ' title="Set by serve order. Pick another player to change it."' : "";
       var numKey = numKeyForRole(role);
       var badges = letterKey
         ? '<kbd class="kbcap66 second">' + letterKey + '</kbd><kbd class="kbcap66">' + numKey + '</kbd>'
         : '<kbd class="kbcap66">' + numKey + '</kbd>';
-      return '<button type="button" class="pbtn' + sel + '" data-role="' + role + '">' +
-        '<span class="pname">' + esc(nm) + '</span>' +
+      return '<button type="button" class="pbtn' + sel + '"' + autoAttr + ' data-role="' + role + '">' +
+        '<span class="pname">' + (autoAttr ? '<span class="auto-name">' + esc(nm) + '</span>' : esc(nm)) + '</span>' +
         '<span class="prole">' + esc(subLabel) + '</span>' +
         badges + '</button>';
     }
@@ -2286,13 +2718,47 @@
     state.autoPlay = this.checked;
   });
 
-  el("preRollSeg").addEventListener("click", function (ev) {
-    var b = ev.target && ev.target.closest ? ev.target.closest("button[data-pre]") : null;
-    if (!b) return;
-    state.preRoll = Number(b.getAttribute("data-pre")) || 0;
-    var all = el("preRollSeg").querySelectorAll("button[data-pre]");
-    for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i] === b);
+  var PRE_ROLL_KEY = "tennisTracker.doubles.preRoll";
+  function validPreRoll(raw) {
+    if (raw == null || String(raw).trim() === "") return null;
+    var v = Number(raw);
+    if (!isFinite(v) || v < 0 || v > 5) return null;
+    return Math.round(v * 2) / 2;
+  }
+  function showPreRoll() {
+    el("preRollSlider").value = String(state.preRoll);
+    el("preRollValue").textContent = state.preRoll.toFixed(1) + "s";
+    el("preRollSlider").setAttribute("aria-valuetext", state.preRoll.toFixed(1) + " seconds");
+  }
+  function savePreRoll(v) {
+    state.preRoll = v;
+    showPreRoll();
+    try { localStorage.setItem(PRE_ROLL_KEY, String(v)); } catch (_) {}
+  }
+  (function () {
+    try {
+      var savedPre = validPreRoll(localStorage.getItem(PRE_ROLL_KEY));
+      if (savedPre != null) state.preRoll = savedPre;
+    } catch (_) {}
+    showPreRoll();
+  })();
+  var preRollPointer = false;
+  el("preRollSlider").addEventListener("pointerdown", function () { preRollPointer = true; });
+  el("preRollSlider").addEventListener("input", function () {
+    var v = validPreRoll(this.value);
+    if (v != null) savePreRoll(v);
+  });
+  el("preRollSlider").addEventListener("change", function () {
+    var v = validPreRoll(this.value);
+    if (v != null) savePreRoll(v);
     seekToShot(currentShot(), false);
+  });
+  window.addEventListener("pointerup", function () {
+    if (!preRollPointer) return;
+    preRollPointer = false;
+    setTimeout(function () {
+      if (document.activeElement === el("preRollSlider")) el("preRollSlider").blur();
+    }, 0);
   });
 
   el("filterSeg").addEventListener("click", function (ev) {
