@@ -116,7 +116,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Detailer</title>
 <!--
-  TennisTracker Detailer v0.02.0
+  TennisTracker Detailer v0.02.1
+  v0.02.1: Brought back the compact rally strip bubbles separated by chevrons. Shot inputs now sit directly below the rally strip, and the rally strip and inputs use the full width. The video is wider.
   v0.02.0: Full-screen shot-by-shot Detailer for singles and doubles (replaces Doubles Tools v0.01.9; doubles.html forwards here).
            Stores per-shot details in shotDetails, index-aligned with shotTimes and shotHitters.
            Middle rally shots take side plus type tags; final shots edit outcome, shot type, miss detail and flags; serve and return quality use Tagger's flags; 1st serve fault miss syncs with -1n/-1w/-1g.
@@ -206,26 +207,35 @@
   .kbcap.second { right: 24px; }
   .btn-small.primary .kbcap { color: #e8f0fe; background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.35); }
 
-  /* ---------- Main split layout ---------- */
+  /* ---------- Main layout: video beside navigation, full width below ---------- */
+  html, body { height: auto; min-height: 100%; }
+  body { overflow: auto; }
   .main {
-    flex: 1 1 auto; display: flex; min-height: 0; overflow: hidden;
+    flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 8px; padding: 10px 12px 14px; align-items: stretch; min-height: 0;
   }
-  .left {
-    flex: 1 1 58%; min-width: 0; display: flex; flex-direction: column;
-    padding: 10px 10px 10px 12px; gap: 8px; overflow-y: auto;
+  .left { display: contents; }
+  .main > .right, .left > * { min-width: 0; }
+  .main .stage { grid-column: 1; grid-row: 1; }
+  .main .right {
+    grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 8px;
+    min-width: 0; padding: 0;
   }
-  .right {
-    flex: 0 0 480px; width: 480px; max-width: 46%; min-width: 380px;
-    display: flex; flex-direction: column; gap: 8px;
-    padding: 10px 12px 10px 6px; overflow-y: auto;
-  }
+  .main .timing-box, .main .point-card, .main #editorCard { grid-column: 1 / -1; }
+  .main .timing-box { grid-row: 2; }
+  .main .point-card { grid-row: 3; }
+  .main #editorCard { grid-row: 4; }
 
-  @media (max-width: 1080px) {
-    body { overflow: auto; height: auto; min-height: 100%; }
-    .main { flex-direction: column; overflow: visible; }
-    .left { flex: none; padding: 10px 12px 6px; overflow: visible; }
-    .right { flex: none; width: 100%; max-width: 100%; min-width: 0; padding: 6px 12px 16px; overflow: visible; }
-    .stage { min-height: 240px; max-height: 46vh; }
+  @media (max-width: 1200px) {
+    .main { grid-template-columns: minmax(0, 1fr); padding: 8px 12px 14px; }
+    .main .stage { grid-column: 1; grid-row: auto; order: 1; }
+    .main .timing-box { grid-column: 1; grid-row: auto; order: 2; }
+    .main .point-card { grid-column: 1; grid-row: auto; order: 3; }
+    .main #editorCard { grid-column: 1; grid-row: auto; order: 4; }
+    .main .right { grid-column: 1; grid-row: auto; order: 5; }
+  }
+  @media (min-width: 1201px) and (max-width: 1450px) {
+    .main { grid-template-columns: minmax(0, 1fr) 340px; }
   }
 
   /* ---------- Video stage ---------- */
@@ -317,31 +327,38 @@
   .pt-plain { font-size: 13.5px; color: #3c4043; line-height: 1.4; }
   .pt-note { font-size: 12.5px; color: #5f6368; background: #f8f9fa; padding: 5px 8px; border-radius: 6px; }
   .rally-strip {
-    display: flex; align-items: stretch; flex-wrap: wrap; gap: 6px; padding-top: 4px;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 6px 5px; padding: 5px 2px 2px;
   }
   .rseg {
-    position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
-    padding: 6px 9px; border: 1.5px solid #dadce0; border-radius: 7px;
-    background: #fff; color: #202124; cursor: pointer; text-align: left;
-    min-width: 78px; transition: border-color 0.12s, background 0.12s;
+    position: relative; display: inline-flex; flex-direction: row; align-items: center; gap: 6px;
+    min-height: 32px; padding: 3px 12px; border-radius: 999px;
+    border: 1px solid #dadce0; background: #f8f9fa; color: #3c4043;
+    font-size: 14px; font-weight: 600; line-height: 1.3; cursor: pointer;
+    white-space: nowrap; max-width: 100%;
+    transition: background 0.1s, border-color 0.1s;
   }
-  .rseg:hover { border-color: #8ab4f8; background: #f8fbff; }
-  .rseg.anchor { background: #f8f9fa; border-color: #bdc1c6; }
-  .rseg.marked { border-color: #81c995; background: #f4fbf6; }
-  .rseg.sv-suggest { border-style: dashed; border-color: #8ab4f8; }
-  .rseg.active {
-    border-color: #1a73e8; background: #e8f0fe; box-shadow: 0 0 0 2px rgba(26,115,232,0.22);
+  .rseg:hover { background: #eef1f4; }
+  .rseg.fixed { background: #f1f3f4; color: #3c4043; border-style: dashed; border-color: #9aa0a6; }
+  .rseg.marked { background: #e6f4ea; border-color: #81c995; color: #137333; }
+  .rseg.unmarked { background: #fef7e0; border-color: #f9ab00; color: #9a5600; }
+  .rseg.sv-suggest { border-style: dashed; border-color: #4285f4; }
+  .rseg.active, .rseg.active:hover {
+    background: #174ea6; border-color: #174ea6; color: #fff;
+    box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.25);
   }
   .rseg.playhead::after {
-    content: ""; position: absolute; top: -4px; left: 8px; right: 8px; height: 4px;
+    content: ""; position: absolute; top: -5px; left: 12px; right: 12px; height: 4px;
     border-radius: 2px; background: #137333;
   }
-  .rseg-top { display: flex; align-items: center; gap: 5px; width: 100%; font-size: 12px; font-weight: 800; color: #174ea6; }
-  .rseg-tag { font-size: 12.5px; font-weight: 700; color: #202124; }
-  .rseg-sub { font-size: 11.5px; color: #5f6368; display: flex; align-items: center; gap: 4px; }
-  .rseg-sub .est { color: #b06000; font-style: italic; }
-  .rseg-sub .sv-mini { color: #174ea6; font-weight: 700; }
-  .auto-name { font-style: italic; color: #5f6368; }
+  .rseg-top { font-weight: 700; }
+  .rseg-tag { font-weight: 600; }
+  .rseg-sub { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; font-weight: 500; }
+  .rseg-sub .est { font-style: italic; }
+  .rseg .sv-mini { color: #174ea6; font-weight: 700; }
+  .auto-name { font-style: italic; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .rseg.active .sv-mini { color: #fff; }
+  .rseg-pair { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; }
+  .rarrow { color: #80868b; font-size: 18px; line-height: 1; user-select: none; padding: 0 1px; }
 
   /* ---------- Right panel cards ---------- */
   .card {
@@ -495,11 +512,69 @@
     transition: opacity 0.16s, transform 0.16s; z-index: 9999;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ---------- v0.02.1: compact horizontal shot inputs ---------- */
+  .main .stage { flex: none; min-height: clamp(300px, 35vh, 440px); height: auto; max-height: none; }
+  .point-card { gap: 4px; padding: 8px 12px; }
+  .pt-title { font-size: 16px; }
+  .pt-plain, .pt-meta { font-size: 14px; }
+  .pt-note { font-size: 13.5px; }
+  #editorCard { margin-top: -3px; }
+  #shotPanel { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px 20px; }
+  #shotPanel > .shot-banner { flex: 0 0 250px; margin: 0; align-self: flex-start; flex-wrap: wrap; padding: 6px 10px; }
+  #shotPanel > .sv-info-bar { flex: 1 0 100%; order: -1; margin: 0; font-size: 14px; }
+  #shotPanel > .sec-block { flex: 0 1 auto; min-width: 0; max-width: 100%; margin: 0; }
+  #shotPanel > #secHitter { flex: 1 1 660px; max-width: 100%; }
+  #shotPanel > .shot-footer-row { order: 20; flex: 0 0 auto; margin: 0 0 0 auto; padding: 0; border-top: 0; align-self: flex-start; gap: 10px; }
+  #shotBannerMeta, #shotPanel .sec-lbl { font-size: 13.5px; letter-spacing: 0.2px; }
+  #shotPanel .sec-lbl { gap: 10px; }
+  #shotPanel .tbtn { font-size: 14.5px; height: 36px; padding: 0 30px 0 12px; }
+  #team1Btns, #team2Btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  #shotPanel .team-col { padding: 5px 6px; gap: 4px; }
+  #shotPanel .team-col-head { font-size: 13.5px; }
+  #shotPanel .pbtn { min-height: 42px; padding: 4px 44px 4px 8px; }
+  #shotPanel .pname, #shotPanel .prole { font-size: 14px; overflow-wrap: anywhere; }
+  #shotPanel .prole { font-size: 13px; }
+  .right > * { flex: 0 0 auto; }
+  .right .progress-row { align-items: center; }
+  .right .filter-sel { max-width: 100%; }
+  button, select, input { font-size: inherit; }
+  .kbcap { font-size: 11.5px; width: auto; min-width: 19px; height: 19px; }
+  .btn-small, .back-btn, .tool-nav a, .match-sel, .filter-sel, .pt-sel, .save-status { font-size: 14px; }
+  .brand { font-size: 16px; }
+  .brand small { font-size: 13.5px; }
+  .nudge-btn, .seg-btn, .serve-mode-lbl, .shot-time-lbl, .help-pop, .shortcuts-body { font-size: 14px; }
+  .time-kind-badge, .turn-tag, .auto-play-lbl, .preroll-wrap { font-size: 13.5px; }
+  .kb-key { font-size: 13px; }
+
+  @media (min-width: 1500px) {
+    #shotPanel > .shot-banner { order: -2; flex: 1 1 calc(100% - 360px); }
+    #shotPanel > .sv-info-bar { order: 10; }
+    #shotPanel > .shot-footer-row { order: -2; }
+  }
+  @media (max-width: 1499px) {
+    #shotPanel > .shot-banner { flex: 1 1 auto; }
+  }
+  @media (min-width: 801px) and (max-width: 1499px) {
+    #shotPanel > .shot-banner { order: -2; flex: 1 1 55%; }
+    #shotPanel > .shot-footer-row { order: -2; }
+    #shotPanel::after { content: ""; order: -2; flex-basis: 100%; height: 0; }
+  }
+  @media (max-width: 1200px) {
+    .main .stage { min-height: 260px; height: clamp(260px, 34vh, 380px); }
+  }
+  @media (max-width: 800px) {
+    #shotPanel > .shot-banner, #shotPanel > .sec-block { flex: 1 1 100%; }
+    #shotPanel .teams-split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #team1Btns, #team2Btns { grid-template-columns: 1fr; }
+    .rseg { white-space: normal; flex-wrap: wrap; }
+  }
+
 </style>
 <script>
 (function () {
   "use strict";
-  var page = "detailer", version = "0.02.0", outdated = false;
+  var page = "detailer", version = "0.02.1", outdated = false;
   var KEY = "tennisTracker.pageVersions";
   var LIB = "tennisTrackerWebTagger.libraryV1";
   var nativeSet = Storage.prototype.setItem, nativeRemove = Storage.prototype.removeItem;
@@ -911,7 +986,7 @@
 </div>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Detailer v0.02.0</small></div>
+  <div class="brand">TennisTracker <small>Detailer v0.02.1</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <button type="button" class="back-btn" id="btnBackTagger" title="Return to the Tagger tab without reloading it">Back to Tagger</button>
   <div class="match-sel-wrap">
@@ -985,54 +1060,6 @@
       <div class="pt-plain" id="ptPlain">Open a match from Tagger or pick one from the Match dropdown above.</div>
       <div class="pt-note hidden" id="ptNote"></div>
       <div class="rally-strip" id="rallyStrip" aria-label="Shots in this point"></div>
-    </div>
-  </div>
-
-  <div class="right">
-    <div class="card">
-      <div class="progress-row">
-        <div class="prog-text" id="progText">0 shots</div>
-        <select id="filterSelect" class="filter-sel" aria-label="Filter shots">
-          <option value="all">All shots</option>
-          <option value="needsDetail">Needs detail</option>
-          <option value="unmarkedHitter">Unmarked hitters (doubles)</option>
-          <option value="rally">Middle rally shots</option>
-          <option value="anchors">Serves and final shots</option>
-        </select>
-      </div>
-      <div class="nav-row">
-        <button type="button" class="btn-small" id="btnPrevPt" title="Previous point (Shift+[)">Prev Pt</button>
-        <select id="pointSelect" class="pt-sel" aria-label="Jump to point"></select>
-        <button type="button" class="btn-small" id="btnNextPt" title="Next point (Shift+])">Next Pt</button>
-        <span class="sep"></span>
-        <button type="button" class="btn-small kbcorner" id="btnPrevShot" title="Previous shot ([ or Up Arrow)">Prev <kbd class="kbcap">[</kbd></button>
-        <button type="button" class="btn-small kbcorner" id="btnNextShot" title="Next shot (] or Down Arrow)">Next <kbd class="kbcap">]</kbd></button>
-        <button type="button" class="btn-small" id="btnUndo" title="Undo last edit (Ctrl+Z)" disabled>Undo</button>
-      </div>
-    </div>
-
-    <div class="card serve-mode-card" id="serveModeCard">
-      <div class="serve-mode-row">
-        <span class="serve-mode-lbl">2nd serve without gaps:</span>
-        <div class="seg-group" role="group" aria-label="Point start meaning on 2nd serve points without gap times">
-          <button type="button" class="seg-btn" id="btnServeModeFirst" data-serve-mode="first">First serve</button>
-          <button type="button" class="seg-btn" id="btnServeModeIn" data-serve-mode="in">Serve that went in</button>
-        </div>
-        <button type="button" class="help-q" id="btnServeModeHelp" aria-expanded="false" aria-label="Explain 2nd serve point start setting" title="When serve gaps are not tagged on a 2nd-serve point, point start could be either the missed 1st serve or the 2nd serve that went in. Pick First serve if you tagged Start when the 1st serve was hit. Pick Serve that went in if you tagged Start on the 2nd serve. Turning on Serve Gap Tracking in Tagger records both serve times automatically so this setting is not needed.">?</button>
-      </div>
-      <div class="help-pop hidden" id="serveModeHelpPop">
-        When serve gaps are not tagged on a 2nd-serve point, the point start timestamp could be either serve.
-        Pick <strong>First serve</strong> if you tagged Start when the missed 1st serve was hit.
-        Pick <strong>Serve that went in</strong> if you skipped the missed 1st serve and tagged Start on the 2nd serve.
-        Tagging serve gaps in Tagger records both serve times automatically, so Detailer uses those exact times with no question asked.
-      </div>
-      <div class="per-point-row hidden" id="perPointServeRow">
-        <span class="serve-mode-lbl">This point start is:</span>
-        <div class="seg-group" role="group" aria-label="Override point start serve for this point">
-          <button type="button" class="seg-btn" id="btnPtServe1" data-pt-serve="first">1st serve</button>
-          <button type="button" class="seg-btn" id="btnPtServe2" data-pt-serve="in">2nd serve</button>
-        </div>
-      </div>
     </div>
 
     <div class="card" id="editorCard">
@@ -1162,6 +1189,54 @@
         <div class="shot-footer-row">
           <button type="button" class="btn-small" id="btnClearShot" title="Clear tags on this shot (Backspace)">Clear shot</button>
           <span class="pt-meta" id="shotPositionText"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="card">
+      <div class="progress-row">
+        <div class="prog-text" id="progText">0 shots</div>
+        <select id="filterSelect" class="filter-sel" aria-label="Filter shots">
+          <option value="all">All shots</option>
+          <option value="needsDetail">Needs detail</option>
+          <option value="unmarkedHitter">Unmarked hitters (doubles)</option>
+          <option value="rally">Middle rally shots</option>
+          <option value="anchors">Serves and final shots</option>
+        </select>
+      </div>
+      <div class="nav-row">
+        <button type="button" class="btn-small" id="btnPrevPt" title="Previous point (Shift+[)">Prev Pt</button>
+        <select id="pointSelect" class="pt-sel" aria-label="Jump to point"></select>
+        <button type="button" class="btn-small" id="btnNextPt" title="Next point (Shift+])">Next Pt</button>
+        <span class="sep"></span>
+        <button type="button" class="btn-small kbcorner" id="btnPrevShot" title="Previous shot ([ or Up Arrow)">Prev <kbd class="kbcap">[</kbd></button>
+        <button type="button" class="btn-small kbcorner" id="btnNextShot" title="Next shot (] or Down Arrow)">Next <kbd class="kbcap">]</kbd></button>
+        <button type="button" class="btn-small" id="btnUndo" title="Undo last edit (Ctrl+Z)" disabled>Undo</button>
+      </div>
+    </div>
+
+    <div class="card serve-mode-card" id="serveModeCard">
+      <div class="serve-mode-row">
+        <span class="serve-mode-lbl">2nd serve without gaps:</span>
+        <div class="seg-group" role="group" aria-label="Point start meaning on 2nd serve points without gap times">
+          <button type="button" class="seg-btn" id="btnServeModeFirst" data-serve-mode="first">First serve</button>
+          <button type="button" class="seg-btn" id="btnServeModeIn" data-serve-mode="in">Serve that went in</button>
+        </div>
+        <button type="button" class="help-q" id="btnServeModeHelp" aria-expanded="false" aria-label="Explain 2nd serve point start setting" title="When serve gaps are not tagged on a 2nd-serve point, point start could be either the missed 1st serve or the 2nd serve that went in. Pick First serve if you tagged Start when the 1st serve was hit. Pick Serve that went in if you tagged Start on the 2nd serve. Turning on Serve Gap Tracking in Tagger records both serve times automatically so this setting is not needed.">?</button>
+      </div>
+      <div class="help-pop hidden" id="serveModeHelpPop">
+        When serve gaps are not tagged on a 2nd-serve point, the point start timestamp could be either serve.
+        Pick <strong>First serve</strong> if you tagged Start when the missed 1st serve was hit.
+        Pick <strong>Serve that went in</strong> if you skipped the missed 1st serve and tagged Start on the 2nd serve.
+        Tagging serve gaps in Tagger records both serve times automatically, so Detailer uses those exact times with no question asked.
+      </div>
+      <div class="per-point-row hidden" id="perPointServeRow">
+        <span class="serve-mode-lbl">This point start is:</span>
+        <div class="seg-group" role="group" aria-label="Override point start serve for this point">
+          <button type="button" class="seg-btn" id="btnPtServe1" data-pt-serve="first">1st serve</button>
+          <button type="button" class="seg-btn" id="btnPtServe2" data-pt-serve="in">2nd serve</button>
         </div>
       </div>
     </div>
@@ -3183,7 +3258,9 @@
       var showSvSug = !x.detail && x.kind === "r" && x.svTag;
       if (showSvSug) tagText = formatShotShortTag("r", x.svTag, row);
       var hasMark = !shotNeedsDetail(x);
-      var cls = "rseg" + (isAnc ? " anchor" : "") + (hasMark ? " marked" : "") + (showSvSug ? " sv-suggest" : "") + (isCur ? " active" : "");
+      var fixedShot = x.kind === "srv" || x.kind === "f1" || x.kind === "s2";
+      var shotState = fixedShot ? "fixed" : ((hasMark || (m.matchType === "doubles" && x.hitter && !x.isAutoHitter)) ? "marked" : "unmarked");
+      var cls = "rseg " + shotState + (isAnc ? " anchor" : "") + (x.isAutoHitter ? " auto-return" : "") + (showSvSug ? " sv-suggest" : "") + (isCur ? " active" : "");
 
       var shortLbl = x.kind === "srv" ? "Srv" : (x.kind === "f1" ? "1st Fault" : (x.kind === "s2" ? "2nd Srv" : (x.kind === "e" ? "Final" : ("R" + x.rallyNum))));
       var hitterTxt = "";
@@ -3198,11 +3275,11 @@
       var tHtml = x.timeKind === "exact" ? esc(tStr) : (x.timeKind === "sv" ? ('<span class="sv-mini">SV ' + esc(tStr) + '</span>') : ('<span class="est">~' + esc(tStr) + ' est</span>'));
 
       html.push(
-        '<button type="button" class="' + cls + '" data-jump-key="' + esc(x.key) + '" title="Select ' + esc(x.slotLabel) + (isAnc ? ' (Anchor)' : '') + '">' +
-        '<span class="rseg-top">' + esc(shortLbl) + (hitterTxt ? ' <span>' + hitterTxt + '</span>' : '') + '</span>' +
-        '<span class="rseg-tag">' + esc(tagText || (showSvSug ? "" : "Blank")) + '</span>' +
-        '<span class="rseg-sub">' + tHtml + (showSvSug ? ' <span class="sv-mini">SV</span>' : '') + '</span>' +
-        '</button>'
+        '<span class="rseg-pair"><button type="button" class="' + cls + '" data-jump-key="' + esc(x.key) + '" title="Select ' + esc(x.slotLabel) + (isAnc ? ' (Anchor)' : '') + '">' +
+        '<span class="rseg-top">' + esc(shortLbl) + (hitterTxt ? ': <span>' + hitterTxt + '</span>' : '') + '</span>' +
+        (tagText ? '<span class="rseg-tag">' + esc(tagText) + (showSvSug ? ' <span class="sv-mini">SV</span>' : '') + '</span>' : '') +
+        '<span class="rseg-sub ts">' + tHtml + '</span>' +
+        '</button>' + (i < ptShots.length - 1 ? '<span class="rarrow" aria-hidden="true">&rsaquo;</span>' : '') + '</span>'
       );
     }
     strip.innerHTML = html.join("");
