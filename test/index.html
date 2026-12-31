@@ -118,6 +118,7 @@
 <!--
   TennisTracker Tagger v1.0.1
   v1.0.1: Final point asks to remove trailing empty points as one undo step. Tight-cut preview plays straight through with Prev point and Next point buttons. Pause when a point ends and Scoreboard are toggle buttons. Point Entry replaces the clickable + Point arrows with a non-clickable shortcut label. The raw flags box is gone; flags work through their buttons and hover on the code box shows the full code. Clicking the Polish timeline jumps into the point and highlights the nearest mark to edit. Polish folds Missing hitter and Verify hitter into Final shot details, and renames Doubles Tools to Detailer. On the test site only, the ball view is unparked for layout testing.
+  v1.0.1: Match Setup now reads Match Name and Date, Match Type and Scoring, YouTube and Local Video, Player Names & Roles, and (on the test site only) Rally Styling with its legends.
   v1.0.0: TT 1.0. Pause when a point ends and Scoreboard sit in a small bar above the Point Entry, Polish and Generate tabs and stay visible when Match Setup is hidden. Dead time controls moved up into the video controls row. Polish shows Serve / Return Review before Final Shot Review. The swirly reopen arrow is on every reopen and reload button.
   v0.83.7: Shot times are saved exactly when you press the key, even while the video plays. The old 0.3s x playback speed adjustment on later rally shots is gone; Doubles Tools Time adjustment does the fine tuning.
   v0.83.6: The ball view (Rally styling) is parked for now and hidden. Nothing about saved points changes. If the library file changes during a save (Dropbox or another TT tab), the page re-reads it and tries once more before showing the out-of-sync banner.
@@ -3032,6 +3033,18 @@
   /* v1.0.1: Polish bottom row with two side-by-side buttons */
   .aud-linkrow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 </style>
+<style id="ttSetupOrder101">
+  /* v1.0.1: keep Rally Styling beside Player Names & Roles in half-width windows */
+  @media (min-width: 901px) and (max-width: 1200px) {
+    #setupStrip { column-gap: 14px; }
+    #setupStrip #ballMockSettings { padding-left: 12px; }
+    #setupStrip #ballMockSettings .bm-settings-row { column-gap: 14px; }
+    #setupStrip #ballMockSettings .bm-setup-legend { column-gap: 9px; }
+  }
+  @media (max-width: 760px) {
+    #setupStrip #ballMockSettings { margin-left: 0; padding: 8px 0 2px; border-left: 0; border-top: 1px solid #e0e2e5; flex: 1 1 100%; }
+  }
+</style>
 </head>
 <body>
 
@@ -3092,26 +3105,6 @@
       <button type="button" data-ads="0">No-Ad</button>
     </div>
   </div>
-  <div class="grp">
-    <div class="roles-box" id="rolesBox">
-      <div class="rline">
-        <span class="glbl">Player Names &amp; Roles</span>
-        <span class="hint" id="rolesSetLbl" style="color:#5f6368;">for Set 1</span>
-        <button type="button" class="confirm-pill hidden" id="btnConfirmRoles">Confirm Set 1 serving order</button>
-      </div>
-      <div class="rline" id="nameLine1"><span class="team-lbl" id="teamLbl1">Team 1</span><input type="text" class="pname" data-i="0" autocomplete="off"><input type="text" class="pname" data-i="1" autocomplete="off"><span class="names" id="namesGrid" hidden></span></div>
-      <div class="rline" id="nameLine2"><span class="team-lbl" id="teamLbl2">Team 2 (T2)</span><input type="text" class="pname" data-i="2" autocomplete="off"><input type="text" class="pname" data-i="3" autocomplete="off"><datalist id="libPlayersList"></datalist></div>
-      <div class="rline" id="setFmtLine793"><span class="rl" title="Change how the set shown above is played. Every point in that set stays.">Set format</span><div class="seg" id="segSetFmt793"><button type="button" data-fmt="full" title="Play this set as a regular set. Every point stays.">Full Set</button><button type="button" data-fmt="tb7" class="hidden" title="This set reached 6-6. Play the 6-6 game as a 7-point tiebreak (TB7). Every point stays.">7-pt TB</button><button type="button" data-fmt="tb10" title="Play this set as a 10-point tiebreak (TB10). Every point stays.">10-pt TB</button></div></div>
-      <div class="rline"><span class="rl" id="lblServeFirst">Serves first</span><div class="seg" id="segServeFirst"><button type="button" data-v="1">Team 1</button><button type="button" data-v="2">Team 2</button></div></div>
-      <div class="dbl-roles-grid dbl-only" id="dblRolesGrid"> <!-- v0.65.2: aligns both teams' Return sides -->
-      <div class="rline dbl-only"><span class="rl">T1 serve order</span><div class="seg" id="segT1"><button type="button" data-v="0">P1 serves 1st</button><button type="button" data-v="1">P1 serves 2nd</button></div>
-        <span class="rl" style="min-width:0;">Return sides</span><div class="seg swap" id="segT1Swap"><button type="button" data-v="0">P1 Deuce</button><button type="button" data-v="1">P2 Deuce</button></div></div>
-      <div class="rline dbl-only"><span class="rl">T2 serve order</span><div class="seg" id="segT2"><button type="button" data-v="0">P1 serves 1st</button><button type="button" data-v="1">P1 serves 2nd</button></div>
-        <span class="rl" style="min-width:0;">Return sides</span><div class="seg swap" id="segT2Swap"><button type="button" data-v="0">P1 Deuce</button><button type="button" data-v="1">P2 Deuce</button></div></div>
-      </div>
-      <div class="hint" style="color:#5f6368;">Game roles in this set follow these picks (one setup per set).</div>
-    </div>
-  </div>
   <div class="grp video-stack" id="videoStack">
     <div class="video-block">
       <label for="ytInput">YouTube Video (link or code)</label>
@@ -3133,6 +3126,26 @@
       <div class="hint" style="color:#5f6368;">Stays on your computer. Nothing is uploaded.</div>
     </div>
     <div class="src-toggle-row hidden" id="srcToggleRow"><span class="src-toggle-lbl">Show:</span><span class="src-toggle" id="srcToggle" role="group" aria-label="Local or YouTube video"><button type="button" data-src="local" title="Show the local video file (default when a match has both)">Local</button><button type="button" data-src="yt" title="Show the YouTube video">YouTube</button></span></div>
+  </div>
+  <div class="grp">
+    <div class="roles-box" id="rolesBox">
+      <div class="rline">
+        <span class="glbl">Player Names &amp; Roles</span>
+        <span class="hint" id="rolesSetLbl" style="color:#5f6368;">for Set 1</span>
+        <button type="button" class="confirm-pill hidden" id="btnConfirmRoles">Confirm Set 1 serving order</button>
+      </div>
+      <div class="rline" id="nameLine1"><span class="team-lbl" id="teamLbl1">Team 1</span><input type="text" class="pname" data-i="0" autocomplete="off"><input type="text" class="pname" data-i="1" autocomplete="off"><span class="names" id="namesGrid" hidden></span></div>
+      <div class="rline" id="nameLine2"><span class="team-lbl" id="teamLbl2">Team 2 (T2)</span><input type="text" class="pname" data-i="2" autocomplete="off"><input type="text" class="pname" data-i="3" autocomplete="off"><datalist id="libPlayersList"></datalist></div>
+      <div class="rline" id="setFmtLine793"><span class="rl" title="Change how the set shown above is played. Every point in that set stays.">Set format</span><div class="seg" id="segSetFmt793"><button type="button" data-fmt="full" title="Play this set as a regular set. Every point stays.">Full Set</button><button type="button" data-fmt="tb7" class="hidden" title="This set reached 6-6. Play the 6-6 game as a 7-point tiebreak (TB7). Every point stays.">7-pt TB</button><button type="button" data-fmt="tb10" title="Play this set as a 10-point tiebreak (TB10). Every point stays.">10-pt TB</button></div></div>
+      <div class="rline"><span class="rl" id="lblServeFirst">Serves first</span><div class="seg" id="segServeFirst"><button type="button" data-v="1">Team 1</button><button type="button" data-v="2">Team 2</button></div></div>
+      <div class="dbl-roles-grid dbl-only" id="dblRolesGrid"> <!-- v0.65.2: aligns both teams' Return sides -->
+      <div class="rline dbl-only"><span class="rl">T1 serve order</span><div class="seg" id="segT1"><button type="button" data-v="0">P1 serves 1st</button><button type="button" data-v="1">P1 serves 2nd</button></div>
+        <span class="rl" style="min-width:0;">Return sides</span><div class="seg swap" id="segT1Swap"><button type="button" data-v="0">P1 Deuce</button><button type="button" data-v="1">P2 Deuce</button></div></div>
+      <div class="rline dbl-only"><span class="rl">T2 serve order</span><div class="seg" id="segT2"><button type="button" data-v="0">P1 serves 1st</button><button type="button" data-v="1">P1 serves 2nd</button></div>
+        <span class="rl" style="min-width:0;">Return sides</span><div class="seg swap" id="segT2Swap"><button type="button" data-v="0">P1 Deuce</button><button type="button" data-v="1">P2 Deuce</button></div></div>
+      </div>
+      <div class="hint" style="color:#5f6368;">Game roles in this set follow these picks (one setup per set).</div>
+    </div>
   </div>
 
 </div>
