@@ -116,7 +116,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Detailer</title>
 <!--
-  TennisTracker Detailer v0.02.2
+  TennisTracker Detailer v0.02.3
+  v0.02.3: Larger video with a bigger point description beside it. The shot timeline matches the video width and keeps the selected shot centered, and its arrows move the video one shot at a time, including on points with estimated times. Video Adjustment holds Play, Replay, one set of time and frame nudges, Set contact and Time adjustment. Navigate and the other controls are arranged in wider, shorter rows.
   v0.02.2: The video is centered and sized to fit the browser window. A single row rally carousel keeps the selected shot in the middle. Navigate, Playback and Shot details sit side by side below it, and contact time controls are now with the other shot details. The serve setting is now Missed 1st serve handling, with Show 1st serve and Skip to made serve.
   v0.02.1: Brought back the compact rally strip bubbles separated by chevrons. Shot inputs now sit directly below the rally strip, and the rally strip and inputs use the full width. The video is wider.
   v0.02.0: Full-screen shot-by-shot Detailer for singles and doubles (replaces Doubles Tools v0.01.9; doubles.html forwards here).
@@ -768,11 +769,364 @@
   @media (max-width:700px) {
     #editorCard #shotBannerMeta { display:none; }
   }
+
+  /* ---------- v0.02.3: larger video, side description, horizontal controls ---------- */
+  html body .main { display:grid; grid-template-columns:minmax(0,1fr) var(--video-width23, 60vw) minmax(0,1fr); gap:6px 10px; padding:6px 12px 6px; align-items:center; align-content:start; }
+  html body .main > .stage { grid-column:2; grid-row:1; justify-self:center; align-self:center; max-height:none; min-height:0; }
+  html body .main > #pointInfoLeft { grid-column:1; grid-row:1; }
+  html body .main > #pointInfoRight { grid-column:3; grid-row:1; }
+  html body .main > #pointCard { grid-column:2; grid-row:2; justify-self:center; display:block; padding:3px 5px; margin:0; min-width:0; max-width:100%; align-self:start; }
+  html body .main > #workGrid { grid-column:1 / -1; grid-row:3; align-self:start; }
+  .point-info23 { box-sizing:border-box; height:var(--video-height23, 60vh); min-width:0; display:flex; flex-direction:column; justify-content:center; gap:18px; padding:18px; background:#fff; border:1px solid #dadce0; border-radius:8px; overflow:auto; overflow-wrap:anywhere; }
+  html body .main .point-info23 .pt-head { display:block; }
+  html body .main .point-info23 .pt-title { display:block; font-size:30px; line-height:1.2; white-space:normal; color:#174ea6; font-weight:800; }
+  html body .main .point-info23 .pt-plain { display:block; font-size:23px; line-height:1.45; color:#202124; white-space:normal; overflow:visible; text-overflow:clip; }
+  .side-caption23 { font-size:20px; line-height:1.2; font-weight:800; color:#174ea6; }
+  html body .main .point-info23 .pt-meta { display:block; font-size:23px; line-height:1.4; white-space:normal; color:#202124; }
+  html body .main .point-info23 .pt-note { display:block; font-size:21px; line-height:1.4; white-space:pre-wrap; overflow:visible; padding:12px 14px; border-radius:6px; color:#202124; }
+
+  html body .main #pointCard .rally-carousel { display:flex; align-items:center; gap:5px; min-width:0; }
+  html body .main #pointCard #rallyStrip { position:relative; display:block; flex:1 1 auto; height:42px; padding:0; overflow:hidden; overflow:clip; min-width:0; }
+  .rally-track23 { position:absolute; top:0; bottom:0; left:0; display:flex; flex-wrap:nowrap; align-items:center; gap:5px; width:max-content; }
+  html body .main .rally-track23 .rally-spacer { flex:0 0 auto; }
+  html body .main .rally-scroll { flex:0 0 34px; width:34px; height:34px; }
+
+  html body .main #workGrid { grid-template-columns:minmax(440px,.85fr) minmax(500px,.98fr) minmax(0,1.85fr); grid-template-rows:1fr; gap:8px; }
+  html body .main .work-head { height:33px; padding:0 10px; }
+  html body .main .work-body { padding:7px 10px; gap:6px; justify-content:center; }
+  .card-head23 h2 { margin:0; font-size:15.5px; line-height:20px; font-weight:800; color:#174ea6; }
+  .card-head23 { justify-content:space-between; gap:10px; }
+  html body .main #navigateCard .prog-text { margin-left:auto; font-size:14px; font-weight:700; color:#3c4043; white-space:nowrap; }
+  html body .main .nav-line23 { display:grid; gap:5px; align-items:center; }
+  html body .main .nav-point23 { grid-template-columns:1fr 1.15fr 1fr .8fr; }
+  html body .main .nav-shot23 { grid-template-columns:1fr 1fr 2fr; }
+  html body .main #navigateCard .nav-line23 > * { width:100%; min-width:0; max-width:none; height:32px; font-size:14px; padding-left:5px; padding-right:5px; white-space:nowrap; }
+  html body .main #navigateCard .nav-line23 button.kbcorner { padding-right:25px !important; }
+
+  html body .main #navigateCard #serveModeCard { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:2px 0 0; padding:6px 0 0; border-top:1px solid #dadce0; position:relative; align-items:end; }
+  html body .main #serveModeCard .serve-group23 { display:flex; flex-direction:column; align-items:stretch; gap:3px; min-width:0; margin:0; padding:0; border:0; }
+  html body .main #serveModeCard .serve-group23.hidden { display:none; }
+  html body .main #serveModeCard .serve-mode-row { display:flex; flex-wrap:nowrap; align-items:center; gap:4px; min-height:22px; }
+  html body .main #serveModeCard .serve-mode-lbl { font-size:14px; white-space:nowrap; }
+  html body .main #serveModeCard #btnServeModeHelp { order:0; flex:0 0 auto; width:21px; height:21px; }
+  html body .main #serveModeCard .serve-group23 > .seg-group { display:flex; flex:none; width:100%; }
+  html body .main #serveModeCard .seg-btn { flex:1 1 auto; height:31px; padding:0 3px; font-size:14px; line-height:1.1; white-space:normal; }
+  html body .main #navigateCard .shortcuts-sec { margin-top:0; }
+  html body .main #navigateCard .shortcuts-toggle { padding:4px 8px; font-size:14px; line-height:20px; }
+
+  .adjust-line23 { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
+  html body .main #timingBox #timeReadout { margin-left:auto; background:none; padding:0; font-size:16px; text-align:right; color:#202124; }
+  html body .main #timingBox .adjust-line23 .btn-small { width:auto; height:33px; font-size:14px; white-space:nowrap; }
+  html body .main #timingBox .auto-play-lbl { margin-left:auto; min-height:30px; font-size:14px; }
+  .nudge-set23 { display:flex; align-items:center; gap:4px; flex:1 1 auto; min-width:0; }
+  html body .main #timingBox .nudge-set23 .btn-small { flex:1 1 auto; min-width:0; padding:0 5px !important; position:static; }
+  html body .main #timingBox .nudge-set23 .kbcap { position:static; margin-left:3px; }
+  html body .main #timingBox .nudge-set23 .sep { flex:0 0 1px; margin:0 2px; }
+  html body .main #timingBox #btnSetContact { flex:0 0 auto; padding-left:10px; padding-right:28px !important; }
+  html body .main #timingBox .preroll-wrap { display:grid; grid-template-columns:auto minmax(80px,1fr) auto; align-items:center; gap:10px; margin:0; padding:5px 0 0; border-top:1px solid #eceff1; font-size:14px; }
+  html body .main #timingBox .preroll-wrap label { grid-column:1; grid-row:1; white-space:nowrap; }
+  html body .main #timingBox #preRollSlider { grid-column:2; grid-row:1; width:100%; margin:0; }
+  html body .main #timingBox .preroll-wrap output { grid-column:3; grid-row:1; font-size:14px; }
+
+  html body .main #editorCard .shot-time-row { display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding:0 0 6px; border-bottom:1px solid #eceff1; }
+  html body .main #editorCard .shot-time-row button { height:31px; white-space:nowrap; }
+  html body .main #editorCard #shotTimeInput { height:31px; }
+  @media (min-width:1201px) {
+    html body .main #editorCard #shotPanel { display:flex; flex-wrap:wrap; align-items:flex-start; gap:6px 12px; }
+    html body .main #editorCard .sec-lbl { margin-bottom:2px; line-height:16px; }
+    html body .main #editorCard #shotPanel > .sec-block { flex:0 1 auto; max-width:100%; }
+    html body .main #editorCard #shotPanel > #secHitter { order:1; flex:1 1 100%; display:flex; align-items:center; gap:8px; }
+    html body .main #editorCard #secHitter > .sec-lbl { flex:0 0 92px; flex-direction:column; align-items:flex-start; justify-content:center; gap:1px; margin:0; line-height:17px; }
+    html body .main #editorCard #secHitter > .teams-split { flex:1 1 auto; min-width:0; }
+    html body .main #editorCard #shotPanel .tag-grid { display:flex; flex-wrap:wrap; gap:4px; }
+    html body .main #editorCard #shotPanel .tbtn { height:32px; padding:0 25px 0 7px; font-size:14px; white-space:nowrap; }
+    html body .main #editorCard #shotPanel .tbtn.no-kbd { padding-right:8px; }
+    html body .main #editorCard #shotPanel .team-col { padding:2px 5px; }
+    html body .main #editorCard #shotPanel .team-col-head { flex-direction:row; align-items:center; gap:4px; }
+    html body .main #editorCard #shotPanel .pbtn { min-height:31px; padding:2px 6px; }
+  }
+
+  @media (max-width:1600px) and (min-width:1201px) {
+    html body .main #workGrid { grid-template-columns:minmax(320px,1fr) minmax(360px,1.2fr) minmax(0,2fr); }
+    html body .main .point-info23 { padding:12px; gap:12px; }
+    html body .main .point-info23 .pt-title { font-size:24px; }
+    html body .main .point-info23 .pt-plain, html body .main .point-info23 .pt-meta { font-size:19px; }
+    html body .main .point-info23 .pt-note { font-size:18px; }
+    html body .main #serveModeCard .serve-mode-lbl { white-space:normal; }
+    html body .main .nav-point23 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  }
+  @media (max-width:1200px) {
+    html body .main { grid-template-columns:repeat(2,minmax(0,1fr)); padding:8px; }
+    html body .main > .stage { grid-column:1 / -1; grid-row:1; }
+    html body .main > #pointCard { grid-column:1 / -1; grid-row:2; }
+    html body .main > #pointInfoLeft { grid-column:1; grid-row:3; }
+    html body .main > #pointInfoRight { grid-column:2; grid-row:3; }
+    html body .main > #workGrid { grid-column:1 / -1; grid-row:4; grid-template-columns:minmax(0,1fr); grid-template-rows:none; }
+    html body .main #workGrid > .work-card { grid-column:1 / -1; grid-row:auto; }
+    html body .main #workGrid > #editorCard { order:1; }
+    html body .main #workGrid > #timingBox { order:2; }
+    html body .main #workGrid > #navigateCard { order:3; }
+    .point-info23 { height:auto; padding:12px 16px; gap:8px; }
+    html body .main .point-info23 .pt-title { font-size:23px; }
+    html body .main .point-info23 .pt-plain, html body .main .point-info23 .pt-meta { font-size:19px; }
+    .side-caption23 { display:none; }
+    html body .main .point-info23 .pt-note { font-size:18px; padding:6px 10px; }
+    html body .main #workGrid { gap:8px; }
+  }
+  @media (max-width:700px) {
+    html body .main { grid-template-columns:minmax(0,1fr); }
+    html body .main > #pointInfoLeft { grid-column:1; grid-row:3; }
+    html body .main > #pointInfoRight { grid-column:1; grid-row:4; }
+    html body .main > #workGrid { grid-row:5; }
+    html body .main .nav-point23 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    html body .main #serveModeCard .serve-mode-lbl { white-space:normal; }
+  }
+
+  /* v0.02.3 refinements */
+  html body .main .point-info23 .pt-title { text-wrap:balance; }
+  html body .main .point-line23 + .point-line23 { margin-top:12px; }
+  #ptOutcome23 { font-size:25px; line-height:1.3; font-weight:700; color:#202124; margin-top:6px; }
+  html body .main #navigateCard .card-head23 { display:flex; gap:8px; }
+  html body .main #navigateCard .card-head23 .shortcuts-sec { position:relative; flex:0 0 auto; margin:0 0 0 auto; border-radius:0; background:transparent; border-left:0; border-right:0; }
+  html body .main #navigateCard .card-head23 .prog-text { margin-left:auto; }
+  html body .main #navigateCard .card-head23 .shortcuts-toggle { padding:2px 4px; background:transparent; white-space:nowrap; gap:8px; color:#174ea6; font-weight:700; }
+  html body .main #navigateCard .card-head23 .shortcuts-body { bottom:auto; top:calc(100% + 5px); left:0; }
+
+  html body .main #timingBox .adjust-line23 .preroll-wrap { flex:1 1 260px; border-top:0; padding:0; gap:6px; grid-template-columns:auto minmax(60px,1fr) auto; }
+
+  html body .main #editorCard #hitterCaption23 { margin:0 0 0 auto; display:flex; flex-direction:row; align-items:center; gap:8px; line-height:18px; white-space:nowrap; }
+  html body .main #editorCard #hitterCaption23.hidden { display:none; }
+
+  @media (min-width:1601px) {
+    html body .main #workGrid { grid-template-columns:minmax(500px,1fr) minmax(530px,1.06fr) minmax(0,1.72fr); }
+    html body .main #serveModeCard .seg-btn { white-space:nowrap; padding:0 4px; }
+
+    html body .main #editorCard #shotPanel > .sec-block { order:5; }
+    html body .main #editorCard #shotPanel > #secHitter { display:block; order:1; flex:1 1 100%; }
+    html body .main #editorCard #shotPanel > #secSide { order:2; }
+    html body .main #editorCard #shotPanel > #secShotType { order:3; }
+
+    html body .main #editorCard #shotPanel .team-col { flex-direction:row; align-items:center; }
+    html body .main #editorCard #shotPanel .team-col-head { flex:0 0 auto; flex-direction:row; }
+    html body .main #editorCard .shot-work-head { gap:10px; }
+  }
+  @media (min-width:1201px) and (max-width:1600px) {
+    html body .main #editorCard #shotPanel > #secHitter { display:block; }
+  }
+  @media (max-width:1200px) {
+    #ptOutcome23 { font-size:19px; margin-top:2px; }
+    #pointInfoRight { display:grid; grid-template-columns:auto auto; align-content:center; gap:4px 16px; }
+    html body .main #pointInfoRight > .side-caption23 { display:none; }
+    html body .main #pointInfoRight #ptOutcomeBlock23 > .side-caption23 { display:none; }
+    html body .main #pointInfoRight .pt-note { grid-column:1 / -1; }
+  }
+
+  /* v0.02.3: give final shots the most horizontal room */
+  @media (min-width:1601px) {
+    html body .main #workGrid { grid-template-columns:minmax(410px,.78fr) minmax(480px,.9fr) minmax(0,1.9fr); }
+  }
+  html body .main #navigateCard .nav-shot23 { grid-template-columns:.75fr .75fr 1.15fr 1.35fr; }
+  html body .main #navigateCard #serveModeCard .seg-btn { white-space:normal; text-wrap:balance; line-height:1.05; height:auto; min-height:32px; padding:3px 3px; }
+  html body .main #navigateCard .nav-shot23 .shortcuts-sec { min-width:0; margin:0; position:relative; border-radius:6px; }
+  html body .main #navigateCard .nav-shot23 .shortcuts-toggle { padding:3px 5px; height:32px; font-size:14px; line-height:16px; gap:3px; }
+  html body .main #navigateCard .nav-shot23 .shortcuts-body { left:auto; right:0; bottom:calc(100% + 6px); top:auto; }
+
+  html body .main #timingBox .card-head23 .auto-play-lbl { margin-left:auto; min-height:0; font-size:14px; font-weight:400; color:#3c4043; }
+  html body .main #timingBox .card-head23 #timeReadout { margin-left:8px; }
+  html body .main #timingBox .adjust-line23 { flex-wrap:nowrap; }
+  html body .main #timingBox .adjust-line23 .preroll-wrap { flex:1 1 auto; min-width:0; gap:6px; grid-template-columns:auto minmax(45px,1fr) auto; }
+  html body .main #timingBox .nudge-set23 { gap:3px; }
+  html body .main #timingBox .nudge-set23 .btn-small { padding:0 3px !important; }
+  html body .main #timingBox #btnSetContact { margin-left:3px; }
+
+  html body .main #editorCard .shot-work-head { gap:10px; }
+  html body .main #editorCard .shot-work-head > .shot-banner { flex:0 1 auto; padding-right:4px; }
+  html body .main #editorCard .shot-work-head #shotBannerMeta { display:none; }
+  html body .main #editorCard .shot-work-head #shotTimeRow { flex:0 0 auto; flex-wrap:nowrap; padding:0; border:0; gap:4px; margin-left:4px; }
+  html body .main #editorCard .shot-work-head #shotTimeRow button,
+  html body .main #editorCard .shot-work-head #shotTimeInput { height:27px; font-size:14px; }
+  html body .main #editorCard .shot-work-head #shotTimeInput { width:78px; padding-left:4px; padding-right:4px; }
+
+  @media (min-width:1201px) {
+    html body .main #editorCard #shotPanel > #secHitter { display:flex; align-items:center; gap:8px; }
+    html body .main #editorCard #hitterCaption23 { margin:0; flex:0 0 145px; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:0; white-space:normal; line-height:16px; font-size:13.5px; letter-spacing:0; text-transform:none; }
+    html body .main #editorCard #hitterCaption23.hidden { display:none; }
+    html body .main #editorCard #shotPanel { gap:6px 10px; }
+  }
+  .point-info23 { container-type:inline-size; }
+  @container (max-width:310px) {
+    .pt-title { font-size:25px !important; }
+  }
+
+  @media (max-width:1600px) and (min-width:1201px) {
+    html body .main .work-head { height:auto; min-height:33px; }
+    html body .main #editorCard .shot-work-head { flex-wrap:wrap; padding:4px 10px; }
+  }
+  @media (max-width:700px) {
+    html body .main .work-head { height:auto; min-height:33px; }
+    html body .main #editorCard .shot-work-head { flex-wrap:wrap; padding:4px 10px; }
+    html body .main #editorCard .shot-work-head #shotTimeRow { flex-wrap:wrap; }
+    html body .main #timingBox .adjust-line23 { flex-wrap:wrap; }
+  }
+
+  html body .main #navigateCard .nav-shot23 { grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr); }
+  .point-info23 .shortcuts-sec { position:relative; margin:8px 0 0; flex:0 0 auto; border-radius:6px; }
+  .point-info23 .shortcuts-sec::before { content:""; }
+  .point-info23 .shortcuts-toggle { width:100%; padding:8px 10px; font-size:15px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .point-info23 .shortcuts-body { position:absolute; z-index:40; left:0; bottom:calc(100% + 6px); top:auto; width:min(760px,calc(100vw - 48px)); max-height:60vh; overflow:auto; background:#fff; border:1px solid #dadce0; border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,.2); }
+
+  html body .main .point-location23 { display:block; font-size:.78em; margin-top:3px; }
+  @container (max-width:310px) {
+    .pt-title { font-size:27px !important; }
+  }
+
+  @media (min-width:1201px) {
+    html body .main #editorCard #shotPanel > #secHitter { gap:8px; }
+    html body .main #editorCard #hitterCaption23 {
+      flex:0 0 188px; display:flex; flex-direction:row; flex-wrap:wrap; align-content:center;
+      gap:1px 5px; font-size:14px; line-height:17px; text-transform:none; letter-spacing:0;
+    }
+    html body .main #editorCard #hitterCaption23 > span { display:inline; }
+    html body .main #editorCard #hitterTurnHint { flex-basis:100%; color:#174ea6; }
+  }
+
+  @media (min-width:1601px) {
+    html body .main #workGrid { grid-template-columns:minmax(455px,.86fr) minmax(485px,.92fr) minmax(0,1.8fr); }
+    html body .main #serveModeCard .serve-group23 > .seg-group { width:100%; }
+    html body .main #navigateCard #serveModeCard .seg-btn { white-space:nowrap; font-size:14px; padding:2px 2px; height:32px; letter-spacing:-.1px; }
+    html body .main #navigateCard #serveModeCard { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:5px; }
+  }
+  html body .main #editorCard .shot-work-head #shotTimeRow { gap:6px; }
+
+  @media (max-width:1200px) {
+    html body .main .point-location23 { display:inline; font-size:1em; margin:0; }
+    .point-info23 .shortcuts-sec { margin-top:0; }
+    .point-info23 .shortcuts-toggle { padding:4px 8px; font-size:14px; }
+    #pointInfoRight { display:flex; flex-wrap:wrap; flex-direction:row; align-items:center; align-content:center; gap:4px 16px; }
+    html body .main #pointInfoRight .pt-meta { display:flex; flex-wrap:wrap; gap:2px 10px; }
+    html body .main #pointInfoRight .pt-note { flex-basis:100%; }
+  }
+
+  /* Use the side panels for settings, leaving the widest working area for shot details. */
+  @media (min-width:1601px) {
+    html body .main #workGrid { grid-template-columns:minmax(330px,.62fr) minmax(485px,.88fr) minmax(0,2.1fr); }
+  }
+  html body .main .point-info23 #serveModeCard {
+    display:flex; flex-direction:column; gap:4px; margin:10px 0 0; padding:10px 0 0;
+    border:0; border-top:1px solid #dadce0; border-radius:0; background:transparent;
+    position:relative; width:100%;
+  }
+  html body .main .point-info23 .serve-group23 {
+    display:flex; flex-direction:column; align-items:stretch; gap:5px; width:100%;
+    margin:0; padding:0; border:0;
+  }
+  html body .main #pointInfoRight > #perPointServeRow {
+    margin-top:10px; padding-top:10px; border-top:1px solid #dadce0;
+  }
+  html body .main .point-info23 .serve-group23.hidden { display:none; }
+  html body .main .point-info23 .serve-mode-row { display:flex; align-items:center; gap:5px; flex-wrap:nowrap; }
+  html body .main .point-info23 .serve-mode-lbl { font-size:14px; font-weight:700; color:#174ea6; white-space:normal; }
+  html body .main .point-info23 .serve-group23 > .seg-group { display:flex; flex:none; width:100%; }
+  html body .main .point-info23 .seg-btn {
+    flex:1 1 auto; min-width:0; height:auto; min-height:34px; padding:4px 5px;
+    font-size:14px; line-height:1.15; white-space:normal; text-wrap:balance;
+  }
+  html body .main .point-info23 #btnServeModeHelp { flex:0 0 auto; }
+  html body .main .point-info23 .help-pop {
+    position:absolute; z-index:50; left:0; bottom:calc(100% + 4px); width:min(360px,90vw);
+    font-size:14px; background:#fff; border:1px solid #dadce0; border-radius:6px; padding:10px;
+    box-shadow:0 4px 14px rgba(0,0,0,.18);
+  }
+  @media (min-width:1201px) {
+    html body .main .point-info23 { overflow:visible; }
+    html body .main #editorCard #shotPanel > #secHitter { display:block; }
+    html body .main #editorCard #hitterCaption23 {
+      display:flex; flex-direction:row; flex-wrap:nowrap; align-items:center; gap:12px;
+      margin:0 0 3px; width:auto; line-height:17px; font-size:13.5px; white-space:nowrap;
+    }
+    html body .main #editorCard #hitterTurnHint { flex-basis:auto; }
+    html body .main #editorCard .shot-work-head #shotBannerTitle { white-space:nowrap; }
+    html body .main #editorCard .shot-work-head > .shot-banner { flex:0 0 auto; }
+  }
+  @media (max-width:1200px) {
+    html body .main .point-info23 #serveModeCard { margin:0; padding:6px 0 0; }
+    html body .main #pointInfoRight > #perPointServeRow { margin:0; padding:6px 0 0; flex-basis:100%; }
+  }
+
+  @media (min-width:1601px) {
+    html body .main #workGrid { grid-template-columns:minmax(420px,.76fr) minmax(485px,.88fr) minmax(0,1.95fr); }
+  }
+  html body .main #navigateCard .card-head23 { gap:8px; }
+  html body .main #navigateCard .card-head23 .shortcuts-sec { margin-left:auto; }
+  html body .main #navigateCard .prog-text { display:block; }
+  .point-info23 .prog-text { font-size:16px; color:#3c4043; font-weight:600; }
+
+  html body .main #navigateCard #serveModeCard { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  html body .main #navigateCard #serveModeCard .serve-group23 .seg-btn,
+  html body .main #navigateCard #serveModeCard .seg-btn {
+    flex:1 1 0; min-width:0; white-space:normal; overflow-wrap:normal; word-break:normal;
+    text-wrap:balance; height:auto; min-height:36px; padding:3px 4px;
+    font-size:14px; line-height:16px; letter-spacing:normal;
+  }
+  html body .main #navigateCard #serveModeCard .seg-btn:last-child { flex-grow:1.25; }
+
+  @media (min-width:1201px) {
+    html body .main #editorCard #shotPanel > #secHitter { display:flex; align-items:center; gap:8px; }
+    html body .main #editorCard #hitterCaption23 {
+      flex:0 0 150px; display:flex; flex-direction:row; flex-wrap:wrap; align-items:center;
+      align-content:center; gap:0 4px; margin:0; white-space:normal;
+      font-size:13.5px; line-height:16px;
+    }
+    html body .main #editorCard #hitterCaption23 > span:first-child { flex:0 0 100%; }
+    html body .main #editorCard #hitterTurnHint { display:none; }
+    html body .main #editorCard #shotPanel > #secOutcome { order:5; }
+    html body .main #editorCard #shotPanel > #secFinalMiss { order:6; }
+    html body .main #editorCard #shotPanel > #secFinalFlags { order:7; }
+    html body .main #editorCard #shotPanel > #secReturnQual { order:8; }
+    html body .main #editorCard #shotPanel > .row-break23 { display:block; order:4; flex:0 0 100%; width:100%; height:0; margin-top:-6px; padding:0; }
+  }
+  .row-break23 { display:none; }
+  @media (max-width:700px), (min-width:701px) and (max-width:1200px) {
+    html body .main #navigateCard #serveModeCard .seg-btn { white-space:normal; }
+  }
+
+  /* Final readable arrangement for the hitter caption and serve settings. */
+  @media (min-width:1201px) {
+    html body .main #editorCard #shotPanel > #secHitter {
+      display:flex; flex-direction:column; align-items:stretch; gap:2px;
+    }
+    html body .main #editorCard #hitterCaption23 {
+      flex:0 0 auto; display:flex; flex-direction:row; flex-wrap:nowrap;
+      align-items:center; gap:12px; width:100%; margin:0;
+      font-size:13.5px; line-height:16px; white-space:nowrap;
+    }
+    html body .main #editorCard #hitterCaption23 > span:first-child { flex:0 0 auto; }
+    html body .main #editorCard #hitterTurnHint { display:inline; flex:0 0 auto; color:#174ea6; }
+    html body .main #editorCard #hitterCaption23.hidden { display:none !important; }
+  }
+  html body .main #navigateCard #serveModeCard { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  html body .main #navigateCard #serveModeCard .seg-btn { flex:1 1 0 !important; min-width:0; }
+  html body .main #navigateCard #serveModeCard .seg-btn:last-child { flex:1.35 1 0 !important; }
+
+  @media (min-width:1201px) {
+    html body .main #editorCard #shotPanel > #secHitter > #hitterCaption23 {
+      display:flex !important; flex:0 0 auto !important; flex-direction:row !important;
+      flex-wrap:nowrap !important; align-items:center !important; justify-content:flex-start !important;
+      gap:12px !important; width:100%; margin:0 !important; white-space:nowrap !important;
+    }
+    html body .main #editorCard #shotPanel > #secHitter > #hitterCaption23.hidden { display:none !important; }
+    html body .main #editorCard #shotPanel > #secHitter > #hitterCaption23 > span {
+      flex:0 0 auto !important; display:inline !important; white-space:nowrap !important;
+    }
+  }
+  @media (max-width:1200px) {
+    #pointInfoRight { justify-content:flex-start; }
+  }
 </style>
 <script>
 (function () {
   "use strict";
-  var page = "detailer", version = "0.02.2", outdated = false;
+  var page = "detailer", version = "0.02.3", outdated = false;
   var KEY = "tennisTracker.pageVersions";
   var LIB = "tennisTrackerWebTagger.libraryV1";
   var nativeSet = Storage.prototype.setItem, nativeRemove = Storage.prototype.removeItem;
@@ -1184,7 +1538,7 @@
 </div>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Detailer v0.02.2</small></div>
+  <div class="brand">TennisTracker <small>Detailer v0.02.3</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <button type="button" class="back-btn" id="btnBackTagger" title="Return to the Tagger tab without reloading it">Back to Tagger</button>
   <div class="match-sel-wrap">
@@ -1197,7 +1551,7 @@
 </div>
 
 <div class="main">
-  <div class="stage" id="videoStage">
+ <div class="stage" id="videoStage">
       <video id="localVideo" class="hidden" playsinline preload="auto"></video>
       <div class="vid-badge hidden" id="vidBadge"></div>
       <div class="stage-empty" id="stageEmpty">
@@ -1210,54 +1564,30 @@
         </div>
       </div>
     </div>
-  <div class="point-card" id="pointCard">
-      <div class="pt-head">
-        <div class="pt-title" id="ptTitle">No match loaded</div>
-        <div class="pt-meta" id="ptMeta"></div>
-      </div>
-      <div class="pt-plain" id="ptPlain">Open a match from Tagger or pick one from the Match dropdown above.</div>
-      <div class="pt-note hidden" id="ptNote"></div>
-      <div class="rally-carousel">
- <button type="button" class="rally-scroll" id="btnRallyLeft" aria-label="Scroll to earlier shots" title="Scroll to earlier shots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
- <div class="rally-strip" id="rallyStrip" aria-label="Shots in this point"></div>
- <button type="button" class="rally-scroll" id="btnRallyRight" aria-label="Scroll to later shots" title="Scroll to later shots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-</div>
-    </div>
-  <div class="work-grid" id="workGrid">
-    <div class="work-card" id="navigateCard" role="region" aria-label="Navigate">
-  <h2 class="work-head">Navigate</h2>
-  <div class="work-body">
-    <div class="progress-row"><div class="prog-text" id="progText">0 shots</div></div>
-    <div class="nav-row22"><label for="filterSelect">Show</label><select id="filterSelect" class="filter-sel" aria-label="Filter shots">
-          <option value="all">All shots</option>
-          <option value="needsDetail">Needs detail</option>
-          <option value="unmarkedHitter">Unmarked hitters (doubles)</option>
-          <option value="rally">Middle rally shots</option>
-          <option value="anchors">Serves and final shots</option>
-        </select></div>
-    <div class="nav-row22"><label for="pointSelect">Point</label><div class="nav-three"><button type="button" class="btn-small" id="btnPrevPt" title="Previous point (Shift+[)">Prev Pt</button><select id="pointSelect" class="pt-sel" aria-label="Jump to point"></select><button type="button" class="btn-small" id="btnNextPt" title="Next point (Shift+])">Next Pt</button></div></div>
-    <div class="nav-row22"><span class="nav-label22">Shot</span><div class="nav-two"><button type="button" class="btn-small kbcorner" id="btnPrevShot" title="Previous shot ([ or Up Arrow)">Prev <kbd class="kbcap">[</kbd></button><button type="button" class="btn-small kbcorner" id="btnNextShot" title="Next shot (] or Down Arrow)">Next <kbd class="kbcap">]</kbd></button></div></div>
-    <div class="nav-row22"><span class="nav-label22">Edit</span><button type="button" class="btn-small" id="btnUndo" title="Undo last edit (Ctrl+Z)" disabled>Undo</button></div>
-    <div class="card serve-mode-card" id="serveModeCard">
-      <div class="serve-mode-row">
-        <span class="serve-mode-lbl">Missed 1st serve handling:</span>
-        <div class="seg-group" role="group" aria-label="Missed 1st serve handling">
-          <button type="button" class="seg-btn" id="btnServeModeFirst" data-serve-mode="first">Show 1st serve</button>
-          <button type="button" class="seg-btn" id="btnServeModeIn" data-serve-mode="in">Skip to made serve</button>
-        </div>
-        <button type="button" class="help-q" id="btnServeModeHelp" aria-expanded="false" aria-label="Explain missed 1st serve handling" title="Missed 1st serve handling applies to points with a missed 1st serve when serve gaps are not tagged, because point start could be either serve. Show 1st serve treats point start as the missed 1st serve. Pick it if you tagged Start when the 1st serve was hit. Skip to made serve treats point start as the 2nd serve that went in. Pick it if you skipped the missed 1st serve and tagged Start on the 2nd serve. You can choose differently for a single point. Tagging serve gaps in Tagger records both serve times automatically, so Detailer uses those exact times without needing this setting.">?</button>
-      </div>
-      <div class="help-pop hidden" id="serveModeHelpPop">Missed 1st serve handling applies to points with a missed 1st serve when serve gaps are not tagged, because point start could be either serve. Show 1st serve treats point start as the missed 1st serve. Pick it if you tagged Start when the 1st serve was hit. Skip to made serve treats point start as the 2nd serve that went in. Pick it if you skipped the missed 1st serve and tagged Start on the 2nd serve. You can choose differently for a single point. Tagging serve gaps in Tagger records both serve times automatically, so Detailer uses those exact times without needing this setting.</div>
-      <div class="per-point-row hidden" id="perPointServeRow">
-        <span class="serve-mode-lbl">This point:</span>
-        <div class="seg-group" role="group" aria-label="Missed 1st serve handling for this point">
-          <button type="button" class="seg-btn" id="btnPtServe1" data-pt-serve="first">Show 1st serve</button>
-          <button type="button" class="seg-btn" id="btnPtServe2" data-pt-serve="in">Skip to made serve</button>
-        </div>
-      </div>
-    </div>
+ <section class="point-info23" id="pointInfoLeft" aria-label="Point description">
+ <div class="pt-head"><div class="pt-title" id="ptTitle">No match loaded</div></div>
+ <div class="pt-plain" id="ptPlain">Open a match from Tagger or pick one from the Match dropdown above.</div>
 
-    <div class="shortcuts-sec">
+
+<div class="prog-text" id="progText">0 shots</div>
+</section>
+ <section class="point-info23" id="pointInfoRight" aria-label="Point time and notes">
+ <div id="ptOutcomeBlock23"><div class="side-caption23">Outcome</div><div id="ptOutcome23"></div></div>
+ <div class="side-caption23">Point time</div>
+ <div class="pt-meta" id="ptMeta"></div>
+ <div class="pt-note hidden" id="ptNote"></div>
+
+</section>
+ <div class="point-card" id="pointCard">
+   <div class="rally-carousel">
+ <button type="button" class="rally-scroll" id="btnRallyLeft" aria-label="Previous shot in this point" title="Previous shot ([)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+ <div class="rally-strip" id="rallyStrip" aria-label="Shots in this point"></div>
+ <button type="button" class="rally-scroll" id="btnRallyRight" aria-label="Next shot in this point" title="Next shot (])"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+</div>
+ </div>
+ <div class="work-grid" id="workGrid">
+   <div class="work-card" id="navigateCard" role="region" aria-label="Navigate">
+ <div class="work-head card-head23"><h2>Navigate</h2><div class="shortcuts-sec">
       <button type="button" class="shortcuts-toggle" id="btnShortcutsToggle" aria-expanded="false">
         <span>Keyboard Shortcuts</span>
         <span id="shortcutsVerb">Show</span>
@@ -1286,54 +1616,79 @@
           <div class="kb-item"><span class="kb-key">Esc</span> Exit text box or close help</div>
         </div>
       </div>
-    </div>
-  </div>
+    </div></div>
+ <div class="work-body">
+   <div class="nav-line23 nav-point23"><button type="button" class="btn-small" id="btnPrevPt" title="Previous point (Shift+[)">Prev Pt</button><select id="pointSelect" class="pt-sel" aria-label="Jump to point"></select><button type="button" class="btn-small" id="btnNextPt" title="Next point (Shift+])">Next Pt</button><button type="button" class="btn-small" id="btnUndo" title="Undo last edit (Ctrl+Z)" disabled>Undo</button></div>
+   <div class="nav-line23 nav-shot23"><button type="button" class="btn-small kbcorner" id="btnPrevShot" title="Previous shot ([ or Up Arrow)">Prev <kbd class="kbcap">[</kbd></button><button type="button" class="btn-small kbcorner" id="btnNextShot" title="Next shot (] or Down Arrow)">Next <kbd class="kbcap">]</kbd></button><select id="filterSelect" class="filter-sel" aria-label="Filter shots">
+          <option value="all">All shots</option>
+          <option value="needsDetail">Needs detail</option>
+          <option value="unmarkedHitter">Unmarked hitters (doubles)</option>
+          <option value="rally">Middle rally shots</option>
+          <option value="anchors">Serves and final shots</option>
+        </select></div>
+   
+   
+ <div class="card serve-mode-card" id="serveModeCard">
+ <div class="serve-group23">
+   <div class="serve-mode-row">
+     <span class="serve-mode-lbl">Missed 1st serve handling:</span>
+     <button type="button" class="help-q" id="btnServeModeHelp" aria-expanded="false" aria-label="Explain missed 1st serve handling" title="Missed 1st serve handling applies to points with a missed 1st serve when serve gaps are not tagged, because point start could be either serve. Show 1st serve treats point start as the missed 1st serve. Pick it if you tagged Start when the 1st serve was hit. Skip to made serve treats point start as the 2nd serve that went in. Pick it if you skipped the missed 1st serve and tagged Start on the 2nd serve. You can choose differently for a single point. Tagging serve gaps in Tagger records both serve times automatically, so Detailer uses those exact times without needing this setting.">?</button>
+   </div>
+   <div class="seg-group" role="group" aria-label="Missed 1st serve handling">
+     <button type="button" class="seg-btn" id="btnServeModeFirst" data-serve-mode="first">Show 1st serve</button><button type="button" class="seg-btn" id="btnServeModeIn" data-serve-mode="in">Skip to made serve</button>
+   </div>
+ </div>
+ <div class="help-pop hidden" id="serveModeHelpPop">Missed 1st serve handling applies to points with a missed 1st serve when serve gaps are not tagged, because point start could be either serve. Show 1st serve treats point start as the missed 1st serve. Pick it if you tagged Start when the 1st serve was hit. Skip to made serve treats point start as the 2nd serve that went in. Pick it if you skipped the missed 1st serve and tagged Start on the 2nd serve. You can choose differently for a single point. Tagging serve gaps in Tagger records both serve times automatically, so Detailer uses those exact times without needing this setting.</div>
+ 
+<div class="serve-group23 per-point-row hidden" id="perPointServeRow">
+   <div class="serve-mode-row"><span class="serve-mode-lbl">This point:</span></div>
+   <div class="seg-group" role="group" aria-label="Missed 1st serve handling for this point">
+     <button type="button" class="seg-btn" id="btnPtServe1" data-pt-serve="first">Show 1st serve</button><button type="button" class="seg-btn" id="btnPtServe2" data-pt-serve="in">Skip to made serve</button>
+   </div>
+ </div></div></div>
 </div>
-    <div class="work-card timing-box" id="timingBox" role="region" aria-label="Playback">
-  <h2 class="work-head">Playback</h2>
-  <div class="work-body"><div class="transport">
-        <button type="button" class="btn-small kbcorner" id="btnPlayPause" title="Play or pause video (Space, K, or Z)">Play <kbd class="kbcap">K</kbd></button>
-        <button type="button" class="btn-small kbcorner" id="btnReplayShot" title="Jump back to this shot and play (R)">Replay <kbd class="kbcap">R</kbd></button>
-        <button type="button" class="btn-small" id="btnNudgeBack" title="Step video back 0.5s (Shift for 0.1s, Left Arrow)">-0.5s</button>
-        <button type="button" class="btn-small" id="btnNudgeFwd" title="Step video forward 0.5s (Shift for 0.1s, Right Arrow)">+0.5s</button>
-        <button type="button" class="btn-small kbcorner" id="btnFrameBack" title="Pause and step back one frame (1/30s)">-1 frame <kbd class="kbcap">,</kbd></button>
-        <button type="button" class="btn-small kbcorner" id="btnFrameFwd" title="Pause and step forward one frame (1/30s)">+1 frame <kbd class="kbcap">.</kbd></button>
-        <span class="time-readout" id="timeReadout">0:00.00</span>
-        <label class="auto-play-lbl" title="Play briefly when jumping to a shot instead of pausing on the frame">
+   <div class="work-card timing-box" id="timingBox" role="region" aria-label="Video Adjustment">
+ <div class="work-head card-head23"><h2>Video Adjustment</h2><label class="auto-play-lbl" title="Play briefly when jumping to a shot instead of pausing on the frame">
           <input type="checkbox" id="chkAutoPlay"> Auto-play
-        </label>
-        <div class="preroll-wrap">
+        </label><span class="time-readout" id="timeReadout">0:00.00</span></div>
+ <div class="work-body">
+   <div class="adjust-line23">
+     <button type="button" class="btn-small kbcorner" id="btnPlayPause" title="Play or pause video (Space, K, or Z)">Play <kbd class="kbcap">K</kbd></button><button type="button" class="btn-small kbcorner" id="btnReplayShot" title="Jump back to this shot and play (R)">Replay <kbd class="kbcap">R</kbd></button>
+   <div class="preroll-wrap">
           <label for="preRollSlider">Time adjustment</label>
           <input type="range" id="preRollSlider" min="-5" max="3" step="0.1" value="-2" title="Shifts where video starts when jumping to a shot. Minus starts earlier, plus starts later.">
           <output id="preRollValue" for="preRollSlider">-2.00s</output>
-        </div>
-      </div></div>
+        </div></div>
+   <div class="adjust-line23 nudge-contact23">
+     <div class="nudge-set23" id="videoNudges" role="group" aria-label="Move video in time">
+       <button type="button" class="btn-small kbcorner" id="btnFrameBack" title="Pause and step back one frame (1/30s)">-1f <kbd class="kbcap">,</kbd></button>
+       <button type="button" class="btn-small" id="btnNudgeBack" title="Step video back 0.5s (Shift for 0.1s, Left Arrow)">-0.5s</button>
+       <button type="button" class="btn-small" id="btnNudgeBackSmall" title="Move video back 0.1s (Shift + Left Arrow)">-0.1s</button>
+       <span class="sep"></span>
+       <button type="button" class="btn-small" id="btnNudgeFwdSmall" title="Move video forward 0.1s (Shift + Right Arrow)">+0.1s</button>
+       <button type="button" class="btn-small" id="btnNudgeFwd" title="Step video forward 0.5s (Shift for 0.1s, Right Arrow)">+0.5s</button>
+       <button type="button" class="btn-small kbcorner" id="btnFrameFwd" title="Pause and step forward one frame (1/30s)">+1f <kbd class="kbcap">.</kbd></button>
+     </div>
+     <button type="button" class="btn-small primary kbcorner" id="btnSetContact" title="Save the current video time as this shot's exact contact time (C). Undoable.">Set contact <kbd class="kbcap">C</kbd></button>
+   </div>
+   
+ </div>
 </div>
-    <div class="work-card" id="editorCard" role="region" aria-label="Shot details">
+   <div class="work-card" id="editorCard" role="region" aria-label="Shot details">
 <div class="work-head shot-work-head"><h2>Shot details</h2><div class="shot-banner" id="shotBanner">
           <div class="shot-banner-title" id="shotBannerTitle">Shot</div>
           <div class="shot-banner-meta" id="shotBannerMeta"></div>
-        </div><div class="shot-head-actions" id="shotHeadActions"><div class="shot-footer-row">
+        </div><div class="shot-time-row" id="shotTimeRow">
+ <span class="shot-time-lbl">Shot time</span><input type="text" id="shotTimeInput" class="shot-time-input" placeholder="0:00.00" title="Edit this shot's contact timestamp (seconds or m:ss.dd) and press Enter"><span class="time-kind-badge est" id="shotTimeKind">Est</span><button type="button" class="nudge-btn hidden" id="btnClearShotTime" title="Remove this shot's saved exact time so it spreads from the anchors again">Clear time</button>
+ <span class="sep"></span>
+ <button type="button" class="btn-small kbcorner" id="btnJumpFirst" title="Jump to the 1st serve anchor (Q)">1st serve <kbd class="kbcap">Q</kbd></button><button type="button" class="btn-small kbcorner" id="btnJumpLast" title="Jump to the last shot anchor (E)">Last shot <kbd class="kbcap">E</kbd></button>
+</div><div class="shot-head-actions" id="shotHeadActions"><div class="shot-footer-row">
           <button type="button" class="btn-small" id="btnClearShot" title="Clear tags on this shot (Backspace)">Clear shot</button>
           <span class="pt-meta" id="shotPositionText"></span>
         </div></div></div>
 <div class="work-body">
-<div class="shot-time-row" id="shotTimeRow">
-        <button type="button" class="btn-small primary kbcorner" id="btnSetContact" title="Save the current video time as this shot's exact contact time (C). Undoable.">Set contact <kbd class="kbcap">C</kbd></button>
-        <span class="shot-time-lbl">Shot time</span>
-        <input type="text" id="shotTimeInput" class="shot-time-input" placeholder="0:00.00" title="Edit this shot's contact timestamp (seconds or m:ss.dd) and press Enter">
-        <span class="time-kind-badge est" id="shotTimeKind">Est</span>
-        <button type="button" class="nudge-btn" data-shot-nudge="-0.5" title="Move this shot's saved time back 0.5s">-0.5s</button>
-        <button type="button" class="nudge-btn" data-shot-nudge="-0.1" title="Move this shot's saved time back 0.1s">-0.1s</button>
-        <button type="button" class="nudge-btn" data-shot-nudge="-1f" title="Move this shot's saved time back 1 frame (1/30s)">-1f</button>
-        <button type="button" class="nudge-btn" data-shot-nudge="1f" title="Move this shot's saved time forward 1 frame (1/30s)">+1f</button>
-        <button type="button" class="nudge-btn" data-shot-nudge="0.1" title="Move this shot's saved time forward 0.1s">+0.1s</button>
-        <button type="button" class="nudge-btn" data-shot-nudge="0.5" title="Move this shot's saved time forward 0.5s">+0.5s</button>
-        <button type="button" class="nudge-btn hidden" id="btnClearShotTime" title="Remove this shot's saved exact time so it spreads from the anchors again">Clear time</button>
-        <span class="sep"></span>
-        <button type="button" class="btn-small kbcorner" id="btnJumpFirst" title="Jump to the 1st serve anchor (Q)">1st serve <kbd class="kbcap">Q</kbd></button>
-        <button type="button" class="btn-small kbcorner" id="btnJumpLast" title="Jump to the last shot anchor (E)">Last shot <kbd class="kbcap">E</kbd></button>
-      </div>
+
+
       <div class="empty-box hidden" id="emptyPanel">No match loaded.</div>
       <div id="shotPanel" class="hidden">
         
@@ -1344,11 +1699,11 @@
         </div>
 
         <!-- Doubles hitter attribution (Team 1 LEFT, Team 2 RIGHT) -->
-        <div class="sec-block hidden" id="secHitter">
-          <div class="sec-lbl">
+        <div class="sec-block hidden" id="secHitter"><div class="sec-lbl hitter-caption23 hidden" id="hitterCaption23">
             <span>Hitter (does not auto-advance)</span>
             <span id="hitterTurnHint"></span>
           </div>
+          
           <div class="teams-split">
             <div class="team-col" id="team1Col">
               <div class="team-col-head"><span>Team 1</span><span class="turn-tag hidden" id="team1Turn">Turn</span></div>
@@ -1402,7 +1757,8 @@
         </div>
 
         <!-- Final shot outcome (only on final shot) -->
-        <div class="sec-block hidden" id="secOutcome">
+        <div class="row-break23 hidden" id="finalRowBreak23" aria-hidden="true"></div>
+<div class="sec-block hidden" id="secOutcome">
           <div class="sec-lbl"><span>Final Shot Outcome</span></div>
           <div class="tag-grid" id="outcomeBtns">
             <button type="button" class="tbtn" data-outcome="x">Error <kbd class="kbcap">X</kbd></button>
@@ -1457,7 +1813,7 @@
         
       </div>
     </div></div>
-  </div>
+ </div>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -2994,18 +3350,6 @@
     });
   }
 
-  function nudgeCurrentShotTime(delta) {
-    var shot = currentShot();
-    if (!shot) return;
-    var base = typeof shot.time === "number" ? shot.time : rowStartSec(shot.pt.row);
-    var next = Math.max(0, Math.round((base + delta) * 100) / 100);
-    setShotExactTime(next);
-    if (videoLoaded()) {
-      videoEl.currentTime = next;
-      updateTimeReadout();
-    }
-  }
-
   function acceptSvSuggestion() {
     var shot = currentShot();
     if (!shot || !shot.sv) return;
@@ -3132,7 +3476,7 @@
   }
   function seekToShot(shot, forcePlay) {
     if (!shot || !videoLoaded()) return;
-    var baseT = shot.pt.timing.isLegacyNoTimes ? rowStartSec(shot.pt.row) : shot.time;
+    var baseT = shot.time;
     if (typeof baseT !== "number" || !isFinite(baseT)) baseT = rowStartSec(shot.pt.row);
     var target = Math.max(0, baseT + state.preRoll);
     if (isFinite(videoEl.duration) && target > videoEl.duration) target = Math.max(0, videoEl.duration - 0.1);
@@ -3417,16 +3761,51 @@
       metaEl.textContent = "";
       plainEl.textContent = m ? "No shots match the current filter." : "Open a match from Tagger or pick one from the Match dropdown above.";
       noteEl.classList.add("hidden");
+      el("ptOutcome23").textContent = "";
+      el("ptOutcomeBlock23").classList.add("hidden");
       strip.innerHTML = "";
       return;
     }
     var pt = shot.pt;
     var row = pt.row;
     var loc = pt.inTb ? ("Set " + pt.setNum + " " + (pt.tbLabel || "Tiebreak")) : ("Set " + pt.setNum + ", Game " + pt.gameNum);
-    titleEl.textContent = "Point " + pt.pointIndex + " (" + loc + ")";
-    metaEl.textContent = (pt.timing.isLegacyNoTimes ? "Legacy timestamps (no shot times) · " : "") +
-      "Start " + fmtTime(rowStartSec(row)) + (rowEndSec(row) != null ? (" · End " + fmtTime(rowEndSec(row))) : "");
-    plainEl.textContent = plainPointSummary(row, m.players, pt.roles, pt.autoReturner);
+    titleEl.textContent = "";
+    var titleMain23 = document.createElement("span");
+    titleMain23.textContent = "Point " + pt.pointIndex;
+    var titleLoc23 = document.createElement("span");
+    titleLoc23.className = "point-location23";
+    titleLoc23.textContent = " (" + loc + ")";
+    titleEl.appendChild(titleMain23);
+    titleEl.appendChild(titleLoc23);
+    metaEl.textContent = "";
+    var metaParts23 = [];
+    if (pt.timing.isLegacyNoTimes) metaParts23.push("Legacy timestamps (no shot times)");
+    metaParts23.push("Start " + fmtTime(rowStartSec(row)));
+    if (rowEndSec(row) != null) metaParts23.push("End " + fmtTime(rowEndSec(row)));
+    metaParts23.forEach(function (part) {
+      var line = document.createElement("div");
+      line.textContent = part;
+      metaEl.appendChild(line);
+    });
+    var summary23 = plainPointSummary(row, m.players, pt.roles, pt.autoReturner);
+    var summaryParts23 = summary23.split(" · ");
+    var outcome23 = el("ptOutcome23");
+    plainEl.textContent = "";
+    outcome23.textContent = "";
+    var leftParts23 = summaryParts23.length > 1 ? summaryParts23.slice(0, -1) : summaryParts23;
+    leftParts23.forEach(function (part) {
+      var line = document.createElement("div");
+      line.className = "point-line23";
+      line.textContent = part;
+      plainEl.appendChild(line);
+    });
+    if (summaryParts23.length > 1) {
+      var outLine23 = document.createElement("div");
+      outLine23.className = "point-line23";
+      outLine23.textContent = summaryParts23[summaryParts23.length - 1];
+      outcome23.appendChild(outLine23);
+    }
+    el("ptOutcomeBlock23").classList.toggle("hidden", !outcome23.textContent);
     if (row.notes && String(row.notes).trim()) {
       noteEl.textContent = "Note: " + String(row.notes).trim();
       noteEl.classList.remove("hidden");
@@ -3468,7 +3847,7 @@
         '</button>' + (i < ptShots.length - 1 ? '<span class="rarrow" aria-hidden="true">&rsaquo;</span>' : '') + '</span>'
       );
     }
-    strip.innerHTML = html.length ? '<span class="rally-spacer" aria-hidden="true"></span>' + html.join("") + '<span class="rally-spacer" aria-hidden="true"></span>' : "";
+    strip.innerHTML = html.length ? '<div class="rally-track23"><span class="rally-spacer" aria-hidden="true"></span>' + html.join("") + '<span class="rally-spacer" aria-hidden="true"></span></div>' : "";
     updatePlayheadHighlight();
   }
 
@@ -3646,6 +4025,8 @@
     renderPointCard(m, shot);
     renderEditor(m, shot);
     el("shotHeadActions").classList.toggle("hidden", el("shotPanel").classList.contains("hidden"));
+    el("finalRowBreak23").classList.toggle("hidden", el("secOutcome").classList.contains("hidden") || el("secSide").classList.contains("hidden"));
+    el("hitterCaption23").classList.toggle("hidden", el("shotPanel").classList.contains("hidden") || el("secHitter").classList.contains("hidden"));
     el("shotBanner").classList.toggle("hidden", el("shotPanel").classList.contains("hidden"));
     if (typeof syncLayout22 === "function") syncLayout22();
   }
@@ -3903,12 +4284,15 @@
     if (parsed != null) setShotExactTime(parsed);
     else renderShotTimeBar(currentShot());
   });
-  el("shotTimeRow").addEventListener("click", function (ev) {
-    var btn = ev.target && ev.target.closest ? ev.target.closest("[data-shot-nudge]") : null;
-    if (!btn) return;
-    var raw = btn.getAttribute("data-shot-nudge");
-    var delta = raw === "-1f" ? (-1 / 30) : (raw === "1f" ? (1 / 30) : Number(raw));
-    if (isFinite(delta)) nudgeCurrentShotTime(delta);
+  [["btnNudgeBackSmall", -0.1], ["btnNudgeFwdSmall", 0.1]].forEach(function (pair) {
+    el(pair[0]).addEventListener("click", function () {
+      if (!videoLoaded()) return;
+      var next = Math.max(0, videoEl.currentTime + pair[1]);
+      if (isFinite(videoEl.duration)) next = Math.min(next, videoEl.duration);
+      videoEl.currentTime = next;
+      updateTimeReadout();
+      updatePlayheadHighlight();
+    });
   });
   el("btnClearShotTime").addEventListener("click", clearShotExactTime);
 
@@ -4056,24 +4440,29 @@
   });
 
 
-  /* v0.02.2: fit the video to the browser window and center the selected shot. */
+  /* v0.02.3: fit the video to the browser window and center the selected shot. */
   function updateRallyScrollButtons22() {
     var strip = el("rallyStrip");
-    var max = Math.max(0, strip.scrollWidth - strip.clientWidth);
-    el("btnRallyLeft").disabled = strip.scrollLeft <= 1;
-    el("btnRallyRight").disabled = strip.scrollLeft >= max - 1;
+    var pills = Array.prototype.slice.call(strip.querySelectorAll(".rseg"));
+    var idx = pills.indexOf(strip.querySelector(".rseg.active"));
+    el("btnRallyLeft").disabled = !pills.length || idx <= 0;
+    el("btnRallyRight").disabled = !pills.length || idx < 0 || idx >= pills.length - 1;
   }
   function centerRally22() {
     var strip = el("rallyStrip");
     var pills = strip.querySelectorAll(".rseg");
-    if (!pills.length) { updateRallyScrollButtons22(); return; }
+    var track = strip.querySelector(".rally-track23");
+    if (!pills.length || !track) { updateRallyScrollButtons22(); return; }
     var first = pills[0], last = pills[pills.length - 1];
-    var a = strip.firstElementChild, b = strip.lastElementChild;
+    var a = track.firstElementChild, b = track.lastElementChild;
     if (a && a.classList.contains("rally-spacer")) a.style.width = Math.max(0, strip.clientWidth / 2 - first.getBoundingClientRect().width / 2 - 5) + "px";
     if (b && b.classList.contains("rally-spacer")) b.style.width = Math.max(0, strip.clientWidth / 2 - last.getBoundingClientRect().width / 2 - 5) + "px";
     var active = strip.querySelector(".rseg.active") || first;
+    strip.scrollLeft = 0;
+    track.style.transform = "translateX(0px)";
     var sr = strip.getBoundingClientRect(), br = active.getBoundingClientRect();
-    strip.scrollLeft += (br.left + br.width / 2) - (sr.left + sr.width / 2);
+    var dx = (sr.left + sr.width / 2) - (br.left + br.width / 2);
+    track.style.transform = "translateX(" + dx + "px)";
     el("ptPlain").title = el("ptPlain").textContent;
     el("ptNote").title = el("ptNote").textContent;
     updateRallyScrollButtons22();
@@ -4093,15 +4482,19 @@
       var top = main.getBoundingClientRect().top + window.scrollY;
       var below = el("pointCard").getBoundingClientRect().height + el("workGrid").getBoundingClientRect().height;
       h = window.innerHeight - top - padT - padB - gap * 2 - below - 1;
-      h = Math.min(h, window.innerHeight * 0.52);
+      var side = window.innerWidth >= 1600 ? 240 : 205;
+      h = Math.min(h, Math.max(160, availableW - side * 2 - gap * 2) / ratio);
     } else {
-      h = Math.min(window.innerHeight * 0.36, 400);
+      h = Math.min(window.innerHeight * 0.43, 470);
     }
     h = Math.min(h, availableW / ratio);
     h = Math.floor(Math.max(160, h));
     var w = Math.floor(Math.min(availableW, h * ratio));
     stage.style.height = h + "px";
     stage.style.width = w + "px";
+    el("pointCard").style.width = w + "px";
+    main.style.setProperty("--video-width23", w + "px");
+    main.style.setProperty("--video-height23", h + "px");
   }
   var layoutReady22 = false;
   function syncLayout22() {
@@ -4109,36 +4502,25 @@
     fitVideo22();
     centerRally22();
   }
-  el("rallyStrip").addEventListener("scroll", updateRallyScrollButtons22);
+  el("rallyStrip").addEventListener("scroll", function () {
+    if (this.scrollLeft !== 0) this.scrollLeft = 0;
+  });
+  el("rallyStrip").addEventListener("focusin", function () {
+    var strip = el("rallyStrip");
+    strip.scrollLeft = 0;
+  });
   function scrollRally22(dir) {
     var strip = el("rallyStrip");
     var pills = Array.prototype.slice.call(strip.querySelectorAll(".rseg"));
-    if (!pills.length) return;
-    var sr = strip.getBoundingClientRect(), mid = sr.left + sr.width / 2;
-    var nearest = 0, dist = Infinity;
-    pills.forEach(function (p, i) {
-      var r = p.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - mid);
-      if (d < dist) { dist = d; nearest = i; }
-    });
-    var target = Math.max(0, Math.min(pills.length - 1, nearest + dir * 2));
-    var tr = pills[target].getBoundingClientRect();
-    strip.scrollLeft += (tr.left + tr.width / 2) - mid;
-    updateRallyScrollButtons22();
+    var idx = pills.indexOf(strip.querySelector(".rseg.active"));
+    var target = pills[idx + dir];
+    if (idx >= 0 && target) jumpToKey(target.getAttribute("data-jump-key"), true);
+    else centerRally22();
   }
   el("btnRallyLeft").addEventListener("click", function () { scrollRally22(-1); });
   el("btnRallyRight").addEventListener("click", function () { scrollRally22(1); });
-  el("rallyStrip").addEventListener("wheel", function (ev) {
-    if (window.innerWidth <= 1200 && Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) return;
-    var delta = Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY;
-    if (!delta) return;
-    var max = this.scrollWidth - this.clientWidth;
-    if ((delta < 0 && this.scrollLeft <= 0) || (delta > 0 && this.scrollLeft >= max - 1)) return;
-    ev.preventDefault();
-    this.scrollLeft += delta;
-    updateRallyScrollButtons22();
-  }, { passive:false });
   videoEl.addEventListener("loadedmetadata", syncLayout22);
-  videoEl.addEventListener("resize", fitVideo22);
+  videoEl.addEventListener("resize", syncLayout22);
   window.addEventListener("resize", syncLayout22);
   layoutReady22 = true;
   if (typeof ResizeObserver === "function") {
@@ -4146,7 +4528,7 @@
     var fitObserver22 = new ResizeObserver(function () {
       if (fitPending22) return;
       fitPending22 = true;
-      requestAnimationFrame(function () { fitPending22 = false; fitVideo22(); });
+      requestAnimationFrame(function () { fitPending22 = false; syncLayout22(); });
     });
     fitObserver22.observe(el("pointCard"));
     fitObserver22.observe(el("workGrid"));
