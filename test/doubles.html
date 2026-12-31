@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>
+(function () {
+  "use strict";
+  if (typeof location === "undefined" || String(location.pathname || "").indexOf("/test/") === -1) return;
+  var PFX = "ttTEST:";
+  var DB_PFX = "ttTEST_";
+
+  // Patch Storage.prototype (localStorage & sessionStorage)
+  try {
+    var SP = Storage.prototype;
+    var origGet = SP.getItem;
+    var origSet = SP.setItem;
+    var origRem = SP.removeItem;
+    var origKey = SP.key;
+    var origClear = SP.clear;
+    var lenDesc = Object.getOwnPropertyDescriptor(SP, "length");
+    var origLen = lenDesc && lenDesc.get ? lenDesc.get : null;
+
+    function testKeys(store) {
+      var out = [];
+      var n = origLen ? origLen.call(store) : 0;
+      for (var i = 0; i < n; i++) {
+        var k = origKey.call(store, i);
+        if (typeof k === "string" && k.indexOf(PFX) === 0) out.push(k);
+      }
+      return out;
+    }
+
+    SP.getItem = function (k) { return origGet.call(this, PFX + String(k)); };
+    SP.setItem = function (k, v) { return origSet.call(this, PFX + String(k), String(v)); };
+    SP.removeItem = function (k) { return origRem.call(this, PFX + String(k)); };
+    SP.key = function (i) {
+      var ks = testKeys(this);
+      var idx = Number(i);
+      if (!(idx >= 0 && idx < ks.length)) return null;
+      return ks[idx].slice(PFX.length);
+    };
+    SP.clear = function () {
+      var ks = testKeys(this);
+      for (var i = 0; i < ks.length; i++) origRem.call(this, ks[i]);
+    };
+    if (origLen) {
+      Object.defineProperty(SP, "length", {
+        configurable: true,
+        enumerable: true,
+        get: function () { return testKeys(this).length; }
+      });
+    }
+  } catch (eSt) {}
+
+  // Wrap indexedDB.open and indexedDB.deleteDatabase
+  try {
+    if (typeof indexedDB !== "undefined" && indexedDB) {
+      var idbProto = Object.getPrototypeOf(indexedDB);
+      var origOpen = idbProto.open || indexedDB.open;
+      var origDel = idbProto.deleteDatabase || indexedDB.deleteDatabase;
+      if (typeof origOpen === "function") {
+        var wrappedOpen = function (name, version) {
+          var pName = DB_PFX + String(name);
+          return arguments.length >= 2 ? origOpen.call(this, pName, version) : origOpen.call(this, pName);
+        };
+        try { idbProto.open = wrappedOpen; } catch (e1) { indexedDB.open = wrappedOpen; }
+      }
+      if (typeof origDel === "function") {
+        var wrappedDel = function (name) {
+          return origDel.call(this, DB_PFX + String(name));
+        };
+        try { idbProto.deleteDatabase = wrappedDel; } catch (e2) { indexedDB.deleteDatabase = wrappedDel; }
+      }
+    }
+  } catch (eIdb) {}
+
+  // Wrap BroadcastChannel
+  try {
+    if (typeof window.BroadcastChannel === "function") {
+      var OrigBC = window.BroadcastChannel;
+      var TestBC = function BroadcastChannel(name) {
+        return new OrigBC(PFX + String(name));
+      };
+      TestBC.prototype = OrigBC.prototype;
+      window.BroadcastChannel = TestBC;
+    }
+  } catch (eBc) {}
+
+  // Prefix document.title and add fixed orange TEST badge
+  function applyTitleAndBadge() {
+    try {
+      if (document.title && document.title.indexOf("TEST ") !== 0) {
+        document.title = "TEST " + document.title;
+      }
+    } catch (eT) {}
+    try {
+      if (document.body && !document.getElementById("ttTestRealmBadge")) {
+        var b = document.createElement("div");
+        b.id = "ttTestRealmBadge";
+        b.textContent = "TEST";
+        b.setAttribute("aria-label", "Test realm active");
+        b.style.cssText = "position:fixed;top:6px;right:6px;z-index:2147483647;background:#ea580c;color:#ffffff;font:700 11px/1 system-ui,-apple-system,sans-serif;padding:4px 8px;border-radius:4px;letter-spacing:0.06em;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,0.25);";
+        document.body.appendChild(b);
+      }
+    } catch (eB) {}
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", applyTitleAndBadge);
+  } else {
+    applyTitleAndBadge();
+  }
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TT - Detailer</title>
+<!--
+  TennisTracker Doubles Tools redirect to Detailer v0.02.0
+  Preserves query string and hash so old tabs, bookmarks and handoffs open detailer.html seamlessly.
+-->
+<script>
+(function () {
+  "use strict";
+  var target = "./detailer.html" + (window.location.search || "") + (window.location.hash || "");
+  try { window.location.replace(target); } catch (_) { window.location.href = target; }
+})();
+</script>
+<noscript><meta http-equiv="refresh" content="0;url=./detailer.html"></noscript>
+</head>
+<body style="font-family:system-ui,-apple-system,sans-serif;padding:24px;color:#202124;">
+  <p>Doubles Tools is now <strong>TennisTracker Detailer</strong>. <a href="./detailer.html">Open Detailer</a></p>
+</body>
+</html>

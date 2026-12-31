@@ -1,0 +1,3796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>
+(function () {
+  "use strict";
+  if (typeof location === "undefined" || String(location.pathname || "").indexOf("/test/") === -1) return;
+  var PFX = "ttTEST:";
+  var DB_PFX = "ttTEST_";
+
+  // Patch Storage.prototype (localStorage & sessionStorage)
+  try {
+    var SP = Storage.prototype;
+    var origGet = SP.getItem;
+    var origSet = SP.setItem;
+    var origRem = SP.removeItem;
+    var origKey = SP.key;
+    var origClear = SP.clear;
+    var lenDesc = Object.getOwnPropertyDescriptor(SP, "length");
+    var origLen = lenDesc && lenDesc.get ? lenDesc.get : null;
+
+    function testKeys(store) {
+      var out = [];
+      var n = origLen ? origLen.call(store) : 0;
+      for (var i = 0; i < n; i++) {
+        var k = origKey.call(store, i);
+        if (typeof k === "string" && k.indexOf(PFX) === 0) out.push(k);
+      }
+      return out;
+    }
+
+    SP.getItem = function (k) { return origGet.call(this, PFX + String(k)); };
+    SP.setItem = function (k, v) { return origSet.call(this, PFX + String(k), String(v)); };
+    SP.removeItem = function (k) { return origRem.call(this, PFX + String(k)); };
+    SP.key = function (i) {
+      var ks = testKeys(this);
+      var idx = Number(i);
+      if (!(idx >= 0 && idx < ks.length)) return null;
+      return ks[idx].slice(PFX.length);
+    };
+    SP.clear = function () {
+      var ks = testKeys(this);
+      for (var i = 0; i < ks.length; i++) origRem.call(this, ks[i]);
+    };
+    if (origLen) {
+      Object.defineProperty(SP, "length", {
+        configurable: true,
+        enumerable: true,
+        get: function () { return testKeys(this).length; }
+      });
+    }
+  } catch (eSt) {}
+
+  // Wrap indexedDB.open and indexedDB.deleteDatabase
+  try {
+    if (typeof indexedDB !== "undefined" && indexedDB) {
+      var idbProto = Object.getPrototypeOf(indexedDB);
+      var origOpen = idbProto.open || indexedDB.open;
+      var origDel = idbProto.deleteDatabase || indexedDB.deleteDatabase;
+      if (typeof origOpen === "function") {
+        var wrappedOpen = function (name, version) {
+          var pName = DB_PFX + String(name);
+          return arguments.length >= 2 ? origOpen.call(this, pName, version) : origOpen.call(this, pName);
+        };
+        try { idbProto.open = wrappedOpen; } catch (e1) { indexedDB.open = wrappedOpen; }
+      }
+      if (typeof origDel === "function") {
+        var wrappedDel = function (name) {
+          return origDel.call(this, DB_PFX + String(name));
+        };
+        try { idbProto.deleteDatabase = wrappedDel; } catch (e2) { indexedDB.deleteDatabase = wrappedDel; }
+      }
+    }
+  } catch (eIdb) {}
+
+  // Wrap BroadcastChannel
+  try {
+    if (typeof window.BroadcastChannel === "function") {
+      var OrigBC = window.BroadcastChannel;
+      var TestBC = function BroadcastChannel(name) {
+        return new OrigBC(PFX + String(name));
+      };
+      TestBC.prototype = OrigBC.prototype;
+      window.BroadcastChannel = TestBC;
+    }
+  } catch (eBc) {}
+
+  // Prefix document.title and add fixed orange TEST badge
+  function applyTitleAndBadge() {
+    try {
+      if (document.title && document.title.indexOf("TEST ") !== 0) {
+        document.title = "TEST " + document.title;
+      }
+    } catch (eT) {}
+    try {
+      if (document.body && !document.getElementById("ttTestRealmBadge")) {
+        var b = document.createElement("div");
+        b.id = "ttTestRealmBadge";
+        b.textContent = "TEST";
+        b.setAttribute("aria-label", "Test realm active");
+        b.style.cssText = "position:fixed;top:6px;right:6px;z-index:2147483647;background:#ea580c;color:#ffffff;font:700 11px/1 system-ui,-apple-system,sans-serif;padding:4px 8px;border-radius:4px;letter-spacing:0.06em;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,0.25);";
+        document.body.appendChild(b);
+      }
+    } catch (eB) {}
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", applyTitleAndBadge);
+  } else {
+    applyTitleAndBadge();
+  }
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
+<title>TT - Detailer</title>
+<!--
+  TennisTracker Detailer v0.02.0
+  v0.02.0: Full-screen shot-by-shot Detailer for singles and doubles (replaces Doubles Tools v0.01.9; doubles.html forwards here).
+           Stores per-shot details in shotDetails, index-aligned with shotTimes and shotHitters.
+           Middle rally shots take side plus type tags; final shots edit outcome, shot type, miss detail and flags; serve and return quality use Tagger's flags; 1st serve fault miss syncs with -1n/-1w/-1g.
+           1st serve and last shot act as anchors with even estimate spreading between them, clickable rally strip with live playhead highlight, per-shot contact setting and nudges below the video, un-gapped 2nd-serve setting with per-point switch, SwingVision svShots suggestions with read-only speed and spin, and tight-cut point handoff query params.
+  v0.01.9 (Doubles Tools): One-click Reopen for the selected match's linked video, shared with Tagger. Remembers the last selected match.
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 13.5px;
+    color: #202124;
+    background: #f1f3f4;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  button, select, input { font-family: inherit; }
+  .hidden { display: none !important; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .tt-reopen-ico100 { display: inline-block; font-size: 15px; font-weight: 700; line-height: 1; margin-right: 5px; vertical-align: -1px; }
+
+  /* ---------- Top app bar ---------- */
+  .app-bar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 6px 12px;
+    min-height: 42px;
+    background: #fff;
+    border-bottom: 1px solid #dadce0;
+  }
+  .brand { font-size: 15.5px; font-weight: 800; color: #174ea6; white-space: nowrap; }
+  .brand small { font-weight: 600; color: #5f6368; font-size: 12px; margin-left: 4px; }
+  .tool-nav { display: flex; align-items: center; gap: 3px; }
+  .tool-nav a {
+    font-size: 13px; font-weight: 600; color: #3c4043; text-decoration: none;
+    padding: 4px 8px; border-radius: 6px; white-space: nowrap;
+  }
+  .tool-nav a:hover { background: #f1f3f4; color: #174ea6; }
+  .back-btn {
+    height: 30px; padding: 0 11px; border: 1px solid #dadce0; border-radius: 6px;
+    background: #f8f9fa; color: #174ea6; font-size: 13px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+  }
+  .back-btn:hover { background: #e8f0fe; border-color: #aecbfa; }
+  .match-sel-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .match-sel-wrap label {
+    font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px;
+    color: #5f6368; white-space: nowrap;
+  }
+  .match-sel {
+    height: 30px; max-width: 300px; padding: 0 8px; border: 1px solid #bdc1c6;
+    border-radius: 6px; background: #fff; color: #202124; font-size: 13.5px; font-weight: 600;
+  }
+  .btn-small {
+    height: 30px; padding: 0 10px; border: 1px solid #dadce0; border-radius: 6px;
+    background: #fff; color: #3c4043; font-size: 13px; font-weight: 600;
+    cursor: pointer; white-space: nowrap; position: relative;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .btn-small:hover:not(:disabled) { background: #f1f3f4; }
+  .btn-small:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-small.primary { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+  .btn-small.primary:hover:not(:disabled) { background: #1765cc; }
+  .btn-small.active { background: #e8f0fe; border-color: #1a73e8; color: #174ea6; }
+  .save-status {
+    margin-left: auto; font-size: 12.5px; font-weight: 600; color: #137333;
+    background: #e6f4ea; padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+  }
+  .save-status.muted { color: #5f6368; background: #f1f3f4; }
+  .save-status.warn { color: #b06000; background: #fef7e0; }
+
+  /* ---------- Keycap badges ---------- */
+  .kbcorner { padding-right: 26px !important; }
+  .kbcap {
+    position: absolute; top: 3px; right: 4px; min-width: 17px; height: 17px; padding: 0 4px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10.5px; font-weight: 700; line-height: 1;
+    color: #5f6368; background: #f1f3f4; border: 1px solid #dadce0; border-radius: 4px;
+    pointer-events: none;
+  }
+  .kbcap.second { right: 24px; }
+  .btn-small.primary .kbcap { color: #e8f0fe; background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.35); }
+
+  /* ---------- Main split layout ---------- */
+  .main {
+    flex: 1 1 auto; display: flex; min-height: 0; overflow: hidden;
+  }
+  .left {
+    flex: 1 1 58%; min-width: 0; display: flex; flex-direction: column;
+    padding: 10px 10px 10px 12px; gap: 8px; overflow-y: auto;
+  }
+  .right {
+    flex: 0 0 480px; width: 480px; max-width: 46%; min-width: 380px;
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 10px 12px 10px 6px; overflow-y: auto;
+  }
+
+  @media (max-width: 1080px) {
+    body { overflow: auto; height: auto; min-height: 100%; }
+    .main { flex-direction: column; overflow: visible; }
+    .left { flex: none; padding: 10px 12px 6px; overflow: visible; }
+    .right { flex: none; width: 100%; max-width: 100%; min-width: 0; padding: 6px 12px 16px; overflow: visible; }
+    .stage { min-height: 240px; max-height: 46vh; }
+  }
+
+  /* ---------- Video stage ---------- */
+  .stage {
+    position: relative; background: #111; border-radius: 8px; overflow: hidden;
+    flex: 1 1 320px; min-height: 260px; max-height: 54vh;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .stage video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+  .vid-badge {
+    position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.72); color: #fff;
+    padding: 4px 9px; border-radius: 5px; font-size: 12px; font-weight: 600;
+    max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .stage-empty {
+    text-align: center; color: #e8eaed; padding: 20px; max-width: 480px;
+  }
+  .stage-empty h3 { margin: 0 0 8px; font-size: 17px; color: #fff; }
+  .stage-empty p { margin: 0 0 12px; font-size: 13.5px; color: #bdc1c6; line-height: 1.45; }
+  .stage-hint {
+    margin: 0 0 10px; padding: 7px 11px; border-radius: 6px;
+    background: rgba(255,255,255,0.1); color: #e8f0fe; font-size: 13px;
+  }
+  .stage-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; }
+  .reopen-btn {
+    height: 34px; padding: 0 15px; font-size: 13.5px; font-weight: 700;
+    border: 1px solid #1a73e8; border-radius: 7px; background: #1a73e8; color: #fff;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .reopen-btn:hover { background: #1765cc; }
+
+  /* ---------- Timing controls (ALL below video) ---------- */
+  .timing-box {
+    background: #fff; border: 1px solid #dadce0; border-radius: 8px;
+    padding: 8px 10px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .transport {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  }
+  .time-readout {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 15px; font-weight: 700; color: #202124; padding: 0 6px;
+  }
+  .sep { width: 1px; height: 22px; background: #dadce0; margin: 0 2px; }
+  .auto-play-lbl {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600;
+    color: #3c4043; cursor: pointer; user-select: none;
+  }
+  .preroll-wrap {
+    display: inline-flex; align-items: center; gap: 6px; margin-left: auto;
+    font-size: 13px; font-weight: 600; color: #3c4043;
+  }
+  .preroll-wrap input[type="range"] { width: 118px; accent-color: #1a73e8; cursor: pointer; }
+  .preroll-wrap output {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px; font-weight: 700; color: #174ea6; min-width: 48px; text-align: right;
+  }
+  .shot-time-row {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+    padding-top: 6px; border-top: 1px solid #eceff1;
+  }
+  .shot-time-lbl { font-size: 12.5px; font-weight: 700; color: #5f6368; }
+  .shot-time-input {
+    width: 82px; height: 28px; padding: 0 7px; border: 1px solid #bdc1c6; border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13.5px; font-weight: 700; color: #202124; background: #fff;
+  }
+  .time-kind-badge {
+    font-size: 11.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+  }
+  .time-kind-badge.exact { background: #e6f4ea; color: #137333; }
+  .time-kind-badge.est { background: #fef7e0; color: #b06000; }
+  .time-kind-badge.sv { background: #e8f0fe; color: #174ea6; }
+  .nudge-btn {
+    height: 28px; padding: 0 7px; border: 1px solid #dadce0; border-radius: 5px;
+    background: #f8f9fa; color: #3c4043; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .nudge-btn:hover:not(:disabled) { background: #e8f0fe; border-color: #aecbfa; color: #174ea6; }
+  .nudge-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* ---------- Point summary & clickable Rally Strip ---------- */
+  .point-card {
+    background: #fff; border: 1px solid #dadce0; border-radius: 8px;
+    padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .pt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .pt-title { font-size: 15px; font-weight: 800; color: #202124; }
+  .pt-meta { font-size: 13px; font-weight: 600; color: #5f6368; }
+  .pt-plain { font-size: 13.5px; color: #3c4043; line-height: 1.4; }
+  .pt-note { font-size: 12.5px; color: #5f6368; background: #f8f9fa; padding: 5px 8px; border-radius: 6px; }
+  .rally-strip {
+    display: flex; align-items: stretch; flex-wrap: wrap; gap: 6px; padding-top: 4px;
+  }
+  .rseg {
+    position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+    padding: 6px 9px; border: 1.5px solid #dadce0; border-radius: 7px;
+    background: #fff; color: #202124; cursor: pointer; text-align: left;
+    min-width: 78px; transition: border-color 0.12s, background 0.12s;
+  }
+  .rseg:hover { border-color: #8ab4f8; background: #f8fbff; }
+  .rseg.anchor { background: #f8f9fa; border-color: #bdc1c6; }
+  .rseg.marked { border-color: #81c995; background: #f4fbf6; }
+  .rseg.sv-suggest { border-style: dashed; border-color: #8ab4f8; }
+  .rseg.active {
+    border-color: #1a73e8; background: #e8f0fe; box-shadow: 0 0 0 2px rgba(26,115,232,0.22);
+  }
+  .rseg.playhead::after {
+    content: ""; position: absolute; top: -4px; left: 8px; right: 8px; height: 4px;
+    border-radius: 2px; background: #137333;
+  }
+  .rseg-top { display: flex; align-items: center; gap: 5px; width: 100%; font-size: 12px; font-weight: 800; color: #174ea6; }
+  .rseg-tag { font-size: 12.5px; font-weight: 700; color: #202124; }
+  .rseg-sub { font-size: 11.5px; color: #5f6368; display: flex; align-items: center; gap: 4px; }
+  .rseg-sub .est { color: #b06000; font-style: italic; }
+  .rseg-sub .sv-mini { color: #174ea6; font-weight: 700; }
+  .auto-name { font-style: italic; color: #5f6368; }
+
+  /* ---------- Right panel cards ---------- */
+  .card {
+    background: #fff; border: 1px solid #dadce0; border-radius: 8px; padding: 10px 12px;
+  }
+  .progress-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .prog-text { font-size: 13.5px; font-weight: 700; color: #202124; }
+  .filter-sel {
+    height: 30px; padding: 0 8px; border: 1px solid #bdc1c6; border-radius: 6px;
+    background: #fff; font-size: 13px; font-weight: 600; color: #202124;
+  }
+  .nav-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .pt-sel {
+    height: 30px; padding: 0 8px; border: 1px solid #bdc1c6; border-radius: 6px;
+    background: #fff; font-size: 13px; font-weight: 600; color: #202124; max-width: 145px;
+  }
+
+  /* ---------- Un-gapped 2nd-serve setting ---------- */
+  .serve-mode-card {
+    display: flex; flex-direction: column; gap: 7px;
+    background: #f8fbff; border-color: #c6dafc;
+  }
+  .serve-mode-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .serve-mode-lbl { font-size: 12.5px; font-weight: 700; color: #3c4043; }
+  .seg-group { display: inline-flex; border: 1px solid #bdc1c6; border-radius: 6px; overflow: hidden; background: #fff; }
+  .seg-btn {
+    height: 28px; padding: 0 10px; border: 0; background: transparent;
+    font-size: 12.5px; font-weight: 600; color: #3c4043; cursor: pointer;
+  }
+  .seg-btn + .seg-btn { border-left: 1px solid #dadce0; }
+  .seg-btn.active { background: #1a73e8; color: #fff; }
+  .help-q {
+    width: 24px; height: 24px; border-radius: 50%; border: 1px solid #bdc1c6;
+    background: #fff; color: #174ea6; font-size: 13px; font-weight: 800;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .help-q:hover { background: #e8f0fe; border-color: #1a73e8; }
+  .help-pop {
+    font-size: 12.5px; color: #3c4043; background: #fff; border: 1px solid #aecbfa;
+    border-radius: 6px; padding: 8px 10px; line-height: 1.45;
+  }
+  .per-point-row {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+    padding-top: 6px; border-top: 1px solid #d2e3fc;
+  }
+
+  /* ---------- Shot editor panel ---------- */
+  .shot-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; border-radius: 7px; background: #e8f0fe; border: 1px solid #aecbfa;
+    margin-bottom: 10px;
+  }
+  .shot-banner-title { font-size: 15px; font-weight: 800; color: #174ea6; }
+  .shot-banner-meta { font-size: 12.5px; font-weight: 600; color: #3c4043; }
+  .sv-info-bar {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+    padding: 7px 10px; margin-bottom: 10px; border-radius: 7px;
+    background: #eef6ff; border: 1px solid #b6d4fe; font-size: 12.5px; color: #174ea6;
+  }
+  .sv-info-stats { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-weight: 600; }
+
+  .sec-block { margin-bottom: 10px; }
+  .sec-block:last-child { margin-bottom: 0; }
+  .sec-lbl {
+    font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.35px;
+    color: #5f6368; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;
+  }
+
+  /* Doubles team hitter grid: Team 1 LEFT, Team 2 RIGHT */
+  .teams-split {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  .team-col {
+    border: 1.5px solid #dadce0; border-radius: 8px; padding: 7px;
+    background: #f8f9fa; display: flex; flex-direction: column; gap: 6px;
+  }
+  .team-col.active-turn { border-color: #1a73e8; background: #f3f8ff; }
+  .team-col.off-turn { opacity: 0.78; }
+  .team-col-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; font-weight: 800; color: #3c4043;
+  }
+  .turn-tag {
+    font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+    background: #1a73e8; color: #fff;
+  }
+  .pbtn {
+    position: relative; width: 100%; min-height: 44px; padding: 6px 46px 6px 10px;
+    border: 1.5px solid #dadce0; border-radius: 7px; background: #fff;
+    color: #202124; cursor: pointer; text-align: left;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .pbtn:hover { border-color: #8ab4f8; background: #f8fbff; }
+  .pbtn.selected { border-color: #1a73e8; background: #e8f0fe; box-shadow: 0 0 0 2px rgba(26,115,232,0.18); }
+  .pname { font-size: 14px; font-weight: 700; color: #202124; }
+  .prole { font-size: 11.5px; color: #5f6368; }
+
+  /* Tag buttons */
+  .tag-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tbtn {
+    position: relative; height: 34px; padding: 0 28px 0 11px;
+    border: 1.5px solid #dadce0; border-radius: 7px; background: #fff;
+    color: #202124; font-size: 13.5px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center;
+  }
+  .tbtn:hover:not(:disabled) { border-color: #8ab4f8; background: #f8fbff; }
+  .tbtn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .tbtn.active { border-color: #1a73e8; background: #1a73e8; color: #fff; }
+  .tbtn.active .kbcap { color: #e8f0fe; background: rgba(255,255,255,0.22); border-color: rgba(255,255,255,0.38); }
+  .tbtn.sv-sug { border-style: dashed; border-color: #1a73e8; background: #eef6ff; color: #174ea6; }
+  .tbtn.no-kbd { padding-right: 12px; }
+
+  .shot-footer-row {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+    margin-top: 10px; padding-top: 8px; border-top: 1px solid #eceff1;
+  }
+
+  /* ---------- Collapsible Keyboard Shortcuts ---------- */
+  .shortcuts-sec {
+    background: #fff; border-top: 1.5px solid #dadce0; border-bottom: 1.5px solid #dadce0;
+    border-left: 1px solid #dadce0; border-right: 1px solid #dadce0; border-radius: 8px;
+    overflow: hidden;
+  }
+  .shortcuts-toggle {
+    width: 100%; padding: 9px 12px; border: 0; background: #f8f9fa; color: #202124;
+    font-size: 13.5px; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; text-align: left;
+  }
+  .shortcuts-toggle:hover { background: #e8f0fe; color: #174ea6; }
+  .shortcuts-body { padding: 10px 12px; font-size: 12.5px; color: #3c4043; border-top: 1px solid #eceff1; }
+  .kb-list { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; }
+  .kb-item { display: flex; align-items: center; gap: 6px; }
+  .kb-key {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px; font-weight: 700; background: #f1f3f4; border: 1px solid #dadce0;
+    border-radius: 4px; padding: 1px 6px; color: #202124; white-space: nowrap;
+  }
+
+  /* ---------- Empty state & Toast ---------- */
+  .empty-box {
+    text-align: center; padding: 24px 16px; color: #5f6368; font-size: 14px; line-height: 1.5;
+  }
+  .storage-warn {
+    background: #fce8e6; color: #a50e0e; border-bottom: 1px solid #f28b82;
+    padding: 8px 14px; font-size: 13.5px; font-weight: 700; text-align: center;
+  }
+  .toast {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%) translateY(12px);
+    background: #202124; color: #fff; padding: 8px 14px; border-radius: 8px;
+    font-size: 13.5px; font-weight: 600; opacity: 0; pointer-events: none;
+    transition: opacity 0.16s, transform 0.16s; z-index: 9999;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+<script>
+(function () {
+  "use strict";
+  var page = "detailer", version = "0.02.0", outdated = false;
+  var KEY = "tennisTracker.pageVersions";
+  var LIB = "tennisTrackerWebTagger.libraryV1";
+  var nativeSet = Storage.prototype.setItem, nativeRemove = Storage.prototype.removeItem;
+  function newer(a, b) {
+    var x = String(a || "").split(".").map(Number), y = String(b || "").split(".").map(Number);
+    if (!a || !b || x.some(isNaN) || y.some(isNaN)) return false;
+    for (var i = 0; i < Math.max(x.length, y.length); i++) {
+      var d = (x[i] || 0) - (y[i] || 0);
+      if (d) return d > 0;
+    }
+    return false;
+  }
+  function read() { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } }
+  function stop() {
+    if (outdated) return;
+    outdated = true;
+    function show() {
+      if (document.getElementById("ttRefreshVersion")) return;
+      var b = document.createElement("div");
+      b.id = "ttRefreshVersion";
+      b.setAttribute("role", "status");
+      b.style.cssText = "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff8dc;color:#333;border:1px solid #c9b458;border-radius:6px;padding:8px 12px;font:15px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.15)";
+      b.appendChild(document.createTextNode("A newer version is open in another tab. Refresh this tab to keep editing. "));
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.innerHTML = '<span class="tt-reopen-ico100" aria-hidden="true">&#8635;</span> Refresh';
+      btn.onclick = function () { location.reload(); };
+      b.appendChild(btn);
+      document.body.appendChild(b);
+    }
+    if (document.body) show(); else document.addEventListener("DOMContentLoaded", show);
+  }
+  function see(p, v) { if (p === page && newer(v, version)) stop(); }
+  var known = read();
+  see(page, known[page]);
+  if (!outdated) { known[page] = version; try { nativeSet.call(localStorage, KEY, JSON.stringify(known)); } catch (e) {} }
+  Storage.prototype.setItem = function (k, v) {
+    if (outdated && this === window.localStorage && (k === LIB || k === "tennisTrackerWebTagger.v1" || k === LIB + ".tabMark" || k === "tennisTrackerWebTagger.latestMatchJson" || k === "tt_lib_dirty_v1")) return;
+    return nativeSet.call(this, k, v);
+  };
+  Storage.prototype.removeItem = function (k) {
+    if (outdated && this === window.localStorage && (k === LIB || k === "tennisTrackerWebTagger.v1" || k === LIB + ".tabMark" || k === "tennisTrackerWebTagger.latestMatchJson")) return;
+    return nativeRemove.call(this, k);
+  };
+  if (typeof BroadcastChannel === "function") {
+    var post = BroadcastChannel.prototype.postMessage;
+    var channel = new BroadcastChannel("tt-sync");
+    BroadcastChannel.prototype.postMessage = function (data) {
+      if (this.name === "tt-sync" && data && typeof data === "object" && !Array.isArray(data)) {
+        if (outdated && ["library-updated", "library-changed", "match-updated", "mismatch-resolved", "doubles-shot-hitters"].indexOf(data.type) >= 0) return;
+        data = Object.assign({}, data, { ttPage: page, ttVersion: version });
+      }
+      return post.call(this, data);
+    };
+    channel.addEventListener("message", function (ev) {
+      var d = ev && ev.data;
+      if (!d || typeof d !== "object") return;
+      see(d.ttPage, d.ttVersion);
+      if (!outdated && d.ttPage === page && d.ttVersion && newer(version, d.ttVersion) && d.type !== "tt-version") {
+        try { channel.postMessage({ type: "tt-version" }); } catch (e) {}
+      }
+    });
+    try { channel.postMessage({ type: "tt-version" }); } catch (e) {}
+  }
+  window.addEventListener("storage", function (ev) { if (ev.key === KEY) { var k = read(); see(page, k[page]); } });
+  window.TTVersion = { page: page, version: version, outdated: function () { return outdated; } };
+})();
+</script>
+<script>
+/* Keep focused library text fields under the user's control until they finish typing. */
+(function () {
+  "use strict";
+  var CFG = {"page": "doubles", "fields": [], "dynamic": true, "exclude": []};
+  var states = new WeakMap(), tracked = [], custom = new Map();
+  var allow = 0, rendering = 0, syncing = 0, replaying = false, committing = false;
+  var protos = [HTMLInputElement.prototype, HTMLTextAreaElement.prototype];
+  var valueDesc = new Map();
+  protos.forEach(function (p) { valueDesc.set(p, Object.getOwnPropertyDescriptor(p, "value")); });
+  var nativeFocus = HTMLElement.prototype.focus;
+  var nativeBlur = HTMLElement.prototype.blur;
+
+  function mode(e) {
+    if (!e || (e.tagName !== "INPUT" && e.tagName !== "TEXTAREA") || e.readOnly || e.disabled) return "";
+    var type = e.tagName === "TEXTAREA" ? "textarea" : String(e.type || "text").toLowerCase();
+    if (["text","search","date","textarea","url","number","tel","email"].indexOf(type) < 0) return "";
+    for (var i = 0; i < CFG.fields.length; i++) {
+      try { if (e.matches(CFG.fields[i][0])) return CFG.fields[i][1]; } catch (x) {}
+    }
+    if (CFG.dynamic && !e.closest("#peStartEnd") && CFG.exclude.indexOf(e.id) < 0) return "protect";
+    return "";
+  }
+  function desc(e) { return valueDesc.get(e.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype); }
+  function get(e) { return desc(e).get.call(e); }
+  function raw(e, v) { desc(e).set.call(e, v); }
+  function unlocked(fn) { allow++; try { return fn(); } finally { allow--; } }
+  function state(e) {
+    var s = states.get(e);
+    if (!s) {
+      s = { el:e, committed:get(e), dirty:false, timer:null, composing:false, blocked:false, latest:null, context:null };
+      states.set(e,s); tracked.push(s);
+    }
+    return s;
+  }
+  function locked(e) {
+    if (allow || !e || document.activeElement !== e) return false;
+    var m = mode(e);
+    if (!m) return false;
+    if (m === "sync") return syncing > 0;
+    return true;
+  }
+  protos.forEach(function (p) {
+    var d = valueDesc.get(p);
+    Object.defineProperty(p, "value", {
+      configurable:d.configurable, enumerable:d.enumerable, get:d.get,
+      set:function (v) {
+        if (locked(this)) {
+          var s=state(this); s.blocked=true; s.latest=v == null ? "" : String(v);
+          return;
+        }
+        d.set.call(this,v);
+        var st=states.get(this);
+        if (st && !st.dirty && !allow && document.activeElement !== this) st.committed=get(this);
+      }
+    });
+    ["select","setSelectionRange","setRangeText"].forEach(function (name) {
+      var orig=p[name]; if (!orig) return;
+      p[name]=function () {
+        if (locked(this)) return;
+        return orig.apply(this,arguments);
+      };
+    });
+  });
+  var nativeSetRange = new Map();
+  // Escape needs to restore the value without leaving a selection behind.
+  HTMLElement.prototype.focus = function () {
+    var a=document.activeElement;
+    if (syncing && a && mode(a) && mode(a)!=="sync") return;
+    if (syncing && a && mode(a)==="sync") return;
+    return nativeFocus.apply(this,arguments);
+  };
+  HTMLElement.prototype.blur = function () {
+    if (syncing && this===document.activeElement && mode(this)) return;
+    return nativeBlur.apply(this,arguments);
+  };
+
+  function identity(e, root) {
+    if (e.id) return e.tagName+"#"+e.id;
+    var out=[e.tagName];
+    Array.prototype.forEach.call(e.attributes,function(a){ if(a.name.indexOf("data-")===0) out.push(a.name+"="+a.value); });
+    if(e.classList && e.classList.contains("pname")) out.push(".pname");
+    for(var p=e.parentElement;p;p=p.parentElement){
+      Array.prototype.forEach.call(p.attributes,function(a){
+        if(["data-id","data-key","data-mid"].indexOf(a.name)>=0) out.push(p.tagName+":"+a.name+"="+a.value);
+      });
+      if(p===root) break;
+      if(p.id){out.push("#"+p.id);break;}
+    }
+    return out.join("|");
+  }
+  function selection(e) {
+    try { return {start:e.selectionStart,end:e.selectionEnd,dir:e.selectionDirection,left:e.scrollLeft}; }
+    catch(x){return {start:null,end:null,left:e.scrollLeft};}
+  }
+  var nativeSelections=new Map();
+  protos.forEach(function(p){nativeSelections.set(p,p.setSelectionRange);});
+
+  function preserve(container, fn, self) {
+    var e=document.activeElement;
+    if(rendering || !e || !mode(e) || !container || !container.contains || !container.contains(e)) return fn();
+    var key=identity(e,null), val=get(e), sel=selection(e);
+    var oldRow=e.closest("tr"), oldRowNext=oldRow && oldRow.nextSibling;
+    rendering++;
+    try {
+      var result=fn();
+      if(!e.isConnected){
+        var scope=container.isConnected ? container : document;
+        var replacement=null;
+        var list=scope.querySelectorAll ? scope.querySelectorAll("input,textarea") : [];
+        for(var i=0;i<list.length;i++){
+          if(identity(list[i],null)===key){replacement=list[i];break;}
+        }
+        if(replacement && replacement.parentNode){
+          replacement.parentNode.replaceChild(e,replacement);
+        } else if(oldRow && container.isConnected && container.tagName==="TBODY"){
+          container.appendChild(oldRow);
+        }
+      }
+      if(e.isConnected){
+        unlocked(function(){
+          if(get(e)!==val) raw(e,val);
+          if(document.activeElement!==e) nativeFocus.call(e,{preventScroll:true});
+          if(sel.start!==null && sel.start!==undefined){
+            try{nativeSelections.get(e.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype).call(e,sel.start,sel.end,sel.dir||"none");}catch(x){}
+          }
+          e.scrollLeft=sel.left;
+        });
+      }
+      return result;
+    } finally { rendering--; }
+  }
+  ["innerHTML","outerHTML"].forEach(function(name){
+    var d=Object.getOwnPropertyDescriptor(Element.prototype,name);
+    if(!d||!d.set)return;
+    Object.defineProperty(Element.prototype,name,{
+      configurable:d.configurable,enumerable:d.enumerable,get:d.get,
+      set:function(v){
+        var self=this;
+        return preserve(name==="outerHTML"?this.parentNode:this,function(){d.set.call(self,v);});
+      }
+    });
+  });
+  (function(){
+    var d=Object.getOwnPropertyDescriptor(Node.prototype,"textContent");
+    Object.defineProperty(Node.prototype,"textContent",{
+      configurable:d.configurable,enumerable:d.enumerable,get:d.get,
+      set:function(v){var self=this;return preserve(this,function(){d.set.call(self,v);});}
+    });
+  })();
+  function patchMethod(p,name,parent){
+    var orig=p[name];if(!orig)return;
+    p[name]=function(){
+      var self=this,args=arguments;
+      return preserve(parent?this.parentNode:this,function(){return orig.apply(self,args);});
+    };
+  }
+  patchMethod(Node.prototype,"removeChild",false);
+  patchMethod(Node.prototype,"replaceChild",false);
+  patchMethod(Element.prototype,"replaceChildren",false);
+  patchMethod(Element.prototype,"remove",true);
+
+  function clear(s){if(s.timer){clearTimeout(s.timer);s.timer=null;}}
+  function fire(e,type){
+    var prev=replaying;replaying=true;
+    try{e.dispatchEvent(new Event(type,{bubbles:true}));}finally{replaying=prev;}
+  }
+  function commit(e,reason){
+    var s=states.get(e);if(!s)return;
+    clear(s);
+    if(!s.dirty || s.committing)return;
+    var m=mode(e)||s.mode;
+    s.committing=true;s.dirty=false;
+    try{
+      var c=custom.get(e);
+      if(c){c.commit(reason||"idle");}
+      else if(m==="input" || m==="input-change"){
+        fire(e,"input");
+        if(m==="input-change")fire(e,"change");
+      }else if(m==="change"){fire(e,"change");}
+      s.committed=get(e);
+    }finally{s.committing=false;}
+  }
+  function flush(reason){
+    tracked.slice().forEach(function(s){if(s.dirty)commit(s.el,reason||"flush");});
+    tracked=tracked.filter(function(s){return s.el.isConnected || s.dirty || s.el===document.activeElement;});
+  }
+  function schedule(s){
+    clear(s);
+    s.timer=setTimeout(function(){
+      s.timer=null;
+      if(s.composing){schedule(s);return;}
+      commit(s.el,"idle");
+    },1500);
+  }
+
+  window.addEventListener("focusin",function(ev){
+    var e=ev.target;
+    if(!mode(e)||rendering)return;
+    var s=state(e);
+    s.mode=mode(e);
+    if(!s.dirty){s.committed=get(e);s.blocked=false;}
+    var c=custom.get(e);
+    if(c&&c.focus)c.focus();
+  },true);
+
+  window.addEventListener("input",function(ev){
+    var e=ev.target,m=mode(e);
+    if(!m||replaying)return;
+    var s=state(e);s.mode=m;
+    if(m==="protect"||m==="sync")return;
+    s.dirty=true;
+    if(m!=="custom" || custom.has(e)){
+      ev.stopImmediatePropagation();
+    }
+    schedule(s);
+  },true);
+
+  window.addEventListener("change",function(ev){
+    var e=ev.target,m=mode(e);
+    if(!m||replaying||m==="protect"||m==="sync")return;
+    var s=state(e);
+    if(m==="change"||m==="input-change"||m==="custom"){
+      if(ev.isTrusted && get(e)!==s.committed && !s.canceled) s.dirty=true;
+      ev.stopImmediatePropagation();
+      if(s.dirty){
+        if(e.type==="date" && document.activeElement===e){schedule(s);}
+        else if(document.activeElement!==e){commit(e,"blur");}
+        else if(m==="custom"||m==="change"){
+          // Enter is handled by keydown. A native change while still focused waits for idle.
+          if(!s.timer)schedule(s);
+        }else if(!s.timer)schedule(s);
+      }
+      return;
+    }
+    if(m==="input"){
+      // Native change follows blur; commit any remaining input first.
+      if(s.dirty)commit(e,"change");
+    }
+  },true);
+
+  ["blur","focusout"].forEach(function(type){
+    window.addEventListener(type,function(ev){
+      var e=ev.target;
+      if(!mode(e))return;
+      if(rendering){ev.stopImmediatePropagation();return;}
+      if(type==="blur"){
+        var s=states.get(e);
+        if(s){
+          commit(e,"blur");
+          var c=custom.get(e);
+          if(c&&c.blur)c.blur();
+          s.canceled=false;
+        }
+      }
+    },true);
+  });
+
+  window.addEventListener("keydown",function(ev){
+    var e=ev.target,m=mode(e);
+    if(!m||m==="protect"||m==="sync"||m==="modal")return;
+    if(ev.isComposing||ev.keyCode===229)return;
+    var s=state(e);
+    if(ev.key==="Enter"){
+      if(e.tagName==="TEXTAREA")return;
+      commit(e,"enter");
+      var c=custom.get(e);
+      if(m==="custom"||m==="change"||m==="input"||m==="input-change"){
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        if(c&&c.enter)c.enter();
+        else if(m==="change" && CFG.page==="library") nativeBlur.call(e);
+      }
+    }else if(ev.key==="Escape"){
+      if(s.dirty){
+        clear(s);s.dirty=false;s.canceled=true;
+        unlocked(function(){raw(e,s.committed);});
+        var c2=custom.get(e);if(c2&&c2.cancel)c2.cancel();
+        ev.preventDefault();ev.stopImmediatePropagation();
+      }else if(m==="custom"){
+        ev.preventDefault();ev.stopImmediatePropagation();
+      }
+    }
+  },true);
+
+  window.addEventListener("compositionstart",function(ev){if(mode(ev.target))state(ev.target).composing=true;},true);
+  window.addEventListener("compositionend",function(ev){var s=states.get(ev.target);if(s){s.composing=false;if(s.dirty)schedule(s);}},true);
+  // A button can act on pointerdown without moving focus. Save pending text before that action.
+  window.addEventListener("pointerdown",function(ev){
+    var a=document.activeElement;
+    if(a&&mode(a)&&ev.target!==a){var s=states.get(a);if(s&&s.dirty)commit(a,"blur");}
+  },true);
+  window.addEventListener("click",function(ev){
+    var a=document.activeElement;
+    if(a&&mode(a)&&ev.target!==a){var s=states.get(a);if(s&&s.dirty)commit(a,"blur");}
+  },true);
+  window.addEventListener("pagehide",function(){flush("unload");},true);
+  window.addEventListener("beforeunload",function(){flush("unload");},true);
+  document.addEventListener("visibilitychange",function(){if(document.hidden)flush("hidden");},true);
+
+  window.TTEdit= {
+    register:function(e,h){if(e)custom.set(e,h);},
+    commit:commit,flush:flush,
+    pending:function(e){if(e){var s=states.get(e);return Boolean(s&&s.dirty);}return tracked.some(function(s){return s.dirty;});},
+    active:function(){var a=document.activeElement;return Boolean(a&&mode(a));},
+    focused:function(e){return Boolean(e&&document.activeElement===e&&mode(e));},
+    set:function(e,v){unlocked(function(){raw(e,v);});var s=states.get(e);if(s&&!s.dirty)s.committed=get(e);},
+    reset:function(e){var s=states.get(e);if(s){clear(s);s.dirty=false;s.committed=get(e);s.blocked=false;}},
+    sync:function(fn){
+      var a=document.activeElement, keep=a&&mode(a)?a:null;
+      var val=keep?get(keep):null, sel=keep?selection(keep):null;
+      syncing++;
+      try{return fn();}
+      finally{
+        syncing--;
+        if(keep&&keep.isConnected){
+          unlocked(function(){
+            if(get(keep)!==val)raw(keep,val);
+            if(document.activeElement!==keep)nativeFocus.call(keep,{preventScroll:true});
+            if(sel&&sel.start!==null&&sel.start!==undefined){
+              try{
+                if(keep.selectionStart!==sel.start||keep.selectionEnd!==sel.end)
+                  nativeSelections.get(keep.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype).call(keep,sel.start,sel.end,sel.dir||"none");
+              }catch(x){}
+            }
+          });
+        }
+      }
+    }
+  };
+})();
+</script>
+</head>
+<body>
+
+</head>
+<body>
+
+<div class="storage-warn hidden" id="storageWarn" role="alert">
+  Browser storage is full. Your latest change could not be saved. Export your library file in Library or clear old browser data before closing this tab.
+</div>
+
+<div class="app-bar">
+  <div class="brand">TennisTracker <small>Detailer v0.02.0</small></div>
+  <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
+  <button type="button" class="back-btn" id="btnBackTagger" title="Return to the Tagger tab without reloading it">Back to Tagger</button>
+  <div class="match-sel-wrap">
+    <label for="matchSelect">Match</label>
+    <select id="matchSelect" class="match-sel"></select>
+  </div>
+  <button type="button" class="btn-small" id="btnOpenVideo" title="Open the local video file for this match">Open Video...</button>
+  <input type="file" id="videoInput" accept="video/*" class="hidden">
+  <div class="save-status muted" id="saveStatus">Ready</div>
+</div>
+
+<div class="main">
+  <div class="left">
+    <div class="stage" id="videoStage">
+      <video id="localVideo" class="hidden" playsinline preload="auto"></video>
+      <div class="vid-badge hidden" id="vidBadge"></div>
+      <div class="stage-empty" id="stageEmpty">
+        <h3>Shot-by-Shot Detailer</h3>
+        <p>Load the match video to jump to each shot's contact time, set exact anchors, and tag every shot. You can also review and edit tags right away without video.</p>
+        <div class="stage-hint hidden" id="videoHint"></div>
+        <div class="stage-actions" id="stageActions">
+          <button type="button" class="reopen-btn hidden" id="btnReopenVideo"></button>
+          <button type="button" class="btn-small primary" id="btnOpenVideoStage">Open Local Video...</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="timing-box" id="timingBox">
+      <div class="transport">
+        <button type="button" class="btn-small kbcorner" id="btnPlayPause" title="Play or pause video (Space, K, or Z)">Play <kbd class="kbcap">K</kbd></button>
+        <button type="button" class="btn-small kbcorner" id="btnReplayShot" title="Jump back to this shot and play (R)">Replay <kbd class="kbcap">R</kbd></button>
+        <button type="button" class="btn-small" id="btnNudgeBack" title="Step video back 0.5s (Shift for 0.1s, Left Arrow)">-0.5s</button>
+        <button type="button" class="btn-small" id="btnNudgeFwd" title="Step video forward 0.5s (Shift for 0.1s, Right Arrow)">+0.5s</button>
+        <button type="button" class="btn-small kbcorner" id="btnFrameBack" title="Pause and step back one frame (1/30s)">-1 frame <kbd class="kbcap">,</kbd></button>
+        <button type="button" class="btn-small kbcorner" id="btnFrameFwd" title="Pause and step forward one frame (1/30s)">+1 frame <kbd class="kbcap">.</kbd></button>
+        <button type="button" class="btn-small primary kbcorner" id="btnSetContact" title="Save the current video time as this shot's exact contact time (C). Undoable.">Set contact <kbd class="kbcap">C</kbd></button>
+        <span class="sep"></span>
+        <span class="time-readout" id="timeReadout">0:00.00</span>
+        <label class="auto-play-lbl" title="Play briefly when jumping to a shot instead of pausing on the frame">
+          <input type="checkbox" id="chkAutoPlay"> Auto-play
+        </label>
+        <div class="preroll-wrap">
+          <label for="preRollSlider">Time adjustment</label>
+          <input type="range" id="preRollSlider" min="-5" max="3" step="0.1" value="-2" title="Shifts where video starts when jumping to a shot. Minus starts earlier, plus starts later.">
+          <output id="preRollValue" for="preRollSlider">-2.00s</output>
+        </div>
+      </div>
+
+      <div class="shot-time-row" id="shotTimeRow">
+        <span class="shot-time-lbl">Shot time</span>
+        <input type="text" id="shotTimeInput" class="shot-time-input" placeholder="0:00.00" title="Edit this shot's contact timestamp (seconds or m:ss.dd) and press Enter">
+        <span class="time-kind-badge est" id="shotTimeKind">Est</span>
+        <button type="button" class="nudge-btn" data-shot-nudge="-0.5" title="Move this shot's saved time back 0.5s">-0.5s</button>
+        <button type="button" class="nudge-btn" data-shot-nudge="-0.1" title="Move this shot's saved time back 0.1s">-0.1s</button>
+        <button type="button" class="nudge-btn" data-shot-nudge="-1f" title="Move this shot's saved time back 1 frame (1/30s)">-1f</button>
+        <button type="button" class="nudge-btn" data-shot-nudge="1f" title="Move this shot's saved time forward 1 frame (1/30s)">+1f</button>
+        <button type="button" class="nudge-btn" data-shot-nudge="0.1" title="Move this shot's saved time forward 0.1s">+0.1s</button>
+        <button type="button" class="nudge-btn" data-shot-nudge="0.5" title="Move this shot's saved time forward 0.5s">+0.5s</button>
+        <button type="button" class="nudge-btn hidden" id="btnClearShotTime" title="Remove this shot's saved exact time so it spreads from the anchors again">Clear time</button>
+        <span class="sep"></span>
+        <button type="button" class="btn-small kbcorner" id="btnJumpFirst" title="Jump to the 1st serve anchor (Q)">1st serve <kbd class="kbcap">Q</kbd></button>
+        <button type="button" class="btn-small kbcorner" id="btnJumpLast" title="Jump to the last shot anchor (E)">Last shot <kbd class="kbcap">E</kbd></button>
+      </div>
+    </div>
+
+    <div class="point-card" id="pointCard">
+      <div class="pt-head">
+        <div class="pt-title" id="ptTitle">No match loaded</div>
+        <div class="pt-meta" id="ptMeta"></div>
+      </div>
+      <div class="pt-plain" id="ptPlain">Open a match from Tagger or pick one from the Match dropdown above.</div>
+      <div class="pt-note hidden" id="ptNote"></div>
+      <div class="rally-strip" id="rallyStrip" aria-label="Shots in this point"></div>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="card">
+      <div class="progress-row">
+        <div class="prog-text" id="progText">0 shots</div>
+        <select id="filterSelect" class="filter-sel" aria-label="Filter shots">
+          <option value="all">All shots</option>
+          <option value="needsDetail">Needs detail</option>
+          <option value="unmarkedHitter">Unmarked hitters (doubles)</option>
+          <option value="rally">Middle rally shots</option>
+          <option value="anchors">Serves and final shots</option>
+        </select>
+      </div>
+      <div class="nav-row">
+        <button type="button" class="btn-small" id="btnPrevPt" title="Previous point (Shift+[)">Prev Pt</button>
+        <select id="pointSelect" class="pt-sel" aria-label="Jump to point"></select>
+        <button type="button" class="btn-small" id="btnNextPt" title="Next point (Shift+])">Next Pt</button>
+        <span class="sep"></span>
+        <button type="button" class="btn-small kbcorner" id="btnPrevShot" title="Previous shot ([ or Up Arrow)">Prev <kbd class="kbcap">[</kbd></button>
+        <button type="button" class="btn-small kbcorner" id="btnNextShot" title="Next shot (] or Down Arrow)">Next <kbd class="kbcap">]</kbd></button>
+        <button type="button" class="btn-small" id="btnUndo" title="Undo last edit (Ctrl+Z)" disabled>Undo</button>
+      </div>
+    </div>
+
+    <div class="card serve-mode-card" id="serveModeCard">
+      <div class="serve-mode-row">
+        <span class="serve-mode-lbl">2nd serve without gaps:</span>
+        <div class="seg-group" role="group" aria-label="Point start meaning on 2nd serve points without gap times">
+          <button type="button" class="seg-btn" id="btnServeModeFirst" data-serve-mode="first">First serve</button>
+          <button type="button" class="seg-btn" id="btnServeModeIn" data-serve-mode="in">Serve that went in</button>
+        </div>
+        <button type="button" class="help-q" id="btnServeModeHelp" aria-expanded="false" aria-label="Explain 2nd serve point start setting" title="When serve gaps are not tagged on a 2nd-serve point, point start could be either the missed 1st serve or the 2nd serve that went in. Pick First serve if you tagged Start when the 1st serve was hit. Pick Serve that went in if you tagged Start on the 2nd serve. Turning on Serve Gap Tracking in Tagger records both serve times automatically so this setting is not needed.">?</button>
+      </div>
+      <div class="help-pop hidden" id="serveModeHelpPop">
+        When serve gaps are not tagged on a 2nd-serve point, the point start timestamp could be either serve.
+        Pick <strong>First serve</strong> if you tagged Start when the missed 1st serve was hit.
+        Pick <strong>Serve that went in</strong> if you skipped the missed 1st serve and tagged Start on the 2nd serve.
+        Tagging serve gaps in Tagger records both serve times automatically, so Detailer uses those exact times with no question asked.
+      </div>
+      <div class="per-point-row hidden" id="perPointServeRow">
+        <span class="serve-mode-lbl">This point start is:</span>
+        <div class="seg-group" role="group" aria-label="Override point start serve for this point">
+          <button type="button" class="seg-btn" id="btnPtServe1" data-pt-serve="first">1st serve</button>
+          <button type="button" class="seg-btn" id="btnPtServe2" data-pt-serve="in">2nd serve</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="editorCard">
+      <div class="empty-box hidden" id="emptyPanel">No match loaded.</div>
+      <div id="shotPanel" class="hidden">
+        <div class="shot-banner" id="shotBanner">
+          <div class="shot-banner-title" id="shotBannerTitle">Shot</div>
+          <div class="shot-banner-meta" id="shotBannerMeta"></div>
+        </div>
+
+        <div class="sv-info-bar hidden" id="svInfoBar">
+          <div class="sv-info-stats" id="svInfoStats"></div>
+          <button type="button" class="btn-small primary hidden" id="btnAcceptSv" title="Save the SwingVision suggested time and shot tag for this shot">Accept SV suggestion</button>
+        </div>
+
+        <!-- Doubles hitter attribution (Team 1 LEFT, Team 2 RIGHT) -->
+        <div class="sec-block hidden" id="secHitter">
+          <div class="sec-lbl">
+            <span>Hitter (does not auto-advance)</span>
+            <span id="hitterTurnHint"></span>
+          </div>
+          <div class="teams-split">
+            <div class="team-col" id="team1Col">
+              <div class="team-col-head"><span>Team 1</span><span class="turn-tag hidden" id="team1Turn">Turn</span></div>
+              <div id="team1Btns"></div>
+            </div>
+            <div class="team-col" id="team2Col">
+              <div class="team-col-head"><span>Team 2</span><span class="turn-tag hidden" id="team2Turn">Turn</span></div>
+              <div id="team2Btns"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1st serve fault miss detail (syncs with -1n / -1w / -1g) -->
+        <div class="sec-block hidden" id="secFirstFaultMiss">
+          <div class="sec-lbl"><span>1st Serve Miss</span></div>
+          <div class="tag-grid" id="firstFaultMissBtns">
+            <button type="button" class="tbtn" data-f1-miss="n">Net <kbd class="kbcap">N</kbd></button>
+            <button type="button" class="tbtn" data-f1-miss="w">Wide <kbd class="kbcap">W</kbd></button>
+            <button type="button" class="tbtn" data-f1-miss="g">Long <kbd class="kbcap">G</kbd></button>
+          </div>
+        </div>
+
+        <!-- 2nd serve double fault miss detail -->
+        <div class="sec-block hidden" id="secDfMiss">
+          <div class="sec-lbl"><span>2nd Serve Fault Miss</span></div>
+          <div class="tag-grid" id="dfMissBtns">
+            <button type="button" class="tbtn" data-df-miss="n">Net <kbd class="kbcap">N</kbd></button>
+            <button type="button" class="tbtn" data-df-miss="w">Wide <kbd class="kbcap">W</kbd></button>
+            <button type="button" class="tbtn" data-df-miss="g">Long <kbd class="kbcap">G</kbd></button>
+          </div>
+        </div>
+
+        <!-- Serve quality (-sw / -sa / -sg) -->
+        <div class="sec-block hidden" id="secServeQual">
+          <div class="sec-lbl"><span>Serve Quality</span></div>
+          <div class="tag-grid" id="serveQualBtns">
+            <button type="button" class="tbtn" data-sq="-sw">Weak <kbd class="kbcap">5</kbd></button>
+            <button type="button" class="tbtn" data-sq="-sa">Average <kbd class="kbcap">6</kbd></button>
+            <button type="button" class="tbtn" data-sq="-sg">Good <kbd class="kbcap">7</kbd></button>
+          </div>
+        </div>
+
+        <!-- Return quality (-rw / -ra / -rg) -->
+        <div class="sec-block hidden" id="secReturnQual">
+          <div class="sec-lbl"><span>Return Quality</span></div>
+          <div class="tag-grid" id="returnQualBtns">
+            <button type="button" class="tbtn" data-rq="-rw">Weak <kbd class="kbcap">5</kbd></button>
+            <button type="button" class="tbtn" data-rq="-ra">Average <kbd class="kbcap">6</kbd></button>
+            <button type="button" class="tbtn" data-rq="-rg">Good <kbd class="kbcap">7</kbd></button>
+          </div>
+        </div>
+
+        <!-- Final shot outcome (only on final shot) -->
+        <div class="sec-block hidden" id="secOutcome">
+          <div class="sec-lbl"><span>Final Shot Outcome</span></div>
+          <div class="tag-grid" id="outcomeBtns">
+            <button type="button" class="tbtn" data-outcome="x">Error <kbd class="kbcap">X</kbd></button>
+            <button type="button" class="tbtn" data-outcome="S">Srv Winner <kbd class="kbcap">S</kbd></button>
+            <button type="button" class="tbtn" data-outcome="R">Ret Winner <kbd class="kbcap">T</kbd></button>
+          </div>
+        </div>
+
+        <!-- Shot side (middle rally shots and final shot) -->
+        <div class="sec-block hidden" id="secSide">
+          <div class="sec-lbl"><span>Shot Side</span></div>
+          <div class="tag-grid" id="sideBtns">
+            <button type="button" class="tbtn" data-side="f">Forehand <kbd class="kbcap">F</kbd></button>
+            <button type="button" class="tbtn" data-side="b">Backhand <kbd class="kbcap">B</kbd></button>
+          </div>
+        </div>
+
+        <!-- Shot type (middle rally shots and final shot) -->
+        <div class="sec-block hidden" id="secShotType">
+          <div class="sec-lbl"><span>Shot Type</span></div>
+          <div class="tag-grid" id="shotTypeBtns">
+            <button type="button" class="tbtn" data-stype="v">Volley <kbd class="kbcap">V</kbd></button>
+            <button type="button" class="tbtn" data-stype="h">Half Volley <kbd class="kbcap">H</kbd></button>
+            <button type="button" class="tbtn" data-stype="a">Approach <kbd class="kbcap">A</kbd></button>
+            <button type="button" class="tbtn" data-stype="o">Overhead <kbd class="kbcap">O</kbd></button>
+            <button type="button" class="tbtn" data-stype="l">Lob <kbd class="kbcap">L</kbd></button>
+            <button type="button" class="tbtn" data-stype="d">Dropshot <kbd class="kbcap">D</kbd></button>
+          </div>
+        </div>
+
+        <!-- Final shot miss / detail (only on final shot) -->
+        <div class="sec-block hidden" id="secFinalMiss">
+          <div class="sec-lbl"><span>Final Shot Miss and Detail</span></div>
+          <div class="tag-grid" id="finalMissBtns">
+            <button type="button" class="tbtn" data-fmiss="n">Net <kbd class="kbcap">N</kbd></button>
+            <button type="button" class="tbtn" data-fmiss="w">Wide <kbd class="kbcap">W</kbd></button>
+            <button type="button" class="tbtn" data-fmiss="g">Long <kbd class="kbcap">G</kbd></button>
+            <button type="button" class="tbtn" data-fmiss="c">Change Direction <kbd class="kbcap">I</kbd></button>
+          </div>
+        </div>
+
+        <!-- Final shot flags (only on final shot) -->
+        <div class="sec-block hidden" id="secFinalFlags">
+          <div class="sec-lbl"><span>Point Flags</span></div>
+          <div class="tag-grid" id="finalFlagBtns">
+            <button type="button" class="tbtn" id="btnForcedErr" data-fflag="-fe">Forced Error <kbd class="kbcap">U</kbd></button>
+            <button type="button" class="tbtn" id="btnAssist" data-fflag="-ast">Assist <kbd class="kbcap">Y</kbd></button>
+            <button type="button" class="tbtn no-kbd" id="btnLet" data-fflag="-let">Let</button>
+          </div>
+        </div>
+
+        <div class="shot-footer-row">
+          <button type="button" class="btn-small" id="btnClearShot" title="Clear tags on this shot (Backspace)">Clear shot</button>
+          <span class="pt-meta" id="shotPositionText"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="shortcuts-sec">
+      <button type="button" class="shortcuts-toggle" id="btnShortcutsToggle" aria-expanded="false">
+        <span>Keyboard Shortcuts</span>
+        <span id="shortcutsVerb">Show</span>
+      </button>
+      <div class="shortcuts-body" id="shortcutsBody" hidden>
+        <div class="kb-list">
+          <div class="kb-item"><span class="kb-key">Space / K / Z</span> Play or pause</div>
+          <div class="kb-item"><span class="kb-key">R</span> Replay shot</div>
+          <div class="kb-item"><span class="kb-key">, / .</span> Step back or forward 1 frame</div>
+          <div class="kb-item"><span class="kb-key">C</span> Set contact time here</div>
+          <div class="kb-item"><span class="kb-key">Left / Right</span> Nudge video 0.5s (Shift 0.1s)</div>
+          <div class="kb-item"><span class="kb-key">Q / E</span> Jump to 1st serve or Last shot</div>
+          <div class="kb-item"><span class="kb-key">[ / ]</span> Prev or Next shot</div>
+          <div class="kb-item"><span class="kb-key">Shift+[ / ]</span> Prev or Next point</div>
+          <div class="kb-item"><span class="kb-key">1 / 2</span> Team 1 hitter (left hand)</div>
+          <div class="kb-item"><span class="kb-key">9 / 0</span> Team 2 hitter (right hand)</div>
+          <div class="kb-item"><span class="kb-key">M / P</span> Me or Partner (doubles)</div>
+          <div class="kb-item"><span class="kb-key">F / B</span> Forehand or Backhand</div>
+          <div class="kb-item"><span class="kb-key">V H A O L D</span> Shot types</div>
+          <div class="kb-item"><span class="kb-key">N / W / G</span> Net, Wide, Long miss</div>
+          <div class="kb-item"><span class="kb-key">5 / 6 / 7</span> Weak, Average, Good quality</div>
+          <div class="kb-item"><span class="kb-key">X / S / T</span> Final Error, Srv Win, Ret Win</div>
+          <div class="kb-item"><span class="kb-key">I / U / Y</span> Change Dir, Forced Err, Assist</div>
+          <div class="kb-item"><span class="kb-key">Ctrl+Z</span> Undo last edit</div>
+          <div class="kb-item"><span class="kb-key">Backspace</span> Clear current shot</div>
+          <div class="kb-item"><span class="kb-key">Esc</span> Exit text box or close help</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var LIB_KEY = "tennisTrackerWebTagger.libraryV1";
+  var STORE_KEY = "tennisTrackerWebTagger.v1";
+  var HANDOFF_KEY = "tennisTracker.doublesMatchId";
+  var LAST_MATCH_KEY = "tennisTracker.doubles.lastMatch";
+  var PRE_ROLL_KEY = "tennisTracker.doubles.preRoll";
+  var SERVE_MODE_KEY = "tennisTracker.detailer.noGapServeMode";
+  var DIRTY_KEY = "tt_lib_dirty_v1";
+
+  var HIT_ROLES = ["t1p1", "t1p2", "t2p1", "t2p2"];
+  var SHOT_LABELS = {
+    f: "Forehand", b: "Backhand", a: "Approach", v: "Volley",
+    h: "Half Volley", o: "Overhead", l: "Lob", d: "Dropshot"
+  };
+  var SHOT_SHORT = {
+    f: "FH", b: "BH", a: "App", v: "Vol",
+    h: "Half Vol", o: "OH", l: "Lob", d: "Drop"
+  };
+  var MISS_LABELS = { n: "Net", w: "Wide", g: "Long", c: "Change Direction" };
+  var SQ_FLAGS = ["-sw", "-sa", "-sg"];
+  var RQ_FLAGS = ["-rw", "-ra", "-rg"];
+  var F1_MISS_MAP = {
+    n: { canon: "-1n", alts: ["-1n", "-1net"] },
+    w: { canon: "-1w", alts: ["-1w", "-1wide"] },
+    g: { canon: "-1g", alts: ["-1g", "-1long"] }
+  };
+
+  function el(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  var toastTimer = null;
+  function showToast(msg) {
+    var t = el("toast");
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2000);
+  }
+
+  /* =====================================================================
+     TT-SYNC named-window switcher
+     ===================================================================== */
+  var MY_TOOL = "doubles";
+  var TOOLS = {
+    tagger: { name: "tt-tagger", url: "./index.html", label: "Tagger" },
+    builder: { name: "tt-builder", url: "./builder.html", label: "Builder" },
+    stats: { name: "tt-stats", url: "./stats.html", label: "Stats" },
+    library: { name: "tt-library", url: "./library.html", label: "Library" },
+    help: { name: "tt-help", url: "./help.html", label: "Help" },
+    doubles: { name: "tt-doubles", url: "./detailer.html", label: "Detailer" }
+  };
+  function canonTool(t) { return t === "webtagger" ? "tagger" : (t === "reelbuilder" ? "builder" : (t === "detailer" ? "doubles" : t)); }
+  try { window.name = TOOLS[MY_TOOL].name; } catch (_) {}
+
+  var syncChan = null;
+  var peerSeen = {};
+  if (typeof BroadcastChannel === "function") {
+    try { syncChan = new BroadcastChannel("tt-sync"); } catch (_) { syncChan = null; }
+  }
+  function postSync(msg) {
+    if (!syncChan) return;
+    try { syncChan.postMessage(msg); } catch (_) {}
+  }
+  function announceSelf() { postSync({ type: "tool-here", tool: MY_TOOL }); }
+  function heardPeer(t) { t = canonTool(t); if (TOOLS[t]) peerSeen[t] = Date.now(); }
+  if (syncChan) {
+    syncChan.addEventListener("message", function (ev) {
+      var d = ev && ev.data;
+      if (!d || typeof d !== "object") return;
+      if (d.type === "tool-ping") { announceSelf(); return; }
+      if (d.type === "tool-here") { heardPeer(d.tool); return; }
+      if (d.type === "tool-focus" && canonTool(d.tool) === MY_TOOL) { try { window.focus(); } catch (_) {} return; }
+      if (d.type === "library-updated" || d.type === "match-updated") {
+        if (d.from !== "detailer") reloadFromStorage(false);
+      }
+    });
+    postSync({ type: "tool-ping", from: MY_TOOL });
+    announceSelf();
+  }
+  function switchBackToTagger() {
+    var t = TOOLS.tagger;
+    postSync({ type: "tool-focus", tool: "tagger" });
+    var knownOpen = (Date.now() - (peerSeen.tagger || 0)) < 15000;
+    try {
+      var w = window.open(knownOpen ? "" : t.url, t.name);
+      if (w) {
+        try { if (!w.location || w.location.href === "about:blank") w.location.href = t.url; } catch (_) {}
+        try { w.focus(); } catch (_) {}
+      }
+    } catch (_) { window.open(t.url, t.name); }
+  }
+
+  /* =====================================================================
+     Point code parser & helpers (exact Tagger grammar)
+     ===================================================================== */
+  function splitCode(raw) {
+    var s = String(raw || "").trim();
+    if (!s) return { core: "", flags: [] };
+    var parts = s.split(/\s+/);
+    var core = parts[0] || "";
+    var flags = [];
+    for (var i = 1; i < parts.length; i++) {
+      var f = parts[i].toLowerCase();
+      if (f.charAt(0) === "-") flags.push(f);
+    }
+    return { core: core, flags: flags };
+  }
+  function joinCode(core, flags) {
+    var out = [String(core || "").trim()].concat(flags || []).filter(Boolean);
+    return out.join(" ");
+  }
+  function parseCoreParts(core) {
+    var m = /^(.*?)([xSR])([a-zA-Z]*)$/.exec(String(core || ""));
+    if (!m) return { prefix: String(core || ""), outcome: "", desc: "" };
+    return { prefix: m[1], outcome: m[2], desc: m[3] };
+  }
+  function buildCoreFromParts(parts) {
+    return (parts.prefix || "") + (parts.outcome || "") + (parts.desc || "");
+  }
+  function isDoubleFaultCore(core) {
+    return /^(?:df|123d?|12d)[nwg]*$/i.test(String(core || ""));
+  }
+  function isAceCore(core) {
+    return /^(?:1a|2a|12a)$/i.test(String(core || ""));
+  }
+  function isLetPoint(p) {
+    return splitCode(p && p.code).flags.indexOf("-let") >= 0;
+  }
+  function shotSlots(code) {
+    var core = splitCode(code).core;
+    if (!core) return [];
+    var lc = core.toLowerCase();
+    if (/^(?:df|123d?|12d)[nwg]*$/.test(lc)) return ["f1", "s2"];
+    if (/^(?:1a|2a)$/.test(lc)) return ["srv"];
+    if (lc === "12a") return ["f1", "s2"];
+    var parts = parseCoreParts(core);
+    var pre = parts.prefix, slots = [], rest = pre;
+    var second = /^12/.test(pre) || /^2/.test(pre);
+    if (second) rest = /^12/.test(pre) ? pre.slice(2) : pre.slice(1);
+    else if (/^1/.test(pre)) rest = pre.slice(1);
+    var rally = [];
+    for (var i = 0; i < rest.length; i++) if (/[rs]/i.test(rest[i])) rally.push("r");
+    if (second) {
+      if (!rally.length && !parts.outcome) return ["f1"];
+      slots.push("f1", "s2");
+    } else slots.push("srv");
+    return slots.concat(rally, parts.outcome ? ["e"] : []);
+  }
+  function endedOnReturn(p) {
+    var core = splitCode(p && p.code).core;
+    if (!core) return false;
+    var parts = parseCoreParts(core);
+    if (!parts.outcome) return false;
+    var pre = parts.prefix;
+    return pre === "1" || pre === "12" || pre === "2";
+  }
+
+  /* =====================================================================
+     Parallel array normalizers (shotTimes, shotHitters, shotDetails)
+     ===================================================================== */
+  function normShotTimes(a) {
+    if (!Array.isArray(a)) return null;
+    var out = [], known = 0;
+    for (var i = 0; i < a.length; i++) {
+      var v = a[i];
+      if (typeof v === "number" && isFinite(v) && v >= 0) { out.push(Math.round(v * 100) / 100); known++; }
+      else out.push(null);
+    }
+    while (out.length && out[out.length - 1] == null) out.pop();
+    return known ? out : null;
+  }
+  function normShotHitters(a) {
+    if (!Array.isArray(a)) return null;
+    var out = [], any = false;
+    for (var i = 0; i < a.length; i++) {
+      var v = a[i];
+      if (typeof v === "string" && HIT_ROLES.indexOf(v) >= 0) { out.push(v); any = true; }
+      else out.push(null);
+    }
+    while (out.length && out[out.length - 1] == null) out.pop();
+    return any ? out : null;
+  }
+  function normShotDetails(a) {
+    if (!Array.isArray(a)) return null;
+    var out = [], any = false;
+    for (var i = 0; i < a.length; i++) {
+      var v = a[i];
+      if (typeof v === "string" && v.trim()) { out.push(v.trim().toLowerCase()); any = true; }
+      else out.push(null);
+    }
+    while (out.length && out[out.length - 1] == null) out.pop();
+    return any ? out : null;
+  }
+  function setRowField(row, field, arr, normFn) {
+    var clean = normFn(arr);
+    if (clean) row[field] = clean;
+    else delete row[field];
+  }
+
+  /* =====================================================================
+     1st serve miss flag <-> shotDetails[0] sync helpers
+     ===================================================================== */
+  function readFirstFaultMissLetters(row) {
+    var sp = splitCode(row && row.code);
+    var letters = "";
+    ["n", "w", "g"].forEach(function (c) {
+      var alts = F1_MISS_MAP[c].alts;
+      var inCode = alts.some(function (fl) { return sp.flags.indexOf(fl) >= 0; });
+      var inDet = Array.isArray(row && row.shotDetails) && typeof row.shotDetails[0] === "string" && row.shotDetails[0].indexOf(c) >= 0;
+      if (inCode || inDet) letters += c;
+    });
+    return letters;
+  }
+  function applyFirstFaultMissLetters(row, letters) {
+    var sp = splitCode(row.code);
+    var allAlts = ["-1n", "-1net", "-1w", "-1wide", "-1g", "-1long"];
+    var nextFlags = sp.flags.filter(function (f) { return allAlts.indexOf(f) < 0; });
+    var clean = "";
+    ["n", "w", "g"].forEach(function (c) {
+      if (letters.indexOf(c) >= 0) {
+        clean += c;
+        nextFlags.push(F1_MISS_MAP[c].canon);
+      }
+    });
+    row.code = joinCode(sp.core, nextFlags);
+    var det = Array.isArray(row.shotDetails) ? row.shotDetails.slice() : [];
+    while (det.length < 1) det.push(null);
+    det[0] = clean || null;
+    setRowField(row, "shotDetails", det, normShotDetails);
+  }
+
+  function readDfMissLetters(code) {
+    var core = splitCode(code).core.toLowerCase();
+    var m = /^(?:df|123d?|12d)([nwg]*)$/.exec(core);
+    return m ? m[1] : "";
+  }
+  function applyDfMissLetters(row, letters) {
+    var sp = splitCode(row.code);
+    var core = sp.core;
+    var m = /^(df|123d?|12d)[nwg]*$/i.exec(core);
+    if (!m) return;
+    var clean = "";
+    ["n", "w", "g"].forEach(function (c) { if (letters.indexOf(c) >= 0) clean += c; });
+    row.code = joinCode(m[1] + clean, sp.flags);
+    var det = Array.isArray(row.shotDetails) ? row.shotDetails.slice() : [];
+    while (det.length < 2) det.push(null);
+    det[1] = clean || null;
+    setRowField(row, "shotDetails", det, normShotDetails);
+  }
+
+  /* =====================================================================
+     SwingVision svShots suggestion parser
+     ===================================================================== */
+  function parseSvStrokeToTag(stroke) {
+    var s = String(stroke || "").toLowerCase().trim();
+    if (!s || /serve/.test(s) || /feed/.test(s)) return "";
+    var side = "";
+    if (/\bfh\b|forehand/.test(s)) side = "f";
+    else if (/\bbh\b|backhand/.test(s)) side = "b";
+    var typ = "";
+    if (/half\s*vol/.test(s)) typ = "h";
+    else if (/vol/.test(s)) typ = "v";
+    else if (/overhead|smash/.test(s)) typ = "o";
+    else if (/lob/.test(s)) typ = "l";
+    else if (/drop/.test(s)) typ = "d";
+    else if (/approach/.test(s)) typ = "a";
+    return side + typ;
+  }
+  function svShotForSlot(row, slots, slotIdx) {
+    if (!row) return null;
+    var kind = slots[slotIdx];
+    if (kind === "f1") {
+      if (row.svFirstFault && typeof row.svFirstFault === "object") return row.svFirstFault;
+      return null;
+    }
+    var arr = Array.isArray(row.svShots) ? row.svShots : null;
+    if (!arr || !arr.length) return null;
+    var hasF1 = slots[0] === "f1";
+    var svIdx = hasF1 ? (slotIdx - 1) : slotIdx;
+    if (svIdx < 0 || svIdx >= arr.length) return null;
+    return arr[svIdx] || null;
+  }
+
+  /* =====================================================================
+     Player, role & summary helpers
+     ===================================================================== */
+  function hitNameKey(s) {
+    return String(s || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  }
+  function resolveOwnerRole(players, ownerRaw) {
+    var ok = hitNameKey(ownerRaw);
+    if (!ok) return "t1p1";
+    for (var i = 0; i < 4; i++) {
+      var pk = hitNameKey(players[i]);
+      if (pk && (pk === ok || pk.indexOf(ok) === 0 || ok.indexOf(pk) === 0)) return HIT_ROLES[i];
+    }
+    return "t1p1";
+  }
+  function partnerOf(role) {
+    if (role === "t1p1") return "t1p2";
+    if (role === "t1p2") return "t1p1";
+    if (role === "t2p1") return "t2p2";
+    return "t2p1";
+  }
+  function teamOfRole(role) { return (role === "t1p1" || role === "t1p2") ? 1 : 2; }
+  function roleIndex(role) { var i = HIT_ROLES.indexOf(role); return i >= 0 ? i : 0; }
+  function playerNameForRole(players, role) {
+    var i = roleIndex(role);
+    return (players && players[i]) ? players[i] : ("Player " + (i + 1));
+  }
+  function fmtTime(sec) {
+    if (typeof sec !== "number" || !isFinite(sec) || sec < 0) return "";
+    var m = Math.floor(sec / 60);
+    var s = sec - m * 60;
+    return m + ":" + (s < 10 ? "0" : "") + s.toFixed(2);
+  }
+  function parseTimeInput(raw) {
+    var s = String(raw || "").trim();
+    if (!s) return null;
+    if (/^\d+(?:\.\d+)?$/.test(s)) return Math.round(Number(s) * 100) / 100;
+    var parts = s.split(":");
+    if (parts.length === 2 && /^\d+$/.test(parts[0]) && /^\d+(?:\.\d+)?$/.test(parts[1])) {
+      return Math.round((Number(parts[0]) * 60 + Number(parts[1])) * 100) / 100;
+    }
+    if (parts.length === 3 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1]) && /^\d+(?:\.\d+)?$/.test(parts[2])) {
+      return Math.round((Number(parts[0]) * 3600 + Number(parts[1]) * 60 + Number(parts[2])) * 100) / 100;
+    }
+    return null;
+  }
+  function parseTimestampSec(ts) {
+    var n = parseTimeInput(ts);
+    return n != null ? n : 0;
+  }
+
+  function plainPointSummary(p, players, roles, returnRole) {
+    var sp = splitCode(p.code);
+    var core = sp.core;
+    if (!core) return "Point not coded yet";
+    var lc = core.toLowerCase();
+    var srvIdx = Array.isArray(roles) ? roles.indexOf("s") : -1;
+    var srvName = srvIdx >= 0 ? playerNameForRole(players, HIT_ROLES[srvIdx]) : "Server";
+
+    if (/^(?:df|123d?|12d)[nwg]*$/.test(lc)) return "Double fault by " + srvName;
+    if (lc === "1a") return "1st serve ace by " + srvName;
+    if (/^(?:2a|12a)$/.test(lc)) return "2nd serve ace by " + srvName; // v0.01.2: legacy 2a is a 2nd serve ace
+
+    var parts = parseCoreParts(core);
+    var second = /^12/.test(parts.prefix) || /^2/.test(parts.prefix);
+    var serveTxt = second ? "2nd serve" : "1st serve";
+    var rest = /^12/.test(parts.prefix) ? parts.prefix.slice(2) : (/^[12]/.test(parts.prefix) ? parts.prefix.slice(1) : parts.prefix);
+    var rCount = 0;
+    for (var i = 0; i < rest.length; i++) if (/[rs]/i.test(rest[i])) rCount++;
+    var rallyTxt = rCount === 0 ? "Return shot" : (rCount + "-shot rally");
+    if (returnRole) {
+      var retName = playerNameForRole(players, returnRole);
+      rallyTxt = rCount === 0 ? "Return by " + retName : rCount + "-shot rally (return by " + retName + ")";
+    }
+
+    var hitterFlag = "";
+    for (var f = 0; f < sp.flags.length; f++) {
+      var fl = sp.flags[f].slice(1);
+      if (HIT_ROLES.indexOf(fl) >= 0) { hitterFlag = fl; break; }
+    }
+    var hitterName = hitterFlag ? playerNameForRole(players, hitterFlag) : "";
+    if (!hitterName && returnRole && endedOnReturn(p)) hitterName = playerNameForRole(players, returnRole);
+
+    var desc = (parts.desc || "").toLowerCase();
+    var shotWords = [];
+    var missWords = [];
+    for (var j = 0; j < desc.length; j++) {
+      var ch = desc[j];
+      if (SHOT_LABELS[ch] && shotWords.indexOf(SHOT_LABELS[ch]) < 0) shotWords.push(SHOT_LABELS[ch]);
+      if (MISS_LABELS[ch] && missWords.indexOf(MISS_LABELS[ch]) < 0) missWords.push(MISS_LABELS[ch]);
+    }
+    var shotDesc = shotWords.join(" ");
+    var missDesc = missWords.length ? " (" + missWords.join(", ") + ")" : "";
+
+    var endTxt = "";
+    if (parts.outcome === "x") {
+      endTxt = (hitterName ? hitterName + " " : "") + (shotDesc ? shotDesc + " " : "") + "error" + missDesc;
+    } else if (parts.outcome === "S") {
+      endTxt = (hitterName ? hitterName + " " : "") + (shotDesc ? shotDesc + " " : "") + "winner (serving team)";
+    } else if (parts.outcome === "R") {
+      endTxt = (hitterName ? hitterName + " " : "") + (shotDesc ? shotDesc + " " : "") + "winner (receiving team)";
+    } else {
+      endTxt = "Point in progress";
+    }
+    return serveTxt + " · " + rallyTxt + " · " + endTxt.charAt(0).toUpperCase() + endTxt.slice(1);
+  }
+
+  /* =====================================================================
+     Match loading & serve-order derivation (singles + doubles + legacy)
+     ===================================================================== */
+  var state = {
+    lib: null,
+    ownerName: "",
+    matches: [],
+    currentMatchId: "",
+    points: [],
+    allShots: [],
+    filteredShots: [],
+    filter: "all",
+    curKey: "",
+    undoStack: [],
+    preRoll: -2.0,
+    noGapServeMode: "first",
+    pointServeOverrides: {}
+  };
+
+  function getMatchRows(entry) {
+    if (!entry) return [];
+    if (entry.state && Array.isArray(entry.state.rows) && entry.state.rows.length) return entry.state.rows;
+    if (entry.match && Array.isArray(entry.match.rows) && entry.match.rows.length) return entry.match.rows;
+    if (Array.isArray(entry.rows)) return entry.rows;
+    return [];
+  }
+  function getMatchType(entry) {
+    var t = (entry && entry.state && entry.state.matchType) || (entry && entry.match && entry.match.matchType) || (entry && entry.matchType) || "singles";
+    return String(t).toLowerCase() === "doubles" ? "doubles" : "singles";
+  }
+  function getMatchPlayers(entry, mt) {
+    var p = (entry && entry.state && Array.isArray(entry.state.players) && entry.state.players.length)
+      ? entry.state.players
+      : (entry && entry.match && Array.isArray(entry.match.players) ? entry.match.players : []);
+    if (mt === "doubles") {
+      return [p[0] || "Team 1 P1", p[1] || "Team 1 P2", p[2] || "Team 2 P1", p[3] || "Team 2 P2"];
+    }
+    return [p[0] || "Player 1", p[1] || "Player 2", "", ""];
+  }
+  function loadMatches() {
+    var lib = null;
+    try {
+      var raw = localStorage.getItem(LIB_KEY);
+      if (raw) lib = JSON.parse(raw);
+    } catch (_) { lib = null; }
+    state.lib = lib && Array.isArray(lib.matches) ? lib : null;
+    state.ownerName = (state.lib && typeof state.lib.owner === "string") ? state.lib.owner : "";
+
+    var list = [];
+    if (state.lib) {
+      var sorted = state.lib.matches.slice().sort(function (a, b) {
+        return String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
+      });
+      for (var i = 0; i < sorted.length; i++) {
+        var e = sorted[i];
+        if (!e) continue;
+        var mt = getMatchType(e);
+        var vf = Array.isArray(e.videoFiles) ? e.videoFiles.slice() : [];
+        var locName = (e.state && e.state.localName) || (e.match && e.match.localName) || "";
+        if (locName && vf.indexOf(locName) < 0) vf.unshift(locName);
+        list.push({
+          id: e.id,
+          title: e.title || (e.state && e.state.matchNickname) || (e.match && e.match.matchNickname) || "Untitled match",
+          matchType: mt,
+          source: "lib",
+          entry: e,
+          players: getMatchPlayers(e, mt),
+          rows: getMatchRows(e),
+          videoFiles: vf
+        });
+      }
+    }
+    if (!list.length) {
+      try {
+        var sRaw = localStorage.getItem(STORE_KEY);
+        if (sRaw) {
+          var sm = JSON.parse(sRaw);
+          if (sm && Array.isArray(sm.rows)) {
+            var smt = String(sm.matchType || "singles").toLowerCase() === "doubles" ? "doubles" : "singles";
+            list.push({
+              id: "__store__",
+              title: sm.matchNickname || "Active Tagger Match",
+              matchType: smt,
+              source: "store",
+              entry: sm,
+              players: getMatchPlayers({ state: sm }, smt),
+              rows: sm.rows,
+              videoFiles: sm.localName ? [sm.localName] : []
+            });
+          }
+        }
+      } catch (_) {}
+    }
+    state.matches = list;
+  }
+
+  function currentMatch() {
+    for (var i = 0; i < state.matches.length; i++) {
+      if (state.matches[i].id === state.currentMatchId) return state.matches[i];
+    }
+    return state.matches[0] || null;
+  }
+
+  function deriveReturners(m) {
+    var src;
+    if (m.source === "store") src = m.entry;
+    else if (m.entry && m.entry.state && Array.isArray(m.entry.state.rows) && m.entry.state.rows.length) src = m.entry.state;
+    else src = (m.entry && m.entry.match) || {};
+    src = src || {};
+    var ads;
+    if (typeof src.ads === "boolean") ads = src.ads;
+    else {
+      var firstSet = null;
+      for (var q = 0; q < m.rows.length; q++) if (m.rows[q] && m.rows[q].type === "set") { firstSet = m.rows[q]; break; }
+      ads = firstSet ? firstSet.ads !== false : true;
+    }
+    function isDoubles() { return m.matchType === "doubles"; }
+    function gameScoreText() { return ""; }
+
+  function teamOfIdx(i) { return isDoubles() ? (i < 2 ? 1 : 2) : (i === 1 ? 2 : 1); } // v0.79.10: Singles Player 2 (index 1) is Team 2
+  function partnerIdx(i) { return i < 2 ? (1 - i) : (5 - i); }
+
+  /* Walks all rows once and returns per-row derived info. */
+  function analyze() {
+    var out = [];
+    var setNo = 0, gameNo = 0, ads = true;
+    var marker = null; // current game/tb row
+    var markerRoles = [];
+    var inTb = false;
+    var ptInSection = 0;
+    var g1 = 0, g2 = 0;     // games in set (team1, team2)
+    var p1 = 0, p2 = 0;     // points in current game/tb
+    var tbFirstServer = -1;
+    var tbOrder = [];
+    var lastRolesSetByUser = null;
+    var nPts = 0;
+    var setCfg7911 = null; // v0.79.11
+
+    for (var i = 0; i < M.rows.length; i++) {
+      var r = M.rows[i];
+      var info = { row: r };
+      if (r.type === "set") {
+        setNo++; gameNo = 0; ads = M.ads !== false; marker = null; markerRoles = r.cfg ? rolesFromCfg(r.cfg, 0) : []; setCfg7911 = r.cfg || null; inTb = false; /* v0.07; v0.79: reset markerRoles at set boundary */ ptInSection = 0; g1 = 0; g2 = 0; p1 = 0; p2 = 0;
+        info.label = "Set " + setNo; info.setNo = setNo; info.ads = ads;
+      } else if (r.type === "game" || r.type === "tb") {
+        if (setNo === 0) setNo = 1;
+        if (r.type === "game") gameNo++;
+        marker = r; inTb = r.type === "tb"; ptInSection = 0; p1 = 0; p2 = 0;
+        markerRoles = (r.roles || []).slice();
+        info.label = r.type === "tb" ? (r.tb || "TB7") : ("Game " + gameNo);
+        info.setNo = setNo; info.gameNo = gameNo;
+        info.gamesAtStart = g1 + "\u2013" + g2; // v0.13: set score in games when this game / tiebreak started
+        tbFirstServer = markerRoles.indexOf("s");
+        tbOrder = tbServeOrder7911(markerRoles, setCfg7911);
+        lastRolesSetByUser = markerRoles;
+      } else {
+        nPts++;
+        var roles = markerRoles.slice();
+        if (inTb && isDoubles() && tbFirstServer >= 0 && tbOrder.length === 4) roles = tbRolesForPoint(tbOrder, tbFirstServer, ptInSection + 1, markerRoles, setCfg7911);
+        if (inTb && !isDoubles() && tbFirstServer >= 0) roles = tbSinglesRoles(tbFirstServer, ptInSection + 1);
+        var court = (ptInSection % 2 === 0) ? "deuce" : "ad";
+        var noAdDeciding = isDoubles() && !ads && !inTb && marker && marker.type === "game" && p1 === 3 && p2 === 3;
+        if (noAdDeciding) {
+          var fl = splitCode(r.code).flags;
+          if (fl.indexOf("-ad") >= 0) court = "ad";
+          else if (fl.indexOf("-deuce") >= 0) court = "deuce";
+        }
+        info.pointNo = nPts;
+        info.setNo = setNo || 1;
+        info.gameNo = gameNo;
+        info.sectionLabel = marker ? (marker.type === "tb" ? (marker.tb || "TB7") : ("Game " + gameNo)) : "(no game)";
+        info.roles = roles;
+        info.court = court;
+        info.isNoAdDeciding = Boolean(noAdDeciding);
+        info.isNoAdSet = !ads; // v0.07: No-Ad works for Singles too
+        info.inTb = inTb;
+        info.scoreBefore = g1 + "-" + g2 + ", " + (inTb ? (p1 + "-" + p2) : (gameScoreText(p1, p2, !ads)));
+        var isLet63 = isLetPoint(r); // v0.63: a Let is ignored in the score, court and tiebreak server
+        info.isLet = isLet63;
+        var w = isLet63 ? 0 : pointWinnerTeam(r.code, roles);
+        if (!isLet63) ptInSection++;
+        if (w === 1) p1++; else if (w === 2) p2++;
+        if (marker && !isLet63) {
+          var done = false;
+          if (inTb) {
+            var need = (marker.tb === "TB10") ? 10 : 7;
+            done = (p1 >= need || p2 >= need) && Math.abs(p1 - p2) >= 2;
+          } else if (!ads) done = p1 >= 4 || p2 >= 4;
+          else done = (p1 >= 4 || p2 >= 4) && Math.abs(p1 - p2) >= 2;
+          if (done) { if (p1 > p2) g1++; else g2++; p1 = 0; p2 = 0; }
+        }
+      }
+      out.push(info);
+    }
+    return out;
+  }
+
+  function partnerIdx(i) { return i < 2 ? (1 - i) : (5 - i); }
+
+  function analyze() {
+    var out = [];
+    var setNo = 0, gameNo = 0, ads = true;
+    var marker = null; // current game/tb row
+    var markerRoles = [];
+    var inTb = false;
+    var ptInSection = 0;
+    var g1 = 0, g2 = 0;     // games in set (team1, team2)
+    var p1 = 0, p2 = 0;     // points in current game/tb
+    var tbFirstServer = -1;
+    var tbOrder = [];
+    var lastRolesSetByUser = null;
+    var nPts = 0;
+    var setCfg7911 = null; // v0.79.11
+
+    for (var i = 0; i < M.rows.length; i++) {
+      var r = M.rows[i];
+      var info = { row: r };
+      if (r.type === "set") {
+        setNo++; gameNo = 0; ads = M.ads !== false; marker = null; markerRoles = r.cfg ? rolesFromCfg(r.cfg, 0) : []; setCfg7911 = r.cfg || null; inTb = false; /* v0.07; v0.79: reset markerRoles at set boundary */ ptInSection = 0; g1 = 0; g2 = 0; p1 = 0; p2 = 0;
+        info.label = "Set " + setNo; info.setNo = setNo; info.ads = ads;
+      } else if (r.type === "game" || r.type === "tb") {
+        if (setNo === 0) setNo = 1;
+        if (r.type === "game") gameNo++;
+        marker = r; inTb = r.type === "tb"; ptInSection = 0; p1 = 0; p2 = 0;
+        markerRoles = (r.roles || []).slice();
+        info.label = r.type === "tb" ? (r.tb || "TB7") : ("Game " + gameNo);
+        info.setNo = setNo; info.gameNo = gameNo;
+        info.gamesAtStart = g1 + "\u2013" + g2; // v0.13: set score in games when this game / tiebreak started
+        tbFirstServer = markerRoles.indexOf("s");
+        tbOrder = tbServeOrder7911(markerRoles, setCfg7911);
+        lastRolesSetByUser = markerRoles;
+      } else {
+        nPts++;
+        var roles = markerRoles.slice();
+        if (inTb && isDoubles() && tbFirstServer >= 0 && tbOrder.length === 4) roles = tbRolesForPoint(tbOrder, tbFirstServer, ptInSection + 1, markerRoles, setCfg7911);
+        if (inTb && !isDoubles() && tbFirstServer >= 0) roles = tbSinglesRoles(tbFirstServer, ptInSection + 1);
+        var court = (ptInSection % 2 === 0) ? "deuce" : "ad";
+        var noAdDeciding = isDoubles() && !ads && !inTb && marker && marker.type === "game" && p1 === 3 && p2 === 3;
+        if (noAdDeciding) {
+          var fl = splitCode(r.code).flags;
+          if (fl.indexOf("-ad") >= 0) court = "ad";
+          else if (fl.indexOf("-deuce") >= 0) court = "deuce";
+        }
+        info.pointNo = nPts;
+        info.setNo = setNo || 1;
+        info.gameNo = gameNo;
+        info.sectionLabel = marker ? (marker.type === "tb" ? (marker.tb || "TB7") : ("Game " + gameNo)) : "(no game)";
+        info.roles = roles;
+        info.court = court;
+        info.isNoAdDeciding = Boolean(noAdDeciding);
+        info.isNoAdSet = !ads; // v0.07: No-Ad works for Singles too
+        info.inTb = inTb;
+        info.scoreBefore = g1 + "-" + g2 + ", " + (inTb ? (p1 + "-" + p2) : (gameScoreText(p1, p2, !ads)));
+        var isLet63 = isLetPoint(r); // v0.63: a Let is ignored in the score, court and tiebreak server
+        info.isLet = isLet63;
+        var w = isLet63 ? 0 : pointWinnerTeam(r.code, roles);
+        if (!isLet63) ptInSection++;
+        if (w === 1) p1++; else if (w === 2) p2++;
+        if (marker && !isLet63) {
+          var done = false;
+          if (inTb) {
+            var need = (marker.tb === "TB10") ? 10 : 7;
+            done = (p1 >= need || p2 >= need) && Math.abs(p1 - p2) >= 2;
+          } else if (!ads) done = p1 >= 4 || p2 >= 4;
+          else done = (p1 >= 4 || p2 >= 4) && Math.abs(p1 - p2) >= 2;
+          if (done) { if (p1 > p2) g1++; else g2++; p1 = 0; p2 = 0; }
+        }
+      }
+      out.push(info);
+    }
+    return out;
+  }
+
+  function serveOrderFrom(roles) {
+    var s = roles.indexOf("s"), sp = roles.indexOf("sp"), rd = roles.indexOf("rd"), ra = roles.indexOf("ra");
+    if (!isDoubles()) {
+      if (s < 0) return [];
+      return [s, 1 - s];
+    }
+    if (s < 0 || sp < 0 || rd < 0 || ra < 0) return [];
+    return [s, rd, sp, ra];
+  }
+
+  function tbServeOrder7911(markerRoles, cfg) {
+    if (!isDoubles() || !cfg || typeof cfg !== "object") return serveOrderFrom(markerRoles);
+    var c = normCfg(cfg);
+    var aBase = c.firstTeam === 1 ? 0 : 2, bBase = c.firstTeam === 1 ? 2 : 0;
+    var aFirst = aBase + (c.firstTeam === 1 ? c.t1First : c.t2First);
+    var bFirst = bBase + (c.firstTeam === 1 ? c.t2First : c.t1First);
+    return [aFirst, bFirst, partnerIdx(aFirst), partnerIdx(bFirst)];
+  }
+
+  function tbRolesForPoint(order, firstServer, n, startRoles, setCfg) {
+    var start = order.indexOf(firstServer);
+    var k = n === 1 ? 0 : Math.floor((n - 2) / 2) + 1;
+    var srv = order[(start + k) % 4];
+    var roles = ["", "", "", ""];
+    roles[srv] = "s";
+    roles[partnerIdx(srv)] = "sp";
+    // Returners keep their deuce/ad sides from the tiebreak's starting roles.
+    var opp = [0, 1, 2, 3].filter(function (i) { return teamOfIdx(i) !== teamOfIdx(srv); });
+    var rdIdx = -1, raIdx = -1;
+    opp.forEach(function (i) { if (startRoles[i] === "rd") rdIdx = i; if (startRoles[i] === "ra") raIdx = i; });
+    if (rdIdx < 0 || raIdx < 0) {
+      // The other team receives: use that team's return sides from this set's Player Names & Roles picks (v0.79.21).
+      // Only legacy sets without picks fall back to an earlier game, else left-to-right.
+      var fromCfg = tbReturnSidesFromCfg7921(opp, setCfg);
+      var prev = fromCfg || lastReturnSides(opp);
+      rdIdx = prev ? prev.rd : opp[0];
+      raIdx = prev ? prev.ra : opp[1];
+    }
+    roles[rdIdx] = "rd";
+    roles[raIdx] = "ra";
+    return roles;
+  }
+
+  function tbReturnSidesFromCfg7921(opp, cfg) {
+    if (!cfg || typeof cfg !== "object" || !opp || !opp.length) return null;
+    var c = normCfg(cfg);
+    var team = teamOfIdx(opp[0]);
+    var base = team === 1 ? 0 : 2;
+    var swap = team === 1 ? c.t1Swap : c.t2Swap;
+    return { rd: base + (swap ? 1 : 0), ra: base + (swap ? 0 : 1) };
+  }
+
+  function lastReturnSides(teamIdxs) {
+    for (var i = M.rows.length - 1; i >= 0; i--) {
+      var r = M.rows[i];
+      if ((r.type === "game" || r.type === "tb") && r.roles) {
+        var rd = r.roles.indexOf("rd"), ra = r.roles.indexOf("ra");
+        if (teamIdxs.indexOf(rd) >= 0 && teamIdxs.indexOf(ra) >= 0) return { rd: rd, ra: ra };
+      }
+    }
+    return null;
+  }
+
+  function pointWinnerTeam(code, roles) {
+    var c = splitCode(code).core;
+    if (!c) return 0;
+    var serverWon = null;
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(c)) serverWon = false;
+    else if (/^(?:1|2|12)a$/i.test(c)) serverWon = true;
+    else {
+      var end = parseEndingSummary(c);
+      if (!end.hasEnding) return 0;
+      var parts = parseCoreParts(c);
+      serverWon = parts.outcome === "x" ? end.hitSide !== "server" : end.hitSide === "server";
+    }
+    var s = roles.indexOf("s");
+    if (s < 0) return 0;
+    var serverTeam = teamOfIdx(s);
+    return serverWon ? serverTeam : (serverTeam === 1 ? 2 : 1);
+  }
+
+  function parseEndingSummary(core) {
+    var c = String(core || "").trim();
+    if (!c) return { hasEnding: false, shotCount: 0, hitSide: "", isServe: false, isReturn: false };
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(c)) return { hasEnding: true, shotCount: 1, hitSide: "server", isServe: true, isReturn: false };
+    if (/^(?:1|2|12)a$/i.test(c)) return { hasEnding: true, shotCount: 1, hitSide: "server", isServe: true, isReturn: false };
+    var parts = parseCoreParts(c);
+    if (!parts.outcome) return { hasEnding: false, shotCount: 0, hitSide: "", isServe: false, isReturn: false };
+    var rest = "";
+    if (parts.prefix.indexOf("12") === 0) rest = parts.prefix.slice(2);
+    else if (parts.prefix[0] === "1" || parts.prefix[0] === "2") rest = parts.prefix.slice(1);
+    else return { hasEnding: false, shotCount: 0, hitSide: "", isServe: false, isReturn: false };
+    var rallyCount = 0;
+    for (var i = 0; i < rest.length; i++) if (rest[i] === "r" || rest[i] === "s") rallyCount++;
+    var shotCount = 2 + rallyCount;
+    var hitSide = "";
+    if (parts.outcome === "S") hitSide = "server";
+    else if (parts.outcome === "R") hitSide = "return";
+    else hitSide = (rallyCount % 2 === 0) ? "return" : "server";
+    return { hasEnding: true, shotCount: shotCount, hitSide: hitSide, isServe: false, isReturn: shotCount === 2 && hitSide === "return" };
+  }
+
+  function defaultCfg() { return { firstTeam: 1, t1First: 0, t2First: 0, t1Swap: false, t2Swap: false, singlesFirst: 0 }; }
+
+  function normCfg(c) {
+    var d = defaultCfg();
+    if (!c || typeof c !== "object") return d;
+    d.firstTeam = Number(c.firstTeam) === 2 ? 2 : 1;
+    d.t1First = Number(c.t1First) === 1 ? 1 : 0;
+    d.t2First = Number(c.t2First) === 1 ? 1 : 0;
+    d.t1Swap = Boolean(c.t1Swap);
+    d.t2Swap = Boolean(c.t2Swap);
+    d.singlesFirst = Number(c.singlesFirst) === 1 ? 1 : 0;
+    return d;
+  }
+
+  function rolesFromCfg(cfg, k) {
+    cfg = normCfg(cfg);
+    var roles = ["", "", "", ""];
+    if (!isDoubles()) {
+      roles[(cfg.singlesFirst + k) % 2] = "s";
+      return roles;
+    }
+    var teamServing = (k % 2 === 0) ? cfg.firstTeam : (cfg.firstTeam === 1 ? 2 : 1);
+    var turn = Math.floor(k / 2); // how many service games this team has already had in the set
+    var base = teamServing === 1 ? 0 : 2;
+    var first = teamServing === 1 ? cfg.t1First : cfg.t2First;
+    var srv = base + ((first + turn) % 2);
+    roles[srv] = "s";
+    roles[partnerIdx(srv)] = "sp";
+    var recvBase = teamServing === 1 ? 2 : 0;
+    var swap = teamServing === 1 ? cfg.t2Swap : cfg.t1Swap;
+    roles[recvBase + (swap ? 1 : 0)] = "rd";
+    roles[recvBase + (swap ? 0 : 1)] = "ra";
+    return roles;
+  }
+
+  function isLetCode63(code) { return splitCode(code).flags.indexOf("-let") >= 0; }
+
+    var indices = [], normalized = [];
+    m.rows.forEach(function (r, i) {
+      if (!r || ["set","game","tb","point"].indexOf(r.type) < 0) return;
+      var c = r;
+      if (r.type === "set") { c = { type:"set", cfg:normCfg(r.cfg) }; }
+      else if (r.type === "game" || r.type === "tb") {
+        var rs = Array.isArray(r.roles) ? r.roles.slice(0,4).map(function(x){return String(x || "");}) : [];
+        while (rs.length < 4) rs.push("");
+        c = { type:r.type, roles:rs, legacyTb:r.type === "game" && Boolean(r.tb) };
+        if (r.type === "tb") c.tb = r.tb === "TB10" ? "TB10" : "TB7";
+      }
+      indices.push(i); normalized.push(c);
+    });
+    var M = { rows: normalized, ads: ads };
+    var infos = analyze();
+    var out = [], marker = null, sawSet = false;
+    infos.forEach(function (info, k) {
+      var r = info.row;
+      if (r.type === "set") { marker = null; sawSet = true; return; }
+      if (r.type === "game" || r.type === "tb") { marker = r; return; }
+      var roles = info.roles;
+      var want = info.court === "ad" ? "ra" : "rd";
+      var ri = roles.indexOf(want), si = roles.indexOf("s");
+      var known = Boolean(marker || sawSet);
+      if (marker && marker.legacyTb) known = false;
+      if (info.isNoAdDeciding) {
+        var flags = splitCode(r.code).flags;
+        if (flags.indexOf("-ad") < 0 && flags.indexOf("-deuce") < 0) known = false;
+      }
+      if (info.inTb && !r.let) {
+        var ms = marker && marker.roles ? marker.roles.indexOf("s") : -1;
+        if (ms < 0) known = false;
+        // Without a set marker Tagger can only rotate when all four starting roles are present.
+        if (!sawSet && ms >= 0 && serveOrderFrom(marker.roles).length !== 4) known = false;
+      }
+      if (ri < 0 || ri > 3 || si < 0 || si > 3) known = false;
+      else if (roles.lastIndexOf(want) !== ri || roles.lastIndexOf("s") !== si || (ri < 2) === (si < 2)) known = false;
+      var label = "";
+      if (info.inTb) {
+        var orig = m.rows[indices[normalized.indexOf(marker)]];
+        label = orig.label || marker.tb;
+      }
+      out[indices[k]] = { role: known ? HIT_ROLES[ri] : null, roles: roles, court: info.court, inTb: info.inTb, tbLabel: label };
+    });
+    return out;
+  }
+
+  /* Build flat list of all mid-rally shots in the selected doubles match */
+
+  /* =====================================================================
+     Serve times, anchors & even estimate spreading
+     ===================================================================== */
+  function pointHasGapTimes(row) {
+    if (!row) return false;
+    return (typeof row.secondServeStartRaw === "number" && isFinite(row.secondServeStartRaw)) ||
+      (typeof row.secondServeStart === "number" && isFinite(row.secondServeStart)) ||
+      (typeof row.faultTimeRaw === "number" && isFinite(row.faultTimeRaw)) ||
+      (typeof row.faultTime === "number" && isFinite(row.faultTime));
+  }
+  function effectiveServeModeForPoint(row) {
+    var rk = String((row && row.id) || "");
+    if (rk && state.pointServeOverrides[rk]) return state.pointServeOverrides[rk];
+    return state.noGapServeMode;
+  }
+  function rowStartSec(row) {
+    if (!row) return 0;
+    if (typeof row.tRaw === "number" && isFinite(row.tRaw)) return row.tRaw;
+    if (typeof row.t === "number" && isFinite(row.t)) return row.t;
+    if (row.timestamp) return parseTimestampSec(row.timestamp);
+    return 0;
+  }
+  function rowEndSec(row) {
+    if (!row) return null;
+    if (typeof row.endTimeRaw === "number" && isFinite(row.endTimeRaw)) return row.endTimeRaw;
+    if (typeof row.endTime === "number" && isFinite(row.endTime)) return row.endTime;
+    return null;
+  }
+  function rowSecondServeSec(row) {
+    if (!row) return null;
+    if (typeof row.secondServeStartRaw === "number" && isFinite(row.secondServeStartRaw)) return row.secondServeStartRaw;
+    if (typeof row.secondServeStart === "number" && isFinite(row.secondServeStart)) return row.secondServeStart;
+    return null;
+  }
+
+  function computePointTimes(row, slots) {
+    var n = slots.length;
+    var st = Array.isArray(row && row.shotTimes) ? row.shotTimes : [];
+    var hasGap = pointHasGapTimes(row);
+    var isSecond = n > 0 && slots[0] === "f1";
+    var mode = isSecond && !hasGap ? effectiveServeModeForPoint(row) : "first";
+    var pStart = rowStartSec(row);
+    var pEnd = rowEndSec(row);
+    var s2Gap = rowSecondServeSec(row);
+
+    var times = new Array(n);
+    var kinds = new Array(n);
+    for (var i = 0; i < n; i++) {
+      times[i] = null;
+      kinds[i] = "est";
+      if (typeof st[i] === "number" && isFinite(st[i])) {
+        times[i] = Math.round(st[i] * 100) / 100;
+        kinds[i] = "exact";
+      }
+    }
+
+    var firstAnchorIdx = 0;
+    if (!isSecond) {
+      if (times[0] == null) { times[0] = Math.round(pStart * 100) / 100; kinds[0] = "exact"; }
+    } else if (hasGap) {
+      if (times[0] == null) { times[0] = Math.round(pStart * 100) / 100; kinds[0] = "exact"; }
+      if (n > 1 && times[1] == null && s2Gap != null) { times[1] = Math.round(s2Gap * 100) / 100; kinds[1] = "exact"; }
+    } else {
+      if (mode === "in" && n > 1) {
+        firstAnchorIdx = 1;
+        if (times[1] == null) { times[1] = Math.round(pStart * 100) / 100; kinds[1] = "exact"; }
+      } else {
+        firstAnchorIdx = 0;
+        if (times[0] == null) { times[0] = Math.round(pStart * 100) / 100; kinds[0] = "exact"; }
+      }
+    }
+
+    for (var s = 0; s < n; s++) {
+      if (times[s] == null) {
+        var sv = svShotForSlot(row, slots, s);
+        if (sv && typeof sv.t === "number" && isFinite(sv.t)) {
+          times[s] = Math.round(sv.t * 100) / 100;
+          kinds[s] = "sv";
+        }
+      }
+    }
+
+    var lastAnchorIdx = n - 1;
+    var anchorA = times[firstAnchorIdx];
+    if (anchorA == null) anchorA = pStart;
+
+    var anchorB = times[lastAnchorIdx];
+    if (anchorB == null) {
+      if (pEnd != null && pEnd > anchorA) {
+        anchorB = pEnd;
+      } else {
+        anchorB = anchorA + Math.max(1, lastAnchorIdx - firstAnchorIdx) * 1.25;
+      }
+      times[lastAnchorIdx] = Math.round(anchorB * 100) / 100;
+      kinds[lastAnchorIdx] = "est";
+    }
+
+    var spanSlots = lastAnchorIdx - firstAnchorIdx;
+    if (spanSlots > 1) {
+      for (var k = firstAnchorIdx + 1; k < lastAnchorIdx; k++) {
+        if (times[k] == null) {
+          var frac = (k - firstAnchorIdx) / spanSlots;
+          times[k] = Math.round((anchorA + (anchorB - anchorA) * frac) * 100) / 100;
+          kinds[k] = "est";
+        }
+      }
+    }
+    if (firstAnchorIdx === 1 && times[0] == null) {
+      times[0] = Math.max(0, Math.round((anchorA - 3.0) * 100) / 100);
+      kinds[0] = "est";
+    }
+
+    var hasAnySavedShotTime = Array.isArray(row && row.shotTimes) && row.shotTimes.some(function (v) { return typeof v === "number" && isFinite(v); });
+    return {
+      times: times,
+      kinds: kinds,
+      firstAnchorIdx: firstAnchorIdx,
+      lastAnchorIdx: lastAnchorIdx,
+      isSecond: isSecond,
+      hasGap: hasGap,
+      serveMode: mode,
+      isLegacyNoTimes: !hasAnySavedShotTime
+    };
+  }
+
+  function formatShotShortTag(slotKind, detailStr, row) {
+    if (slotKind === "f1") {
+      var fm = readFirstFaultMissLetters(row);
+      if (!fm) return "Fault";
+      return fm.split("").map(function (c) { return MISS_LABELS[c] || c; }).join(" + ");
+    }
+    if (slotKind === "srv" || (slotKind === "s2" && !isDoubleFaultCore(splitCode(row.code).core))) {
+      var fl = splitCode(row.code).flags;
+      if (fl.indexOf("-sw") >= 0) return "Weak";
+      if (fl.indexOf("-sa") >= 0) return "Avg";
+      if (fl.indexOf("-sg") >= 0) return "Good";
+      return isAceCore(splitCode(row.code).core) ? "Ace" : "In";
+    }
+    if (slotKind === "s2" && isDoubleFaultCore(splitCode(row.code).core)) {
+      var dfm = readDfMissLetters(row.code);
+      if (!dfm) return "Double Fault";
+      return "DF " + dfm.split("").map(function (c) { return MISS_LABELS[c] || c; }).join(" + ");
+    }
+    if (slotKind === "e") {
+      var parts = parseCoreParts(splitCode(row.code).core);
+      var outWord = parts.outcome === "x" ? "Err" : (parts.outcome === "S" ? "Srv Win" : (parts.outcome === "R" ? "Ret Win" : ""));
+      var d = (parts.desc || "").toLowerCase();
+      var bits = [];
+      if (d.indexOf("f") >= 0) bits.push("FH");
+      else if (d.indexOf("b") >= 0) bits.push("BH");
+      ["v", "h", "a", "o", "l", "d"].forEach(function (c) { if (d.indexOf(c) >= 0) bits.push(SHOT_SHORT[c]); });
+      if (outWord) bits.push(outWord);
+      return bits.join(" ") || "Final";
+    }
+    if (detailStr) {
+      var d2 = detailStr.toLowerCase();
+      var b2 = [];
+      if (d2.indexOf("f") >= 0) b2.push("FH");
+      else if (d2.indexOf("b") >= 0) b2.push("BH");
+      ["v", "h", "a", "o", "l", "d"].forEach(function (c) { if (d2.indexOf(c) >= 0) b2.push(SHOT_SHORT[c]); });
+      return b2.join(" ") || detailStr.toUpperCase();
+    }
+    return "";
+  }
+
+  /* =====================================================================
+     Build flat shot index for current match (ALL shots: serves, rally, final)
+     ===================================================================== */
+  function rebuildShotIndex() {
+    state.points = [];
+    state.allShots = [];
+    var m = currentMatch();
+    if (!m) { state.filteredShots = []; return; }
+
+    var rows = m.rows;
+    var derived = deriveReturners(m);
+    var curRoles = m.matchType === "doubles" ? ["s", "sp", "rd", "ra"] : ["s", "r", "", ""];
+    var setNum = 0, gameNum = 0, ptNum = 0;
+
+    for (var ri = 0; ri < rows.length; ri++) {
+      var r = rows[ri];
+      if (!r) continue;
+      if (r.type === "set") { setNum++; gameNum = 0; continue; }
+      if (r.type === "game" || r.type === "tb") {
+        gameNum++;
+        if (Array.isArray(r.roles) && r.roles.length >= 2) curRoles = r.roles.slice();
+        continue;
+      }
+      if (r.type && r.type !== "point") continue;
+      if (!r.code && !r.type) continue;
+      ptNum++;
+
+      var slots = shotSlots(r.code);
+      if (!slots.length) continue;
+
+      var dInfo = derived[ri] || null;
+      var roles = (dInfo && dInfo.roles && dInfo.roles.length >= 2) ? dInfo.roles : curRoles;
+      var autoRet = dInfo ? dInfo.role : null;
+      var srvIdx = roles.indexOf("s");
+      var srvTeam = srvIdx >= 0 ? (m.matchType === "doubles" ? (srvIdx < 2 ? 1 : 2) : (srvIdx === 1 ? 2 : 1)) : 1;
+      var retTeam = 3 - srvTeam;
+      var srvRole = srvIdx >= 0 ? HIT_ROLES[srvIdx] : "t1p1";
+
+      var timing = computePointTimes(r, slots);
+      var shArr = Array.isArray(r.shotHitters) ? r.shotHitters : [];
+      var sdArr = Array.isArray(r.shotDetails) ? r.shotDetails : [];
+      var sp = splitCode(r.code);
+      var finalFlagRole = null;
+      for (var fi = 0; fi < sp.flags.length; fi++) {
+        var fl = sp.flags[fi].slice(1);
+        if (HIT_ROLES.indexOf(fl) >= 0) { finalFlagRole = fl; break; }
+      }
+
+      var ptObj = {
+        pointIndex: ptNum,
+        rowIdx: ri,
+        rowId: r.id || ("pt_" + ptNum),
+        row: r,
+        setNum: setNum || 1,
+        gameNum: gameNum || 1,
+        inTb: Boolean(dInfo && dInfo.inTb),
+        tbLabel: (dInfo && dInfo.tbLabel) || "",
+        roles: roles,
+        srvTeam: srvTeam,
+        retTeam: retTeam,
+        srvRole: srvRole,
+        autoReturner: autoRet,
+        slots: slots,
+        timing: timing,
+        isLet: isLetPoint(r)
+      };
+      state.points.push(ptObj);
+
+      var rallyNum = 0;
+      for (var si = 0; si < slots.length; si++) {
+        var kind = slots[si];
+        var isReturnSlot = false;
+        var hitTeam = srvTeam;
+        var slotLabel = "";
+        var hitter = null;
+        var isAutoHitter = false;
+
+        if (kind === "srv" || kind === "f1" || kind === "s2") {
+          hitTeam = srvTeam;
+          hitter = srvRole;
+          slotLabel = kind === "f1" ? "1st Fault" : (kind === "s2" ? "2nd Serve" : "Serve");
+        } else if (kind === "r") {
+          rallyNum++;
+          isReturnSlot = (rallyNum === 1);
+          hitTeam = (rallyNum % 2 === 1) ? retTeam : srvTeam;
+          slotLabel = isReturnSlot ? "Return (R1)" : ("Rally R" + rallyNum);
+          var storedH = (typeof shArr[si] === "string" && HIT_ROLES.indexOf(shArr[si]) >= 0) ? shArr[si] : null;
+          if (storedH) { hitter = storedH; }
+          else if (isReturnSlot && autoRet && m.matchType === "doubles") { hitter = autoRet; isAutoHitter = true; }
+        } else if (kind === "e") {
+          rallyNum++;
+          isReturnSlot = endedOnReturn(r);
+          var parts = parseCoreParts(sp.core);
+          if (parts.outcome === "S") hitTeam = srvTeam;
+          else if (parts.outcome === "R") hitTeam = retTeam;
+          else hitTeam = (rallyNum % 2 === 1) ? retTeam : srvTeam;
+          slotLabel = isReturnSlot ? "Final (Return)" : "Final Shot";
+          if (finalFlagRole) { hitter = finalFlagRole; }
+          else if (isReturnSlot && autoRet && m.matchType === "doubles") { hitter = autoRet; isAutoHitter = true; }
+        }
+
+        var sv = svShotForSlot(r, slots, si);
+        var svTag = sv ? parseSvStrokeToTag(sv.stroke) : "";
+        var detail = (typeof sdArr[si] === "string" && sdArr[si].trim()) ? sdArr[si].trim().toLowerCase() : null;
+
+        state.allShots.push({
+          key: ptNum + ":" + si,
+          pointIndex: ptNum,
+          rowIdx: ri,
+          rowId: ptObj.rowId,
+          slotIdx: si,
+          kind: kind,
+          slotLabel: slotLabel,
+          rallyNum: kind === "r" ? rallyNum : 0,
+          isReturn: isReturnSlot,
+          isFirstAnchor: si === timing.firstAnchorIdx,
+          isLastAnchor: si === timing.lastAnchorIdx,
+          hitTeam: hitTeam,
+          hitter: hitter,
+          isAutoHitter: isAutoHitter,
+          detail: detail,
+          sv: sv,
+          svTag: svTag,
+          time: timing.times[si],
+          timeKind: timing.kinds[si],
+          pt: ptObj
+        });
+      }
+    }
+
+    applyFilter();
+    if (!state.curKey || !state.allShots.some(function (s) { return s.key === state.curKey; })) {
+      state.curKey = state.filteredShots.length ? state.filteredShots[0].key : (state.allShots.length ? state.allShots[0].key : "");
+    }
+  }
+
+  function shotNeedsDetail(s) {
+    if (s.kind === "f1") return !readFirstFaultMissLetters(s.pt.row);
+    if (s.kind === "srv" || (s.kind === "s2" && !isDoubleFaultCore(splitCode(s.pt.row.code).core))) {
+      var fl = splitCode(s.pt.row.code).flags;
+      return !SQ_FLAGS.some(function (q) { return fl.indexOf(q) >= 0; });
+    }
+    if (s.kind === "s2") return !readDfMissLetters(s.pt.row.code);
+    if (s.kind === "r") return !s.detail;
+    if (s.kind === "e") return !parseCoreParts(splitCode(s.pt.row.code).core).desc;
+    return false;
+  }
+
+  function applyFilter() {
+    var m = currentMatch();
+    var isDbl = m && m.matchType === "doubles";
+    state.filteredShots = state.allShots.filter(function (s) {
+      if (state.filter === "needsDetail") return shotNeedsDetail(s);
+      if (state.filter === "unmarkedHitter") return isDbl && (s.kind === "r" || s.kind === "e") && (!s.hitter || s.isAutoHitter);
+      if (state.filter === "rally") return s.kind === "r";
+      if (state.filter === "anchors") return s.kind === "srv" || s.kind === "f1" || s.kind === "s2" || s.kind === "e";
+      return true;
+    });
+  }
+
+  function currentShot() {
+    for (var i = 0; i < state.allShots.length; i++) {
+      if (state.allShots[i].key === state.curKey) return state.allShots[i];
+    }
+    return state.filteredShots[0] || state.allShots[0] || null;
+  }
+  function currentFilteredIndex() {
+    var s = currentShot();
+    if (!s) return -1;
+    for (var i = 0; i < state.filteredShots.length; i++) {
+      if (state.filteredShots[i].key === s.key) return i;
+    }
+    return -1;
+  }
+
+  /* =====================================================================
+     Safe persistence & BroadcastChannel sync (reuses doubles.html path)
+     ===================================================================== */
+  var saveOk = true;
+  function markStorageFull() {
+    saveOk = false;
+    var w = el("storageWarn");
+    if (w) w.classList.remove("hidden");
+    var st = el("saveStatus");
+    if (st) { st.textContent = "Storage full"; st.className = "save-status warn"; }
+  }
+  function markStorageOk() {
+    saveOk = true;
+    var w = el("storageWarn");
+    if (w) w.classList.add("hidden");
+    var st = el("saveStatus");
+    if (st) { st.textContent = "Saved to Library"; st.className = "save-status"; }
+  }
+
+  function cloneRowEdits(row) {
+    return {
+      code: row.code,
+      shotTimes: Array.isArray(row.shotTimes) ? row.shotTimes.slice() : null,
+      shotHitters: Array.isArray(row.shotHitters) ? row.shotHitters.slice() : null,
+      shotDetails: Array.isArray(row.shotDetails) ? row.shotDetails.slice() : null
+    };
+  }
+  function applyRowEdits(target, snap) {
+    if (!target || !snap) return;
+    target.code = snap.code;
+    setRowField(target, "shotTimes", snap.shotTimes, normShotTimes);
+    setRowField(target, "shotHitters", snap.shotHitters, normShotHitters);
+    setRowField(target, "shotDetails", snap.shotDetails, normShotDetails);
+  }
+
+  function persistRow(ptObj, rowSnap) {
+    saveOk = true;
+    var m = currentMatch();
+    if (!m) return;
+    var row = m.rows[ptObj.rowIdx];
+    if (!row) return;
+    applyRowEdits(row, rowSnap);
+
+    var nowIso = new Date().toISOString();
+    if (m.source === "lib" && state.lib) {
+      var e = m.entry;
+      if (e.match && Array.isArray(e.match.rows) && e.match.rows[ptObj.rowIdx]) applyRowEdits(e.match.rows[ptObj.rowIdx], rowSnap);
+      if (e.state && Array.isArray(e.state.rows) && e.state.rows[ptObj.rowIdx]) applyRowEdits(e.state.rows[ptObj.rowIdx], rowSnap);
+      e.updatedAt = nowIso;
+      state.lib.updatedAt = nowIso;
+
+      try {
+        var latestRaw = localStorage.getItem(LIB_KEY);
+        var latest = latestRaw ? JSON.parse(latestRaw) : null;
+        if (latest && Array.isArray(latest.matches)) {
+          var le = null;
+          for (var i = 0; i < latest.matches.length; i++) {
+            if (latest.matches[i] && latest.matches[i].id === e.id) { le = latest.matches[i]; break; }
+          }
+          if (le) {
+            var wrote = false;
+            [le.match, le.state].forEach(function (mm) {
+              if (!mm || !Array.isArray(mm.rows)) return;
+              var rr = null;
+              if (ptObj.rowId) {
+                for (var ri = 0; ri < mm.rows.length; ri++) {
+                  if (mm.rows[ri] && mm.rows[ri].id === ptObj.rowId) { rr = mm.rows[ri]; break; }
+                }
+              }
+              if (!rr && mm.rows[ptObj.rowIdx]) rr = mm.rows[ptObj.rowIdx];
+              if (rr) { applyRowEdits(rr, rowSnap); wrote = true; }
+            });
+            if (!wrote && Array.isArray(le.rows) && le.rows[ptObj.rowIdx]) applyRowEdits(le.rows[ptObj.rowIdx], rowSnap);
+            le.updatedAt = nowIso;
+            latest.updatedAt = nowIso;
+            localStorage.setItem(LIB_KEY, JSON.stringify(latest));
+            state.lib = latest;
+            m.entry = le;
+            m.rows = getMatchRows(le);
+          } else {
+            localStorage.setItem(LIB_KEY, JSON.stringify(state.lib));
+          }
+        } else {
+          localStorage.setItem(LIB_KEY, JSON.stringify(state.lib));
+        }
+      } catch (_) {
+        try { localStorage.setItem(LIB_KEY, JSON.stringify(state.lib)); saveOk = true; } catch (_2) { saveOk = false; }
+      }
+
+      if (saveOk) markStorageOk(); else markStorageFull();
+
+      try {
+        var dPrev = JSON.parse(localStorage.getItem(DIRTY_KEY) || "null") || {};
+        dPrev.dirty = true;
+        dPrev.changedAt = nowIso;
+        localStorage.setItem(DIRTY_KEY, JSON.stringify(dPrev));
+      } catch (_) {}
+
+      try {
+        var sRaw = localStorage.getItem(STORE_KEY);
+        if (sRaw) {
+          var sm = JSON.parse(sRaw);
+          if (sm && Array.isArray(sm.rows)) {
+            var targetRow = null;
+            if (ptObj.rowId) {
+              for (var k = 0; k < sm.rows.length; k++) {
+                if (sm.rows[k] && sm.rows[k].id === ptObj.rowId) { targetRow = sm.rows[k]; break; }
+              }
+            }
+            if (!targetRow && state.lib.latestMatchId === e.id && sm.rows[ptObj.rowIdx]) targetRow = sm.rows[ptObj.rowIdx];
+            if (targetRow) {
+              applyRowEdits(targetRow, rowSnap);
+              localStorage.setItem(STORE_KEY, JSON.stringify(sm));
+            }
+          }
+        }
+      } catch (_) {}
+
+      postSync({ type: "library-updated", from: "detailer", ts: Date.now() });
+      postSync({
+        type: "doubles-shot-hitters",
+        matchId: e.id,
+        pointIndex: ptObj.pointIndex,
+        rowId: ptObj.rowId,
+        shotHitters: rowSnap.shotHitters,
+        shotDetails: rowSnap.shotDetails,
+        shotTimes: rowSnap.shotTimes,
+        code: rowSnap.code,
+        updatedAt: nowIso
+      });
+    } else if (m.source === "store") {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(m.entry)); markStorageOk(); } catch (_) { markStorageFull(); }
+      postSync({ type: "library-updated", from: "detailer", ts: Date.now() });
+    }
+  }
+
+  function mutateCurrentPoint(label, mutatorFn) {
+    var shot = currentShot();
+    if (!shot) return;
+    var row = shot.pt.row;
+    var before = cloneRowEdits(row);
+    var copy = cloneRowEdits(row);
+    mutatorFn(copy, shot);
+    if (JSON.stringify(before) === JSON.stringify(copy)) return;
+    state.undoStack.push({
+      key: shot.key,
+      ptRowIdx: shot.pt.rowIdx,
+      ptRowId: shot.pt.rowId,
+      pointIndex: shot.pt.pointIndex,
+      before: before,
+      label: label
+    });
+    if (state.undoStack.length > 100) state.undoStack.shift();
+    persistRow(shot.pt, copy);
+    rebuildShotIndex();
+    renderAll();
+  }
+
+  /* =====================================================================
+     Edit actions (every one undoable, picking hitter NEVER auto-advances)
+     ===================================================================== */
+  function assignHitter(role) {
+    var shot = currentShot();
+    var m = currentMatch();
+    if (!shot || !m || m.matchType !== "doubles") return;
+    if (shot.kind === "r") {
+      mutateCurrentPoint("hitter", function (snap, s) {
+        var arr = Array.isArray(snap.shotHitters) ? snap.shotHitters.slice() : [];
+        while (arr.length <= s.slotIdx) arr.push(null);
+        arr[s.slotIdx] = role;
+        snap.shotHitters = arr;
+      });
+    } else if (shot.kind === "e") {
+      mutateCurrentPoint("final hitter", function (snap) {
+        var sp = splitCode(snap.code);
+        var nextFlags = sp.flags.filter(function (f) { return HIT_ROLES.indexOf(f.slice(1)) < 0; });
+        if (role) nextFlags.push("-" + role);
+        snap.code = joinCode(sp.core, nextFlags);
+      });
+    }
+  }
+
+  function toggleMiddleSide(side) {
+    mutateCurrentPoint("shot side", function (snap, s) {
+      if (s.kind === "r") {
+        var det = Array.isArray(snap.shotDetails) ? snap.shotDetails.slice() : [];
+        while (det.length <= s.slotIdx) det.push(null);
+        var cur = det[s.slotIdx] || "";
+        var has = cur.indexOf(side) >= 0;
+        var rest = cur.replace(/[fb]/g, "");
+        det[s.slotIdx] = has ? (rest || null) : (side + rest);
+        snap.shotDetails = det;
+      } else if (s.kind === "e") {
+        var sp = splitCode(snap.code);
+        var parts = parseCoreParts(sp.core);
+        if (!parts.outcome) return;
+        var d = parts.desc.toLowerCase();
+        var hasE = d.indexOf(side) >= 0;
+        d = d.replace(/[fb]/g, "");
+        if (!hasE) d = side + d;
+        parts.desc = d;
+        snap.code = joinCode(buildCoreFromParts(parts), sp.flags);
+        syncFinalDetailMirror(snap, s.slotIdx, parts.desc);
+      }
+    });
+  }
+
+  function toggleShotType(letter) {
+    mutateCurrentPoint("shot type", function (snap, s) {
+      if (s.kind === "r") {
+        var det = Array.isArray(snap.shotDetails) ? snap.shotDetails.slice() : [];
+        while (det.length <= s.slotIdx) det.push(null);
+        var cur = det[s.slotIdx] || "";
+        var side = cur.indexOf("f") >= 0 ? "f" : (cur.indexOf("b") >= 0 ? "b" : "");
+        var rest = cur.replace(/[fb]/g, "");
+        if (rest.indexOf(letter) >= 0) rest = rest.split(letter).join("");
+        else rest = rest + letter;
+        det[s.slotIdx] = (side + rest) || null;
+        snap.shotDetails = det;
+      } else if (s.kind === "e") {
+        var sp = splitCode(snap.code);
+        var parts = parseCoreParts(sp.core);
+        if (!parts.outcome) return;
+        var d = parts.desc.toLowerCase();
+        if (d.indexOf(letter) >= 0) d = d.split(letter).join("");
+        else d = d + letter;
+        parts.desc = d;
+        snap.code = joinCode(buildCoreFromParts(parts), sp.flags);
+        syncFinalDetailMirror(snap, s.slotIdx, parts.desc);
+      }
+    });
+  }
+
+  function syncFinalDetailMirror(snap, slotIdx, desc) {
+    var d = String(desc || "").toLowerCase();
+    var side = d.indexOf("f") >= 0 ? "f" : (d.indexOf("b") >= 0 ? "b" : "");
+    var types = "";
+    ["v", "h", "a", "o", "l", "d"].forEach(function (c) { if (d.indexOf(c) >= 0) types += c; });
+    var det = Array.isArray(snap.shotDetails) ? snap.shotDetails.slice() : [];
+    while (det.length <= slotIdx) det.push(null);
+    det[slotIdx] = (side + types) || null;
+    snap.shotDetails = det;
+  }
+
+  function toggleFirstFaultMiss(letter) {
+    mutateCurrentPoint("1st serve miss", function (snap) {
+      var cur = readFirstFaultMissLetters(snap);
+      var next = cur.indexOf(letter) >= 0 ? cur.split(letter).join("") : (cur + letter);
+      applyFirstFaultMissLetters(snap, next);
+    });
+  }
+
+  function toggleDfMiss(letter) {
+    mutateCurrentPoint("2nd serve miss", function (snap) {
+      var cur = readDfMissLetters(snap.code);
+      var next = cur.indexOf(letter) >= 0 ? cur.split(letter).join("") : (cur + letter);
+      applyDfMissLetters(snap, next);
+    });
+  }
+
+  function toggleGroupFlag(flag, group) {
+    mutateCurrentPoint("quality flag", function (snap) {
+      var sp = splitCode(snap.code);
+      var had = sp.flags.indexOf(flag) >= 0;
+      var nextFlags = sp.flags.filter(function (f) { return group.indexOf(f) < 0; });
+      if (!had) nextFlags.push(flag);
+      snap.code = joinCode(sp.core, nextFlags);
+    });
+  }
+
+  function setFinalOutcome(outcome) {
+    mutateCurrentPoint("outcome", function (snap, s) {
+      if (s.kind !== "e") return;
+      var sp = splitCode(snap.code);
+      var parts = parseCoreParts(sp.core);
+      if (!parts.outcome) return;
+      parts.outcome = outcome;
+      if (outcome !== "x") {
+        parts.desc = parts.desc.replace(/[nwg]/gi, "");
+        sp.flags = sp.flags.filter(function (f) { return f !== "-fe"; });
+      }
+      snap.code = joinCode(buildCoreFromParts(parts), sp.flags);
+      syncFinalDetailMirror(snap, s.slotIdx, parts.desc);
+    });
+  }
+
+  function toggleFinalMiss(letter) {
+    mutateCurrentPoint("final miss", function (snap, s) {
+      if (s.kind !== "e") return;
+      var sp = splitCode(snap.code);
+      var parts = parseCoreParts(sp.core);
+      if (!parts.outcome) return;
+      if (letter !== "c" && parts.outcome !== "x") return;
+      var d = parts.desc.toLowerCase();
+      if (d.indexOf(letter) >= 0) d = d.split(letter).join("");
+      else d = d + letter;
+      parts.desc = d;
+      snap.code = joinCode(buildCoreFromParts(parts), sp.flags);
+    });
+  }
+
+  function toggleSingleFlag(flag) {
+    mutateCurrentPoint("flag", function (snap) {
+      var sp = splitCode(snap.code);
+      var idx = sp.flags.indexOf(flag);
+      if (idx >= 0) sp.flags.splice(idx, 1);
+      else sp.flags.push(flag);
+      if (flag === "-let" && sp.flags.indexOf("-let") >= 0) {
+        sp.flags = sp.flags.filter(function (f) { return SQ_FLAGS.indexOf(f) < 0 && RQ_FLAGS.indexOf(f) < 0; });
+      }
+      snap.code = joinCode(sp.core, sp.flags);
+    });
+  }
+
+  function setShotExactTime(sec) {
+    var val = Math.max(0, Math.round(Number(sec) * 100) / 100);
+    if (!isFinite(val)) return;
+    mutateCurrentPoint("contact time", function (snap, s) {
+      var arr = Array.isArray(snap.shotTimes) ? snap.shotTimes.slice() : [];
+      while (arr.length <= s.slotIdx) arr.push(null);
+      arr[s.slotIdx] = val;
+      snap.shotTimes = arr;
+    });
+  }
+
+  function clearShotExactTime() {
+    mutateCurrentPoint("clear time", function (snap, s) {
+      var arr = Array.isArray(snap.shotTimes) ? snap.shotTimes.slice() : [];
+      if (s.slotIdx < arr.length) arr[s.slotIdx] = null;
+      snap.shotTimes = arr;
+    });
+  }
+
+  function nudgeCurrentShotTime(delta) {
+    var shot = currentShot();
+    if (!shot) return;
+    var base = typeof shot.time === "number" ? shot.time : rowStartSec(shot.pt.row);
+    var next = Math.max(0, Math.round((base + delta) * 100) / 100);
+    setShotExactTime(next);
+    if (videoLoaded()) {
+      videoEl.currentTime = next;
+      updateTimeReadout();
+    }
+  }
+
+  function acceptSvSuggestion() {
+    var shot = currentShot();
+    if (!shot || !shot.sv) return;
+    mutateCurrentPoint("accept SV", function (snap, s) {
+      if (typeof s.sv.t === "number" && isFinite(s.sv.t)) {
+        var st = Array.isArray(snap.shotTimes) ? snap.shotTimes.slice() : [];
+        while (st.length <= s.slotIdx) st.push(null);
+        st[s.slotIdx] = Math.round(s.sv.t * 100) / 100;
+        snap.shotTimes = st;
+      }
+      if (s.svTag) {
+        if (s.kind === "r") {
+          var det = Array.isArray(snap.shotDetails) ? snap.shotDetails.slice() : [];
+          while (det.length <= s.slotIdx) det.push(null);
+          det[s.slotIdx] = s.svTag;
+          snap.shotDetails = det;
+        } else if (s.kind === "e") {
+          var sp = splitCode(snap.code);
+          var parts = parseCoreParts(sp.core);
+          if (parts.outcome) {
+            var d = parts.desc.toLowerCase().replace(/[fbvhaold]/g, "");
+            parts.desc = s.svTag + d;
+            snap.code = joinCode(buildCoreFromParts(parts), sp.flags);
+            syncFinalDetailMirror(snap, s.slotIdx, parts.desc);
+          }
+        }
+      }
+    });
+    showToast("Saved SwingVision suggestion");
+  }
+
+  function clearCurrentShot() {
+    var shot = currentShot();
+    if (!shot) return;
+    mutateCurrentPoint("clear shot", function (snap, s) {
+      if (s.kind === "r") {
+        if (Array.isArray(snap.shotDetails) && s.slotIdx < snap.shotDetails.length) snap.shotDetails[s.slotIdx] = null;
+        if (Array.isArray(snap.shotHitters) && s.slotIdx < snap.shotHitters.length) snap.shotHitters[s.slotIdx] = null;
+      } else if (s.kind === "f1") {
+        applyFirstFaultMissLetters(snap, "");
+      } else if (s.kind === "s2" && isDoubleFaultCore(splitCode(snap.code).core)) {
+        applyDfMissLetters(snap, "");
+      } else if (s.kind === "srv" || s.kind === "s2") {
+        var sp = splitCode(snap.code);
+        sp.flags = sp.flags.filter(function (f) { return SQ_FLAGS.indexOf(f) < 0; });
+        snap.code = joinCode(sp.core, sp.flags);
+      } else if (s.kind === "e") {
+        var sp2 = splitCode(snap.code);
+        var parts = parseCoreParts(sp2.core);
+        parts.desc = "";
+        sp2.flags = sp2.flags.filter(function (f) { return HIT_ROLES.indexOf(f.slice(1)) < 0 && f !== "-fe" && f !== "-ast"; });
+        snap.code = joinCode(buildCoreFromParts(parts), sp2.flags);
+        if (Array.isArray(snap.shotDetails) && s.slotIdx < snap.shotDetails.length) snap.shotDetails[s.slotIdx] = null;
+      }
+    });
+  }
+
+  function undoLast() {
+    if (!state.undoStack.length) return;
+    var u = state.undoStack.pop();
+    var ptObj = null;
+    for (var i = 0; i < state.points.length; i++) {
+      if (state.points[i].rowId === u.ptRowId || state.points[i].rowIdx === u.ptRowIdx) { ptObj = state.points[i]; break; }
+    }
+    if (!ptObj) return;
+    persistRow(ptObj, u.before);
+    state.curKey = u.key;
+    rebuildShotIndex();
+    renderAll();
+    showToast("Undid " + u.label);
+  }
+
+  /* =====================================================================
+     Navigation & anchors
+     ===================================================================== */
+  function jumpToKey(key, seek) {
+    if (!key) return;
+    if (!state.filteredShots.some(function (s) { return s.key === key; })) {
+      state.filter = "all";
+      el("filterSelect").value = "all";
+      applyFilter();
+    }
+    state.curKey = key;
+    renderAll();
+    if (seek !== false) seekToShot(currentShot(), false);
+  }
+  function stepShot(delta) {
+    if (!state.filteredShots.length) return;
+    var idx = currentFilteredIndex();
+    if (idx < 0) idx = 0;
+    var nextIdx = Math.max(0, Math.min(state.filteredShots.length - 1, idx + delta));
+    state.curKey = state.filteredShots[nextIdx].key;
+    renderAll();
+    seekToShot(currentShot(), false);
+  }
+  function stepPoint(delta) {
+    var s = currentShot();
+    if (!state.points.length) return;
+    var curPi = s ? s.pointIndex : 1;
+    var pIdx = 0;
+    for (var i = 0; i < state.points.length; i++) {
+      if (state.points[i].pointIndex === curPi) { pIdx = i; break; }
+    }
+    var nextP = state.points[Math.max(0, Math.min(state.points.length - 1, pIdx + delta))];
+    if (!nextP) return;
+    jumpToKey(nextP.pointIndex + ":" + nextP.timing.firstAnchorIdx, true);
+  }
+  function jumpAnchor(which) {
+    var s = currentShot();
+    if (!s) return;
+    var idx = which === "first" ? s.pt.timing.firstAnchorIdx : s.pt.timing.lastAnchorIdx;
+    jumpToKey(s.pointIndex + ":" + idx, true);
+  }
+
+  /* =====================================================================
+     Video control, Set contact (per-shot) & Playhead highlight
+     ===================================================================== */
+  var videoEl = el("localVideo");
+  var currentVideoUrl = "";
+  var currentVideoName = "";
+
+  function videoLoaded() {
+    return Boolean(videoEl && !videoEl.classList.contains("hidden") && videoEl.readyState >= 1);
+  }
+  function seekToShot(shot, forcePlay) {
+    if (!shot || !videoLoaded()) return;
+    var baseT = shot.pt.timing.isLegacyNoTimes ? rowStartSec(shot.pt.row) : shot.time;
+    if (typeof baseT !== "number" || !isFinite(baseT)) baseT = rowStartSec(shot.pt.row);
+    var target = Math.max(0, baseT + state.preRoll);
+    if (isFinite(videoEl.duration) && target > videoEl.duration) target = Math.max(0, videoEl.duration - 0.1);
+    videoEl.currentTime = target;
+    updateTimeReadout();
+    updatePlayheadHighlight();
+    if (forcePlay || el("chkAutoPlay").checked) {
+      videoEl.play().catch(function () {});
+    } else {
+      videoEl.pause();
+    }
+  }
+  function updateTimeReadout() {
+    var r = el("timeReadout");
+    if (!r) return;
+    var t = videoLoaded() ? videoEl.currentTime : 0;
+    r.textContent = fmtTime(t) || "0:00.00";
+    var btn = el("btnPlayPause");
+    if (btn) btn.innerHTML = (videoLoaded() && !videoEl.paused ? "Pause" : "Play") + ' <kbd class="kbcap">K</kbd>';
+  }
+  function frameStep(dir) {
+    if (!videoLoaded()) return;
+    videoEl.pause();
+    videoEl.currentTime = Math.max(0, videoEl.currentTime + dir * (1 / 30));
+    updateTimeReadout();
+    updatePlayheadHighlight();
+  }
+  function setContactHere() {
+    var shot = currentShot();
+    if (!shot) return;
+    if (!videoLoaded()) {
+      showToast("Load a video first, or type a time in the Shot time box.");
+      return;
+    }
+    var t = Math.max(0, Math.round(videoEl.currentTime * 100) / 100);
+    setShotExactTime(t);
+    showToast("Set " + shot.slotLabel + " contact to " + fmtTime(t));
+  }
+  function updatePlayheadHighlight() {
+    var strip = el("rallyStrip");
+    if (!strip) return;
+    var segs = strip.querySelectorAll(".rseg");
+    if (!segs.length) return;
+    for (var i = 0; i < segs.length; i++) segs[i].classList.remove("playhead");
+    if (!videoLoaded()) return;
+    var s = currentShot();
+    if (!s) return;
+    var now = videoEl.currentTime;
+    var times = s.pt.timing.times;
+    var bestIdx = -1, bestDist = Infinity;
+    for (var k = 0; k < times.length; k++) {
+      if (typeof times[k] !== "number" || !isFinite(times[k])) continue;
+      var d = Math.abs(times[k] - now);
+      if (d < bestDist) { bestDist = d; bestIdx = k; }
+    }
+    if (bestIdx >= 0 && segs[bestIdx]) segs[bestIdx].classList.add("playhead");
+  }
+
+  function loadVideoFile(file) {
+    if (!file) return;
+    if (currentVideoUrl) { try { URL.revokeObjectURL(currentVideoUrl); } catch (_) {} }
+    currentVideoUrl = URL.createObjectURL(file);
+    currentVideoName = file.name || "Local video";
+    videoEl.src = currentVideoUrl;
+    videoEl.classList.remove("hidden");
+    el("stageEmpty").classList.add("hidden");
+    var badge = el("vidBadge");
+    badge.textContent = currentVideoName;
+    badge.classList.remove("hidden");
+    videoEl.addEventListener("loadedmetadata", function onMeta() {
+      videoEl.removeEventListener("loadedmetadata", onMeta);
+      updateTimeReadout();
+      seekToShot(currentShot(), false);
+    });
+  }
+
+  videoEl.addEventListener("timeupdate", function () { updateTimeReadout(); updatePlayheadHighlight(); });
+  videoEl.addEventListener("seeked", function () { updateTimeReadout(); updatePlayheadHighlight(); });
+  videoEl.addEventListener("play", updateTimeReadout);
+  videoEl.addEventListener("pause", updateTimeReadout);
+
+  /* =====================================================================
+     IndexedDB tennistagger_fs shared reopen handles (matches Tagger & v0.01.9)
+     ===================================================================== */
+  function libBaseName(p) { return String(p || "").split(/[\\\/]/).pop().trim(); }
+  function v24NameKey(n) { return libBaseName(n).toLowerCase(); }
+  function fsDbOpen() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error("no indexedDB")); return; }
+      var req = indexedDB.open("tennistagger_fs", 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains("handles")) db.createObjectStore("handles");
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function fsSaveLastLocal(handle, name) {
+    return fsDbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("handles", "readwrite");
+        var st = tx.objectStore("handles");
+        st.put({ handle: handle, name: name }, "lastLocalVideo");
+        var kn = v24NameKey(name);
+        if (kn) st.put({ handle: handle, name: name, savedAt: Date.now() }, "file:" + kn);
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    }).catch(function () {});
+  }
+  function fsLoadLastLocal() {
+    return fsDbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("handles", "readonly");
+        var rq = tx.objectStore("handles").get("lastLocalVideo");
+        rq.onsuccess = function () { resolve(rq.result || null); };
+        rq.onerror = function () { reject(rq.error); };
+      });
+    }).catch(function () { return null; });
+  }
+  var reopenVideoName = null;
+  var reopenVideoRec = null;
+  var reopenVideoSeq = 0;
+
+  function fsLoadNamedLocal(name) {
+    var k = v24NameKey(name);
+    if (!k) return Promise.resolve(null);
+    return fsDbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("handles", "readonly");
+        var rq = tx.objectStore("handles").get("file:" + k);
+        rq.onsuccess = function () { resolve(rq.result || null); };
+        rq.onerror = function () { reject(rq.error); };
+      });
+    }).catch(function () { return null; }).then(function (rec) {
+      if (rec && rec.handle) return rec;
+      return fsLoadLastLocal().then(function (last) {
+        if (last && last.handle && v24NameKey(last.name) === k) return last;
+        return null;
+      });
+    });
+  }
+  function refreshReopenVideo(name) {
+    var seq = ++reopenVideoSeq;
+    if (reopenVideoName !== name) { reopenVideoName = name; reopenVideoRec = null; }
+    if (!name || typeof window.showOpenFilePicker !== "function") { reopenVideoRec = null; return; }
+    fsLoadNamedLocal(name).catch(function () { return null; }).then(function (rec) {
+      if (seq !== reopenVideoSeq || reopenVideoName !== name) return;
+      reopenVideoRec = rec;
+      renderVideoHint(true);
+    });
+  }
+  function reopenSavedVideo(rec) {
+    var h = rec.handle;
+    var startMatch = state.currentMatchId;
+    function fail(denied) {
+      showToast(denied ? "Permission to open the video was not given. Use Open Local Video..." :
+        "Could not open " + (rec.name || "the video") + ". Use Open Local Video...");
+    }
+    var permission;
+    try { permission = h.requestPermission({ mode: "read" }); } catch (_) { fail(true); return; }
+    Promise.resolve(permission).then(function (perm) {
+      if (perm !== "granted") { fail(true); return; }
+      return h.getFile().then(function (file) {
+        if (!file) throw new Error("missing");
+        if (state.currentMatchId !== startMatch) { showToast("The selected match changed. Reopen its video."); return; }
+        loadVideoFile(file);
+      }).catch(function (err) { fail(err && err.name === "NotAllowedError"); });
+    });
+  }
+
+  /* =====================================================================
+     Rendering
+     ===================================================================== */
+  function renderMatchPicker() {
+    var sel = el("matchSelect");
+    if (!sel) return;
+    if (!state.matches.length) {
+      sel.innerHTML = '<option value="">No matches in Library</option>';
+      sel.disabled = true;
+      return;
+    }
+    sel.disabled = false;
+    sel.innerHTML = state.matches.map(function (m) {
+      var selected = m.id === state.currentMatchId ? " selected" : "";
+      var tag = m.matchType === "doubles" ? " (Doubles)" : " (Singles)";
+      return '<option value="' + esc(m.id) + '"' + selected + '>' + esc(m.title + tag) + '</option>';
+    }).join("");
+  }
+
+  function renderVideoHint(skipLookup) {
+    var m = currentMatch();
+    var hint = el("videoHint");
+    var btnReopen = el("btnReopenVideo");
+    if (!m || !m.videoFiles || !m.videoFiles.length) {
+      hint.classList.add("hidden");
+      btnReopen.classList.add("hidden");
+      return;
+    }
+    var fname = libBaseName(m.videoFiles[0]);
+    hint.textContent = "Linked video: " + fname;
+    hint.classList.remove("hidden");
+    if (!skipLookup) refreshReopenVideo(fname);
+    if (reopenVideoRec && reopenVideoRec.handle) {
+      btnReopen.innerHTML = '<span class="tt-reopen-ico100" aria-hidden="true">&#8635;</span> Reopen ' + esc(fname);
+      btnReopen.classList.remove("hidden");
+    } else {
+      btnReopen.classList.add("hidden");
+    }
+  }
+
+  function renderProgressAndNav() {
+    var s = currentShot();
+    var detailed = 0;
+    for (var i = 0; i < state.allShots.length; i++) {
+      if (!shotNeedsDetail(state.allShots[i])) detailed++;
+    }
+    el("progText").textContent = detailed + " of " + state.allShots.length + " shots detailed";
+
+    var ptSel = el("pointSelect");
+    if (state.points.length) {
+      ptSel.disabled = false;
+      var curPi = s ? s.pointIndex : state.points[0].pointIndex;
+      ptSel.innerHTML = state.points.map(function (p) {
+        var sel = p.pointIndex === curPi ? " selected" : "";
+        return '<option value="' + p.pointIndex + '"' + sel + '>Point ' + p.pointIndex + '</option>';
+      }).join("");
+    } else {
+      ptSel.disabled = true;
+      ptSel.innerHTML = '<option value="">No points</option>';
+    }
+
+    var idx = currentFilteredIndex();
+    el("btnPrevShot").disabled = idx <= 0;
+    el("btnNextShot").disabled = idx < 0 || idx >= state.filteredShots.length - 1;
+    el("btnUndo").disabled = state.undoStack.length === 0;
+    var curPi2 = s ? s.pointIndex : 0;
+    el("btnPrevPt").disabled = !state.points.length || curPi2 <= state.points[0].pointIndex;
+    el("btnNextPt").disabled = !state.points.length || curPi2 >= state.points[state.points.length - 1].pointIndex;
+  }
+
+  function renderServeModeCard() {
+    var s = currentShot();
+    el("btnServeModeFirst").classList.toggle("active", state.noGapServeMode === "first");
+    el("btnServeModeIn").classList.toggle("active", state.noGapServeMode === "in");
+
+    var perRow = el("perPointServeRow");
+    if (s && s.pt.timing.isSecond && !s.pt.timing.hasGap) {
+      perRow.classList.remove("hidden");
+      var eff = effectiveServeModeForPoint(s.pt.row);
+      el("btnPtServe1").classList.toggle("active", eff === "first");
+      el("btnPtServe2").classList.toggle("active", eff === "in");
+    } else {
+      perRow.classList.add("hidden");
+    }
+  }
+
+  function renderShotTimeBar(shot) {
+    var inp = el("shotTimeInput");
+    var badge = el("shotTimeKind");
+    var clr = el("btnClearShotTime");
+    if (!shot) {
+      inp.value = "";
+      inp.disabled = true;
+      badge.textContent = "";
+      clr.classList.add("hidden");
+      return;
+    }
+    inp.disabled = false;
+    if (document.activeElement !== inp) inp.value = fmtTime(shot.time);
+    badge.className = "time-kind-badge " + shot.timeKind;
+    badge.textContent = shot.timeKind === "exact" ? "Exact" : (shot.timeKind === "sv" ? "SV" : "Est");
+    var hasExplicit = Array.isArray(shot.pt.row.shotTimes) && typeof shot.pt.row.shotTimes[shot.slotIdx] === "number";
+    clr.classList.toggle("hidden", !hasExplicit);
+  }
+
+  function renderPointCard(m, shot) {
+    var titleEl = el("ptTitle"), metaEl = el("ptMeta"), plainEl = el("ptPlain"), noteEl = el("ptNote"), strip = el("rallyStrip");
+    if (!m || !shot) {
+      titleEl.textContent = m ? m.title : "No match loaded";
+      metaEl.textContent = "";
+      plainEl.textContent = m ? "No shots match the current filter." : "Open a match from Tagger or pick one from the Match dropdown above.";
+      noteEl.classList.add("hidden");
+      strip.innerHTML = "";
+      return;
+    }
+    var pt = shot.pt;
+    var row = pt.row;
+    var loc = pt.inTb ? ("Set " + pt.setNum + " " + (pt.tbLabel || "Tiebreak")) : ("Set " + pt.setNum + ", Game " + pt.gameNum);
+    titleEl.textContent = "Point " + pt.pointIndex + " (" + loc + ")";
+    metaEl.textContent = (pt.timing.isLegacyNoTimes ? "Legacy timestamps (no shot times) · " : "") +
+      "Start " + fmtTime(rowStartSec(row)) + (rowEndSec(row) != null ? (" · End " + fmtTime(rowEndSec(row))) : "");
+    plainEl.textContent = plainPointSummary(row, m.players, pt.roles, pt.autoReturner);
+    if (row.notes && String(row.notes).trim()) {
+      noteEl.textContent = "Note: " + String(row.notes).trim();
+      noteEl.classList.remove("hidden");
+    } else {
+      noteEl.classList.add("hidden");
+    }
+
+    var html = [];
+    var ptShots = state.allShots.filter(function (x) { return x.pointIndex === pt.pointIndex; });
+    for (var i = 0; i < ptShots.length; i++) {
+      var x = ptShots[i];
+      var isCur = x.key === shot.key;
+      var isAnc = x.isFirstAnchor || x.isLastAnchor;
+      var tagText = formatShotShortTag(x.kind, x.detail, row);
+      var showSvSug = !x.detail && x.kind === "r" && x.svTag;
+      if (showSvSug) tagText = formatShotShortTag("r", x.svTag, row);
+      var hasMark = !shotNeedsDetail(x);
+      var cls = "rseg" + (isAnc ? " anchor" : "") + (hasMark ? " marked" : "") + (showSvSug ? " sv-suggest" : "") + (isCur ? " active" : "");
+
+      var shortLbl = x.kind === "srv" ? "Srv" : (x.kind === "f1" ? "1st Fault" : (x.kind === "s2" ? "2nd Srv" : (x.kind === "e" ? "Final" : ("R" + x.rallyNum))));
+      var hitterTxt = "";
+      if (m.matchType === "doubles" && (x.kind === "r" || x.kind === "e")) {
+        var hn = x.hitter ? playerNameForRole(m.players, x.hitter) : "?";
+        hitterTxt = x.isAutoHitter ? ('<span class="auto-name">' + esc(hn) + '</span>') : esc(hn);
+      } else if (x.kind === "srv" || x.kind === "f1" || x.kind === "s2") {
+        hitterTxt = esc(playerNameForRole(m.players, x.pt.srvRole));
+      }
+
+      var tStr = fmtTime(x.time);
+      var tHtml = x.timeKind === "exact" ? esc(tStr) : (x.timeKind === "sv" ? ('<span class="sv-mini">SV ' + esc(tStr) + '</span>') : ('<span class="est">~' + esc(tStr) + ' est</span>'));
+
+      html.push(
+        '<button type="button" class="' + cls + '" data-jump-key="' + esc(x.key) + '" title="Select ' + esc(x.slotLabel) + (isAnc ? ' (Anchor)' : '') + '">' +
+        '<span class="rseg-top">' + esc(shortLbl) + (hitterTxt ? ' <span>' + hitterTxt + '</span>' : '') + '</span>' +
+        '<span class="rseg-tag">' + esc(tagText || (showSvSug ? "" : "Blank")) + '</span>' +
+        '<span class="rseg-sub">' + tHtml + (showSvSug ? ' <span class="sv-mini">SV</span>' : '') + '</span>' +
+        '</button>'
+      );
+    }
+    strip.innerHTML = html.join("");
+    updatePlayheadHighlight();
+  }
+
+  function renderEditor(m, shot) {
+    var empty = el("emptyPanel"), panel = el("shotPanel");
+    if (!m || !shot) {
+      panel.classList.add("hidden");
+      empty.classList.remove("hidden");
+      empty.innerHTML = m ? "No shots match this filter. Pick <strong>All shots</strong> above to view every shot." :
+        "<strong>No matches found in Library.</strong><br>Open a match in Tagger or import a library file in Library.";
+      return;
+    }
+    empty.classList.add("hidden");
+    panel.classList.remove("hidden");
+
+    var row = shot.pt.row;
+    var sp = splitCode(row.code);
+    var parts = parseCoreParts(sp.core);
+    var isDbl = m.matchType === "doubles";
+    var isDf = isDoubleFaultCore(sp.core);
+    var isLet = shot.pt.isLet;
+
+    el("shotBannerTitle").textContent = shot.slotLabel + (shot.isFirstAnchor || shot.isLastAnchor ? " (Anchor)" : "");
+    el("shotBannerMeta").textContent = fmtTime(shot.time) + " (" + (shot.timeKind === "exact" ? "Exact" : (shot.timeKind === "sv" ? "SV" : "Est")) + ")";
+
+    var svBar = el("svInfoBar");
+    var svStats = el("svInfoStats");
+    var btnAccSv = el("btnAcceptSv");
+    if (shot.sv) {
+      var pieces = [];
+      if (typeof shot.sv.speedKmh === "number") {
+        var mph = Math.round(shot.sv.speedKmh * 0.621371);
+        pieces.push("Speed: " + shot.sv.speedKmh + " km/h (" + mph + " mph)");
+      }
+      if (shot.sv.spin) pieces.push("Spin: " + shot.sv.spin);
+      if (shot.sv.direction) pieces.push("Direction: " + shot.sv.direction);
+      if (shot.sv.result) pieces.push("Result: " + shot.sv.result);
+      if (pieces.length || shot.svTag) {
+        svStats.textContent = pieces.length ? ("SwingVision: " + pieces.join(" · ")) : "SwingVision suggestion available";
+        var needsAccept = (shot.timeKind === "sv") || (shot.kind === "r" && !shot.detail && Boolean(shot.svTag));
+        btnAccSv.classList.toggle("hidden", !needsAccept);
+        svBar.classList.remove("hidden");
+      } else {
+        svBar.classList.add("hidden");
+      }
+    } else {
+      svBar.classList.add("hidden");
+    }
+
+    var secHitter = el("secHitter");
+    if (isDbl && (shot.kind === "r" || shot.kind === "e")) {
+      secHitter.classList.remove("hidden");
+      var meRole = resolveOwnerRole(m.players, state.ownerName);
+      var partRole = partnerOf(meRole);
+      var t1Turn = shot.hitTeam === 1;
+      var t2Turn = shot.hitTeam === 2;
+      el("team1Col").className = "team-col " + (t1Turn ? "active-turn" : "off-turn");
+      el("team2Col").className = "team-col " + (t2Turn ? "active-turn" : "off-turn");
+      el("team1Turn").classList.toggle("hidden", !t1Turn);
+      el("team2Turn").classList.toggle("hidden", !t2Turn);
+      el("hitterTurnHint").textContent = t1Turn ? "Team 1's turn" : "Team 2's turn";
+
+      function mkPBtn(role, numKey) {
+        var nm = playerNameForRole(m.players, role);
+        var sub = role === meRole ? "Me" : (role === partRole ? "Partner" : "Player");
+        var extraKey = role === meRole ? "M" : (role === partRole ? "P" : "");
+        var sel = shot.hitter === role ? " selected" : "";
+        var autoAttr = shot.isAutoHitter && shot.hitter === role ? ' title="Set by serve order. Click to confirm or pick another player."' : "";
+        var badges = extraKey
+          ? '<kbd class="kbcap second">' + extraKey + '</kbd><kbd class="kbcap">' + numKey + '</kbd>'
+          : '<kbd class="kbcap">' + numKey + '</kbd>';
+        return '<button type="button" class="pbtn' + sel + '"' + autoAttr + ' data-role="' + role + '">' +
+          '<span class="pname">' + (autoAttr ? '<span class="auto-name">' + esc(nm) + '</span>' : esc(nm)) + '</span>' +
+          '<span class="prole">' + esc(sub) + '</span>' + badges + '</button>';
+      }
+      el("team1Btns").innerHTML = mkPBtn("t1p1", "1") + mkPBtn("t1p2", "2");
+      el("team2Btns").innerHTML = mkPBtn("t2p1", "9") + mkPBtn("t2p2", "0");
+    } else {
+      secHitter.classList.add("hidden");
+    }
+
+    var showF1 = shot.kind === "f1";
+    el("secFirstFaultMiss").classList.toggle("hidden", !showF1);
+    if (showF1) {
+      var f1L = readFirstFaultMissLetters(row);
+      el("firstFaultMissBtns").querySelectorAll("[data-f1-miss]").forEach(function (b) {
+        b.classList.toggle("active", f1L.indexOf(b.getAttribute("data-f1-miss")) >= 0);
+      });
+    }
+
+    var showDf = shot.kind === "s2" && isDf;
+    el("secDfMiss").classList.toggle("hidden", !showDf);
+    if (showDf) {
+      var dfL = readDfMissLetters(row.code);
+      el("dfMissBtns").querySelectorAll("[data-df-miss]").forEach(function (b) {
+        b.classList.toggle("active", dfL.indexOf(b.getAttribute("data-df-miss")) >= 0);
+      });
+    }
+
+    var showSq = (shot.kind === "srv" || (shot.kind === "s2" && !isDf)) && !isLet;
+    el("secServeQual").classList.toggle("hidden", !showSq);
+    if (showSq) {
+      el("serveQualBtns").querySelectorAll("[data-sq]").forEach(function (b) {
+        b.classList.toggle("active", sp.flags.indexOf(b.getAttribute("data-sq")) >= 0);
+      });
+    }
+
+    var showRq = shot.isReturn && !isLet && !isDf;
+    el("secReturnQual").classList.toggle("hidden", !showRq);
+    if (showRq) {
+      el("returnQualBtns").querySelectorAll("[data-rq]").forEach(function (b) {
+        b.classList.toggle("active", sp.flags.indexOf(b.getAttribute("data-rq")) >= 0);
+      });
+    }
+
+    var isFinal = shot.kind === "e";
+    el("secOutcome").classList.toggle("hidden", !isFinal);
+    if (isFinal) {
+      el("outcomeBtns").querySelectorAll("[data-outcome]").forEach(function (b) {
+        b.classList.toggle("active", parts.outcome === b.getAttribute("data-outcome"));
+      });
+    }
+
+    var showSideType = shot.kind === "r" || shot.kind === "e";
+    el("secSide").classList.toggle("hidden", !showSideType);
+    el("secShotType").classList.toggle("hidden", !showSideType);
+    if (showSideType) {
+      var curStr = shot.kind === "r" ? (shot.detail || "") : (parts.desc || "").toLowerCase();
+      var sugStr = (!curStr && shot.svTag) ? shot.svTag : "";
+      el("sideBtns").querySelectorAll("[data-side]").forEach(function (b) {
+        var v = b.getAttribute("data-side");
+        b.classList.toggle("active", curStr.indexOf(v) >= 0);
+        b.classList.toggle("sv-sug", !curStr && sugStr.indexOf(v) >= 0);
+      });
+      el("shotTypeBtns").querySelectorAll("[data-stype]").forEach(function (b) {
+        var v = b.getAttribute("data-stype");
+        b.classList.toggle("active", curStr.indexOf(v) >= 0);
+        b.classList.toggle("sv-sug", !curStr && sugStr.indexOf(v) >= 0);
+      });
+    }
+
+    el("secFinalMiss").classList.toggle("hidden", !isFinal);
+    el("secFinalFlags").classList.toggle("hidden", !isFinal);
+    if (isFinal) {
+      var dLow = (parts.desc || "").toLowerCase();
+      var isErr = parts.outcome === "x";
+      el("finalMissBtns").querySelectorAll("[data-fmiss]").forEach(function (b) {
+        var v = b.getAttribute("data-fmiss");
+        b.disabled = (v !== "c" && !isErr);
+        b.classList.toggle("active", dLow.indexOf(v) >= 0);
+      });
+      var btnFe = el("btnForcedErr");
+      btnFe.disabled = !isErr;
+      btnFe.classList.toggle("active", sp.flags.indexOf("-fe") >= 0);
+      var btnAst = el("btnAssist");
+      btnAst.classList.toggle("hidden", !isDbl);
+      btnAst.classList.toggle("active", sp.flags.indexOf("-ast") >= 0);
+      el("btnLet").classList.toggle("active", sp.flags.indexOf("-let") >= 0);
+    }
+
+    var fIdx = currentFilteredIndex();
+    el("shotPositionText").textContent = fIdx >= 0
+      ? ("Shot " + (fIdx + 1) + " of " + state.filteredShots.length)
+      : ("Shot " + (shot.slotIdx + 1) + " of " + shot.pt.slots.length + " in Point " + shot.pointIndex);
+  }
+
+  function renderAll() {
+    var m = currentMatch();
+    var shot = currentShot();
+    renderMatchPicker();
+    renderVideoHint(false);
+    renderProgressAndNav();
+    renderServeModeCard();
+    renderShotTimeBar(shot);
+    renderPointCard(m, shot);
+    renderEditor(m, shot);
+  }
+
+  /* =====================================================================
+     Handoff (URL query params + Tagger localStorage handoff + remembered match)
+     Query params: ?match=<id>&point=<rowIdOr1BasedNum>&shot=<0BasedSlotIdx>
+     ===================================================================== */
+  function readUrlHandoff() {
+    try {
+      var qs = new URLSearchParams(window.location.search || "");
+      return {
+        match: qs.get("match") || qs.get("matchId") || qs.get("m") || "",
+        point: qs.get("point") || qs.get("pointId") || qs.get("pt") || qs.get("p") || "",
+        shot: qs.get("shot") || qs.get("slot") || ""
+      };
+    } catch (_) { return { match: "", point: "", shot: "" }; }
+  }
+
+  function applyPointHandoff(pointParam, shotParam) {
+    if (!pointParam) return;
+    var targetPt = null;
+    for (var i = 0; i < state.points.length; i++) {
+      if (state.points[i].rowId === pointParam) { targetPt = state.points[i]; break; }
+    }
+    if (!targetPt && /^\d+$/.test(pointParam)) {
+      var num = Number(pointParam);
+      for (var j = 0; j < state.points.length; j++) {
+        if (state.points[j].pointIndex === num) { targetPt = state.points[j]; break; }
+      }
+    }
+    if (!targetPt) return;
+    var slotIdx = targetPt.timing.firstAnchorIdx;
+    if (shotParam !== "" && /^\d+$/.test(shotParam)) {
+      var sn = Number(shotParam);
+      if (sn >= 0 && sn < targetPt.slots.length) slotIdx = sn;
+    }
+    state.curKey = targetPt.pointIndex + ":" + slotIdx;
+  }
+
+  function reloadFromStorage(initial) {
+    loadMatches();
+    var urlH = initial ? readUrlHandoff() : { match: "", point: "", shot: "" };
+    var handoffId = "";
+    if (initial) {
+      try {
+        handoffId = localStorage.getItem(HANDOFF_KEY) || "";
+        if (handoffId) localStorage.removeItem(HANDOFF_KEY);
+      } catch (_) {}
+    }
+    var rememberedId = "";
+    if (initial) {
+      try { rememberedId = localStorage.getItem(LAST_MATCH_KEY) || ""; } catch (_) {}
+    }
+
+    var wantId = urlH.match || handoffId || state.currentMatchId || rememberedId;
+    if (wantId && state.matches.some(function (m) { return m.id === wantId; })) {
+      state.currentMatchId = wantId;
+    } else if (state.matches.length) {
+      state.currentMatchId = state.matches[0].id;
+    } else {
+      state.currentMatchId = "";
+    }
+    if (state.currentMatchId) {
+      try { localStorage.setItem(LAST_MATCH_KEY, state.currentMatchId); } catch (_) {}
+    }
+
+    rebuildShotIndex();
+    if (initial && urlH.point) applyPointHandoff(urlH.point, urlH.shot);
+    renderAll();
+  }
+
+  /* =====================================================================
+     Settings init (preRoll & noGapServeMode)
+     ===================================================================== */
+  function validPreRoll(raw) {
+    var v = Number(raw);
+    if (!isFinite(v) || v < -5 || v > 3) return -2.0;
+    return Math.round(v * 10) / 10;
+  }
+  function setPreRoll(v) {
+    v = validPreRoll(v);
+    state.preRoll = v;
+    el("preRollSlider").value = String(v);
+    el("preRollValue").textContent = (v > 0 ? "+" : "") + v.toFixed(2) + "s";
+    try { localStorage.setItem(PRE_ROLL_KEY, String(v)); } catch (_) {}
+  }
+  try {
+    var savedPre = localStorage.getItem(PRE_ROLL_KEY);
+    setPreRoll(savedPre != null ? savedPre : -2.0);
+  } catch (_) { setPreRoll(-2.0); }
+
+  try {
+    var savedMode = localStorage.getItem(SERVE_MODE_KEY);
+    state.noGapServeMode = (savedMode === "in") ? "in" : "first";
+  } catch (_) { state.noGapServeMode = "first"; }
+
+  /* =====================================================================
+     DOM Event Wiring
+     ===================================================================== */
+  el("btnBackTagger").addEventListener("click", switchBackToTagger);
+  el("btnShortcutsToggle").addEventListener("click", function () {
+    var body = el("shortcutsBody"), open = body.hidden;
+    body.hidden = !open;
+    this.setAttribute("aria-expanded", open ? "true" : "false");
+    el("shortcutsVerb").textContent = open ? "Hide" : "Show";
+  });
+
+  el("matchSelect").addEventListener("change", function () {
+    state.currentMatchId = this.value;
+    try { if (this.value) localStorage.setItem(LAST_MATCH_KEY, this.value); } catch (_) {}
+    state.curKey = "";
+    state.undoStack = [];
+    rebuildShotIndex();
+    renderAll();
+    seekToShot(currentShot(), false);
+  });
+
+  el("filterSelect").addEventListener("change", function () {
+    state.filter = this.value;
+    applyFilter();
+    if (!state.filteredShots.some(function (s) { return s.key === state.curKey; })) {
+      state.curKey = state.filteredShots.length ? state.filteredShots[0].key : "";
+    }
+    renderAll();
+  });
+
+  el("pointSelect").addEventListener("change", function () {
+    var num = Number(this.value);
+    for (var i = 0; i < state.points.length; i++) {
+      if (state.points[i].pointIndex === num) {
+        jumpToKey(num + ":" + state.points[i].timing.firstAnchorIdx, true);
+        break;
+      }
+    }
+  });
+
+  el("btnPrevPt").addEventListener("click", function () { stepPoint(-1); });
+  el("btnNextPt").addEventListener("click", function () { stepPoint(1); });
+  el("btnPrevShot").addEventListener("click", function () { stepShot(-1); });
+  el("btnNextShot").addEventListener("click", function () { stepShot(1); });
+  el("btnUndo").addEventListener("click", undoLast);
+  el("btnJumpFirst").addEventListener("click", function () { jumpAnchor("first"); });
+  el("btnJumpLast").addEventListener("click", function () { jumpAnchor("last"); });
+
+  el("btnServeModeFirst").addEventListener("click", function () {
+    state.noGapServeMode = "first";
+    try { localStorage.setItem(SERVE_MODE_KEY, "first"); } catch (_) {}
+    rebuildShotIndex();
+    renderAll();
+  });
+  el("btnServeModeIn").addEventListener("click", function () {
+    state.noGapServeMode = "in";
+    try { localStorage.setItem(SERVE_MODE_KEY, "in"); } catch (_) {}
+    rebuildShotIndex();
+    renderAll();
+  });
+  el("btnServeModeHelp").addEventListener("click", function () {
+    var pop = el("serveModeHelpPop");
+    var open = pop.classList.contains("hidden");
+    pop.classList.toggle("hidden", !open);
+    this.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  el("btnPtServe1").addEventListener("click", function () {
+    var s = currentShot();
+    if (!s) return;
+    state.pointServeOverrides[s.pt.rowId] = "first";
+    rebuildShotIndex();
+    renderAll();
+  });
+  el("btnPtServe2").addEventListener("click", function () {
+    var s = currentShot();
+    if (!s) return;
+    state.pointServeOverrides[s.pt.rowId] = "in";
+    rebuildShotIndex();
+    renderAll();
+  });
+
+  function openPicker() {
+    if (typeof window.showOpenFilePicker === "function") {
+      var pr;
+      try {
+        pr = window.showOpenFilePicker({
+          id: "tennistagger-video",
+          multiple: false,
+          types: [{ description: "Video files", accept: { "video/*": [".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi"] } }]
+        });
+      } catch (_) { el("videoInput").click(); return; }
+      pr.then(function (handles) {
+        var handle = handles && handles[0];
+        if (!handle) return null;
+        return handle.getFile().then(function (file) {
+          loadVideoFile(file);
+          return fsSaveLastLocal(handle, file.name).then(function () {
+            var m = currentMatch();
+            if (m && m.videoFiles && m.videoFiles.length) {
+              refreshReopenVideo(m.videoFiles[0]);
+              renderVideoHint(true);
+            }
+          });
+        });
+      }).catch(function (err) {
+        if (err && err.name === "AbortError") return;
+        el("videoInput").click();
+      });
+      return;
+    }
+    el("videoInput").click();
+  }
+  el("btnOpenVideo").addEventListener("click", openPicker);
+  el("btnOpenVideoStage").addEventListener("click", openPicker);
+  el("btnReopenVideo").addEventListener("click", function () {
+    if (reopenVideoRec && reopenVideoRec.handle) reopenSavedVideo(reopenVideoRec);
+  });
+  el("videoInput").addEventListener("change", function () {
+    if (this.files && this.files[0]) loadVideoFile(this.files[0]);
+  });
+
+  el("btnPlayPause").addEventListener("click", function () {
+    if (!videoLoaded()) return;
+    if (videoEl.paused) videoEl.play().catch(function () {}); else videoEl.pause();
+  });
+  el("btnReplayShot").addEventListener("click", function () { seekToShot(currentShot(), true); });
+  el("btnNudgeBack").addEventListener("click", function (ev) {
+    if (!videoLoaded()) return;
+    videoEl.currentTime = Math.max(0, videoEl.currentTime - (ev.shiftKey ? 0.1 : 0.5));
+    updateTimeReadout();
+    updatePlayheadHighlight();
+  });
+  el("btnNudgeFwd").addEventListener("click", function (ev) {
+    if (!videoLoaded()) return;
+    videoEl.currentTime = videoEl.currentTime + (ev.shiftKey ? 0.1 : 0.5);
+    updateTimeReadout();
+    updatePlayheadHighlight();
+  });
+  el("btnFrameBack").addEventListener("click", function () { frameStep(-1); });
+  el("btnFrameFwd").addEventListener("click", function () { frameStep(1); });
+  el("btnSetContact").addEventListener("click", setContactHere);
+  el("preRollSlider").addEventListener("input", function () { setPreRoll(this.value); });
+
+  el("shotTimeInput").addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      var parsed = parseTimeInput(this.value);
+      if (parsed != null) setShotExactTime(parsed);
+      this.blur();
+    } else if (ev.key === "Escape") {
+      ev.preventDefault();
+      this.blur();
+      renderShotTimeBar(currentShot());
+    }
+  });
+  el("shotTimeInput").addEventListener("change", function () {
+    var parsed = parseTimeInput(this.value);
+    if (parsed != null) setShotExactTime(parsed);
+    else renderShotTimeBar(currentShot());
+  });
+  el("shotTimeRow").addEventListener("click", function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest("[data-shot-nudge]") : null;
+    if (!btn) return;
+    var raw = btn.getAttribute("data-shot-nudge");
+    var delta = raw === "-1f" ? (-1 / 30) : (raw === "1f" ? (1 / 30) : Number(raw));
+    if (isFinite(delta)) nudgeCurrentShotTime(delta);
+  });
+  el("btnClearShotTime").addEventListener("click", clearShotExactTime);
+
+  el("rallyStrip").addEventListener("click", function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest("[data-jump-key]") : null;
+    if (!btn) return;
+    jumpToKey(btn.getAttribute("data-jump-key"), true);
+  });
+
+  el("editorCard").addEventListener("click", function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+    if (!t || t.disabled) return;
+    if (t.id === "btnAcceptSv") { acceptSvSuggestion(); return; }
+    if (t.id === "btnClearShot") { clearCurrentShot(); return; }
+    var role = t.getAttribute("data-role");
+    if (role) { assignHitter(role); return; }
+    var f1m = t.getAttribute("data-f1-miss");
+    if (f1m) { toggleFirstFaultMiss(f1m); return; }
+    var dfm = t.getAttribute("data-df-miss");
+    if (dfm) { toggleDfMiss(dfm); return; }
+    var sq = t.getAttribute("data-sq");
+    if (sq) { toggleGroupFlag(sq, SQ_FLAGS); return; }
+    var rq = t.getAttribute("data-rq");
+    if (rq) { toggleGroupFlag(rq, RQ_FLAGS); return; }
+    var out = t.getAttribute("data-outcome");
+    if (out) { setFinalOutcome(out); return; }
+    var side = t.getAttribute("data-side");
+    if (side) { toggleMiddleSide(side); return; }
+    var st = t.getAttribute("data-stype");
+    if (st) { toggleShotType(st); return; }
+    var fm = t.getAttribute("data-fmiss");
+    if (fm) { toggleFinalMiss(fm); return; }
+    var ff = t.getAttribute("data-fflag");
+    if (ff) { toggleSingleFlag(ff); return; }
+  });
+
+  /* =====================================================================
+     Keyboard shortcuts (conflict-free, Team 1 left 1/2, Team 2 right 9/0)
+     ===================================================================== */
+  document.addEventListener("keydown", function (ev) {
+    var tag = ev.target && ev.target.tagName ? ev.target.tagName.toUpperCase() : "";
+    if (ev.key === "Escape") {
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+        ev.target.blur();
+        return;
+      }
+      var pop = el("serveModeHelpPop");
+      if (pop && !pop.classList.contains("hidden")) {
+        pop.classList.add("hidden");
+        el("btnServeModeHelp").setAttribute("aria-expanded", "false");
+        return;
+      }
+      return;
+    }
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+    var k = ev.key;
+    var lk = k.toLowerCase();
+
+    if ((ev.ctrlKey || ev.metaKey) && lk === "z") {
+      ev.preventDefault();
+      undoLast();
+      return;
+    }
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+
+    if (ev.shiftKey && (k === "{" || k === "[")) { ev.preventDefault(); stepPoint(-1); return; }
+    if (ev.shiftKey && (k === "}" || k === "]")) { ev.preventDefault(); stepPoint(1); return; }
+
+    if (k === "[" || k === "ArrowUp") { ev.preventDefault(); stepShot(-1); return; }
+    if (k === "]" || k === "ArrowDown") { ev.preventDefault(); stepShot(1); return; }
+    if (lk === "q") { ev.preventDefault(); jumpAnchor("first"); return; }
+    if (lk === "e") { ev.preventDefault(); jumpAnchor("last"); return; }
+
+    if (k === " " || lk === "k" || lk === "z") {
+      ev.preventDefault();
+      if (videoLoaded()) { if (videoEl.paused) videoEl.play().catch(function () {}); else videoEl.pause(); }
+      return;
+    }
+    if (lk === "r") { ev.preventDefault(); seekToShot(currentShot(), true); return; }
+    if (k === "," || k === ".") { ev.preventDefault(); frameStep(k === "," ? -1 : 1); return; }
+    if (lk === "c") { ev.preventDefault(); setContactHere(); return; }
+    if (k === "ArrowLeft") {
+      ev.preventDefault();
+      if (videoLoaded()) { videoEl.currentTime = Math.max(0, videoEl.currentTime - (ev.shiftKey ? 0.1 : 0.5)); updateTimeReadout(); updatePlayheadHighlight(); }
+      return;
+    }
+    if (k === "ArrowRight") {
+      ev.preventDefault();
+      if (videoLoaded()) { videoEl.currentTime = videoEl.currentTime + (ev.shiftKey ? 0.1 : 0.5); updateTimeReadout(); updatePlayheadHighlight(); }
+      return;
+    }
+    if (k === "Backspace") { ev.preventDefault(); clearCurrentShot(); return; }
+
+    var m = currentMatch();
+    var s = currentShot();
+    if (!m || !s) return;
+
+    if (m.matchType === "doubles" && (s.kind === "r" || s.kind === "e")) {
+      if (k === "1") { ev.preventDefault(); assignHitter("t1p1"); return; }
+      if (k === "2") { ev.preventDefault(); assignHitter("t1p2"); return; }
+      if (k === "9") { ev.preventDefault(); assignHitter("t2p1"); return; }
+      if (k === "0") { ev.preventDefault(); assignHitter("t2p2"); return; }
+      if (lk === "m") { ev.preventDefault(); assignHitter(resolveOwnerRole(m.players, state.ownerName)); return; }
+      if (lk === "p") { ev.preventDefault(); assignHitter(partnerOf(resolveOwnerRole(m.players, state.ownerName))); return; }
+    }
+
+    if (k === "5" || k === "6" || k === "7") {
+      var qIdx = k === "5" ? 0 : (k === "6" ? 1 : 2);
+      if ((s.kind === "srv" || (s.kind === "s2" && !isDoubleFaultCore(splitCode(s.pt.row.code).core))) && !s.pt.isLet) {
+        ev.preventDefault();
+        toggleGroupFlag(SQ_FLAGS[qIdx], SQ_FLAGS);
+        return;
+      }
+      if (s.isReturn && !s.pt.isLet && !isDoubleFaultCore(splitCode(s.pt.row.code).core)) {
+        ev.preventDefault();
+        toggleGroupFlag(RQ_FLAGS[qIdx], RQ_FLAGS);
+        return;
+      }
+    }
+
+    if (lk === "n" || lk === "w" || lk === "g") {
+      if (s.kind === "f1") { ev.preventDefault(); toggleFirstFaultMiss(lk); return; }
+      if (s.kind === "s2" && isDoubleFaultCore(splitCode(s.pt.row.code).core)) { ev.preventDefault(); toggleDfMiss(lk); return; }
+      if (s.kind === "e") { ev.preventDefault(); toggleFinalMiss(lk); return; }
+    }
+
+    if (s.kind === "r" || s.kind === "e") {
+      if (lk === "f" || lk === "b") { ev.preventDefault(); toggleMiddleSide(lk); return; }
+      if ("vhaold".indexOf(lk) >= 0) { ev.preventDefault(); toggleShotType(lk); return; }
+    }
+
+    if (s.kind === "e") {
+      if (lk === "x") { ev.preventDefault(); setFinalOutcome("x"); return; }
+      if (lk === "s") { ev.preventDefault(); setFinalOutcome("S"); return; }
+      if (lk === "t") { ev.preventDefault(); setFinalOutcome("R"); return; }
+      if (lk === "i") { ev.preventDefault(); toggleFinalMiss("c"); return; }
+      if (lk === "u") { ev.preventDefault(); toggleSingleFlag("-fe"); return; }
+      if (lk === "y" && m.matchType === "doubles") { ev.preventDefault(); toggleSingleFlag("-ast"); return; }
+    }
+  });
+
+  window.addEventListener("storage", function (ev) {
+    if (ev && (ev.key === LIB_KEY || ev.key === STORE_KEY)) reloadFromStorage(false);
+  });
+
+  reloadFromStorage(true);
+})();
+</script>
+</body>
+</html>
