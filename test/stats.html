@@ -116,7 +116,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v1.0.2
+  TennisTracker Stats v1.0.3
+  v1.0.3: The Connect library file and Relink Library buttons now say that the browser will ask for permission to save changes. The warning shown before opening a library file now clearly says when data stored in the browser has not been saved. If no library file is connected, it offers Save as new file before closing.
   v1.0.2: Open Library File now opens that file as it is, and closes the library that was open before. It does not merge the browser copy into the file. If the browser library has changes that are not saved to a file, it asks Save before closing, Discard, or Cancel. Import / Merge library file is still the way to merge.
   v1.0.1: Deep Dive gets a Missed +1 filter (All / Serve / Return) for the points where the selected player missed the shot right after the serve or right after the return, and Top Error Ranking gets a Missed +1 row. Review Points / Build Reel carries the Missed +1 choice to Builder. Test folder support: a shared test shim keeps test copies from touching the real saved data.
   v1.0.0: TT 1.0. The swirly reopen arrow is on Relink Library and the Refresh button in the newer version notice, same as every TT page.
@@ -793,7 +794,7 @@
 <script>
 (function () {
   "use strict";
-  var page="stats", version="1.0.2", outdated=false;
+  var page="stats", version="1.0.3", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -1191,7 +1192,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v1.0.2</small></div>
+  <div class="brand">TennisTracker <small>Stats v1.0.3</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -4770,6 +4771,9 @@
     var st = document.createElement("style");
     st.textContent = "#ttJsonBanner{flex:0 0 auto;display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;min-height:42px;box-sizing:border-box;padding:7px 14px;font:500 14px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;background:#fef7e0;color:#4a2e00;border-bottom:2px solid #e6a800;}"
       + "#ttJsonBanner[hidden]{display:none !important;}"
+      + "#ttJsonBanner .ttj-connect-group{display:inline-flex;align-items:center;flex:0 1 auto;flex-wrap:nowrap;gap:8px;max-width:100%;}"
+      + "#ttJsonBanner .ttj-permission-hint{font:400 12.5px/1.3 -apple-system,BlinkMacSystemFont,\"Segoe UI\",Roboto,Arial,sans-serif;color:#675b48;white-space:nowrap;}"
+      + "@media (max-width:440px){#ttJsonBanner .ttj-permission-hint{white-space:normal;min-width:0;}}"
       + "#ttJsonBanner.ttj-soft{background:#fef7e0;color:#6b3e00;border-bottom:2px solid #f9ab00;}"
       + "#ttJsonBanner .ttj-title{font-weight:800;font-size:15px;color:#6b3e00;white-space:nowrap;}"
       + "#ttJsonBanner .ttj-msg{flex:0 1 auto;min-width:0;line-height:1.35;}"
@@ -4793,7 +4797,7 @@
     b.id = "ttJsonBanner";
     b.hidden = true;
     b.setAttribute("role", "status");
-    b.innerHTML = '<span class="ttj-title" id="ttJsonBannerTitle"></span><span class="ttj-msg" id="ttJsonBannerMsg"></span><button type="button" class="ttj-primary" id="ttJsonBannerBtn"></button><span class="ttj-hint" id="ttJsonBannerHint">(Turn off reminder in Library)</span><button type="button" class="ttj-dismiss" id="ttJsonBannerDismiss" hidden>Hide for now</button>';
+    b.innerHTML = '<span class="ttj-title" id="ttJsonBannerTitle"></span><span class="ttj-msg" id="ttJsonBannerMsg"></span><span class="ttj-connect-group"><button type="button" class="ttj-primary" id="ttJsonBannerBtn" aria-describedby="ttJsonPermissionHint"></button><span class="ttj-permission-hint" id="ttJsonPermissionHint">(Allow browser to save changes)</span></span><span class="ttj-hint" id="ttJsonBannerHint">(Turn off reminder in Library)</span><button type="button" class="ttj-dismiss" id="ttJsonBannerDismiss" hidden>Hide for now</button>';
     var bar = document.querySelector(".app-bar");
     if (bar && bar.parentNode) bar.parentNode.insertBefore(b, bar.nextSibling); else document.body.insertBefore(b, document.body.firstChild);
     document.getElementById("ttJsonBannerBtn").addEventListener("click", function () {
@@ -5776,7 +5780,78 @@
   }
 
 
-  function ttjOpenChoice1003(message) {
+  var ttjSavedNewName113 = "";
+  window.addEventListener("pagehide", function () {
+    if (ttjSavedNewName113 && ttjAdopting7922) {
+      try { sessionStorage.setItem("tt_saved_merge_note_113", JSON.stringify({ savedName: ttjSavedNewName113, openedName: ttj.name || "this library file" })); } catch (eSave113) {}
+    }
+  });
+  function ttjSaveAndTrack113(prevHandle) {
+    ttjSavedNewName113 = "";
+    if (prevHandle || typeof window.showSaveFilePicker !== "function") return ttjSaveBrowserBeforeClose1003(prevHandle);
+    var originalPicker = window.showSaveFilePicker;
+    var pickedName = "";
+    var usedPicker = false;
+    window.showSaveFilePicker = function () {
+      usedPicker = true;
+      return Promise.resolve(originalPicker.apply(window, arguments)).then(function (h) {
+        pickedName = (h && h.name) || "";
+        return h;
+      });
+    };
+    var saving;
+    try { saving = ttjSaveBrowserBeforeClose1003(prevHandle); }
+    finally { window.showSaveFilePicker = originalPicker; }
+    return Promise.resolve(saving).then(function (result) {
+      if (usedPicker && pickedName) ttjSavedNewName113 = pickedName;
+      return result;
+    });
+  }
+  function ttjShowSavedMergeNote113(openedName) {
+    var savedName = ttjSavedNewName113;
+    if (!savedName) return;
+    if (ttjAdopting7922 && TTJ_PAGE !== "library") {
+      try { sessionStorage.setItem("tt_saved_merge_note_113", JSON.stringify({ savedName: savedName, openedName: openedName })); } catch (ePending113) {}
+      return;
+    }
+    ttjSavedNewName113 = "";
+    var old = document.getElementById("ttSavedMergeNote113");
+    if (old) old.remove();
+    var note = document.createElement("div");
+    note.id = "ttSavedMergeNote113";
+    note.setAttribute("role", "status");
+    note.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:10001;box-sizing:border-box;width:max-content;max-width:min(760px,92vw);padding:10px 16px;border-radius:8px;font:600 14px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.25);background:#174ea6;color:#fff;display:flex;align-items:center;gap:10px;flex-wrap:wrap;";
+    var text = document.createElement("span");
+    var merge = TTJ_PAGE === "library" ? document.getElementById("btnMergeJson") : null;
+    text.style.cssText = "flex:1 1 280px;min-width:0;overflow-wrap:anywhere;";
+    text.textContent = "Saved browser data to " + savedName + ". To add those matches to " + openedName + ", use " + (merge ? "Import / Merge" : "Import / Merge on the Library page") + " and pick " + savedName + ".";
+    note.appendChild(text);
+    function button(label, id) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.id = id;
+      b.textContent = label;
+      b.style.cssText = "font:600 13.5px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;padding:5px 10px;border-radius:6px;border:1px solid #fff;background:#fff;color:#174ea6;cursor:pointer;white-space:nowrap;";
+      note.appendChild(b);
+      return b;
+    }
+    if (merge) button("Import / Merge...", "btnSavedMerge113").addEventListener("click", function () { document.getElementById("btnMergeJson").click(); });
+    button("Dismiss", "btnDismissSavedMerge113").addEventListener("click", function () { note.remove(); });
+    document.body.appendChild(note);
+  }
+
+  function ttjShowOpenChoice113(name) {
+    ttjSavedNewName113 = "";
+    var connected = ttj.handle || null;
+    try {
+      if (!connected && typeof fileHandle !== "undefined" && fileHandle) connected = fileHandle;
+      if (!connected && typeof libFileHandle !== "undefined" && libFileHandle) connected = libFileHandle;
+      if (!connected && typeof libHandle !== "undefined" && libHandle) connected = libHandle;
+    } catch (e) {}
+    if (!connected) return ttjOpenChoice1003("Data stored in the browser has not been saved to a library file. Save it before opening " + name + "?", name);
+    return ttjOpenChoice1003("Data stored in the browser has not been saved to your library file. Save it before opening " + name + "?");
+  }
+  function ttjOpenChoice1003(message, unlinked) {
     return new Promise(function (resolve) {
       var old = document.getElementById("ttOpenChoice1003");
       if (old) old.remove();
@@ -5791,7 +5866,7 @@
       var row = document.createElement("div");
       row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;";
       function done(v) { bg.remove(); resolve(v); }
-      [["Save before closing","save"],["Discard","discard"],["Cancel","cancel"]].forEach(function (pair) {
+      [[unlinked ? "Save as new file before closing" : "Save before closing","save"],["Discard","discard"],["Cancel","cancel"]].forEach(function (pair) {
         var b = document.createElement("button");
         b.type = "button";
         b.textContent = pair[0];
@@ -5800,8 +5875,70 @@
         b.addEventListener("click", function () { done(pair[1]); });
         row.appendChild(b);
       });
+      if (unlinked) {
+        row.style.flexWrap = "wrap";
+        var mergeHelp = document.createElement("button");
+        mergeHelp.type = "button";
+        mergeHelp.id = "ttOpenMergeHelp113";
+        mergeHelp.textContent = "Want to merge?";
+        var mergeHelpText = "Save these matches as a new file, then use Import / Merge to add them to " + unlinked + ".";
+        mergeHelp.setAttribute("aria-expanded", "false");
+        mergeHelp.setAttribute("aria-describedby", "ttOpenMergeHelpText113");
+        mergeHelp.style.cssText = "font:400 12.5px system-ui,-apple-system,sans-serif;color:#1a5fb4;background:transparent;border:0;padding:0;margin:0 auto 0 0;text-decoration:underline;cursor:pointer;white-space:nowrap;align-self:center;";
+        var mergeHelpPop = document.createElement("div");
+        mergeHelpPop.id = "ttOpenMergeHelpText113";
+        mergeHelpPop.setAttribute("role", "tooltip");
+        mergeHelpPop.textContent = mergeHelpText;
+        mergeHelpPop.style.cssText = "display:none;margin:0 0 12px;padding:8px 10px;border:1px solid #dadce0;border-radius:6px;background:#f8f9fa;color:#3c4043;font-size:13px;line-height:1.4;";
+        var pinned = false;
+        function showMergeHelp(show) {
+          mergeHelpPop.style.display = show ? "block" : "none";
+          mergeHelp.setAttribute("aria-expanded", show ? "true" : "false");
+        }
+        mergeHelp.addEventListener("click", function (ev) { ev.preventDefault(); ev.stopPropagation(); pinned = !pinned; showMergeHelp(pinned); });
+        mergeHelp.addEventListener("mouseenter", function () { showMergeHelp(true); });
+        mergeHelp.addEventListener("mouseleave", function () { if (!pinned && document.activeElement !== mergeHelp) showMergeHelp(false); });
+        mergeHelp.addEventListener("focus", function () { showMergeHelp(true); });
+        mergeHelp.addEventListener("blur", function () { if (!pinned) showMergeHelp(false); });
+        row.insertBefore(mergeHelp, row.firstChild);
+        box.style.position = "relative";
+        box.style.boxSizing = "border-box";
+        box.style.width = "620px";
+        box.style.maxWidth = "min(620px, calc(100vw - 32px))";
+        var actionGroup = document.createElement("div");
+        actionGroup.style.cssText = "display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-left:auto;max-width:100%;";
+        Array.prototype.slice.call(row.querySelectorAll("[data-choice]")).forEach(function (action) { action.style.whiteSpace = "nowrap"; actionGroup.appendChild(action); });
+        row.appendChild(actionGroup);
+        row.style.gap = "10px 16px";
+        mergeHelpPop.style.cssText = "display:none;position:absolute;left:16px;bottom:60px;width:min(420px,calc(100% - 32px));z-index:1;box-sizing:border-box;padding:8px 10px;border:1px solid #dadce0;border-radius:6px;background:#f8f9fa;color:#3c4043;font-size:13px;line-height:1.4;box-shadow:0 3px 10px rgba(0,0,0,.15);";
+        box.insertBefore(mergeHelpPop, p.nextSibling);
+        bg.onkeydown = function (ev) {
+          if (ev.key === "Escape" && mergeHelpPop.style.display !== "none") {
+            pinned = false; showMergeHelp(false); ev.stopPropagation();
+          }
+        };
+      } else if (false) {}
       box.appendChild(p); box.appendChild(row); bg.appendChild(box);
       document.body.appendChild(bg);
+      if (unlinked) {
+        var help = document.getElementById("ttOpenMergeHelp113");
+        var group = row.lastElementChild;
+        var arrange = function () {
+          if (!bg.isConnected) { if (observer) observer.disconnect(); return; }
+          help.style.flexBasis = "";
+          help.style.flexShrink = "0";
+          var children = Array.prototype.slice.call(group.children);
+          var needed = children.reduce(function (sum, el) { return sum + el.getBoundingClientRect().width; }, 0) + 16;
+          if (help.getBoundingClientRect().width + 16 + needed > row.getBoundingClientRect().width + 0.5) help.style.flexBasis = "100%";
+        };
+        var observer = typeof ResizeObserver === "function" ? new ResizeObserver(arrange) : null;
+        arrange();
+        if (observer) observer.observe(row);
+        var tip = document.getElementById("ttOpenMergeHelpText113");
+        var positionTip = function () { tip.style.bottom = "auto"; tip.style.top = "calc(100% + 8px)"; tip.style.left = "-1px"; };
+        ["mouseenter", "focus", "click"].forEach(function (name) { help.addEventListener(name, positionTip); });
+        positionTip();
+      }
     });
   }
   function ttjBrowserHasUnsavedOpen1003(fileObj) {
@@ -5854,10 +5991,10 @@
       try { dObj = disk.text.trim() ? JSON.parse(disk.text) : null; } catch (e) { dObj = null; }
       if (!ttjBrowserHasUnsavedOpen1003(dObj)) return true;
       var name = (h && h.name) || "this library file";
-      return ttjOpenChoice1003("The library in this browser has changes that are not saved to a file. Save them before opening " + name + "?").then(function (choice) {
+      return ttjShowOpenChoice113(name).then(function (choice) {
         if (choice === "cancel") return false;
         if (choice === "discard") return true;
-        return ttjSaveBrowserBeforeClose1003(prevHandle).then(function () { return true; }, function (err) {
+        return ttjSaveAndTrack113(prevHandle).then(function () { return true; }, function (err) {
           ttjNote("Could not save the current library, so the other file was not opened. " + (err && err.message ? err.message : ""), true);
           return false;
         });
@@ -5888,6 +6025,10 @@
       return ttjSync(h, reason || "reconnect");
     }).then(function (r) {
       ttjRender();
+      if (openReason1003 === "open" || openReason1003 === "link" || openReason1003 === "reconnect") {
+        if (r !== "bad-disk" && r !== "busy" && r !== "error" && r !== "needs-permission" && r !== "write-error" && r !== "cancelled") ttjShowSavedMergeNote113((h && h.name) || "this library file");
+        else ttjSavedNewName113 = "";
+      }
       return r;
     });
     });
@@ -6126,6 +6267,17 @@
   } catch (e) {}
   ttjEnsureBanner();
   try {
+    try {
+      var savedMerge113 = sessionStorage.getItem("tt_saved_merge_note_113");
+      if (savedMerge113) {
+        sessionStorage.removeItem("tt_saved_merge_note_113");
+        var savedMergeData113 = JSON.parse(savedMerge113);
+        setTimeout(function () {
+          ttjSavedNewName113 = savedMergeData113.savedName;
+          ttjShowSavedMergeNote113(savedMergeData113.openedName);
+        }, 250);
+      }
+    } catch (eRestore113) {}
     var pendingToast = sessionStorage.getItem(TTJ_TOAST_KEY);
     if (pendingToast) { sessionStorage.removeItem(TTJ_TOAST_KEY); setTimeout(function () { ttjNote(pendingToast); }, 200); }
   } catch (ePt) {}
