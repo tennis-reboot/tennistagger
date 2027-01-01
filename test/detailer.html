@@ -116,7 +116,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Detailer</title>
 <!--
-  TennisTracker Detailer v0.02.4
+  TennisTracker Detailer v0.02.5
+  v0.02.5: Undo now names the action, what changed and which shot. Clear shot details on this shot describes what the button clears. The Video Adjustment card is now called Video Tag Adjustment.
   v0.02.4: Point information now appears in matching cards beside the video. Undo names the edit it will reverse. Video Adjustment now holds all timing controls, with a separate Time adjustment row, and the clear and shot position labels explain what they mean.
   v0.02.3: Larger video with a bigger point description beside it. The shot timeline matches the video width and keeps the selected shot centered, and its arrows move the video one shot at a time, including on points with estimated times. Video Adjustment holds Play, Replay, one set of time and frame nudges, Set contact and Time adjustment. Navigate and the other controls are arranged in wider, shorter rows.
   v0.02.2: The video is centered and sized to fit the browser window. A single row rally carousel keeps the selected shot in the middle. Navigate, Playback and Shot details sit side by side below it, and contact time controls are now with the other shot details. The serve setting is now Missed 1st serve handling, with Show 1st serve and Skip to made serve.
@@ -1277,11 +1278,17 @@
   @media (max-width:700px) {
     html body .main #navigateCard .nav-point23 { grid-template-columns:repeat(2,minmax(0,1fr)); }
   }
+
+  /* v0.02.5 */
+  @media (min-width:1601px) {
+    html body .main #timingBox .work-head { gap:4px; padding-left:8px; padding-right:8px; }
+    html body .main #timingBox .work-head h2 { margin-right:2px; }
+  }
 </style>
 <script>
 (function () {
   "use strict";
-  var page = "detailer", version = "0.02.4", outdated = false;
+  var page = "detailer", version = "0.02.5", outdated = false;
   var KEY = "tennisTracker.pageVersions";
   var LIB = "tennisTrackerWebTagger.libraryV1";
   var nativeSet = Storage.prototype.setItem, nativeRemove = Storage.prototype.removeItem;
@@ -1693,7 +1700,7 @@
 </div>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Detailer v0.02.4</small></div>
+  <div class="brand">TennisTracker <small>Detailer v0.02.5</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <button type="button" class="back-btn" id="btnBackTagger" title="Return to the Tagger tab without reloading it">Back to Tagger</button>
   <div class="match-sel-wrap">
@@ -1786,7 +1793,7 @@
           <div class="kb-item"><span class="kb-key">X / S / T</span> Final Error, Srv Win, Ret Win</div>
           <div class="kb-item"><span class="kb-key">I / U / Y</span> Change Dir, Forced Err, Assist</div>
           <div class="kb-item"><span class="kb-key">Ctrl+Z</span> Undo last edit</div>
-          <div class="kb-item"><span class="kb-key">Backspace</span> Clear current shot</div>
+          <div class="kb-item"><span class="kb-key">Backspace</span> Clear shot details</div>
           <div class="kb-item"><span class="kb-key">Esc</span> Exit text box or close help</div>
         </div>
       </div>
@@ -1821,8 +1828,8 @@
    </div>
  </div></div></div>
 </div>
-   <div class="work-card timing-box" id="timingBox" role="region" aria-label="Video Adjustment">
- <div class="work-head card-head23"><h2>Video Adjustment</h2><button type="button" class="btn-small kbcorner" id="btnJumpFirst" title="Jump to the 1st serve anchor (Q)">1st serve <kbd class="kbcap">Q</kbd></button><button type="button" class="btn-small kbcorner" id="btnJumpLast" title="Jump to the last shot anchor (E)">Last shot <kbd class="kbcap">E</kbd></button><label class="auto-play-lbl" title="Play briefly when jumping to a shot instead of pausing on the frame">
+   <div class="work-card timing-box" id="timingBox" role="region" aria-label="Video Tag Adjustment">
+ <div class="work-head card-head23"><h2>Video Tag Adjustment</h2><button type="button" class="btn-small kbcorner" id="btnJumpFirst" title="Jump to the 1st serve anchor (Q)">1st serve <kbd class="kbcap">Q</kbd></button><button type="button" class="btn-small kbcorner" id="btnJumpLast" title="Jump to the last shot anchor (E)">Last shot <kbd class="kbcap">E</kbd></button><label class="auto-play-lbl" title="Play briefly when jumping to a shot instead of pausing on the frame">
           <input type="checkbox" id="chkAutoPlay"> Auto-play
         </label><span class="time-readout" id="timeReadout">0:00.00</span></div>
  <div class="work-body">
@@ -1857,7 +1864,7 @@
           <div class="shot-banner-title" id="shotBannerTitle">Shot</div>
           <div class="shot-banner-meta" id="shotBannerMeta"></div>
         </div><div class="shot-head-actions" id="shotHeadActions"><div class="shot-footer-row">
-          <button type="button" class="btn-small" id="btnClearShot" title="Clears the tags on the selected shot only (Backspace). Rally shots: shot side, shot type and hitter. Serves: serve quality or serve miss. Final shot: shot description, hitter, forced error and assist. Keeps the shot itself, its timing and the final outcome. This can be undone.">Clear tags on this shot</button>
+          <button type="button" class="btn-small" id="btnClearShot" title="Clears shot details on the selected shot only (Backspace). Rally shots: forehand or backhand, shot type and hitter. Missed 1st serve: missed 1st serve details. 2nd serve double fault: double fault details. Other serves: serve quality. Final shot: forehand or backhand, shot type, miss and direction details, hitter, Forced error and Assist. Keeps the shot itself, its contact time, the final outcome and Let. This can be undone.">Clear shot details on this shot</button>
           <span class="pt-meta" id="shotPositionText"></span>
         </div></div></div>
 <div class="work-body">
@@ -3328,54 +3335,93 @@
   }
 
   function describeEdit24(label, shot, before, after) {
-    var desc = label;
     var idx = shot.slotIdx;
     var m = currentMatch();
+    var shotName = shot.kind === "r" ? ("R" + shot.rallyNum) : (shot.kind === "e" ? "Final shot" : shot.slotLabel);
+    var fallback = "changed " + label + " on " + shotName;
     try {
       var a = splitCode(before.code), b = splitCode(after.code);
       var ap = parseCoreParts(a.core), bp = parseCoreParts(b.core);
-      var added = b.flags.filter(function (f) { return a.flags.indexOf(f) < 0; });
-      var removed = a.flags.filter(function (f) { return b.flags.indexOf(f) < 0; });
       var flagNames = {
         "-sw":"Weak serve", "-sa":"Average serve", "-sg":"Good serve",
         "-rw":"Weak return", "-ra":"Average return", "-rg":"Good return",
         "-fe":"Forced error", "-ast":"Assist", "-let":"Let"
       };
+      var tags = function (list) {
+        return list.length > 1 ? list.slice(0, -1).join(", ") + " and " + list[list.length - 1] + " tags" : list[0] + " tag";
+      };
+      var describe = function (plus, minus, suffix) {
+        var p = plus.map(function (v) { return v; });
+        var n = minus.map(function (v) { return v; });
+        if (suffix) {
+          p = p.map(function (v) { return v + suffix; });
+          n = n.map(function (v) { return v + suffix; });
+        }
+        if (p.length && n.length) return "changed " + tags(n) + " to " + tags(p) + " on " + shotName;
+        if (p.length) return "added " + tags(p) + " on " + shotName;
+        if (n.length) return "removed " + tags(n) + " on " + shotName;
+        return fallback;
+      };
       var change = function (oldText, newText, names) {
         oldText = String(oldText || "").toLowerCase();
         newText = String(newText || "").toLowerCase();
-        var plus = newText.split("").filter(function (ch) { return oldText.indexOf(ch) < 0 && names[ch]; });
-        var minus = oldText.split("").filter(function (ch) { return newText.indexOf(ch) < 0 && names[ch]; });
-        if (plus.length) return plus.map(function (ch) { return names[ch]; }).join(", ");
-        if (minus.length) return "remove " + minus.map(function (ch) { return names[ch]; }).join(", ");
-        return label;
+        var plus = [], minus = [];
+        Object.keys(names).forEach(function (ch) {
+          if (newText.indexOf(ch) >= 0 && oldText.indexOf(ch) < 0) plus.push(names[ch]);
+          if (oldText.indexOf(ch) >= 0 && newText.indexOf(ch) < 0) minus.push(names[ch]);
+        });
+        return {plus:plus, minus:minus};
       };
+      var c;
       if (label === "shot side" || label === "shot type") {
         var oldDetail = shot.kind === "e" ? ap.desc : ((before.shotDetails || [])[idx] || "");
         var newDetail = shot.kind === "e" ? bp.desc : ((after.shotDetails || [])[idx] || "");
-        desc = change(oldDetail, newDetail, SHOT_LABELS);
-      } else if (label === "hitter" || label === "final hitter") {
-        var role = label === "hitter" ? (after.shotHitters || [])[idx] : (added.filter(function (f) { return HIT_ROLES.indexOf(f.slice(1)) >= 0; })[0] || "").slice(1);
-        desc = role ? ("hitter " + playerNameForRole(m && m.players, role)) : "hitter change";
-      } else if (label === "1st serve miss") {
-        desc = change(readFirstFaultMissLetters(before), readFirstFaultMissLetters(after), MISS_LABELS);
-      } else if (label === "2nd serve miss") {
-        desc = change(readDfMissLetters(before.code), readDfMissLetters(after.code), MISS_LABELS);
-      } else if (label === "final miss") {
-        desc = change(ap.desc, bp.desc, MISS_LABELS);
-      } else if (label === "outcome") {
-        desc = bp.outcome === "x" ? "Error" : (bp.outcome === "S" ? "Serve winner" : (bp.outcome === "R" ? "Return winner" : "outcome"));
-      } else if (label === "quality flag" || label === "flag") {
-        if (added.length) desc = added.map(function (f) { return flagNames[f] || f; }).join(", ");
-        else if (removed.length) desc = "remove " + removed.map(function (f) { return flagNames[f] || f; }).join(", ");
-      } else if (label === "clear shot") {
-        desc = "clear tags";
-      } else if (label === "accept SV") {
-        desc = "SwingVision suggestion";
+        c = change(oldDetail, newDetail, SHOT_LABELS);
+        return describe(c.plus, c.minus, "");
       }
-    } catch (_) { desc = label; }
-    var shotName = shot.kind === "r" ? ("R" + shot.rallyNum) : (shot.kind === "e" ? "Final" : shot.slotLabel);
-    return desc + " on " + shotName;
+      if (label === "hitter" || label === "final hitter") {
+        var oldRole, newRole;
+        if (label === "hitter") {
+          oldRole = (before.shotHitters || [])[idx];
+          newRole = (after.shotHitters || [])[idx];
+        } else {
+          oldRole = (a.flags.filter(function (f) { return HIT_ROLES.indexOf(f.slice(1)) >= 0; })[0] || "").slice(1);
+          newRole = (b.flags.filter(function (f) { return HIT_ROLES.indexOf(f.slice(1)) >= 0; })[0] || "").slice(1);
+        }
+        if (newRole) return "set " + shotName + " hitter to " + playerNameForRole(m && m.players, newRole);
+        return "removed " + shotName + " hitter" + (oldRole ? " " + playerNameForRole(m && m.players, oldRole) : "");
+      }
+      if (label === "1st serve miss" || label === "2nd serve miss" || label === "final miss") {
+        if (label === "1st serve miss") c = change(readFirstFaultMissLetters(before), readFirstFaultMissLetters(after), MISS_LABELS);
+        else if (label === "2nd serve miss") c = change(readDfMissLetters(before.code), readDfMissLetters(after.code), MISS_LABELS);
+        else c = change(ap.desc, bp.desc, MISS_LABELS);
+        var missed = function (v) { return v === "Change Direction" ? v : v + " miss"; };
+        return describe(c.plus.map(missed), c.minus.map(missed), "");
+      }
+      if (label === "outcome") {
+        var outcomes = {x:"Error", S:"Serve winner", R:"Return winner"};
+        return "set " + shotName + " outcome to " + (outcomes[bp.outcome] || bp.outcome);
+      }
+      if (label === "quality flag" || label === "flag") {
+        var added = b.flags.filter(function (f) { return a.flags.indexOf(f) < 0; });
+        var removed = a.flags.filter(function (f) { return b.flags.indexOf(f) < 0; });
+        var nameFlag = function (f) { return flagNames[f] || f; };
+        if (added.length && removed.length) {
+          return "changed " + tags(removed.map(nameFlag)) + " to " + tags(added.map(nameFlag)) + " on " + shotName;
+        }
+        if (added.length) return "added " + tags(added.map(nameFlag)) + " on " + shotName;
+        if (removed.length) return "removed " + tags(removed.map(nameFlag)) + " on " + shotName;
+      }
+      if (label === "contact time" || label === "clear time") {
+        var verb = label === "contact time" ? "set " : "cleared ";
+        if (shot.isFirstAnchor) return verb + "1st serve anchor";
+        if (shot.isLastAnchor) return verb + "last shot anchor";
+        return verb + shotName + " contact time";
+      }
+      if (label === "clear shot") return "cleared shot details on " + shotName;
+      if (label === "accept SV") return "applied SwingVision suggestion on " + shotName;
+    } catch (_) {}
+    return fallback;
   }
 
   function mutateCurrentPoint(label, mutatorFn) {
@@ -4111,6 +4157,13 @@
     var isLet = shot.pt.isLet;
 
     el("shotBannerTitle").textContent = shot.slotLabel + (shot.isFirstAnchor || shot.isLastAnchor ? " (Anchor)" : "");
+    var clearWhat25;
+    if (shot.kind === "r") clearWhat25 = "forehand or backhand, shot type and hitter";
+    else if (shot.kind === "f1") clearWhat25 = "the missed 1st serve details";
+    else if (shot.kind === "s2" && isDoubleFaultCore(splitCode(shot.pt.row.code).core)) clearWhat25 = "the double fault details";
+    else if (shot.kind === "srv" || shot.kind === "s2") clearWhat25 = "serve quality";
+    else clearWhat25 = "forehand or backhand, shot type, miss and direction details, hitter, Forced error and Assist";
+    el("btnClearShot").title = "Clears only this shot's details: " + clearWhat25 + " (Backspace). Keeps the shot itself, its contact time and the final outcome. This can be undone.";
     el("shotBannerMeta").textContent = fmtTime(shot.time) + " (" + (shot.timeKind === "exact" ? "Exact" : (shot.timeKind === "sv" ? "SV" : "Est")) + ")";
 
     var svBar = el("svInfoBar");
