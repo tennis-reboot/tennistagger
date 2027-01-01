@@ -116,7 +116,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger v1.0.1
+  TennisTracker Tagger v1.0.2
+  v1.0.2: Includes the v1.0.1 data safety fix, plus the test bundle changes. Switching matches and then reloading no longer copies one match into another match in the library. Tagger remembers the match you switched to, and it will not save the open match into a different library match.
   v1.0.1: Final point asks to remove trailing empty points as one undo step. Tight-cut preview plays straight through with Prev point and Next point buttons. Pause when a point ends and Scoreboard are toggle buttons. Point Entry replaces the clickable + Point arrows with a non-clickable shortcut label. The raw flags box is gone; flags work through their buttons and hover on the code box shows the full code. Clicking the Polish timeline jumps into the point and highlights the nearest mark to edit. Polish folds Missing hitter and Verify hitter into Final shot details, and renames Doubles Tools to Detailer. The ball view stays parked, and points are shown as codes.
   v1.0.1: Match Setup now reads Match Name and Date, YouTube and Local Video, Match Type and Scoring, and Player Names & Roles.
   v1.0.0: TT 1.0. Pause when a point ends and Scoreboard sit in a small bar above the Point Entry, Polish and Generate tabs and stay visible when Match Setup is hidden. Dead time controls moved up into the video controls row. Polish shows Serve / Return Review before Final Shot Review. The swirly reopen arrow is on every reopen and reload button.
@@ -2130,7 +2131,7 @@
 <script>
 (function () {
   "use strict";
-  var page="tagger", version="1.0.1", outdated=false;
+  var page="tagger", version="1.0.2", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -3049,7 +3050,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v1.0.1</small></div>
+  <div class="brand">TennisTracker <small>Tagger v1.0.2</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -10315,7 +10316,7 @@
   function v24StartNewMatchForYt(id) {
     var keepType = M.matchType, keepPlayers = v30KeepFirstPlayerOnly(M.players); // v0.30
     if (libOwnerFirstName64()) keepPlayers[0] = libOwnerFirstName64(); // v0.80.1: owner's first name as Player 1
-    if (libReady && LIB) { var eYt = libEntryNew(); LIB.matches.push(eYt); libNoteLocalNew7924(eYt.id); libCurId = eYt.id; } // v0.13
+    if (libReady && LIB) { var eYt = libEntryNew(); LIB.matches.push(eYt); libNoteLocalNew7924(eYt.id); libCurId = eYt.id; ttSetLoadedMatchId(eYt.id); } // v0.13
     M = freshMatch();
     newMatchGapsOff811(); // v0.81.1
     M.matchType = keepType; M.players = keepPlayers;
@@ -13086,8 +13087,35 @@
     return JSON.stringify(walk(v));
   }
   var libSuppressTouch7927 = false;
+  var libLoadedMatchId = "";
+  var TT_LOADED_KEY = "tennisTrackerWebTagger.loadedMatchId";
+  function ttSetLoadedMatchId(id) {
+    libLoadedMatchId = id ? String(id) : "";
+    try {
+      if (libLoadedMatchId) localStorage.setItem(TT_LOADED_KEY, libLoadedMatchId);
+      else localStorage.removeItem(TT_LOADED_KEY);
+    } catch (x) {}
+  }
+  function ttRecordOpenAfterSwitch() {
+    // After a switch finishes loading, remember that match as the open match and as the library's latest match.
+    if (!libReady || !LIB || !libCurId) return;
+    try { ttRememberOpen799(); } catch (e) {}
+    try {
+      LIB.latestMatchId = libCurId;
+      var raw = localStorage.getItem(LIB_KEY);
+      if (!raw) return;
+      var o = JSON.parse(raw);
+      if (!o || typeof o !== "object" || o.latestMatchId === libCurId) return;
+      o.latestMatchId = libCurId;
+      localStorage.setItem(LIB_KEY, JSON.stringify(o));
+    } catch (e2) {}
+  }
   function libSyncCurrent() {
     if (!libReady || !LIB || libSuppressTouch7927) return;
+    if (libLoadedMatchId && libLoadedMatchId !== libCurId) {
+      try { libToast("Not saved: Tagger is showing a different match than the one selected in the library. Reload this page to open the saved match."); } catch (eM) {}
+      return;
+    }
     var e = libEntry(libCurId);
     if (!e) {
       e = libEntryNew();
@@ -13212,6 +13240,18 @@
         else changedInLib799 = true;
         if (changedInLib799) loadFromLib799 = true; // replaced / edited in Library since Tagger last saved it
       }
+      // Never copy a cached match that belongs to a different library match into this entry.
+      if (!loadFromLib799 && !ttCacheMatchesEntry799(cur)) {
+        var cachedOwner = "";
+        try { cachedOwner = localStorage.getItem(TT_LOADED_KEY) || ""; } catch (eOwn) { cachedOwner = ""; }
+        if (cachedOwner && cachedOwner !== cur.id) loadFromLib799 = true;
+        else if (!cachedOwner) {
+          for (var kOwn = 0; kOwn < LIB.matches.length; kOwn++) {
+            var otherOwn = LIB.matches[kOwn];
+            if (otherOwn && otherOwn.id !== cur.id && ttCacheMatchesEntry799(otherOwn)) { loadFromLib799 = true; break; }
+          }
+        }
+      }
       libCurId = cur.id;
       if (loadFromLib799) {
         libLoadEntry(cur);
@@ -13239,6 +13279,7 @@
       libCurId = e.id;
     }
     libReady = true;
+    if (libCurId) ttSetLoadedMatchId(libCurId);
     if (needsInitSave7927) {
       libSaveStore();
     } else {
@@ -13355,6 +13396,7 @@
     ffOutputTouched = false;
   }
   function libLoadEntry(e) {
+    if (e && e.id) ttSetLoadedMatchId(e.id);
     if (e.state && typeof e.state === "object" && Array.isArray(e.state.rows)) {
       var ap = M.autoPause;
       normalizeMatch(JSON.parse(JSON.stringify(e.state)));
@@ -13419,6 +13461,7 @@
     renderPointsList();
     if (typeof renderTrimTab === "function") renderTrimTab(); // v0.70
     libRenderBar();
+    ttRecordOpenAfterSwitch();
     return true;
   }
   // v0.30: a new match keeps only the current P1 / T1P1 name (players[0]) exactly as typed; the other names are cleared.
@@ -13443,6 +13486,7 @@
     var e = libEntryNew();
     LIB.matches.push(e); libNoteLocalNew7924(e.id);
     libCurId = e.id;
+    ttSetLoadedMatchId(e.id);
     fpReset(); // v0.29
     M = freshMatch();
     newMatchGapsOff811(); // v0.81.1
@@ -18030,6 +18074,7 @@
     if (!sn) return;
     try { if (LIB && sn.libJson) { LIB = JSON.parse(sn.libJson); libCurId = sn.libCurId; libSaveStore(); } } catch (x) {}
     try { M = JSON.parse(sn.mJson); } catch (x2) {}
+    if (libCurId) ttSetLoadedMatchId(libCurId);
     if (VP.mode === "local" && VP.localUrl && VP.localUrl !== sn.localUrl && keptLocalUrls().indexOf(VP.localUrl) < 0) {
       try { localVideo.pause(); } catch (x3) {}
       try { URL.revokeObjectURL(VP.localUrl); } catch (x4) {}
@@ -20507,6 +20552,7 @@
     var e = libEntryNew();
     LIB.matches.push(e); libNoteLocalNew7924(e.id);
     libCurId = e.id;
+    ttSetLoadedMatchId(e.id);
     fpReset();
     M = freshMatch();
     newMatchGapsOff811(); // v0.81.1
