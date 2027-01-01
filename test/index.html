@@ -116,7 +116,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger v1.1.0
+  TennisTracker Tagger v1.1.1
+  v1.1.1: In Playback Focused, Z now goes back 5 seconds in the video. Space still plays or pauses, and J still adds a rally shot. All shortcuts in this preset now have a key, and saved Playback Focused settings are updated automatically. Custom shortcuts and Rally Focused stay the same.
   v1.1.0: Added customizable single-key keyboard shortcuts in Shortcuts settings, with Rally Focused and Playback Focused presets, an on-screen US keyboard view, reserved-key takeover warnings, unset-key warnings, and locked multi-key combination reference.
   v1.0.3: Open Library File now opens that file as it is, and closes the library that was open before. It does not merge the browser copy into the file. If the browser library has changes that are not saved to a file, it asks Save before closing, Discard, or Cancel. Import / Merge library file is still the way to merge.
   v1.0.2: Includes the v1.0.1 data safety fix, plus the test bundle changes. Switching matches and then reloading no longer copies one match into another match in the library. Tagger remembers the match you switched to, and it will not save the open match into a different library match.
@@ -2133,7 +2134,7 @@
 <script>
 (function () {
   "use strict";
-  var page="tagger", version="1.1.0", outdated=false;
+  var page="tagger", version="1.1.1", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -3248,7 +3249,7 @@
     if (name === "playback") {
       out.play_pause = "Space";
       out.rally_shot = "KeyJ";
-      out.seek_back_5s = "";
+      out.seek_back_5s = "KeyZ";
     }
     return out;
   }
@@ -3289,6 +3290,43 @@
                 var v = String(o.keys[id] || "");
                 base[id] = KEY_LABELS[v] ? v : "";
               }
+            }
+          }
+          if (p === "playback" && o.keys && typeof o.keys === "object") {
+            var savedKeys = o.keys;
+            var oldBackUnset = !savedKeys.seek_back_5s;
+            var differs = false;
+            for (var pi = 0; pi < ACTIONS.length; pi++) {
+              var pid = ACTIONS[pi].id;
+              if (!Object.prototype.hasOwnProperty.call(savedKeys, pid)) continue;
+              if (pid === "seek_back_5s" && oldBackUnset) continue;
+              if (savedKeys[pid] !== base[pid]) differs = true;
+            }
+            if (differs) {
+              // Preserve any assignments that differ from the old Playback Focused preset.
+              var preserved = makePresetKeys("playback");
+              for (var qi = 0; qi < ACTIONS.length; qi++) {
+                var qid = ACTIONS[qi].id;
+                if (Object.prototype.hasOwnProperty.call(savedKeys, qid)) {
+                  var qv = String(savedKeys[qid] || "");
+                  preserved[qid] = KEY_LABELS[qv] ? qv : "";
+                }
+              }
+              base = preserved;
+              p = "custom";
+            }
+            if (oldBackUnset) {
+              var zFree = true;
+              for (var zi = 0; zi < ACTIONS.length; zi++) {
+                if (ACTIONS[zi].id !== "seek_back_5s" && base[ACTIONS[zi].id] === "KeyZ") zFree = false;
+              }
+              base.seek_back_5s = zFree ? "KeyZ" : "";
+            }
+            if (oldBackUnset || differs) {
+              try {
+                var migrated = Object.assign({}, o, { preset: p, keys: base });
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+              } catch (me) {}
             }
           }
           state = { preset: p, keys: base };
@@ -3706,8 +3744,8 @@
             '<button type="button" data-km-preset="playback">Playback Focused</button>' +
             '<button type="button" data-km-preset="custom">Custom</button>' +
           '</div>' +
-          '<button type="button" class="km-q110" id="kmPresetHelp110" aria-label="What Focused means" title="Focused means the Space bar controls that action. Rally Focused uses Space for Rally Shot and Z for Play / Pause. Playback Focused uses Space for Play / Pause and J for Rally Shot, freeing Z. Editing any key switches to Custom starting from that preset.">?</button>' +
-          '<div class="km-help-pop110 hidden" id="kmPresetHelpText110">Focused means the Space bar controls that action. Rally Focused uses Space for Rally Shot and Z for Play / Pause. Playback Focused uses Space for Play / Pause and J for Rally Shot, freeing Z. Editing any key switches to Custom starting from that preset.</div>' +
+          '<button type="button" class="km-q110" id="kmPresetHelp110" aria-label="What Focused means" title="Focused means the Space bar controls that action. Rally Focused uses Space for Rally Shot and Z for Play / Pause. Playback Focused uses Space for Play / Pause, J for Rally Shot, and Z for Video back 5s. Editing any key switches to Custom starting from that preset.">?</button>' +
+          '<div class="km-help-pop110 hidden" id="kmPresetHelpText110">Focused means the Space bar controls that action. Rally Focused uses Space for Rally Shot and Z for Play / Pause. Playback Focused uses Space for Play / Pause, J for Rally Shot, and Z for Video back 5s. Editing any key switches to Custom starting from that preset.</div>' +
         '</div>' +
         '<div class="km-unset-warn110 hidden" id="kmUnsetWarn110"></div>' +
         '<div class="km-layout110">' +
@@ -4019,7 +4057,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v1.1.0</small></div>
+  <div class="brand">TennisTracker <small>Tagger v1.1.1</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
