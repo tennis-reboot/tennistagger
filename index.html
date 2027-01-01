@@ -6,7 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger v1.0.2
+  TennisTracker Tagger v1.0.3
+  v1.0.3: New points and Tag Start now keep the exact video time, so a point started right after the previous one ends no longer shows a false overlap warning.
   v1.0.2: Open Library File now opens that file as it is, and closes the library that was open before. It does not merge the browser copy into the file. If the browser library has changes that are not saved to a file, it asks Save before closing, Discard, or Cancel. Import / Merge library file is still the way to merge.
   v1.0.1: Switching matches and then reloading no longer copies one match into another match in the library. Tagger remembers the match you switched to, and it will not save the open match into a different library match.
   v1.0.0: TT 1.0. Pause when a point ends and Scoreboard sit in a small bar above the Point Entry, Polish and Generate tabs and stay visible when Match Setup is hidden. Dead time controls moved up into the video controls row. Polish shows Serve / Return Review before Final Shot Review. The swirly reopen arrow is on every reopen and reload button.
@@ -2020,7 +2021,7 @@
 <script>
 (function () {
   "use strict";
-  var page="tagger", version="1.0.2", outdated=false;
+  var page="tagger", version="1.0.3", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -2885,7 +2886,7 @@
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v1.0.2</small></div>
+  <div class="brand">TennisTracker <small>Tagger v1.0.3</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -5039,7 +5040,7 @@
   function newPoint(t) {
     ensureGameForPoint();
     var rawT = Math.max(0, Number(t) || 0);
-    var p = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: Math.round(rawT * 10) / 10, code: "", notes: "" };
+    var p = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: rawT, code: "", notes: "" };
     M.rows.push(p);
     selectPoint(p.id, true);
     return p;
@@ -6718,7 +6719,7 @@
     var at = where === "before" ? pi : pi + 1;
     var t = insertPointTime7912(at);
     var rawT = Math.max(0, Number(t) || 0);
-    var np = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: Math.round(rawT * 10) / 10, code: "", notes: "" };
+    var np = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: rawT, code: "", notes: "" };
     var activeBefore = sel.id;
     M.rows.splice(at, 0, np);
     recalculateAutoMarkers();
@@ -6811,7 +6812,7 @@
     }
     var nt = insertPointTime7912(at);
     var rawT = Math.max(0, Number(nt) || 0);
-    var np = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: Math.round(rawT * 10) / 10, code: "", notes: "" };
+    var np = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: rawT, code: "", notes: "" };
     M.rows.splice(at, 0, np);
     recalculateAutoMarkers();
     selectPoint(np.id, true);
@@ -7366,7 +7367,7 @@
     if (!(VP.mode === "yt" || VP.mode === "local")) { setStatus("warn", "Open a video first, then set the Start time."); return; } // v0.62.1
     var rawNow = Math.max(0, playerTime());
     p.t = Math.floor(rawNow);
-    p.tRaw = Math.round(rawNow * 10) / 10;
+    p.tRaw = rawNow;
     try { shotTimesOnTagStart75(p, rawNow); } catch (eSt75) {} // v0.75
     el("tsInput").value = fmtTime(p.t);
     tsDirty779 = false; tsOwner779 = p.id; // v0.77.9
@@ -7515,11 +7516,11 @@
     var prev = peContPrev7916(p);
     if (prev && prev.st != null) {
       if (Math.abs(st - prev.st) < 0.05) out.push("Same start as #" + prev.no + " (" + fmtT55(prev.st) + ")");
-      else if (st < prev.st) out.push("Starts at " + fmtT55(st) + ", before #" + prev.no + " (" + fmtT55(prev.st) + ")");
-      else if (prev.en != null && st < prev.en - 0.05) out.push("Starts at " + fmtT55(st) + ", before #" + prev.no + " ends (" + fmtT55(prev.en) + ")");
+      else if (roundedCheckStart103(p, st, prev.st, prev.en, en) < prev.st) out.push("Starts at " + fmtT55(st) + ", before #" + prev.no + " (" + fmtT55(prev.st) + ")");
+      else if (prev.en != null && roundedCheckStart103(p, st, prev.st, prev.en, en) < prev.en - 0.05) out.push("Starts at " + fmtT55(st) + ", before #" + prev.no + " ends (" + fmtT55(prev.en) + ")");
     }
     if (next) {
-      var ns = rowStart55(next);
+      var ns = roundedCheckStart103(next, rowStart55(next), st, en, rowEnd55(next));
       if (st > ns + 0.05) out.push("Start is after Pt " + noOf(next) + " start (" + v25FmtTenths(ns) + ")");
       else if (en != null && en > ns + 0.05) out.push("End (" + v25FmtTenths(en) + ") is after Pt " + noOf(next) + " start (" + v25FmtTenths(ns) + ")");
     }
@@ -7852,7 +7853,8 @@
       }
       // v0.03: if the user replayed back into the point, jump back to where the point ended.
       var nt = playerTime();
-      if (typeof p.endTime === "number" && isFinite(p.endTime) && nt < p.endTime) { seekBackTo = p.endTime; nt = p.endTime; }
+      var endExact103 = v25EndOf(p);
+      if (endExact103 != null && nt < endExact103) { seekBackTo = endExact103; nt = endExact103; }
       // v0.07: auto-advance games (and ask at tiebreaks / set ends).
       var adv = autoAdvanceBeforeNewPoint();
       if (adv === "wait") {
@@ -9146,7 +9148,7 @@
     if (!p) return;
     var nowS = Math.max(0, playerTime());
     p.t = Math.floor(nowS);
-    p.tRaw = Math.round(nowS * 10) / 10;
+    p.tRaw = nowS;
     if (el("tsInput")) el("tsInput").value = fmtTime(p.t);
     tsDirty779 = false; tsOwner779 = p.id; // v0.77.9
     markPointDirty();
@@ -11277,9 +11279,10 @@
     var last = pts.length ? pts[pts.length - 1] : null;
     var nt = playerTime();
     var seekBackTo = null;
-    if (last && typeof last.endTime === "number" && isFinite(last.endTime) && nt < last.endTime) { seekBackTo = last.endTime; nt = last.endTime; }
+    var endExact103 = last ? v25EndOf(last) : null;
+      if (last && endExact103 != null && nt < endExact103) { seekBackTo = endExact103; nt = endExact103; }
     var rawT = Math.max(0, Number(nt) || 0);
-    var np = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: Math.round(rawT * 10) / 10, code: "", notes: "" };
+    var np = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: rawT, code: "", notes: "" };
     M.rows.push(np);
     M.activeId = np.id;
     return seekBackTo;
@@ -12091,7 +12094,7 @@
     var pts36 = trimPointRows(), idx36 = pts36.indexOf(p);
     var curS = trimStartOf(p);
     if (which === "start") {
-      targetVal = delta === "now" ? Math.max(0, round3(playerTime())) : Math.max(0, round3(curS + dNum));
+      targetVal = delta === "now" ? Math.max(0, playerTime()) : Math.max(0, round3(curS + dNum));
       // v0.36: a Start can't be before the previous point's End.
       var prev36 = idx36 > 0 ? pts36[idx36 - 1] : null;
       var prevEnd36 = prev36 ? trimEndOf(prev36) : null;
@@ -18383,6 +18386,18 @@
   var sbLastKey55 = "";
   var nowPlayingId55 = "";
 
+  // Compare old whole-second starts without changing the saved rows.
+  function roundedCheckStart103(r, st, prevStart, prevEnd, en) {
+    if (!r || isNum(r.tRaw) || !isNum(r.t) || !Number.isInteger(r.t) || st !== r.t) return st;
+    var limit = st;
+    if (prevStart != null && prevStart > limit) limit = prevStart;
+    if (prevEnd != null && prevEnd > limit) limit = prevEnd;
+    if (limit > st && limit < st + 1) {
+      if (en != null && en > st && en < limit - 0.05) return st;
+      return limit;
+    }
+    return st;
+  }
   function rowStart55(r) {
     if (!r || r.type !== "point") return null;
     if (isNum(r.tRaw)) return r.tRaw;
@@ -18414,8 +18429,8 @@
       list.push(it);
       // timeline order: this Start is before the previous timed point's Start, or before that point's End
       if (prev) {
-        if (st < prev.start - 0.05) timeWarn55[r.id] = "Starts before previous point #" + prev.info.pointNo + " (" + fmtT55(prev.start) + ")";
-        else if (prev.end != null && st < prev.end - 0.05) timeWarn55[r.id] = "Starts before previous point #" + prev.info.pointNo + " ended (" + fmtT55(prev.end) + ")";
+        if (roundedCheckStart103(r, st, prev.start, prev.end, enRaw55) < prev.start - 0.05) timeWarn55[r.id] = "Starts before previous point #" + prev.info.pointNo + " (" + fmtT55(prev.start) + ")";
+        else if (prev.end != null && roundedCheckStart103(r, st, prev.start, prev.end, enRaw55) < prev.end - 0.05) timeWarn55[r.id] = "Starts before previous point #" + prev.info.pointNo + " ended (" + fmtT55(prev.end) + ")";
       }
       if (!timeWarn55[r.id] && prev && Math.abs(st - prev.start) < 0.05) timeWarn55[r.id] = "Same start as previous point #" + prev.info.pointNo + " (" + fmtT55(prev.start) + ")";
       if (!timeWarn55[r.id] && enRaw55 != null && enRaw55 <= st + 0.05) timeWarn55[r.id] = "End (" + fmtT55(enRaw55) + ") is not after Start (" + fmtT55(st) + ")";
@@ -18931,8 +18946,8 @@
       if (st != null && en != null && en <= st + 0.05) issues.push({ kind: "order", text: "End (" + fmtT55(en) + ") is not after Start (" + fmtT55(st) + ")" });
       if (st != null && prev && prev.st != null) {
         if (Math.abs(st - prev.st) < 0.05) issues.push({ kind: "order", text: "Same start as #" + prev.no + " (" + fmtT55(prev.st) + ")" });
-        else if (st < prev.st) issues.push({ kind: "order", text: "Starts at " + fmtT55(st) + ", before #" + prev.no + " (" + fmtT55(prev.st) + ")" });
-        else if (prev.en != null && st < prev.en - 0.05) issues.push({ kind: "order", text: "Starts at " + fmtT55(st) + ", before #" + prev.no + " ends (" + fmtT55(prev.en) + ")" });
+        else if (roundedCheckStart103(r, st, prev.st, prev.en, en) < prev.st) issues.push({ kind: "order", text: "Starts at " + fmtT55(st) + ", before #" + prev.no + " (" + fmtT55(prev.st) + ")" });
+        else if (prev.en != null && roundedCheckStart103(r, st, prev.st, prev.en, en) < prev.en - 0.05) issues.push({ kind: "order", text: "Starts at " + fmtT55(st) + ", before #" + prev.no + " ends (" + fmtT55(prev.en) + ")" });
       }
       var gapInfo7915 = null; // v0.79.15
       if (prev && prev.en != null && st != null && st >= prev.en && !gapDismissed7915(r, st)) {
@@ -19093,7 +19108,7 @@
     var i = rowIndex(id);
     if (i < 0 || M.rows[i].type !== "point") return false;
     if (!(VP.mode === "yt" || VP.mode === "local")) { contMsg55 = "Load the match video first."; renderPointsList(); return false; }
-    var r = M.rows[i], now = Math.max(0, Math.round(playerTime() * 10) / 10);
+    var r = M.rows[i], now = Math.max(0, which === "start" ? playerTime() : Math.round(playerTime() * 10) / 10);
     var oldQ = contQueue55(analyze()), before = contSnap55(r);
     if (which === "start") {
       r.tRaw = now; r.t = Math.floor(now); r.timestamp = fmtTime(r.t);
