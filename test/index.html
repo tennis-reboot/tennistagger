@@ -116,7 +116,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger v1.0.3
+  TennisTracker Tagger v1.1.0
+  v1.1.0: Added customizable single-key keyboard shortcuts in Shortcuts settings, with Rally Focused and Playback Focused presets, an on-screen US keyboard view, reserved-key takeover warnings, unset-key warnings, and locked multi-key combination reference.
   v1.0.3: Open Library File now opens that file as it is, and closes the library that was open before. It does not merge the browser copy into the file. If the browser library has changes that are not saved to a file, it asks Save before closing, Discard, or Cancel. Import / Merge library file is still the way to merge.
   v1.0.2: Includes the v1.0.1 data safety fix, plus the test bundle changes. Switching matches and then reloading no longer copies one match into another match in the library. Tagger remembers the match you switched to, and it will not save the open match into a different library match.
   v1.0.1: Final point asks to remove trailing empty points as one undo step. Tight-cut preview plays straight through with Prev point and Next point buttons. Pause when a point ends and Scoreboard are toggle buttons. Point Entry replaces the clickable + Point arrows with a non-clickable shortcut label. The raw flags box is gone; flags work through their buttons and hover on the code box shows the full code. Clicking the Polish timeline jumps into the point and highlights the nearest mark to edit. Polish folds Missing hitter and Verify hitter into Final shot details, and renames Doubles Tools to Detailer. The ball view stays parked, and points are shown as codes.
@@ -2132,7 +2133,7 @@
 <script>
 (function () {
   "use strict";
-  var page="tagger", version="1.0.3", outdated=false;
+  var page="tagger", version="1.1.0", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -3047,11 +3048,978 @@
     #setupStrip #ballMockSettings { margin-left: 0; padding: 8px 0 2px; border-left: 0; border-top: 1px solid #e0e2e5; flex: 1 1 100%; }
   }
 </style>
+
+<style id="ttKm110Style">
+  #btnShortcutSettings110 { display:inline-flex; align-items:center; gap:4px; font-size:12.5px; }
+  .km-unset-badge110 { background:#fce8e6 !important; border-color:#d93025 !important; color:#c5221f !important; font-weight:700 !important; }
+  #kmModal110 .ff-card { width:min(940px, 96vw); max-height:92vh; overflow:auto; padding:18px 20px; font-size:13.5px; color:#202124; background:#fff; border-radius:12px; box-shadow:0 12px 36px rgba(0,0,0,0.28); border:1px solid #dadce0; }
+  .km-head110 { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .km-head110 h2 { margin:0; font-size:17px; font-weight:700; }
+  .km-head-acts110 { display:flex; align-items:center; gap:8px; }
+  .km-preset-row110 { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 12px; background:#f8f9fa; border:1px solid #dadce0; border-radius:8px; margin-bottom:12px; }
+  .km-preset-lbl110 { font-weight:700; font-size:13.5px; color:#3c4043; }
+  .km-q110 { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; border:1px solid #9aa0a6; background:#fff; color:#3c4043; font-size:12px; font-weight:700; cursor:pointer; padding:0; }
+  .km-q110:hover { background:#e8f0fe; border-color:#1a73e8; color:#174ea6; }
+  .km-help-pop110 { width:100%; font-size:12.5px; color:#3c4043; background:#fff; border:1px solid #d2e3fc; border-radius:6px; padding:8px 10px; margin-top:4px; line-height:1.45; }
+  .km-unset-warn110 { background:#fce8e6; border:1px solid #f28b82; color:#a50e0e; border-radius:6px; padding:8px 12px; margin-bottom:12px; font-size:13px; line-height:1.4; }
+  .km-layout110 { display:grid; grid-template-columns:minmax(250px, 310px) minmax(0, 1fr); gap:14px; align-items:start; }
+  @media (max-width: 780px) { .km-layout110 { grid-template-columns:1fr; } }
+  .km-actions110 { max-height:420px; overflow:auto; border:1px solid #dadce0; border-radius:8px; background:#fff; padding:6px; }
+  .km-grp-title110 { font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; color:#5f6368; padding:6px 6px 4px; border-top:1px solid #e8eaed; margin-top:4px; }
+  .km-grp-title110:first-child { border-top:0; margin-top:0; }
+  .km-act-btn110 { width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; text-align:left; padding:6px 8px; border:1px solid transparent; border-radius:6px; background:transparent; cursor:pointer; font-family:inherit; font-size:13px; color:#202124; }
+  .km-act-btn110:hover { background:#f1f3f4; }
+  .km-act-btn110.sel { background:#e8f0fe; border-color:#1a73e8; color:#174ea6; font-weight:600; }
+  .km-act-key110 { font-size:11.5px; font-weight:700; padding:2px 6px; border:1px solid #dadce0; border-radius:4px; background:#f8f9fa; color:#3c4043; white-space:nowrap; }
+  .km-act-btn110.sel .km-act-key110 { background:#1a73e8; border-color:#1a73e8; color:#fff; }
+  .km-act-key110.unset { background:#fce8e6; border-color:#d93025; color:#c5221f; }
+  .km-kb-panel110 { border:1px solid #dadce0; border-radius:8px; background:#f8f9fa; padding:12px; }
+  .km-sel-bar110 { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px; font-size:13px; }
+  .km-kb110 { display:flex; flex-direction:column; gap:5px; user-select:none; }
+  .km-kb-row110 { display:flex; gap:4px; }
+  .km-key110 { flex:1 1 0; min-width:26px; height:36px; border-radius:5px; border:1px solid #bdc1c6; border-bottom-width:2px; background:#fff; color:#202124; font-family:inherit; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; padding:0 3px; text-align:center; line-height:1.1; }
+  .km-key110:hover { filter:brightness(0.96); }
+  .km-key110.km-w15 { flex:1.5 1 0; }
+  .km-key110.km-w18 { flex:1.8 1 0; }
+  .km-key110.km-w22 { flex:2.2 1 0; } .km-key110.km-w24 { flex:2.6 1 0; min-width:68px; font-size:11px; }
+  .km-key110.km-w60 { flex:5.6 1 0; }
+  .km-key110.km-key-sel { background:#1a73e8; border-color:#1558b0; color:#fff; }
+  .km-key110.km-key-taken { background:#fef7e0; border-color:#f9ab00; color:#7c4d00; }
+  .km-key110.km-key-fixed { background:#e8eaed; border-color:#dadce0; color:#5f6368; cursor:help; }
+  .km-legend110 { display:flex; flex-wrap:wrap; gap:12px; margin-top:10px; font-size:12px; color:#5f6368; align-items:center; }
+  .km-leg-item110 { display:inline-flex; align-items:center; gap:5px; }
+  .km-leg-sw110 { width:14px; height:14px; border-radius:3px; border:1px solid #bdc1c6; display:inline-block; }
+  .km-key-info110 { margin-top:10px; padding:8px 10px; background:#fff; border:1px solid #dadce0; border-radius:6px; font-size:12.5px; color:#3c4043; min-height:20px; line-height:1.4; }
+  .km-takeover110 { margin-top:10px; padding:10px 12px; background:#fef7e0; border:1px solid #f9ab00; border-radius:6px; font-size:13px; color:#5f3700; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  .km-takeover-btns110 { display:flex; gap:6px; }
+  .km-combos110 { margin-top:14px; border-top:1px solid #dadce0; border-bottom:1px solid #dadce0; padding:8px 0; }
+  .km-combos-head110 { display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:700; font-size:13.5px; color:#3c4043; }
+  .km-combos-toggle110 { border:0; background:transparent; font-family:inherit; font-size:13.5px; font-weight:700; color:#3c4043; cursor:pointer; padding:2px 0; text-align:left; }
+  .km-combos-list110 { margin-top:8px; display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:6px 14px; font-size:12.5px; color:#3c4043; }
+  .km-combo-row110 { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px 8px; background:#f8f9fa; border:1px solid #e8eaed; border-radius:5px; }
+  .km-combo-k110 { font-weight:700; font-size:12px; color:#202124; white-space:nowrap; }
+  .km-help-open-btn110 { margin-left:8px; font-size:12px; padding:2px 8px; }
+</style>
+
+<script id="ttKeymap110Script">
+(function () {
+  "use strict";
+  var STORAGE_KEY = "tennisTrackerWebTagger.keymapV1";
+  var BC_NAME = "tennisTrackerWebTagger.keymap";
+
+  var KEY_LABELS = {
+    KeyA:"A", KeyB:"B", KeyC:"C", KeyD:"D", KeyE:"E", KeyF:"F", KeyG:"G", KeyH:"H", KeyI:"I", KeyJ:"J",
+    KeyK:"K", KeyL:"L", KeyM:"M", KeyN:"N", KeyO:"O", KeyP:"P", KeyQ:"Q", KeyR:"R", KeyS:"S", KeyT:"T",
+    KeyU:"U", KeyV:"V", KeyW:"W", KeyX:"X", KeyY:"Y", KeyZ:"Z",
+    Digit1:"1", Digit2:"2", Digit3:"3", Digit4:"4", Digit5:"5", Digit6:"6", Digit7:"7", Digit8:"8", Digit9:"9", Digit0:"0",
+    Backquote:"`", Minus:"-", Equal:"=", BracketLeft:"[", BracketRight:"]", Backslash:"\\",
+    Semicolon:";", Quote:"'", Comma:",", Period:".", Slash:"/",
+    Space:"Space", ArrowLeft:"Left", ArrowRight:"Right", ArrowUp:"Up", ArrowDown:"Down"
+  };
+
+  var KEY_FROM_CHAR = {
+    "`":"Backquote", "~":"Backquote", "-":"Minus", "_":"Minus", "=":"Equal", "+":"Equal",
+    "[":"BracketLeft", "{":"BracketLeft", "]":"BracketRight", "}":"BracketRight", "\\":"Backslash", "|":"Backslash",
+    ";":"Semicolon", ":":"Semicolon", "'":"Quote", '"':"Quote", ",":"Comma", "<":"Comma",
+    ".":"Period", ">":"Period", "/":"Slash", "?":"Slash", " ":"Space", "Spacebar":"Space",
+    "ArrowLeft":"ArrowLeft", "ArrowRight":"ArrowRight", "ArrowUp":"ArrowUp", "ArrowDown":"ArrowDown"
+  };
+  for (var ci = 65; ci <= 90; ci++) {
+    var ch = String.fromCharCode(ci);
+    KEY_FROM_CHAR[ch] = "Key" + ch;
+    KEY_FROM_CHAR[ch.toLowerCase()] = "Key" + ch;
+  }
+  for (var di = 0; di <= 9; di++) KEY_FROM_CHAR[String(di)] = "Digit" + di;
+
+  var FIXED_KEY_INFO = {
+    Escape: "Esc: Exit code box, close dialogs, or stop review mode (fixed)",
+    Tab: "Tab: Move browser focus between controls (fixed)",
+    CapsLock: "Caps Lock: System key (off-limits)",
+    Backspace: "Backspace: Remove last token, remove 1 rally shot after Error, remove fault, or cancel pending repair (fixed)",
+    Enter: "Enter: Save and next point, or exit typing in the code box (fixed)",
+    ShiftLeft: "Shift: Used in locked combos: Shift+[ (insert point before), Shift+] (insert point after), Shift+Left/Right (fine seek), Ctrl+Shift+Z (redo)",
+    ShiftRight: "Shift: Used in locked combos: Shift+[ (insert point before), Shift+] (insert point after), Shift+Left/Right (fine seek), Ctrl+Shift+Z (redo)",
+    ControlLeft: "Ctrl: Used in locked combos: Ctrl+Z (undo), Ctrl+Y and Ctrl+Shift+Z (redo)",
+    ControlRight: "Ctrl: Used in locked combos: Ctrl+Z (undo), Ctrl+Y and Ctrl+Shift+Z (redo)",
+    AltLeft: "Alt: Modifier key (off-limits)",
+    AltRight: "Alt: Modifier key (off-limits)",
+    MetaLeft: "Windows / Meta: System modifier key (Cmd+Z undo, Cmd+Y and Cmd+Shift+Z redo on Mac)",
+    MetaRight: "Windows / Meta: System modifier key (Cmd+Z undo, Cmd+Y and Cmd+Shift+Z redo on Mac)"
+  };
+
+  var KEY_COMBO_NOTES = {
+    BracketLeft: "Also used in locked combo Shift+[ (insert point before)",
+    BracketRight: "Also used in locked combo Shift+] (insert point after)",
+    ArrowLeft: "Also used in locked combo Shift+Left (fine video seek back)",
+    ArrowRight: "Also used in locked combo Shift+Right (fine video seek forward)",
+    KeyZ: "Also used in locked combo Ctrl+Z (undo) and Ctrl+Shift+Z (redo)",
+    KeyY: "Also used in locked combo Ctrl+Y (redo)"
+  };
+
+  var LOCKED_COMBOS = [
+    { keys: "Shift + [", desc: "Save and insert a new point before this one" },
+    { keys: "Shift + ]", desc: "Save and insert a new point after this one" },
+    { keys: "Shift + Left / Right", desc: "Fine video seek (one step smaller)" },
+    { keys: "Ctrl + Z", desc: "Undo (point edits, merge, SwingVision replace, Trim, Polish)" },
+    { keys: "Ctrl + Y / Ctrl + Shift + Z", desc: "Redo (point edits)" }
+  ];
+
+  var ACTIONS = [
+    { id:"play_pause", group:"Video & Playback", label:"Play / Pause", desc:"Toggle video playback" },
+    { id:"play_pause_alt", group:"Video & Playback", label:"Play / Pause (alt)", desc:"Second key for Play / Pause" },
+    { id:"seek_back", group:"Video & Playback", label:"Video back", desc:"Skip video backward by current step" },
+    { id:"seek_fwd", group:"Video & Playback", label:"Video forward", desc:"Skip video forward by current step" },
+    { id:"seek_back_5s", group:"Video & Playback", label:"Video back 5s (alt)", desc:"Quick 5-second jump back" },
+    { id:"frame_back", group:"Video & Playback", label:"Step back 1 frame (Polish)", desc:"Move video back one frame in Polish" },
+    { id:"frame_fwd", group:"Video & Playback", label:"Step forward 1 frame (Polish)", desc:"Move video forward one frame in Polish" },
+
+    { id:"prev_point", group:"Points & Timing", label:"Previous point", desc:"Jump to the previous point" },
+    { id:"next_point", group:"Points & Timing", label:"Next point", desc:"Jump to the next point" },
+    { id:"tag_start", group:"Points & Timing", label:"Tag Start / 2nd serve", desc:"Set Start time (or 2nd serve after Fault)" },
+    { id:"tag_end", group:"Points & Timing", label:"Tag End", desc:"Set End time to current video time" },
+    { id:"tag_start_1", group:"Points & Timing", label:"Tag Start (new) / Choice 1", desc:"Set Start on a new point; Choice 1 in Polish" },
+    { id:"serve_2nd", group:"Points & Timing", label:"2nd Serve / Choice 2", desc:"Set 2nd serve; Choice 2 / Long in Polish" },
+    { id:"double_fault", group:"Points & Timing", label:"Double Fault / Wide (Polish)", desc:"Log double fault (123); Wide in Polish" },
+
+    { id:"rally_shot", group:"Serve, Rally & Outcomes", label:"Rally Shot", desc:"Add next rally shot (also tap in Re-time)" },
+    { id:"fault_fh", group:"Serve, Rally & Outcomes", label:"Fault / Forehand (FH)", desc:"Serve fault before ending; Forehand after ending" },
+    { id:"ace_approach", group:"Serve, Rally & Outcomes", label:"Ace / Approach / Avg", desc:"Ace before ending; Approach after ending; Avg in S/R Review" },
+    { id:"outcome_error", group:"Serve, Rally & Outcomes", label:"Error", desc:"End point with an Error" },
+    { id:"outcome_error_alt", group:"Serve, Rally & Outcomes", label:"Error (alt)", desc:"Second key for Error in Point Entry" },
+    { id:"outcome_srv_win", group:"Serve, Rally & Outcomes", label:"Srv Winner / Start (idle) / Skip", desc:"Srv Winner in rally; Tag Start when idle; Skip in S/R Review" },
+    { id:"outcome_ret_win", group:"Serve, Rally & Outcomes", label:"Ret Winner / Replay", desc:"Ret Winner in Point Entry; Replay in Polish and Review" },
+    { id:"rally_me", group:"Serve, Rally & Outcomes", label:"My Shot (Doubles)", desc:"Doubles rally shot or final shot by Me" },
+    { id:"rally_partner", group:"Serve, Rally & Outcomes", label:"Partner Shot / Prev End", desc:"Doubles shot by Partner; Prev point End in Polish Continuity" },
+
+    { id:"desc_bh", group:"Shot Types & Error Details", label:"Backhand (BH)", desc:"Tag Backhand after an ending" },
+    { id:"desc_volley", group:"Shot Types & Error Details", label:"Volley", desc:"Tag Volley after an ending" },
+    { id:"desc_half_volley", group:"Shot Types & Error Details", label:"Half Volley", desc:"Tag Half Volley after an ending" },
+    { id:"desc_overhead", group:"Shot Types & Error Details", label:"Overhead", desc:"Tag Overhead after an ending" },
+    { id:"desc_lob", group:"Shot Types & Error Details", label:"Lob", desc:"Tag Lob after an ending" },
+    { id:"desc_dropshot", group:"Shot Types & Error Details", label:"Dropshot", desc:"Tag Dropshot after an ending" },
+    { id:"desc_net", group:"Shot Types & Error Details", label:"Net", desc:"Tag Net error detail" },
+    { id:"desc_wide", group:"Shot Types & Error Details", label:"Wide / Weak", desc:"Tag Wide error detail; Weak in S/R Review" },
+    { id:"desc_long", group:"Shot Types & Error Details", label:"Long / Good / Edit in PE", desc:"Tag Long error detail; Good in S/R Review; Edit in Polish" },
+    { id:"desc_cod", group:"Shot Types & Error Details", label:"Change Direction (COD)", desc:"Tag Change of Direction after an Error" }
+  ];
+
+  var ACTION_BY_ID = {};
+  for (var ai = 0; ai < ACTIONS.length; ai++) ACTION_BY_ID[ACTIONS[ai].id] = ACTIONS[ai];
+
+  var RALLY_DEFAULTS = {
+    play_pause: "KeyZ",
+    play_pause_alt: "KeyK",
+    seek_back: "ArrowLeft",
+    seek_fwd: "ArrowRight",
+    seek_back_5s: "KeyJ",
+    frame_back: "Comma",
+    frame_fwd: "Period",
+    prev_point: "BracketLeft",
+    next_point: "BracketRight",
+    tag_start: "KeyT",
+    tag_end: "KeyE",
+    tag_start_1: "Digit1",
+    serve_2nd: "Digit2",
+    double_fault: "Digit3",
+    rally_shot: "Space",
+    fault_fh: "KeyF",
+    ace_approach: "KeyA",
+    outcome_error: "KeyX",
+    outcome_error_alt: "KeyQ",
+    outcome_srv_win: "KeyS",
+    outcome_ret_win: "KeyR",
+    rally_me: "KeyM",
+    rally_partner: "KeyP",
+    desc_bh: "KeyB",
+    desc_volley: "KeyV",
+    desc_half_volley: "KeyH",
+    desc_overhead: "KeyO",
+    desc_lob: "KeyL",
+    desc_dropshot: "KeyD",
+    desc_net: "KeyN",
+    desc_wide: "KeyW",
+    desc_long: "KeyG",
+    desc_cod: "KeyC"
+  };
+
+  function makePresetKeys(name) {
+    var out = {};
+    for (var k in RALLY_DEFAULTS) out[k] = RALLY_DEFAULTS[k];
+    if (name === "playback") {
+      out.play_pause = "Space";
+      out.rally_shot = "KeyJ";
+      out.seek_back_5s = "";
+    }
+    return out;
+  }
+
+  var state = { preset: "rally", keys: makePresetKeys("rally") };
+  var codeToAction = {};
+  var listeners = [];
+  var bc = null;
+
+  function rebuildIndex() {
+    codeToAction = {};
+    var seen = {};
+    for (var i = 0; i < ACTIONS.length; i++) {
+      var id = ACTIONS[i].id;
+      var code = state.keys[id];
+      if (!code || !KEY_LABELS[code] || seen[code]) {
+        if (code && (!KEY_LABELS[code] || seen[code])) state.keys[id] = "";
+        continue;
+      }
+      seen[code] = true;
+      codeToAction[code] = id;
+    }
+  }
+
+  function loadState() {
+    state = { preset: "rally", keys: makePresetKeys("rally") };
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var o = JSON.parse(raw);
+        if (o && typeof o === "object") {
+          var p = o.preset === "playback" || o.preset === "custom" ? o.preset : "rally";
+          var base = makePresetKeys(p === "playback" ? "playback" : "rally");
+          if (p === "custom" && o.keys && typeof o.keys === "object") {
+            for (var i = 0; i < ACTIONS.length; i++) {
+              var id = ACTIONS[i].id;
+              if (Object.prototype.hasOwnProperty.call(o.keys, id)) {
+                var v = String(o.keys[id] || "");
+                base[id] = KEY_LABELS[v] ? v : "";
+              }
+            }
+          }
+          state = { preset: p, keys: base };
+        }
+      }
+    } catch (e) {}
+    rebuildIndex();
+  }
+
+  function saveState(broadcast) {
+    rebuildIndex();
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, preset: state.preset, keys: state.keys }));
+    } catch (e) {}
+    if (broadcast !== false && bc) {
+      try { bc.postMessage({ type: "keymap-updated" }); } catch (e2) {}
+    }
+    notify();
+  }
+
+  function notify() {
+    for (var i = 0; i < listeners.length; i++) {
+      try { listeners[i](); } catch (e) {}
+    }
+  }
+
+  function codeFromEvent(ev) {
+    if (!ev) return "";
+    if (ev.code && KEY_LABELS[ev.code]) return ev.code;
+    if (typeof ev.key === "string" && KEY_FROM_CHAR[ev.key]) return KEY_FROM_CHAR[ev.key];
+    return "";
+  }
+
+  function actionForEvent(ev) {
+    var c = codeFromEvent(ev);
+    return c ? (codeToAction[c] || "") : "";
+  }
+
+  function isAction(ev, actionId) {
+    return actionForEvent(ev) === actionId;
+  }
+
+  function isPolishPlayPause(ev) {
+    var a = actionForEvent(ev);
+    if (a === "play_pause" || a === "play_pause_alt") return true;
+    // Backward compatibility on Rally Focused preset: Space still plays/pauses in Polish modes where Rally Shot is inactive.
+    if (state.preset === "rally" && state.keys.rally_shot === "Space" && codeFromEvent(ev) === "Space") return true;
+    return false;
+  }
+
+  function keyOf(actionId) { return state.keys[actionId] || ""; }
+  function labelOf(actionId) { var c = keyOf(actionId); return c ? (KEY_LABELS[c] || c) : ""; }
+  function badgeOf(actionId) { var l = labelOf(actionId); return l || "!"; }
+  function isUnset(actionId) { return !keyOf(actionId); }
+  function unsetActions() {
+    var out = [];
+    for (var i = 0; i < ACTIONS.length; i++) {
+      if (!state.keys[ACTIONS[i].id]) out.push(ACTIONS[i]);
+    }
+    return out;
+  }
+
+  function setPreset(name) {
+    if (name === "rally" || name === "playback") {
+      state = { preset: name, keys: makePresetKeys(name) };
+    } else {
+      state.preset = "custom";
+    }
+    saveState(true);
+  }
+
+  function assignKey(actionId, code) {
+    if (!ACTION_BY_ID[actionId]) return false;
+    if (code && !KEY_LABELS[code]) return false;
+    if (code && FIXED_KEY_INFO[code]) return false;
+    var prevOwner = code ? (codeToAction[code] || "") : "";
+    if (prevOwner && prevOwner !== actionId) state.keys[prevOwner] = "";
+    state.keys[actionId] = code || "";
+    state.preset = "custom";
+    saveState(true);
+    return true;
+  }
+
+  function resetDefaults() {
+    state = { preset: "rally", keys: makePresetKeys("rally") };
+    saveState(true);
+  }
+
+  function setKbdEl(el, actionId, fallbackWide) {
+    if (!el) return;
+    var lbl = labelOf(actionId);
+    if (lbl) {
+      el.textContent = lbl;
+      el.classList.remove("km-unset-badge110");
+      if (fallbackWide) el.classList.toggle("kbwide691", lbl.length > 2);
+      if (el.getAttribute("data-km-unset-title")) {
+        el.removeAttribute("data-km-unset-title");
+        el.removeAttribute("title");
+      }
+    } else {
+      el.textContent = "!";
+      el.classList.add("km-unset-badge110");
+      if (fallbackWide) el.classList.remove("kbwide691");
+      el.setAttribute("data-km-unset-title", "1");
+      el.title = "No keyboard shortcut set. Open Shortcuts to assign a key.";
+    }
+  }
+
+  function descActionOfVal(v) {
+    var m = { f:"fault_fh", b:"desc_bh", a:"ace_approach", v:"desc_volley", h:"desc_half_volley", o:"desc_overhead", l:"desc_lob", d:"desc_dropshot", n:"desc_net", w:"desc_wide", g:"desc_long", c:"desc_cod" };
+    return m[v] || "";
+  }
+  function valOfDescAction(act) {
+    var m = { fault_fh:"f", desc_bh:"b", ace_approach:"a", desc_volley:"v", desc_half_volley:"h", desc_overhead:"o", desc_lob:"l", desc_dropshot:"d", desc_net:"n", desc_wide:"w", desc_long:"g", desc_cod:"c" };
+    return m[act] || "";
+  }
+
+  function htmlEsc(s) {
+    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function kbdHtml(actionId) {
+    var l = labelOf(actionId);
+    if (!l) return '<kbd class="km-unset-badge110" title="No shortcut set">!</kbd>';
+    return "<kbd>" + htmlEsc(l) + "</kbd>";
+  }
+  function kbdListHtml(ids) {
+    var parts = [];
+    for (var i = 0; i < ids.length; i++) {
+      var l = labelOf(ids[i]);
+      if (l) parts.push("<kbd>" + htmlEsc(l) + "</kbd>");
+    }
+    return parts.length ? parts.join(" / ") : '<kbd class="km-unset-badge110">!</kbd>';
+  }
+  function keyText(actionId) { return labelOf(actionId) || "unset"; }
+
+  function refreshMainUi() {
+    var E = function (id) { return document.getElementById(id); };
+    // Prev / Next point (Entry & Trim)
+    var prevK = labelOf("prev_point"), nextK = labelOf("next_point");
+    ["btnPrevPoint", "btnTrimPrev"].forEach(function (id) {
+      var b = E(id); if (!b) return;
+      setKbdEl(b.querySelector("kbd.kbcap66"), "prev_point", true);
+      b.title = prevK ? ("Previous point (key " + prevK + ")") : "Previous point (no shortcut set)";
+    });
+    ["btnNextPoint", "btnTrimNext"].forEach(function (id) {
+      var b = E(id); if (!b) return;
+      setKbdEl(b.querySelector("kbd.kbcap66"), "next_point", true);
+      b.title = nextK ? ("Next point (key " + nextK + ")") : "Next point (no shortcut set)";
+    });
+
+    // Tag Start / Tag End
+    setKbdEl(E("kbStartS761"), "outcome_srv_win", true);
+    setKbdEl(E("kbStartT761"), "tag_start", true);
+    var bEnd = E("btnSetEnd");
+    if (bEnd) {
+      setKbdEl(bEnd.querySelector("kbd.kbcap66"), "tag_end", true);
+      var ek = labelOf("tag_end");
+      bEnd.title = ek ? ("Set this point's End to the current video time (" + ek + " when not typing in a box)") : "Set this point's End to the current video time (no shortcut set)";
+    }
+
+    // Serve Gap bar
+    var bS2Gap = E("btnS2Gap");
+    if (bS2Gap) {
+      bS2Gap.title = "Replay this point from its Start, then press " + keyText("fault_fh") + " at the 1st-serve fault and " + keyText("tag_start") + " or " + keyText("serve_2nd") + " at the 2nd serve";
+    }
+    setKbdEl(E("s2FaultKey"), "fault_fh", true);
+    var s2k = E("s2SecondKey");
+    if (s2k) {
+      // st761UpdateBadges may set T when armed; otherwise serve_2nd
+      setKbdEl(s2k, "serve_2nd", true);
+    }
+    var bS2Retag = E("btnS2Retag");
+    if (bS2Retag) bS2Retag.title = "Set the 2nd serve start to the current video time (or press " + keyText("serve_2nd") + ")";
+
+    // Serve Fault & Ace
+    var bFault = E("btnServeFault");
+    if (bFault) {
+      setKbdEl(bFault.querySelector("kbd.kbcap66"), "fault_fh", true);
+      bFault.title = "Tag 1st serve fault (" + keyText("fault_fh") + ")";
+    }
+    var aceCode = E("aceCode");
+    if (aceCode) {
+      var ak = labelOf("ace_approach");
+      aceCode.textContent = ak || "!";
+      aceCode.classList.toggle("km-unset-badge110", !ak);
+      aceCode.title = ak ? ("Keyboard: " + ak) : "No keyboard shortcut set";
+    }
+
+    // Rally Shot + Doubles M/P
+    var sp = E("spaceHint");
+    if (sp) {
+      var rk = labelOf("rally_shot");
+      sp.textContent = rk || "!";
+      sp.classList.toggle("km-unset-badge110", !rk);
+      sp.title = rk ? ("Press " + rk + " to add a Rally Shot") : "No keyboard shortcut set. Open Shortcuts to assign a key.";
+    }
+    var bMe = E("btnRallyMe76");
+    if (bMe) {
+      setKbdEl(bMe.querySelector("kbd.kbcap66"), "rally_me", true);
+      bMe.title = "Doubles: add a Rally Shot hit by me (" + keyText("rally_me") + "). Dimmed when it is the other team's turn to hit.";
+    }
+    var bPa = E("btnRallyPartner76");
+    if (bPa) {
+      setKbdEl(bPa.querySelector("kbd.kbcap66"), "rally_partner", true);
+      bPa.title = "Doubles: add a Rally Shot hit by my partner (" + keyText("rally_partner") + "). Dimmed when it is the other team's turn to hit.";
+    }
+
+    // Outcomes: Error (X / Q), Srv Winner (S), Ret Winner (R)
+    var errBtn = document.querySelector('#outcomeGrid [data-action="outcome"][data-val="x"]');
+    if (errBtn) {
+      var xk = labelOf("outcome_error"), qk = labelOf("outcome_error_alt");
+      var kbds = errBtn.querySelectorAll("kbd.kberr812");
+      var titleErr = (xk || qk) ? ("Keyboard: " + [xk, qk].filter(Boolean).join(", ")) : "No keyboard shortcut set";
+      if (kbds[0]) {
+        setKbdEl(kbds[0], "outcome_error", false);
+        kbds[0].title = titleErr;
+      }
+      if (kbds[1]) {
+        if (qk) {
+          kbds[1].classList.remove("hidden");
+          setKbdEl(kbds[1], "outcome_error_alt", false);
+          kbds[1].title = titleErr;
+        } else {
+          kbds[1].classList.add("hidden");
+        }
+      }
+    }
+    var swBtn = document.querySelector('#outcomeGrid [data-action="outcome"][data-val="S"] .code');
+    if (swBtn) {
+      var sk = labelOf("outcome_srv_win");
+      swBtn.textContent = sk || "!";
+      swBtn.classList.toggle("km-unset-badge110", !sk);
+      swBtn.title = sk ? ("Keyboard: " + sk) : "No keyboard shortcut set";
+    }
+    var rwBtn = document.querySelector('#outcomeGrid [data-action="outcome"][data-val="R"] .code');
+    if (rwBtn) {
+      var rwk = labelOf("outcome_ret_win");
+      rwBtn.textContent = rwk || "!";
+      rwBtn.classList.toggle("km-unset-badge110", !rwk);
+      rwBtn.title = rwk ? ("Keyboard: " + rwk) : "No keyboard shortcut set";
+    }
+
+    // Shot Type & Miss / Error Details buttons
+    var descBtns = document.querySelectorAll('[data-action="desc"][data-val]');
+    for (var di2 = 0; di2 < descBtns.length; di2++) {
+      var db = descBtns[di2];
+      var actId = descActionOfVal(db.getAttribute("data-val"));
+      if (!actId) continue;
+      setKbdEl(db.querySelector("kbd.kbcap66"), actId, true);
+      var lblTxt = (db.querySelector(".lbl") && db.querySelector(".lbl").textContent) || "";
+      var dk = labelOf(actId);
+      db.title = dk ? (lblTxt + " (" + dk + ")") : (lblTxt + " (no shortcut set)");
+    }
+
+    // Serve / Return Review button title
+    var srBtn = E("btnSrReplay791");
+    if (srBtn) {
+      srBtn.title = "Serve / Return Review: replay the serve and return, then grade them (" + keyText("desc_wide") + " / " + keyText("ace_approach") + " / " + keyText("desc_long") + ")";
+      srBtn.setAttribute("aria-label", srBtn.title);
+    }
+
+    // Tag2nd wrap title
+    var t2w = E("tag2ndWrap");
+    if (t2w) {
+      t2w.title = "Click to turn serve gap tracking on or off. When it is on, after a 1st-serve fault, pressing " + keyText("tag_start") + " marks when the 2nd serve starts, so the time between serves can be cut. " + keyText("rally_shot") + " always adds a Rally Shot.";
+    }
+
+    var bTrimEdit = E("btnTrimEditCode");
+    if (bTrimEdit) bTrimEdit.title = "Jump to Point Entry to edit this point. A Back to Polish button brings you straight back here (key " + keyText("desc_long") + ")";
+
+    // Trim tab Tag here buttons
+    var trimMap = { start: "tag_start", end: "tag_end", fault: "fault_fh", s2: "tag_start" };
+    var trimBtns = document.querySelectorAll('[data-trim-nudge][data-delta="now"]');
+    for (var ti = 0; ti < trimBtns.length; ti++) {
+      var tb = trimBtns[ti];
+      var which = tb.getAttribute("data-trim-nudge");
+      var ta = trimMap[which];
+      if (!ta) continue;
+      setKbdEl(tb.querySelector("kbd.kbcap66"), ta, true);
+      var tk = labelOf(ta);
+      var nameMap = { start:"Start", end:"End", fault:"1st Fault", s2:"2nd Serve" };
+      tb.title = "Set the " + (nameMap[which] || which) + " to the current video time (" + (tk ? ("key " + tk) : "no shortcut set") + ")";
+    }
+
+    // Point Entry <details class="shortcut-help">
+    var helpEl = document.querySelector("#paneEntry details.shortcut-help");
+    if (helpEl) {
+      var wasOpen = helpEl.open;
+      helpEl.innerHTML =
+        '<summary>Keyboard shortcuts <button type="button" class="btn-small km-help-open-btn110" id="btnKmFromHelp110">Customize...</button></summary>' +
+        "Before the point ends: " + kbdHtml("serve_2nd") + " 2nd serve, " + kbdHtml("double_fault") + " double fault (<kbd>123</kbd>), " +
+        kbdHtml("fault_fh") + " Fault (1st-serve fault, press again for double fault), " + kbdHtml("ace_approach") + " Ace, " +
+        kbdHtml("rally_shot") + ' Rally Shot, <span class="dbl-only76">' + kbdHtml("rally_me") + " Rally Shot hit by me / " + kbdHtml("rally_partner") + " Rally Shot hit by my partner (doubles only), </span>" +
+        kbdListHtml(["outcome_error", "outcome_error_alt"]) + " Error, " + kbdHtml("outcome_srv_win") + " Srv Winner, " + kbdHtml("outcome_ret_win") + " Ret Winner. " +
+        "After an ending: " + kbdHtml("fault_fh") + " FH, " + kbdHtml("desc_bh") + " BH, " + kbdHtml("ace_approach") + " Approach, " +
+        kbdHtml("desc_volley") + " Volley, " + kbdHtml("desc_half_volley") + " Half Vol, " + kbdHtml("desc_overhead") + " Overhead, " +
+        kbdHtml("desc_lob") + " Lob, " + kbdHtml("desc_dropshot") + " Dropshot; after an Error, " +
+        kbdHtml("desc_wide") + " Wide, " + kbdHtml("desc_net") + " Net, " + kbdHtml("desc_long") + " Long, " + kbdHtml("desc_cod") + " COD.<br>" +
+        "Video: " + kbdHtml("seek_back") + "/" + kbdHtml("seek_fwd") + " back/forward 5s" +
+        (labelOf("seek_back_5s") ? (", " + kbdHtml("seek_back_5s") + " back 5s") : "") + ", " +
+        kbdListHtml(["play_pause", "play_pause_alt"]) + " Play/Pause, " +
+        "<kbd>Shift</kbd> + <kbd>Left</kbd>/<kbd>Right</kbd> fine seek, <kbd>Backspace</kbd> Go back 1 shot after an Error, once per Error (otherwise deletes the last character).<br>" +
+        "Points: " + kbdHtml("prev_point") + " / " + kbdHtml("next_point") + " previous / next point, " +
+        "<kbd>Shift</kbd> + <kbd>[</kbd> insert point before, <kbd>Shift</kbd> + <kbd>]</kbd> insert point after, " +
+        "<kbd>Enter</kbd> saves and moves to the next point, " + kbdHtml("tag_end") + " sets End, " +
+        kbdHtml("outcome_srv_win") + " Tag Start when idle, " + kbdHtml("tag_start") + " Tag Start, " +
+        kbdHtml("tag_start_1") + " Tag Start on a new point. After a 1st-serve fault with Serve Gap Tracking on, " +
+        kbdHtml("tag_start") + " or " + kbdHtml("serve_2nd") + " marks when the 2nd serve starts. <kbd>Esc</kbd> stops serve-gap tagging.";
+      helpEl.open = wasOpen;
+      var hb = E("btnKmFromHelp110");
+      if (hb) hb.addEventListener("click", function (ev) { ev.preventDefault(); ev.stopPropagation(); openModal(); });
+    }
+
+    // Trim Help modal Shortcuts list
+    var trimHelpList = document.querySelector("#trimHelpModal ul");
+    if (trimHelpList) {
+      trimHelpList.innerHTML =
+        "<li>" + kbdListHtml(["play_pause", "play_pause_alt"]) + ": Play / Pause</li>" +
+        "<li>" + kbdHtml("frame_back") + " / " + kbdHtml("frame_fwd") + ": step one frame back / forward</li>" +
+        "<li>" + kbdHtml("tag_start") + " / " + kbdHtml("outcome_srv_win") + " / " + kbdHtml("tag_start_1") + ": Tag Start to the current video time (" + kbdHtml("tag_start") + " right after " + kbdHtml("fault_fh") + " sets 2nd Serve)</li>" +
+        "<li>" + kbdHtml("tag_end") + ": Tag End to the current video time</li>" +
+        "<li>" + kbdHtml("fault_fh") + ": on a 2nd-serve or double-fault point, set 1st Fault to the current video time</li>" +
+        "<li>" + kbdHtml("serve_2nd") + ": on a 2nd-serve or double-fault point, set 2nd Serve to the current video time</li>" +
+        "<li><kbd>Ctrl+Z</kbd>: Undo</li>";
+    }
+
+    // Trigger dynamic Tagger badge updaters if present
+    try { if (typeof window.ttKmRefreshHooks110 === "function") window.ttKmRefreshHooks110(); } catch (e) {}
+  }
+
+  // ---- On-screen US Keyboard Settings Modal ----
+  var KB_ROWS = [
+    [
+      { code:"Escape", lbl:"Esc", fixed:true },
+      { code:"Backquote", lbl:"`" }, { code:"Digit1", lbl:"1" }, { code:"Digit2", lbl:"2" }, { code:"Digit3", lbl:"3" },
+      { code:"Digit4", lbl:"4" }, { code:"Digit5", lbl:"5" }, { code:"Digit6", lbl:"6" }, { code:"Digit7", lbl:"7" },
+      { code:"Digit8", lbl:"8" }, { code:"Digit9", lbl:"9" }, { code:"Digit0", lbl:"0" },
+      { code:"Minus", lbl:"-" }, { code:"Equal", lbl:"=" },
+      { code:"Backspace", lbl:"Backspace", fixed:true, cls:"km-w24" }
+    ],
+    [
+      { code:"Tab", lbl:"Tab", fixed:true, cls:"km-w15" },
+      { code:"KeyQ", lbl:"Q" }, { code:"KeyW", lbl:"W" }, { code:"KeyE", lbl:"E" }, { code:"KeyR", lbl:"R" },
+      { code:"KeyT", lbl:"T" }, { code:"KeyY", lbl:"Y" }, { code:"KeyU", lbl:"U" }, { code:"KeyI", lbl:"I" },
+      { code:"KeyO", lbl:"O" }, { code:"KeyP", lbl:"P" },
+      { code:"BracketLeft", lbl:"[" }, { code:"BracketRight", lbl:"]" }, { code:"Backslash", lbl:"\\", cls:"km-w15" }
+    ],
+    [
+      { code:"CapsLock", lbl:"Caps", fixed:true, cls:"km-w18" },
+      { code:"KeyA", lbl:"A" }, { code:"KeyS", lbl:"S" }, { code:"KeyD", lbl:"D" }, { code:"KeyF", lbl:"F" },
+      { code:"KeyG", lbl:"G" }, { code:"KeyH", lbl:"H" }, { code:"KeyJ", lbl:"J" }, { code:"KeyK", lbl:"K" },
+      { code:"KeyL", lbl:"L" }, { code:"Semicolon", lbl:";" }, { code:"Quote", lbl:"'" },
+      { code:"Enter", lbl:"Enter", fixed:true, cls:"km-w22" }
+    ],
+    [
+      { code:"ShiftLeft", lbl:"Shift", fixed:true, cls:"km-w22" },
+      { code:"KeyZ", lbl:"Z" }, { code:"KeyX", lbl:"X" }, { code:"KeyC", lbl:"C" }, { code:"KeyV", lbl:"V" },
+      { code:"KeyB", lbl:"B" }, { code:"KeyN", lbl:"N" }, { code:"KeyM", lbl:"M" },
+      { code:"Comma", lbl:"," }, { code:"Period", lbl:"." }, { code:"Slash", lbl:"/" },
+      { code:"ShiftRight", lbl:"Shift", fixed:true, cls:"km-w22" }
+    ],
+    [
+      { code:"ControlLeft", lbl:"Ctrl", fixed:true, cls:"km-w15" },
+      { code:"MetaLeft", lbl:"Win", fixed:true },
+      { code:"AltLeft", lbl:"Alt", fixed:true },
+      { code:"Space", lbl:"Space", cls:"km-w60" },
+      { code:"AltRight", lbl:"Alt", fixed:true },
+      { code:"MetaRight", lbl:"Win", fixed:true },
+      { code:"ControlRight", lbl:"Ctrl", fixed:true },
+      { code:"ArrowLeft", lbl:"Left" },
+      { code:"ArrowUp", lbl:"Up" },
+      { code:"ArrowDown", lbl:"Down" },
+      { code:"ArrowRight", lbl:"Right" }
+    ]
+  ];
+
+  var selectedActionId = "rally_shot";
+  var pendingTakeover = null;
+  var combosOpen = true;
+  var presetHelpOpen = false;
+  var comboHelpOpen = false;
+  var lastKeyInfo = "Click an action on the left, then click a key on the keyboard to assign it. Hover or click any gray key to see what it does.";
+
+  function describeKey(code) {
+    if (FIXED_KEY_INFO[code]) return FIXED_KEY_INFO[code];
+    var lbl = KEY_LABELS[code] || code;
+    var owner = codeToAction[code];
+    var note = KEY_COMBO_NOTES[code] ? (" (" + KEY_COMBO_NOTES[code] + ")") : "";
+    if (!owner) return lbl + ": Free key. Click to assign to " + ACTION_BY_ID[selectedActionId].label + "." + note;
+    if (owner === selectedActionId) return lbl + ": Currently assigned to " + ACTION_BY_ID[owner].label + "." + note;
+    return lbl + ": Used by " + ACTION_BY_ID[owner].label + ". Click to take this key (leaves " + ACTION_BY_ID[owner].label + " unset)." + note;
+  }
+
+  function ensureModal() {
+    if (document.getElementById("kmModal110")) return document.getElementById("kmModal110");
+    var m = document.createElement("div");
+    m.id = "kmModal110";
+    m.className = "ff-modal hidden";
+    m.setAttribute("role", "dialog");
+    m.setAttribute("aria-modal", "true");
+    m.setAttribute("aria-label", "Keyboard Shortcut Settings");
+    m.innerHTML =
+      '<div class="ff-card">' +
+        '<div class="km-head110">' +
+          '<h2>Keyboard Shortcuts</h2>' +
+          '<div class="km-head-acts110">' +
+            '<button type="button" class="btn-small" id="btnKmReset110" title="Restore all shortcuts to Rally Focused defaults">Reset to defaults</button>' +
+            '<button type="button" class="btn-small" id="btnKmClose110">Close</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="km-preset-row110">' +
+          '<span class="km-preset-lbl110">Preset</span>' +
+          '<div class="seg" id="kmPresetSeg110">' +
+            '<button type="button" data-km-preset="rally">Rally Focused</button>' +
+            '<button type="button" data-km-preset="playback">Playback Focused</button>' +
+            '<button type="button" data-km-preset="custom">Custom</button>' +
+          '</div>' +
+          '<button type="button" class="km-q110" id="kmPresetHelp110" aria-label="What Focused means" title="Focused means the Space bar controls that action. Rally Focused uses Space for Rally Shot and Z for Play / Pause. Playback Focused uses Space for Play / Pause and J for Rally Shot, freeing Z. Editing any key switches to Custom starting from that preset.">?</button>' +
+          '<div class="km-help-pop110 hidden" id="kmPresetHelpText110">Focused means the Space bar controls that action. Rally Focused uses Space for Rally Shot and Z for Play / Pause. Playback Focused uses Space for Play / Pause and J for Rally Shot, freeing Z. Editing any key switches to Custom starting from that preset.</div>' +
+        '</div>' +
+        '<div class="km-unset-warn110 hidden" id="kmUnsetWarn110"></div>' +
+        '<div class="km-layout110">' +
+          '<div class="km-actions110" id="kmActions110"></div>' +
+          '<div class="km-kb-panel110">' +
+            '<div class="km-sel-bar110">' +
+              '<div id="kmSelLabel110"></div>' +
+              '<button type="button" class="btn-small" id="btnKmClearKey110" title="Remove the key from this action">Clear key</button>' +
+            '</div>' +
+            '<div class="km-kb110" id="kmKeyboard110"></div>' +
+            '<div class="km-legend110">' +
+              '<span class="km-leg-item110"><span class="km-leg-sw110" style="background:#fff;"></span>Free</span>' +
+              '<span class="km-leg-item110"><span class="km-leg-sw110" style="background:#1a73e8;border-color:#1558b0;"></span>Selected</span>' +
+              '<span class="km-leg-item110"><span class="km-leg-sw110" style="background:#fef7e0;border-color:#f9ab00;"></span>Used by another action</span>' +
+              '<span class="km-leg-item110"><span class="km-leg-sw110" style="background:#e8eaed;"></span>Fixed / off-limits</span>' +
+            '</div>' +
+            '<div class="km-key-info110" id="kmKeyInfo110"></div>' +
+            '<div class="km-takeover110 hidden" id="kmTakeoverBar110"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="km-combos110">' +
+          '<div class="km-combos-head110">' +
+            '<button type="button" class="km-combos-toggle110" id="btnKmCombosToggle110" aria-expanded="true">Hide Locked Combination Shortcuts</button>' +
+            '<button type="button" class="km-q110" id="kmComboHelp110" aria-label="About combination shortcuts" title="Multi-key combination shortcuts are locked. Only single key press dynamic shortcuts are supported.">?</button>' +
+          '</div>' +
+          '<div class="km-help-pop110 hidden" id="kmComboHelpText110">Multi-key combination shortcuts are locked. Only single key press dynamic shortcuts are supported.</div>' +
+          '<div class="km-combos-list110" id="kmCombosList110"></div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(m);
+
+    m.addEventListener("click", function (ev) { if (ev.target === m) closeModal(); });
+    document.getElementById("btnKmClose110").addEventListener("click", closeModal);
+    document.getElementById("btnKmReset110").addEventListener("click", function () {
+      pendingTakeover = null;
+      resetDefaults();
+      lastKeyInfo = "Shortcuts reset to Rally Focused defaults.";
+      renderModal();
+    });
+    document.getElementById("kmPresetSeg110").addEventListener("click", function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest("[data-km-preset]") : null;
+      if (!b) return;
+      pendingTakeover = null;
+      setPreset(b.getAttribute("data-km-preset"));
+      lastKeyInfo = "Preset switched to " + b.textContent + ".";
+      renderModal();
+    });
+    document.getElementById("kmPresetHelp110").addEventListener("click", function () {
+      presetHelpOpen = !presetHelpOpen;
+      document.getElementById("kmPresetHelpText110").classList.toggle("hidden", !presetHelpOpen);
+    });
+    document.getElementById("kmComboHelp110").addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      comboHelpOpen = !comboHelpOpen;
+      document.getElementById("kmComboHelpText110").classList.toggle("hidden", !comboHelpOpen);
+    });
+    document.getElementById("btnKmCombosToggle110").addEventListener("click", function () {
+      combosOpen = !combosOpen;
+      this.setAttribute("aria-expanded", combosOpen ? "true" : "false");
+      this.textContent = combosOpen ? "Hide Locked Combination Shortcuts" : "Show Locked Combination Shortcuts";
+      document.getElementById("kmCombosList110").classList.toggle("hidden", !combosOpen);
+    });
+    document.getElementById("btnKmClearKey110").addEventListener("click", function () {
+      pendingTakeover = null;
+      assignKey(selectedActionId, "");
+      lastKeyInfo = ACTION_BY_ID[selectedActionId].label + " is now unset.";
+      renderModal();
+    });
+    document.getElementById("kmActions110").addEventListener("click", function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest("[data-km-act]") : null;
+      if (!b) return;
+      selectedActionId = b.getAttribute("data-km-act");
+      pendingTakeover = null;
+      var k = labelOf(selectedActionId);
+      lastKeyInfo = ACTION_BY_ID[selectedActionId].label + (k ? (" is assigned to " + k + ".") : " has no key set.") + " Click a key on the keyboard to change it.";
+      renderModal();
+    });
+    var kb = document.getElementById("kmKeyboard110");
+    kb.addEventListener("mouseover", function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest("[data-km-code]") : null;
+      if (!b) return;
+      var info = document.getElementById("kmKeyInfo110");
+      if (info) info.textContent = describeKey(b.getAttribute("data-km-code"));
+    });
+    kb.addEventListener("mouseout", function () {
+      var info = document.getElementById("kmKeyInfo110");
+      if (info) info.textContent = lastKeyInfo;
+    });
+    kb.addEventListener("click", function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest("[data-km-code]") : null;
+      if (!b) return;
+      var code = b.getAttribute("data-km-code");
+      if (FIXED_KEY_INFO[code]) {
+        pendingTakeover = null;
+        lastKeyInfo = FIXED_KEY_INFO[code];
+        renderModal();
+        return;
+      }
+      var owner = codeToAction[code];
+      if (owner === selectedActionId) {
+        pendingTakeover = null;
+        lastKeyInfo = KEY_LABELS[code] + " is already assigned to " + ACTION_BY_ID[selectedActionId].label + ".";
+        renderModal();
+        return;
+      }
+      if (owner && owner !== selectedActionId) {
+        pendingTakeover = { code: code, fromId: owner, toId: selectedActionId };
+        lastKeyInfo = describeKey(code);
+        renderModal();
+        return;
+      }
+      pendingTakeover = null;
+      assignKey(selectedActionId, code);
+      lastKeyInfo = "Assigned " + KEY_LABELS[code] + " to " + ACTION_BY_ID[selectedActionId].label + ".";
+      renderModal();
+    });
+
+    var cl = document.getElementById("kmCombosList110");
+    cl.innerHTML = LOCKED_COMBOS.map(function (c) {
+      return '<div class="km-combo-row110"><span>' + htmlEsc(c.desc) + '</span><span class="km-combo-k110">' + htmlEsc(c.keys) + '</span></div>';
+    }).join("");
+
+    window.addEventListener("keydown", function (ev) {
+      if (m.classList.contains("hidden")) return;
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        closeModal();
+      }
+    }, true);
+
+    return m;
+  }
+
+  function renderModal() {
+    var m = document.getElementById("kmModal110");
+    if (!m || m.classList.contains("hidden")) return;
+
+    // Presets
+    var pBtns = m.querySelectorAll("[data-km-preset]");
+    for (var i = 0; i < pBtns.length; i++) {
+      pBtns[i].classList.toggle("on", pBtns[i].getAttribute("data-km-preset") === state.preset);
+    }
+
+    // Unset warning
+    var unset = unsetActions();
+    var uw = document.getElementById("kmUnsetWarn110");
+    if (unset.length) {
+      uw.classList.remove("hidden");
+      uw.textContent = "Unset shortcuts (" + unset.length + "): " + unset.map(function (a) { return a.label; }).join(", ") + ". Select an action and click a free key on the keyboard to assign one.";
+    } else {
+      uw.classList.add("hidden");
+      uw.textContent = "";
+    }
+
+    // Actions list
+    var actBox = document.getElementById("kmActions110");
+    var html = "", lastGroup = "";
+    for (var j = 0; j < ACTIONS.length; j++) {
+      var a = ACTIONS[j];
+      if (a.group !== lastGroup) {
+        lastGroup = a.group;
+        html += '<div class="km-grp-title110">' + htmlEsc(a.group) + '</div>';
+      }
+      var kl = labelOf(a.id);
+      var sel = a.id === selectedActionId;
+      html += '<button type="button" class="km-act-btn110' + (sel ? " sel" : "") + '" data-km-act="' + a.id + '" title="' + htmlEsc(a.desc) + '">' +
+        '<span>' + htmlEsc(a.label) + '</span>' +
+        '<span class="km-act-key110' + (kl ? "" : " unset") + '">' + htmlEsc(kl || "Unset") + '</span></button>';
+    }
+    actBox.innerHTML = html;
+
+    // Selected action bar
+    var curAct = ACTION_BY_ID[selectedActionId] || ACTIONS[0];
+    var curLbl = labelOf(curAct.id);
+    document.getElementById("kmSelLabel110").innerHTML =
+      "Editing: <b>" + htmlEsc(curAct.label) + "</b> (" + (curLbl ? ("Key: <b>" + htmlEsc(curLbl) + "</b>") : '<b style="color:#c5221f;">Unset</b>') + ") &middot; " + htmlEsc(curAct.desc);
+    document.getElementById("btnKmClearKey110").disabled = !curLbl;
+
+    // Keyboard
+    var selCode = keyOf(curAct.id);
+    var kbHtml = "";
+    for (var r = 0; r < KB_ROWS.length; r++) {
+      kbHtml += '<div class="km-kb-row110">';
+      for (var c = 0; c < KB_ROWS[r].length; c++) {
+        var k = KB_ROWS[r][c];
+        var cls = "km-key110" + (k.cls ? (" " + k.cls) : "");
+        if (k.fixed) cls += " km-key-fixed";
+        else if (k.code === selCode) cls += " km-key-sel";
+        else if (codeToAction[k.code]) cls += " km-key-taken";
+        var tip = describeKey(k.code);
+        kbHtml += '<button type="button" class="' + cls + '" data-km-code="' + k.code + '"' + (k.fixed ? ' data-km-fixed="1" aria-disabled="true"' : "") + ' title="' + htmlEsc(tip) + '">' + htmlEsc(k.lbl) + '</button>';
+      }
+      kbHtml += "</div>";
+    }
+    document.getElementById("kmKeyboard110").innerHTML = kbHtml;
+    document.getElementById("kmKeyInfo110").textContent = lastKeyInfo;
+
+    // Takeover bar
+    var tk = document.getElementById("kmTakeoverBar110");
+    if (pendingTakeover) {
+      var fromName = ACTION_BY_ID[pendingTakeover.fromId].label;
+      var toName = ACTION_BY_ID[pendingTakeover.toId].label;
+      var kName = KEY_LABELS[pendingTakeover.code];
+      tk.classList.remove("hidden");
+      tk.innerHTML =
+        '<span><b>' + htmlEsc(kName) + '</b> is used by <b>' + htmlEsc(fromName) + '</b>. Assign it to <b>' + htmlEsc(toName) + '</b> and leave <b>' + htmlEsc(fromName) + '</b> unset?</span>' +
+        '<span class="km-takeover-btns110"><button type="button" class="btn-small" id="btnKmTakeYes110">Take key</button><button type="button" class="btn-small" id="btnKmTakeNo110">Cancel</button></span>';
+      document.getElementById("btnKmTakeYes110").addEventListener("click", function () {
+        var pt = pendingTakeover;
+        pendingTakeover = null;
+        assignKey(pt.toId, pt.code);
+        lastKeyInfo = "Assigned " + KEY_LABELS[pt.code] + " to " + ACTION_BY_ID[pt.toId].label + ". " + ACTION_BY_ID[pt.fromId].label + " is now unset.";
+        renderModal();
+      });
+      document.getElementById("btnKmTakeNo110").addEventListener("click", function () {
+        pendingTakeover = null;
+        lastKeyInfo = "Cancelled key change.";
+        renderModal();
+      });
+    } else {
+      tk.classList.add("hidden");
+      tk.innerHTML = "";
+    }
+  }
+
+  function openModal() {
+    var m = ensureModal();
+    pendingTakeover = null;
+    m.classList.remove("hidden");
+    renderModal();
+  }
+
+  function closeModal() {
+    var m = document.getElementById("kmModal110");
+    if (m) m.classList.add("hidden");
+    pendingTakeover = null;
+  }
+
+  function mountTriggerButton() {
+    if (document.getElementById("btnShortcutSettings110")) return;
+    var setupBtn = document.getElementById("btnSetupToggle");
+    if (!setupBtn || !setupBtn.parentNode) return;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn-small";
+    b.id = "btnShortcutSettings110";
+    b.title = "Customize keyboard shortcuts and presets";
+    b.innerHTML = "&#9881; Shortcuts";
+    b.addEventListener("click", function () { openModal(); this.blur(); });
+    setupBtn.parentNode.insertBefore(b, setupBtn);
+  }
+
+  loadState();
+  listeners.push(refreshMainUi);
+  listeners.push(renderModal);
+
+  try {
+    if (typeof BroadcastChannel === "function") {
+      bc = new BroadcastChannel(BC_NAME);
+      bc.onmessage = function () { loadState(); notify(); };
+    }
+  } catch (e) {}
+
+  window.addEventListener("storage", function (ev) {
+    if (ev && ev.key && ev.key.indexOf(STORAGE_KEY) >= 0) {
+      loadState();
+      notify();
+    }
+  });
+
+  window.ttKeymap110 = {
+    STORAGE_KEY: STORAGE_KEY,
+    ACTIONS: ACTIONS,
+    LOCKED_COMBOS: LOCKED_COMBOS,
+    FIXED_KEY_INFO: FIXED_KEY_INFO,
+    KEY_LABELS: KEY_LABELS,
+    getState: function () { return { preset: state.preset, keys: Object.assign({}, state.keys) }; },
+    codeFromEvent: codeFromEvent,
+    actionForEvent: actionForEvent,
+    is: isAction,
+    isPolishPlayPause: isPolishPlayPause,
+    keyOf: keyOf,
+    labelOf: labelOf,
+    badgeOf: badgeOf,
+    isUnset: isUnset,
+    unsetActions: unsetActions,
+    setPreset: setPreset,
+    assignKey: assignKey,
+    resetDefaults: resetDefaults,
+    descActionOfVal: descActionOfVal,
+    valOfDescAction: valOfDescAction,
+    refreshUi: refreshMainUi,
+    openModal: openModal,
+    closeModal: closeModal
+  };
+
+  function boot() {
+    mountTriggerButton();
+    refreshMainUi();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
+
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v1.0.3</small></div>
+  <div class="brand">TennisTracker <small>Tagger v1.1.0</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -8606,15 +9574,17 @@
 
   // v0.71: [ = previous point, ] = next point, in Point Entry and Polish > All points (not while typing).
   document.addEventListener("keydown", function (ev) {
-    if (ev.key !== "[" && ev.key !== "]") return;
-    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
+    var kmNav = window.ttKeymap110 ? window.ttKeymap110.actionForEvent(ev) : "";
+    if (kmNav !== "prev_point" && kmNav !== "next_point") return;
     if (!(currentTab === "entry" || polishTrim70())) return;
     if (isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement)) return;
     if (document.querySelector(".ff-modal:not(.hidden)")) return;
     ev.preventDefault();
     if (ev.repeat) return;
-    if (polishTrim70() && rstActive794()) { rstStep794(ev.key === "[" ? -1 : 1); return; } // v0.79.4
-    gotoNeighbor(ev.key === "[" ? -1 : 1);
+    var delta110 = kmNav === "prev_point" ? -1 : 1;
+    if (polishTrim70() && rstActive794()) { rstStep794(delta110); return; } // v0.79.4
+    gotoNeighbor(delta110);
   });
 
   /* =====================================================================
@@ -8651,14 +9621,15 @@
     var hasPoint = Boolean(activeRow()) && currentTab === "entry";
     // v0.51: Resolve Link Mismatches keys (Audit tab, not typing, nothing open on top): 1 keep Original, 2 keep Tight Cut, R replay, Space play / pause.
     if (currentTab === "points" && linkRes51 && linkRes51.active && !typing && !document.querySelector(".ff-modal:not(.hidden)")) {
-      var lkr51 = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
-      if (ev.key === "1" || ev.key === "2" || lkr51 === "r" || ev.code === "Space" || ev.key === " ") {
+      var kmLr = window.ttKeymap110 ? window.ttKeymap110.actionForEvent(ev) : "";
+      var kmLrPlay = window.ttKeymap110 ? window.ttKeymap110.isPolishPlayPause(ev) : false;
+      if (kmLr === "tag_start_1" || kmLr === "serve_2nd" || kmLr === "outcome_ret_win" || kmLrPlay) {
         ev.preventDefault();
         if (ev.repeat) return;
         var ael51 = document.activeElement;
         if (ael51 && ael51.blur && ael51 !== document.body) ael51.blur();
-        if (ev.key === "1" || ev.key === "2") { if (linkRes51.sel >= 0) linkChoose51(linkRes51.sel, ev.key === "2" ? 2 : 1); }
-        else if (lkr51 === "r") { if (linkRes51.sel >= 0) linkJump51(linkRes51.sel, true); }
+        if (kmLr === "tag_start_1" || kmLr === "serve_2nd") { if (linkRes51.sel >= 0) linkChoose51(linkRes51.sel, kmLr === "serve_2nd" ? 2 : 1); }
+        else if (kmLr === "outcome_ret_win") { if (linkRes51.sel >= 0) linkJump51(linkRes51.sel, true); }
         else if (VP.mode === "yt" || VP.mode === "local") playerToggle();
         return;
       }
@@ -8666,31 +9637,30 @@
     // v0.46: rapid hitter tagging. Only on the Audit tab, with a Missing filter on, a selected point, nothing open on top, and not typing.
     if (currentTab === "points" && rapidActive46() && !typing && !document.querySelector(".ff-modal:not(.hidden)")) {
       var rsel46 = rapidSelectedInfo46();
-      var rk46 = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
-      var shotKey49 = finalModeActive66() && rk46 !== "" && "fbvhola".indexOf(rk46) >= 0; // v0.66
-      var errKey65 = finalModeActive66() && (rk46 === "1" || rk46 === "2" || rk46 === "3" || rk46 === "n"); // v0.66: 1 Net, 2 Long, 3 Wide (N = Net too)
-      // v0.50: Enter saves the chosen shot types; Esc clears them. Enter is caught here even with no point selected or with a button focused,
-      // so it never falls through to Point Entry's Save & Next.
+      var kmR46 = window.ttKeymap110 ? window.ttKeymap110.actionForEvent(ev) : "";
+      var kmRPlay46 = window.ttKeymap110 ? window.ttKeymap110.isPolishPlayPause(ev) : false;
+      var shotLetter49 = finalModeActive66() ? ({ fault_fh:"f", desc_bh:"b", desc_volley:"v", desc_half_volley:"h", desc_overhead:"o", desc_lob:"l", ace_approach:"a" }[kmR46] || "") : "";
+      var errLetter65 = finalModeActive66() ? ({ tag_start_1:"n", desc_net:"n", serve_2nd:"g", double_fault:"w" }[kmR46] || "") : "";
       if (finalModeActive66() && (ev.key === "Enter" || ev.key === "Escape")) {
         ev.preventDefault();
         if (ev.repeat) return;
         var ae50 = document.activeElement;
         if (ae50 && ae50.blur && ae50 !== document.body) ae50.blur();
-        if (ev.key === "Escape") finalReset66(true); // v0.66: back to the values already marked
+        if (ev.key === "Escape") finalReset66(true);
         else if (rsel46) finalSave66(rsel46.row.id);
         return;
       }
-      if (rsel46 && (errKey65 || shotKey49 || (!finalModeActive66() && (ev.key === "1" || ev.key === "2")) || rk46 === "r" || rk46 === "g" || ev.code === "Space" || ev.key === " ")) {
+      if (rsel46 && (errLetter65 || shotLetter49 || (!finalModeActive66() && (kmR46 === "tag_start_1" || kmR46 === "serve_2nd")) || kmR46 === "outcome_ret_win" || kmR46 === "desc_long" || kmRPlay46)) {
         ev.preventDefault();
         if (ev.repeat) return;
         var ae46 = document.activeElement;
         if (ae46 && ae46.blur && ae46 !== document.body) ae46.blur();
-        if (errKey65) finalErrToggle66(rsel46.row.id, rk46 === "2" ? "g" : (rk46 === "3" ? "w" : "n")); // v0.66: 1 / N Net, 2 Long, 3 Wide
-        else if (shotKey49) finalShotToggle66(rsel46.row.id, rk46); // v0.66: turn the shot type on or off; Enter saves
-        else if (ev.key === "1") { if (verifyActive48()) verifyKeep48(rsel46.row.id); else rapidStamp46(rsel46.row.id, 0); } // v0.48: Keep in Verify mode
-        else if (ev.key === "2") { if (verifyActive48()) verifySwap48(rsel46.row.id); else rapidStamp46(rsel46.row.id, 1); } // v0.48: Swap in Verify mode
-        else if (rk46 === "r") rapidJump46(rsel46.row.id, true);
-        else if (rk46 === "g") auditEdit53(rsel46.row.id); // v0.53, v0.56: G (was E)
+        if (errLetter65) finalErrToggle66(rsel46.row.id, errLetter65);
+        else if (shotLetter49) finalShotToggle66(rsel46.row.id, shotLetter49);
+        else if (kmR46 === "tag_start_1") { if (verifyActive48()) verifyKeep48(rsel46.row.id); else rapidStamp46(rsel46.row.id, 0); }
+        else if (kmR46 === "serve_2nd") { if (verifyActive48()) verifySwap48(rsel46.row.id); else rapidStamp46(rsel46.row.id, 1); }
+        else if (kmR46 === "outcome_ret_win") rapidJump46(rsel46.row.id, true);
+        else if (kmR46 === "desc_long") auditEdit53(rsel46.row.id);
         else if (VP.mode === "yt" || VP.mode === "local") playerToggle();
         return;
       }
@@ -8698,42 +9668,47 @@
 
     // v0.53: E on the Audit tab in All points = open the highlighted point in Point Entry.
     // v0.56: G instead of E (E is Set End, and in Continuity it sets the End).
-    if (currentTab === "points" && auditFilter46 === "all" && !(linkRes51 && linkRes51.active) && !typing && (ev.key === "g" || ev.key === "G") && activeRow() && !document.querySelector(".ff-modal:not(.hidden)")) {
+    var kmAct110 = window.ttKeymap110 ? window.ttKeymap110.actionForEvent(ev) : "";
+    // Prevent Space from toggling a focused checkbox / radio / slider when Space is mapped to any action.
+    if (kmAct110 && (ev.code === "Space" || ev.key === " " || ev.key === "Spacebar")) {
+      var aeSp110 = document.activeElement;
+      if (aeSp110 && String(aeSp110.tagName || "").toLowerCase() === "input" && ["checkbox", "radio", "range"].indexOf(String(aeSp110.getAttribute("type") || "").toLowerCase()) >= 0) ev.preventDefault();
+    }
+    if (currentTab === "points" && auditFilter46 === "all" && !(linkRes51 && linkRes51.active) && !typing && kmAct110 === "desc_long" && activeRow() && !document.querySelector(".ff-modal:not(.hidden)")) {
       ev.preventDefault();
       if (ev.repeat) return;
       auditEdit53(M.activeId);
       return;
     }
-    // Video seek / play keys that never collide with point entry keys.
-    if (!typing && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) {
+    // Locked combo: Shift + Left / Right = fine video seek.
+    if (!typing && ev.shiftKey && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) {
       ev.preventDefault();
-      var step71 = ev.shiftKey ? arrowFineStep71(arrowSkipStep71) : arrowSkipStep71; // v0.71: last clicked skip; Shift = one size smaller
-      playerSeek(round3(Math.max(0, playerTime() + (ev.key === "ArrowLeft" ? -step71 : step71))));
+      var fine110 = arrowFineStep71(arrowSkipStep71);
+      playerSeek(round3(Math.max(0, playerTime() + (ev.key === "ArrowLeft" ? -fine110 : fine110))));
       return;
     }
-    var lk = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
-    if (lk === "q" && currentTab === "entry") lk = "x"; // v0.81.2: Q is an alias for X (Error) in Point Entry
-    if (!typing && (lk === "j" || lk === "k" || lk === "z")) { // v0.06: Z = Play/Pause; v0.76: P is no longer Play/Pause (doubles Partner)
+    if (!typing && (kmAct110 === "seek_back" || kmAct110 === "seek_fwd")) {
+      ev.preventDefault();
+      playerSeek(round3(Math.max(0, playerTime() + (kmAct110 === "seek_back" ? -arrowSkipStep71 : arrowSkipStep71))));
+      return;
+    }
+    if (!typing && (kmAct110 === "seek_back_5s" || kmAct110 === "play_pause" || kmAct110 === "play_pause_alt")) {
       ev.preventDefault();
       if (ev.repeat) return;
-      if (lk === "j") playerSeek(playerTime() - 5); else playerToggle();
+      if (kmAct110 === "seek_back_5s") playerSeek(playerTime() - 5); else playerToggle();
       return;
     }
-
-    // v0.10: on the Trim tab, , = back 1 frame and . = forward 1 frame (paused video), then refresh countdown.
-    if (currentTab === "points" && !(linkRes51 && linkRes51.active) && !typing && (ev.key === "," || ev.key === "." || ev.key === "<" || ev.key === ">")) { // v0.70: frame step in every Polish mode
+    if (currentTab === "points" && !(linkRes51 && linkRes51.active) && !typing && (kmAct110 === "frame_back" || kmAct110 === "frame_fwd")) {
       ev.preventDefault();
       if (VP.mode === "yt" || VP.mode === "local") {
         playerPause();
-        playerSeek(round3(Math.max(0, playerTime() + ((ev.key === "," || ev.key === "<") ? -TRIM_FRAME_SEC : TRIM_FRAME_SEC))));
+        playerSeek(round3(Math.max(0, playerTime() + (kmAct110 === "frame_back" ? -TRIM_FRAME_SEC : TRIM_FRAME_SEC))));
         updateCutCountdown();
         setTimeout(updateCutCountdown, 150);
       }
       return;
     }
-
-    // v0.09: on the Trim tab, Space = Play/Pause (never scrolls, never a Rally Shot). Preview state stays alive.
-    if (polishTrim70() && (ev.code === "Space" || ev.key === " " || ev.key === "Spacebar")) { // v0.70
+    if (polishTrim70() && window.ttKeymap110 && window.ttKeymap110.isPolishPlayPause(ev)) {
       ev.preventDefault();
       if (typing || ev.repeat) return;
       if (VP.mode === "yt" || VP.mode === "local") playerToggle();
@@ -8746,42 +9721,36 @@
     var typingTextV35 = isTextEntryTargetV35(ev.target) || isTextEntryTargetV35(document.activeElement);
     // v0.38: on the Trim tab, F = set 1st Fault and 2 = set 2nd Serve to the current video time on 12 / df points.
     // v0.42: F also makes the next T set 2nd Serve (T -> F -> T -> E).
-    if (polishTrim70() && !typingTextV35 && (ev.key === "2" || lk === "f")) { // v0.70
+    if (polishTrim70() && !typingTextV35 && (kmAct110 === "serve_2nd" || kmAct110 === "fault_fh")) {
       var p38t = activeRow();
       var k38t = p38t ? serveKindOf(p38t.code) : "1";
-      if (p38t && (k38t === "12" || k38t === "df") && !tag2ndOn) return; // v0.65.3: no serve-gap edits while Tag Serve Gaps is off
+      if (p38t && (k38t === "12" || k38t === "df") && !tag2ndOn) return;
       if (p38t && (k38t === "12" || k38t === "df")) {
         ev.preventDefault();
         if (ev.repeat) return;
         if (VP.mode === "yt" || VP.mode === "local") {
-          nudgeTrimServeMark(ev.key === "2" ? "s2" : "fault", "now", true);
-          s2NextT42 = (lk === "f") ? { id: p38t.id, tab: "trim" } : null;
+          nudgeTrimServeMark(kmAct110 === "serve_2nd" ? "s2" : "fault", "now", true);
+          s2NextT42 = (kmAct110 === "fault_fh") ? { id: p38t.id, tab: "trim" } : null;
         }
         return;
       }
     }
-    // v0.38: 1 also sets the Start on the Trim tab (same as T / S), on any point.
-    if (polishTrim70() && !typingTextV35 && (lk === "s" || lk === "t" || lk === "e" || ev.key === "1")) { // v0.70
+    if (polishTrim70() && !typingTextV35 && (kmAct110 === "outcome_srv_win" || kmAct110 === "tag_start" || kmAct110 === "tag_end" || kmAct110 === "tag_start_1")) {
       ev.preventDefault();
       if (ev.repeat) return;
-      // v0.42: T right after F on a 12 / df point sets 2nd Serve; otherwise T sets the Start.
       var pT42 = activeRow();
-      if (lk === "t" && pT42 && s2TArmed42(pT42, "trim") && !tag2ndOn) { s2NextT42 = null; } // v0.65.3
-      if (lk === "t" && pT42 && s2TArmed42(pT42, "trim")) {
+      if (kmAct110 === "tag_start" && pT42 && s2TArmed42(pT42, "trim") && !tag2ndOn) { s2NextT42 = null; }
+      if (kmAct110 === "tag_start" && pT42 && s2TArmed42(pT42, "trim")) {
         var kT42 = serveKindOf(pT42.code);
         s2NextT42 = null;
         if ((kT42 === "12" || kT42 === "df") && (VP.mode === "yt" || VP.mode === "local")) { nudgeTrimServeMark("s2", "now", true); return; }
-      } else if (lk !== "t" || !s2TArmed42(pT42, "trim")) {
+      } else if (kmAct110 !== "tag_start" || !s2TArmed42(pT42, "trim")) {
         s2NextT42 = null;
       }
-      // v0.12: keyboard Set Now keeps playback running and does not move the video.
-      if (activeRow() && (VP.mode === "yt" || VP.mode === "local")) nudgeTrimTime((lk === "e") ? "end" : "start", "now", true);
+      if (activeRow() && (VP.mode === "yt" || VP.mode === "local")) nudgeTrimTime((kmAct110 === "tag_end") ? "end" : "start", "now", true);
       return;
     }
-
-    // v0.08: while Trim tab is active or Preview Tight-Cut is running, all point-entry shortcuts are frozen.
-    // v0.70: in the other Polish modes, T / E / S / 1 / 2 / F keep their Polish meaning (or do nothing), never Point Entry tagging.
-    if (currentTab === "points" && !(linkRes51 && linkRes51.active) && !typingTextV35 && (lk === "s" || lk === "t" || lk === "e" || lk === "f" || ev.key === "1" || ev.key === "2")) return;
+    if (currentTab === "points" && !(linkRes51 && linkRes51.active) && !typingTextV35 && (kmAct110 === "outcome_srv_win" || kmAct110 === "tag_start" || kmAct110 === "tag_end" || kmAct110 === "fault_fh" || kmAct110 === "tag_start_1" || kmAct110 === "serve_2nd")) return;
     if (polishTrim70() && ev.key === "Enter" && !(isTextEntryTargetV35(ev.target) || isTextEntryTargetV35(document.activeElement))) { // v0.70: Enter = next point in Polish > All points
       ev.preventDefault();
       if (ev.repeat) return;
@@ -8793,7 +9762,7 @@
 
     // v0.06: T = Tag Point (same as clicking the Tag Point button).
     // v0.08: T checks only core code so pre-point flags (-ad / -deuce) still allow tagging.
-    if (!typing && lk === "t") {
+    if (!typing && kmAct110 === "tag_start") {
       ev.preventDefault();
       if (ev.repeat) return;
       // v0.42: T right after F on a 12 / df point stamps the 2nd-serve start.
@@ -8848,7 +9817,7 @@
     }
 
     // v0.25: E = Set End (same as the Set End button) in Point Entry, outside text boxes.
-    if (!typing && lk === "e" && hasPoint) {
+    if (!typing && kmAct110 === "tag_end" && hasPoint) {
       ev.preventDefault();
       if (ev.repeat) return;
       v25SetEndNow();
@@ -8888,25 +9857,22 @@
     // v0.42: T -> F -> T -> E with 1 / 2 backups, in Point Entry.
     // Already-ended 12 / df point: 1 = Start, F = 1st-serve fault (then the next T = 2nd-serve start),
     // 2 = 2nd-serve start. Video keeps playing; the code does not change.
-    if (currentTab === "entry" && (ev.key === "1" || ev.key === "2" || lk === "f")) {
+    if (currentTab === "entry" && (kmAct110 === "tag_start_1" || kmAct110 === "serve_2nd" || kmAct110 === "fault_fh")) {
       var typingText38 = isTextEntryTargetV35(ev.target) || isTextEntryTargetV35(document.activeElement);
       var p38 = activeRow();
       var k38 = serveKindOf(elCodeInput.value);
       var ended38k = p38 && (k38 === "12" || k38 === "df") && s2PointEnded38(elCodeInput.value, k38);
-      // v0.43: on a finished point F is Forehand unless Tag serve gap is on.
-      if (!typingText38 && !pendingWinnerSwap && ended38k && (ev.key === "1" || ((ev.key === "2" || (lk === "f" && s2GapOn43(p38))) && tag2ndOn))) { // v0.45
+      if (!typingText38 && !pendingWinnerSwap && ended38k && (kmAct110 === "tag_start_1" || ((kmAct110 === "serve_2nd" || (kmAct110 === "fault_fh" && s2GapOn43(p38))) && tag2ndOn))) {
         ev.preventDefault();
         if (ev.repeat) return;
-        if (ev.key === "2") { s2NextT42 = null; s2GapId43 = null; s2FixFinish778(); s2SetSecondNow38(); renderSecondServeBar(); return; }
-        if (lk === "f") { s2SetFaultNow38(); s2NextT42 = { id: p38.id, tab: "entry" }; if (s2GapStep778 === 1) s2GapStep778 = 2; renderSecondServeBar(); return; }
+        if (kmAct110 === "serve_2nd") { s2NextT42 = null; s2GapId43 = null; s2FixFinish778(); s2SetSecondNow38(); renderSecondServeBar(); return; }
+        if (kmAct110 === "fault_fh") { s2SetFaultNow38(); s2NextT42 = { id: p38.id, tab: "entry" }; if (s2GapStep778 === 1) s2GapStep778 = 2; renderSecondServeBar(); return; }
         s2NextT42 = null;
         s2SetStartNow42(p38);
         return;
       }
-      // v0.38: on a brand-new point (no serve / rally code yet, or just "1"), 1 sets the Start just like T
-      // and puts "1" in the code box (pressing 1 again while the code is just "1" only updates the Start).
       var core38 = (splitCode(elCodeInput.value).core || "").trim();
-      if (!typingText38 && !pendingWinnerSwap && ev.key === "1" && p38 && (core38 === "" || core38 === "1")) {
+      if (!typingText38 && !pendingWinnerSwap && kmAct110 === "tag_start_1" && p38 && (core38 === "" || core38 === "1")) {
         var tagBtn38 = el("btnStampNow");
         if (tagBtn38 && !tagBtn38.disabled) {
           ev.preventDefault();
@@ -8921,56 +9887,68 @@
           return;
         }
       }
-      // v0.38: right after a 1st-serve fault (waiting for the 2nd serve), 2 stamps the 2nd-serve start just like T.
-      // v0.42: also when T is waiting to stamp the 2nd serve right after F, and 2 on a live 12 point stamps it too.
       var live12_42 = p38 && k38 === "12" && !parseCoreParts(splitCode(elCodeInput.value).core).outcome;
-      if (!typingText38 && !pendingWinnerSwap && ev.key === "2" && p38 && (needsSecondServeTag(p38, elCodeInput.value) || (tag2ndOn && (s2TArmed42(p38, "entry") || live12_42)))) { // v0.45
+      if (!typingText38 && !pendingWinnerSwap && kmAct110 === "serve_2nd" && p38 && (needsSecondServeTag(p38, elCodeInput.value) || (tag2ndOn && (s2TArmed42(p38, "entry") || live12_42)))) {
         ev.preventDefault();
         if (ev.repeat) return;
         s2NextT42 = null;
         s2StampSecondLive42();
         return;
       }
-      if (!typingText38 && lk === "f") s2FaultKey42 = true; // v0.42: F pressed; arm the next T if this logs a 1st-serve fault
+      if (!typingText38 && kmAct110 === "fault_fh") s2FaultKey42 = true;
     }
-    if (ev.key === "2" || ev.key === "3") { // v0.31: the 1 key no longer does anything
+    if (kmAct110 === "serve_2nd" || kmAct110 === "double_fault") {
       if (typing || pendingWinnerSwap) return;
       ev.preventDefault();
       if (ev.repeat) return;
       pendingWinnerFix = null;
       var beforeNum = elCodeInput.value;
-      elCodeInput.value = setServeByNumber(elCodeInput.value, ev.key);
+      elCodeInput.value = setServeByNumber(elCodeInput.value, kmAct110 === "serve_2nd" ? "2" : "3");
       noteServeFaultChange(beforeNum, elCodeInput.value);
       syncButtonHighlights();
       commitDraft();
       return;
     }
-    if (lk && /^[a-z]$/.test(lk)) {
+    if (kmAct110 === "rally_shot") {
       if (typing || pendingWinnerSwap) return;
-      var rk = ev.key;
+      var rallyBtn = el("btnRally");
+      if (!rallyBtn || rallyBtn.disabled) return;
+      ev.preventDefault();
+      if (ev.repeat) return;
+      pendingWinnerFix = null;
+      var cur = elCodeInput.value;
+      var nxt = nextRallyForDraft(splitCode(cur).core);
+      if (nxt) elCodeInput.value = applyRallyToken(cur, nxt);
+      syncButtonHighlights();
+      commitDraft();
+      return;
+    }
+    if (kmAct110) {
+      if (typing || pendingWinnerSwap) return;
       var keyRaw = elCodeInput.value;
       var keyOutcome = parseCoreParts(splitCode(keyRaw).core).outcome;
       var keyBtn = null;
+      var dVal110 = window.ttKeymap110 ? window.ttKeymap110.valOfDescAction(kmAct110) : "";
+      var isErrAct110 = kmAct110 === "outcome_error" || kmAct110 === "outcome_error_alt";
       if (keyOutcome) {
-        if ("fbavhold".indexOf(lk) >= 0 || ((lk === "w" || lk === "n" || lk === "g" || lk === "c") && keyOutcome === "x")) { // v0.06: + G Long, C COD after an Error
-          keyBtn = document.querySelector('[data-action="desc"][data-val="' + lk + '"]');
-        } else if (lk === "x" || lk === "s" || lk === "r") {
-          // v0.74.3: plain s/r (case-insensitive) trigger Srv/Ret Winner (Space handles rally shots)
-          var sameOutcome = (lk === "x" && keyOutcome === "x") || (lk === "s" && keyOutcome === "S") || (lk === "r" && keyOutcome === "R");
+        if (dVal110 && ("fbavhold".indexOf(dVal110) >= 0 || ((dVal110 === "w" || dVal110 === "n" || dVal110 === "g" || dVal110 === "c") && keyOutcome === "x"))) {
+          keyBtn = document.querySelector('[data-action="desc"][data-val="' + dVal110 + '"]');
+        } else if (isErrAct110 || kmAct110 === "outcome_srv_win" || kmAct110 === "outcome_ret_win") {
+          var sameOutcome = (isErrAct110 && keyOutcome === "x") || (kmAct110 === "outcome_srv_win" && keyOutcome === "S") || (kmAct110 === "outcome_ret_win" && keyOutcome === "R");
           if (!sameOutcome) return;
           keyBtn = document.querySelector('[data-action="outcome"][data-val="' + keyOutcome + '"]');
         } else return;
-      } else if (getDraftPhase(keyRaw) === "df" && (lk === "w" || lk === "n" || lk === "g")) { // v0.80.2: N / W / G tag the double fault miss
-        keyBtn = document.querySelector('[data-action="desc"][data-val="' + lk + '"]');
-      } else if (getDraftPhase(keyRaw) === "mid" && (lk === "w" || lk === "a" || lk === "g")) {
-        // v0.81.1: mid-rally the Return quality keys are dead in the live flow (the buttons still work). They grade only inside Serve / Return Review.
+      } else if (getDraftPhase(keyRaw) === "df" && (dVal110 === "w" || dVal110 === "n" || dVal110 === "g")) {
+        keyBtn = document.querySelector('[data-action="desc"][data-val="' + dVal110 + '"]');
+      } else if (getDraftPhase(keyRaw) === "mid" && (dVal110 === "w" || dVal110 === "a" || dVal110 === "g")) {
         if (!(typeof srOpen791 !== "undefined" && srOpen791)) return;
-        keyBtn = document.querySelector('[data-action="flag-rq"][data-val="-r' + lk + '"]');
+        keyBtn = document.querySelector('[data-action="flag-rq"][data-val="-r' + dVal110 + '"]');
       } else {
-        if (lk === "f") keyBtn = el("btnServeFault");
-        else if (lk === "a") keyBtn = el("btnAce");
-        else if (lk === "x") keyBtn = document.querySelector('[data-action="outcome"][data-val="x"]');
-        else if (lk === "s" || lk === "r") keyBtn = document.querySelector('[data-action="outcome"][data-val="' + lk.toUpperCase() + '"]');
+        if (kmAct110 === "fault_fh") keyBtn = el("btnServeFault");
+        else if (kmAct110 === "ace_approach") keyBtn = el("btnAce");
+        else if (isErrAct110) keyBtn = document.querySelector('[data-action="outcome"][data-val="x"]');
+        else if (kmAct110 === "outcome_srv_win") keyBtn = document.querySelector('[data-action="outcome"][data-val="S"]');
+        else if (kmAct110 === "outcome_ret_win") keyBtn = document.querySelector('[data-action="outcome"][data-val="R"]');
         else return;
       }
       if (!keyBtn || keyBtn.disabled) { s2FaultKey42 = false; return; }
@@ -8979,7 +9957,6 @@
       var s2Before42 = elCodeInput.value;
       var keyEv = { target: keyBtn, preventDefault: function () {} };
       for (var ci = 0; ci < shortcutClickHandlers.length; ci++) shortcutClickHandlers[ci](keyEv);
-      // v0.42: after F logs the 1st-serve fault on a live point, the next T stamps the 2nd-serve start.
       if (s2FaultKey42) {
         s2FaultKey42 = false;
         var pF42 = activeRow();
@@ -8990,22 +9967,6 @@
       }
       return;
     }
-    if (!(ev.code === "Space" || ev.key === " " || ev.key === "Spacebar")) return;
-    // v0.63.1: a focused checkbox / radio / slider must not be toggled or moved by Space.
-    var aeSp631 = document.activeElement;
-    if (aeSp631 && String(aeSp631.tagName || "").toLowerCase() === "input" && ["checkbox", "radio", "range"].indexOf(String(aeSp631.getAttribute("type") || "").toLowerCase()) >= 0) ev.preventDefault();
-    if (typing || pendingWinnerSwap) return;
-    var rallyBtn = el("btnRally");
-    if (!rallyBtn || rallyBtn.disabled) return;
-    ev.preventDefault();
-    if (ev.repeat) return;
-    pendingWinnerFix = null;
-    var cur = elCodeInput.value;
-    // v0.23: Space is always a Rally Shot; only T tags the 2nd serve start.
-    var nxt = nextRallyForDraft(splitCode(cur).core);
-    if (nxt) elCodeInput.value = applyRallyToken(cur, nxt);
-    syncButtonHighlights();
-    commitDraft();
   });
 
 
@@ -14498,8 +15459,8 @@
         '<span class="rctx" title="Set, game and score before this point">' + escapeHtmlV6(ctx) + '</span>' +
         '<span class="lcodes"><span class="lc">Original: <span class="pcode">' + h[0] + '</span></span><span class="lc">Tight Cut: <span class="pcode">' + h[1] + '</span></span></span>' +
         '<span class="rbtns">' +
-        '<button type="button" class="rbtn" data-lkeep="' + i + '" data-side="1" title="Use the Original code for this point. The Tight Cut point is changed to match and keeps its own timestamps." style="position:relative; padding-right:18px;">Keep Original <kbd class="kbcap66">1</kbd></button>' +
-        '<button type="button" class="rbtn" data-lkeep="' + i + '" data-side="2" title="Use the Tight Cut code for this point. The Original point is changed to match and keeps its own timestamps." style="position:relative; padding-right:18px;">Keep Tight Cut <kbd class="kbcap66">2</kbd></button>' +
+        '<button type="button" class="rbtn" data-lkeep="' + i + '" data-side="1" title="Use the Original code for this point. The Tight Cut point is changed to match and keeps its own timestamps." style="position:relative; padding-right:18px;">Keep Original <kbd class="kbcap66">' + (window.ttKeymap110 ? window.ttKeymap110.badgeOf("tag_start_1") : "1") + '</kbd></button>' +
+        '<button type="button" class="rbtn" data-lkeep="' + i + '" data-side="2" title="Use the Tight Cut code for this point. The Original point is changed to match and keeps its own timestamps." style="position:relative; padding-right:18px;">Keep Tight Cut <kbd class="kbcap66">' + (window.ttKeymap110 ? window.ttKeymap110.badgeOf("serve_2nd") : "2") + '</kbd></button>' +
         '</span></div>';
     }
     list.innerHTML = html;
@@ -15077,7 +16038,7 @@
       b += '<button type="button" class="rbtn sb' + (on ? ' on' : '') + '" data-rerr="' + id + '" data-letter="' + ek[0] + '" title="The error went into the ' + ek[1].toLowerCase() + '. Turns it on or off for this point (key ' + (ek[0] === "g" ? "L" : ek[0].toUpperCase()) + '); Enter (or Save &amp; Next) saves."' + (on ? ' aria-pressed="true"' : '') + '>' + ek[1] + '<kbd class="kbcap66">' + ek[2] + '</kbd>' + '</button>';
     }
     b += '<button type="button" class="rbtn ssave" data-rerrsave="' + id + '"' + (pend.length ? '' : ' disabled') + ' title="' + (pend.length ? 'Save the chosen error detail and jump to the next point (Enter)' : 'Choose Net, Long or Wide first, then press Enter or this button') + '">Save &amp; Next</button>';
-    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Point Entry</button>';
+    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("desc_long") || "unset") : "G") + ')">Edit in Point Entry</button>';
     if (rapidUndoStack46.length) b += '<button type="button" class="rbtn" data-rapidundo="1" title="Put back the last error detail you saved (Ctrl+Z)">Undo</button>';
     return sum + '<div class="ra-btns">' + b + '</div>';
   }
@@ -15317,17 +16278,17 @@
     var b = '<span class="fs-lbl66" title="What the last shot was">Shot type:</span>';
     for (var k = 0; k < SHOT_KEYS49.length; k++) {
       var sk = SHOT_KEYS49[k], on = p.shot.indexOf(sk[0]) >= 0;
-      b += '<button type="button" class="rbtn sb kbcorner66' + (on ? ' on' : '') + '" data-fshot66="' + id + '" data-letter="' + sk[0] + '" title="The last shot was a ' + sk[2] + '. Turns it on or off for this point (key ' + sk[0].toUpperCase() + '); Enter (or Save &amp; Next) saves."' + (on ? ' aria-pressed="true"' : '') + '>' + sk[1] + '<kbd class="kbcap66">' + sk[0].toUpperCase() + '</kbd>' + '</button>';
+      b += '<button type="button" class="rbtn sb kbcorner66' + (on ? ' on' : '') + '" data-fshot66="' + id + '" data-letter="' + sk[0] + '" title="The last shot was a ' + sk[2] + '. Turns it on or off for this point (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf(window.ttKeymap110.descActionOfVal(sk[0])) || "unset") : sk[0].toUpperCase()) + '); Enter (or Save &amp; Next) saves."' + (on ? ' aria-pressed="true"' : '') + '>' + sk[1] + '<kbd class="kbcap66">' + (window.ttKeymap110 ? window.ttKeymap110.badgeOf(window.ttKeymap110.descActionOfVal(sk[0])) : sk[0].toUpperCase()) + '</kbd>' + '</button>';
     }
     if (isErr) {
       b += '<span class="fs-lbl66 fs-gap66" title="Where the error missed">Error detail:</span>';
       for (var e = 0; e < FINAL_ERR_BTNS66.length; e++) {
         var ek = FINAL_ERR_BTNS66[e], eon = p.err.indexOf(ek[0]) >= 0;
-        b += '<button type="button" class="rbtn sb kbcorner66' + (eon ? ' on' : '') + '" data-ferr66="' + id + '" data-letter="' + ek[0] + '" title="The error went into the ' + ek[1].toLowerCase() + '. Turns it on or off for this point (key ' + ek[2] + (ek[0] === "n" ? " or N" : "") + '); Enter (or Save &amp; Next) saves."' + (eon ? ' aria-pressed="true"' : '') + '>' + ek[1] + '<kbd class="kbcap66">' + ek[2] + '</kbd>' + '</button>';
+        b += '<button type="button" class="rbtn sb kbcorner66' + (eon ? ' on' : '') + '" data-ferr66="' + id + '" data-letter="' + ek[0] + '" title="The error went into the ' + ek[1].toLowerCase() + '. Turns it on or off for this point (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf(ek[0] === "n" ? "tag_start_1" : (ek[0] === "g" ? "serve_2nd" : "double_fault")) || "unset") : ek[2]) + '); Enter (or Save &amp; Next) saves."' + (eon ? ' aria-pressed="true"' : '') + '>' + ek[1] + '<kbd class="kbcap66">' + (window.ttKeymap110 ? window.ttKeymap110.badgeOf(ek[0] === "n" ? "tag_start_1" : (ek[0] === "g" ? "serve_2nd" : "double_fault")) : ek[2]) + '</kbd>' + '</button>';
       }
     }
     b += '<button type="button" class="rbtn ssave" data-fsave66="' + id + '"' + ' title="Go to the next point (Enter). Shot type and error detail clicks are saved right away.">Next</button>';
-    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Point Entry</button>';
+    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("desc_long") || "unset") : "G") + ')">Edit in Point Entry</button>';
     if (rapidUndoStack46.length) b += '<button type="button" class="rbtn" data-rapidundo="1" title="Put back the last final shot details you saved (Ctrl+Z)">Undo</button>';
     return '<div class="ra-btns">' + b + (prev ? '<span class="sprev" title="What Enter will save">&rarr; ' + escapeHtmlV6(engPolish632(Object.assign({}, selQ.info, { row: Object.assign({}, r, { code: prev, notes: "" }) }), prev)) + '</span>' : '') + '</div>';
   }
@@ -15515,20 +16476,20 @@
     if (shot) {
       for (var k = 0; k < SHOT_KEYS49.length; k++) {
         var sk = SHOT_KEYS49[k], on = pend.indexOf(sk[0]) >= 0;
-        b += '<button type="button" class="rbtn sb' + (on ? ' on' : '') + '" data-rshot="' + id + '" data-letter="' + sk[0] + '" title="The last shot was a ' + sk[2] + '. Turns it on or off for this point (key ' + sk[0].toUpperCase() + '); Enter (or Save &amp; Next) saves."' + (on ? ' aria-pressed="true"' : '') + '>' + sk[1] + '<kbd class="kbcap66">' + sk[0].toUpperCase() + '</kbd>' + '</button>';
+        b += '<button type="button" class="rbtn sb' + (on ? ' on' : '') + '" data-rshot="' + id + '" data-letter="' + sk[0] + '" title="The last shot was a ' + sk[2] + '. Turns it on or off for this point (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf(window.ttKeymap110.descActionOfVal(sk[0])) || "unset") : sk[0].toUpperCase()) + '); Enter (or Save &amp; Next) saves."' + (on ? ' aria-pressed="true"' : '') + '>' + sk[1] + '<kbd class="kbcap66">' + (window.ttKeymap110 ? window.ttKeymap110.badgeOf(window.ttKeymap110.descActionOfVal(sk[0])) : sk[0].toUpperCase()) + '</kbd>' + '</button>';
       }
       b += '<button type="button" class="rbtn ssave" data-rsave="' + id + '"' + (pend.length ? '' : ' disabled') + ' title="' + (pend.length ? 'Save the chosen shot types and jump to the next point (Enter)' : 'Choose at least one shot type first, then press Enter or this button') + '">Save &amp; Next</button>';
     } else if (verify) {
       var n0 = playerName(selQ.mh.idxs[0]), n1 = playerName(selQ.mh.idxs[1]);
-      b += '<button type="button" class="rbtn vb kbcorner66" data-vkeep="' + id + '" title="' + escapeHtmlV6(n0) + ' did hit it. Leaves the tag as it is and jumps to the next point (key 1)">Keep ' + escapeHtmlV6(short46(n0, 14)) + '<kbd class="kbcap66">1</kbd>' + '</button>';
-      b += '<button type="button" class="rbtn vb vswap kbcorner66" data-vswap="' + id + '" title="' + escapeHtmlV6(n1) + ' hit it, not ' + escapeHtmlV6(n0) + '. Changes the tag and jumps to the next point (key 2)">Swap &rarr; ' + escapeHtmlV6(short46(n1, 14)) + '<kbd class="kbcap66">2</kbd>' + '</button>';
+      b += '<button type="button" class="rbtn vb kbcorner66" data-vkeep="' + id + '" title="' + escapeHtmlV6(n0) + ' did hit it. Leaves the tag as it is and jumps to the next point (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("tag_start_1") || "unset") : "1") + ')">Keep ' + escapeHtmlV6(short46(n0, 14)) + '<kbd class="kbcap66">' + (window.ttKeymap110 ? window.ttKeymap110.badgeOf("tag_start_1") : "1") + '</kbd>' + '</button>';
+      b += '<button type="button" class="rbtn vb vswap kbcorner66" data-vswap="' + id + '" title="' + escapeHtmlV6(n1) + ' hit it, not ' + escapeHtmlV6(n0) + '. Changes the tag and jumps to the next point (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("serve_2nd") || "unset") : "2") + ')">Swap &rarr; ' + escapeHtmlV6(short46(n1, 14)) + '<kbd class="kbcap66">' + (window.ttKeymap110 ? window.ttKeymap110.badgeOf("serve_2nd") : "2") + '</kbd>' + '</button>';
     } else {
       for (var w = 0; w < 2; w++) {
         var nm = playerName(selQ.mh.idxs[w]);
-        b += '<button type="button" class="rbtn kbcorner66" data-rstamp="' + id + '" data-which="' + w + '" title="' + escapeHtmlV6(nm) + ' hit the last shot. Saves it and jumps to the next point (key ' + (w + 1) + ')">' + escapeHtmlV6(short46(nm, 16)) + '<kbd class="kbcap66">' + (w + 1) + '</kbd>' + '</button>';
+        b += '<button type="button" class="rbtn kbcorner66" data-rstamp="' + id + '" data-which="' + w + '" title="' + escapeHtmlV6(nm) + ' hit the last shot. Saves it and jumps to the next point (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf(w === 0 ? "tag_start_1" : "serve_2nd") || "unset") : (w + 1)) + ')">' + escapeHtmlV6(short46(nm, 16)) + '<kbd class="kbcap66">' + (window.ttKeymap110 ? window.ttKeymap110.badgeOf(w === 0 ? "tag_start_1" : "serve_2nd") : (w + 1)) + '</kbd>' + '</button>';
       }
     }
-    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Point Entry</button>';
+    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("desc_long") || "unset") : "G") + ')">Edit in Point Entry</button>';
     return '<div class="ra-btns">' + b + '</div>';
   }
   function rapidSelectedInfo46() {
@@ -18965,7 +19926,7 @@
   function contPrevEndBtnHtml61(r, id) {
     var pi = contPrevEndInfo61(r);
     var lab = (pi.kind === "end" ? "Prev end " : "Prev start ") + fmtT55(pi.t);
-    return '<button type="button" class="rbtn sglook57 cprev61 kbcorner66" data-cprev61="' + id + '" title="Jump to the ' + (pi.kind === "end" ? "End" : "Start (it has no End)") + ' of the previous point and play from there, so you can watch into this point and press T or E (key P)">&#9654; ' + lab + ' <kbd class="kbcap66">P</kbd></button>';
+    return '<button type="button" class="rbtn sglook57 cprev61 kbcorner66" data-cprev61="' + id + '" title="Jump to the ' + (pi.kind === "end" ? "End" : "Start (it has no End)") + ' of the previous point and play from there, so you can watch into this point and press T or E (key P)">&#9654; ' + lab + ' <kbd class="kbcap66">' + (window.ttKeymap110 ? window.ttKeymap110.badgeOf("rally_partner") : "P") + '</kbd></button>';
   }
   /* v0.62.1: points whose Prev end row was shown, so a kept Fixed point in All keeps the row (and the P hint) until it is let go. */
   var contPrevShown621 = {};
@@ -18985,7 +19946,7 @@
     if (!contPrevEndRowOn621(selQ)) return "";
     contPrevShown621[id] = true;
     var pi = contPrevEndInfo61(r);
-    if (!pi) return '<div class="sg-row57 cprevrow62"><button type="button" class="rbtn sglook57 cprev61 kbcorner66" disabled title="There is no earlier point with a time">&#9654; Prev end <kbd class="kbcap66">P</kbd></button></div>';
+    if (!pi) return '<div class="sg-row57 cprevrow62"><button type="button" class="rbtn sglook57 cprev61 kbcorner66" disabled title="There is no earlier point with a time">&#9654; Prev end <kbd class="kbcap66">' + (window.ttKeymap110 ? window.ttKeymap110.badgeOf("rally_partner") : "P") + '</kbd></button></div>';
     return '<div class="sg-row57 cprevrow62">' + contPrevEndBtnHtml61(r, id) + '</div>';
   }
   function contPrevEnd61(id) {
@@ -19276,13 +20237,13 @@
     var hasS = contHasStart55(r) && rowStart55(r) != null;
     var rowS = contPrevEndRowHtml62(selQ) + '<div class="sg-row57"><span class="sg-val57' + (hasS ? "" : " none") + '">Start: <b>' + (hasS ? fmtT55(rowStart55(r)) : "\u2014") + '</b></span>' +
       '<span class="sg-nudges57">' + contNudgeBtns58(id, "start", hasS) + '</span>' +
-      '<button type="button" class="rbtn sgset57 kbcorner66" data-cstart55="' + id + '" title="Set this point\'s Start to the current video time and save (key T)">Tag here <kbd class="kbcap66">T</kbd></button>' +
+      '<button type="button" class="rbtn sgset57 kbcorner66" data-cstart55="' + id + '" title="Set this point\'s Start to the current video time and save (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("tag_start") || "unset") : "T") + ')">Tag here <kbd class="kbcap66">' + (window.ttKeymap110 ? window.ttKeymap110.badgeOf("tag_start") : "T") + '</kbd></button>' +
       '<button type="button" class="rbtn sglook57" data-clook58="start" data-cid58="' + id + '"' + (hasS ? "" : " disabled") + ' title="Play about 2 seconds from this point\'s Start">&#9654; Look at start</button></div>';
     var rowE = '<div class="sg-row57"><span class="sg-val57' + (en == null ? " none" : "") + '">End: <b>' + (en != null ? fmtT55(en) : "\u2014") + '</b></span>' +
       '<span class="sg-nudges57">' + contNudgeBtns58(id, "end", en != null) + '</span>' +
-      '<button type="button" class="rbtn sgset57 kbcorner66" data-cend55="' + id + '" title="Set this point\'s End to the current video time and save (key E)">Tag here <kbd class="kbcap66">E</kbd></button>' +
+      '<button type="button" class="rbtn sgset57 kbcorner66" data-cend55="' + id + '" title="Set this point\'s End to the current video time and save (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("tag_end") || "unset") : "E") + ')">Tag here <kbd class="kbcap66">' + (window.ttKeymap110 ? window.ttKeymap110.badgeOf("tag_end") : "E") + '</kbd></button>' +
       '<button type="button" class="rbtn sglook57" data-clook58="end" data-cid58="' + id + '"' + (en == null ? " disabled" : "") + ' title="Play from 1.5 seconds before this point\'s End to 0.3 seconds after it">&#9654; Look at end</button></div>';
-    var b = '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Point Entry</button>' +
+    var b = '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("desc_long") || "unset") : "G") + ')">Edit in Point Entry</button>' +
       '<button type="button" class="rbtn cdel55" data-cdel55="' + id + '" title="Delete this point, for example a point that was tagged twice. Asks first; Ctrl+Z puts it back.">Delete point</button>' +
       '<button type="button" class="rbtn sgnext57 kbcorner66" data-cnext60="1" title="Go on to the next item in this list (Enter)">Next <kbd class="kbcap66 kbwide691">Enter</kbd></button>'; // v0.60
     b = moveChronBtnHtml7912(id, true) + gapBtnHtml7915(selQ, true) + b; // v0.79.12; v0.79.15
@@ -19534,27 +20495,28 @@
       if (typing) return;
       if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && typeof ev.key === "string" && ev.key.toLowerCase() === "z") { ev.preventDefault(); contUndoLast55(); return; }
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-      var k = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
+      var kmC55 = window.ttKeymap110 ? window.ttKeymap110.actionForEvent(ev) : "";
+      var kmCPlay = window.ttKeymap110 ? window.ttKeymap110.isPolishPlayPause(ev) : false;
       var id = rapidSelId46;
-      var isEnter60 = ev.key === "Enter"; // v0.60
-      if (!(k === "t" || k === "e" || k === "r" || k === "g" || k === "p" || isEnter60 || ev.code === "Space" || ev.key === " ")) return; // v0.61: P
+      var isEnter60 = ev.key === "Enter";
+      if (!(kmC55 === "tag_start" || kmC55 === "tag_end" || kmC55 === "outcome_ret_win" || kmC55 === "desc_long" || kmC55 === "rally_partner" || isEnter60 || kmCPlay)) return;
       ev.preventDefault();
-      if (ev.stopPropagation) ev.stopPropagation(); // v0.60: keep T / E / Enter from also reaching the page-wide key handler
+      if (ev.stopPropagation) ev.stopPropagation();
       if (ev.repeat) return;
       var ae = document.activeElement; if (ae && ae.blur && ae !== document.body) ae.blur();
       if (isEnter60) { contNext60(); return; }
       if (!id) return;
       var selRow58 = rowIndex(id) >= 0 ? M.rows[rowIndex(id)] : null;
-      if (selRow58 && selRow58.type === "game") { // v0.58: a flagged Game row
-        if (k === "r") srvPlayFirst58(id);
-        else if (ev.code === "Space" || ev.key === " ") { if (videoLoaded55()) playerToggle(); }
+      if (selRow58 && selRow58.type === "game") {
+        if (kmC55 === "outcome_ret_win") srvPlayFirst58(id);
+        else if (kmCPlay) { if (videoLoaded55()) playerToggle(); }
         return;
       }
-      if (k === "t") contSetTime55(id, "start");
-      else if (k === "e") contSetTime55(id, "end"); // v0.56: E (was N)
-      else if (k === "r") rapidJump46(id, true);
-      else if (k === "p") contPrevEnd61(id); // v0.61
-      else if (k === "g") auditEdit53(id); // v0.56: G (was E)
+      if (kmC55 === "tag_start") contSetTime55(id, "start");
+      else if (kmC55 === "tag_end") contSetTime55(id, "end");
+      else if (kmC55 === "outcome_ret_win") rapidJump46(id, true);
+      else if (kmC55 === "rally_partner") contPrevEnd61(id);
+      else if (kmC55 === "desc_long") auditEdit53(id);
       else if (VP.mode === "yt" || VP.mode === "local") playerToggle();
     }, true);
   })();
@@ -20053,7 +21015,7 @@
     var canOk796 = sm.bad && sgAdvisoryOnly796(selQ.issues);
     var sum = '<div class="ra-sum sg-sum57 sg-head796" title="The point you are working on">' +
       '<div class="sg-h1-796"><span class="sg-id796">#' + selQ.info.pointNo + ' \u00b7 ' + escapeHtmlV6(ctx46(selQ.info)) + (srvName53(selQ.info) ? ' \u00b7 Srv: ' + escapeHtmlV6(srvName53(selQ.info)) : '') + (serveKindOf(r.code) === "df" ? ' \u00b7 Double fault' : '') + '</span>' +
-      '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key G)">Edit in Point Entry</button></div>' +
+      '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("desc_long") || "unset") : "G") + ')">Edit in Point Entry</button></div>' +
       '<div class="sg-h2-796"><span class="sg-gap796">' + gapTxt + '</span>' +
       (sm.bad ? '<span class="sgsum57 bad bar">' + escapeHtmlV6(selQ.issues.join(" \u00b7 ")) + '</span>' : (id === sgKeep60 && sgEffSub57(sgList57(analyze())) === "errors" ? '<span class="cissue55 fixed60" title="No problems left on this one. It stays here until you press Next (Enter) or pick another row.">Fixed</span>' : '')) +
       (canOk796 ? '<button type="button" class="sgok796" data-sgok796="' + id + '" title="This serve gap is fine as it is (for example a let or a long rest). Hide this warning. It comes back if you change the 1st Fault or 2nd Serve time. Ctrl+Z undoes it.">Looks OK</button>' : '') +
@@ -20062,11 +21024,11 @@
     var tl = sgTimelineHtml57(selQ);
     var row1 = '<div class="sg-row57" data-mark-row="fault"><span class="sg-val57' + (f == null ? " none" : "") + '">1st Fault: <b>' + (f != null ? fmtT55(f) : "\u2014") + '</b></span>' +
       '<span class="sg-nudges57">' + sgNudgeBtns57(id, "fault", f != null) + '</span>' +
-      '<button type="button" class="rbtn sgset57 kbcorner66" data-sgset57="fault" data-sgid57="' + id + '" title="Set the 1st Fault (start of the gap) to the current video time (key F)">Tag here <kbd class="kbcap66">F</kbd></button>' +
+      '<button type="button" class="rbtn sgset57 kbcorner66" data-sgset57="fault" data-sgid57="' + id + '" title="Set the 1st Fault (start of the gap) to the current video time (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("fault_fh") || "unset") : "F") + ')">Tag here <kbd class="kbcap66">' + (window.ttKeymap110 ? window.ttKeymap110.badgeOf("fault_fh") : "F") + '</kbd></button>' +
       '<button type="button" class="rbtn sglook57" data-sglook57="fault" data-sgid57="' + id + '"' + (f == null ? " disabled" : "") + ' title="Play about 2 seconds around the 1st Fault, the start of the gap">&#9654; Look at start</button></div>';
     var row2 = '<div class="sg-row57" data-mark-row="s2"><span class="sg-val57' + (s == null ? " none" : "") + '">2nd Serve: <b>' + (s != null ? fmtT55(s) : "\u2014") + '</b></span>' +
       '<span class="sg-nudges57">' + sgNudgeBtns57(id, "s2", s != null) + '</span>' +
-      '<button type="button" class="rbtn sgset57 kbcorner66" data-sgset57="s2" data-sgid57="' + id + '" title="Set the 2nd Serve (end of the gap) to the current video time (key T or 2)">Tag here <kbd class="kbcap66">T</kbd></button>' +
+      '<button type="button" class="rbtn sgset57 kbcorner66" data-sgset57="s2" data-sgid57="' + id + '" title="Set the 2nd Serve (end of the gap) to the current video time (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("tag_start") || "unset") : "T") + ' or ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("serve_2nd") || "unset") : "2") + ')">Tag here <kbd class="kbcap66">' + (window.ttKeymap110 ? window.ttKeymap110.badgeOf("tag_start") : "T") + '</kbd></button>' +
       '<button type="button" class="rbtn sglook57" data-sglook57="s2" data-sgid57="' + id + '"' + (s == null ? " disabled" : "") + ' title="Play about 2 seconds around the 2nd Serve, the end of the gap">&#9654; Look at end</button></div>';
     var both = f != null && s != null && s > f;
     var quick = '<div class="sg-row57 quick">' +
@@ -20301,19 +21263,20 @@
       if (typing) return;
       if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && typeof ev.key === "string" && ev.key.toLowerCase() === "z") { ev.preventDefault(); sgUndoLast57(); return; }
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-      var k = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
+      var kmSg = window.ttKeymap110 ? window.ttKeymap110.actionForEvent(ev) : "";
+      var kmSgPlay = window.ttKeymap110 ? window.ttKeymap110.isPolishPlayPause(ev) : false;
       var id = rapidSelId46;
-      var isEnter = ev.key === "Enter", isSpace = ev.code === "Space" || ev.key === " ";
-      if (!(k === "f" || k === "t" || k === "2" || k === "r" || k === "g" || isEnter || isSpace)) return;
+      var isEnter = ev.key === "Enter";
+      if (!(kmSg === "fault_fh" || kmSg === "tag_start" || kmSg === "serve_2nd" || kmSg === "outcome_ret_win" || kmSg === "desc_long" || isEnter || kmSgPlay)) return;
       ev.preventDefault(); ev.stopPropagation();
       if (ev.repeat) return;
       var ae = document.activeElement; if (ae && ae.blur && ae !== document.body) ae.blur();
       if (isEnter) { sgNext57(); return; }
       if (!id) return;
-      if (k === "f") sgSetHere57(id, "fault");
-      else if (k === "t" || k === "2") sgSetHere57(id, "s2");
-      else if (k === "r") { sgPrev57 = null; rapidJump46(id, true); }
-      else if (k === "g") auditEdit53(id);
+      if (kmSg === "fault_fh") sgSetHere57(id, "fault");
+      else if (kmSg === "tag_start" || kmSg === "serve_2nd") sgSetHere57(id, "s2");
+      else if (kmSg === "outcome_ret_win") { sgPrev57 = null; rapidJump46(id, true); }
+      else if (kmSg === "desc_long") auditEdit53(id);
       else if (videoLoaded55()) playerToggle();
     }, true);
   })();
@@ -24657,15 +25620,16 @@ var TTBrowserMp4Exporter = (function () {
     try { meUpdateUi76(); } catch (e) {}
   })();
   document.addEventListener("keydown", function (ev) {
-    if (ev.ctrlKey || ev.metaKey || ev.altKey || typeof ev.key !== "string") return;
-    var mk76 = ev.key.toLowerCase();
-    if (mk76 !== "m" && mk76 !== "p") return;
-    if (retime75) return; // handled by the Re-time shots keys
-    if (!meRallyActive76()) return; // other stages / singles: M / P keep their old behavior (none)
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    var kmMp = window.ttKeymap110 ? window.ttKeymap110.actionForEvent(ev) : "";
+    if (kmMp !== "rally_me" && kmMp !== "rally_partner") return;
+    if (retime75) return;
+    if (!meRallyActive76()) return;
     if (isTextEntryTargetV35(ev.target) || isTextEntryTargetV35(document.activeElement)) return;
+    if (document.querySelector(".ff-modal:not(.hidden)")) return;
     ev.preventDefault(); ev.stopImmediatePropagation();
     if (ev.repeat) return;
-    meAddRally76(mk76 === "p" ? "partner" : "me");
+    meAddRally76(kmMp === "rally_partner" ? "partner" : "me");
   }, true);
 
   /* v0.77.12: on point save, use SwingVision's shot times when SwingVision has exactly the shots the code describes.
@@ -24844,15 +25808,15 @@ var TTBrowserMp4Exporter = (function () {
     if (!retimePanel794()) { retime75 = null; retimeUpdateUi75(); return; }
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     var typing = isTextEntryTargetV35(ev.target) || isTextEntryTargetV35(document.activeElement);
-    if (ev.code === "Space" || ev.key === " " || ev.key === "Spacebar") {
+    var kmRt = window.ttKeymap110 ? window.ttKeymap110.actionForEvent(ev) : "";
+    if (kmRt === "rally_shot" && !typing) {
       ev.preventDefault(); ev.stopImmediatePropagation();
       if (!ev.repeat) retimeTap75();
       return;
     }
-    var rk76 = typeof ev.key === "string" ? ev.key.toLowerCase() : "";
-    if (isDoubles() && (rk76 === "m" || rk76 === "p") && !typing) { // v0.76: M = my shot, P = partner shot
+    if (isDoubles() && (kmRt === "rally_me" || kmRt === "rally_partner") && !typing) {
       ev.preventDefault(); ev.stopImmediatePropagation();
-      if (!ev.repeat) retimeTap75(rk76 === "p" ? "partner" : "me");
+      if (!ev.repeat) retimeTap75(kmRt === "rally_partner" ? "partner" : "me");
       return;
     }
     if (ev.key === "Enter") { if (typing) return; ev.preventDefault(); ev.stopImmediatePropagation(); retimeDone75(); return; }
@@ -24983,13 +25947,15 @@ var TTBrowserMp4Exporter = (function () {
     tb.classList.toggle("hidden", tSecond);
     b.classList.toggle("kbst761dbl", sStart && !tSecond);
     var k2 = el("s2SecondKey");
-    if (k2 && tSecond && k2.textContent !== "T") k2.textContent = "T";
-    b.title = (sStart ? "Set this point's Start (1st serve) to the current video time (S" : "Set this point's Start (1st serve) to the current video time (") + (tSecond ? (sStart ? ")" : "no key right now)") : (sStart ? " or T)" : "T)"));
+    var kmS = window.ttKeymap110 ? (window.ttKeymap110.labelOf("outcome_srv_win") || "unset") : "S";
+    var kmT = window.ttKeymap110 ? (window.ttKeymap110.labelOf("tag_start") || "unset") : "T";
+    if (k2 && tSecond) { k2.textContent = window.ttKeymap110 ? window.ttKeymap110.badgeOf("tag_start") : "T"; k2.classList.toggle("km-unset-badge110", window.ttKeymap110 && window.ttKeymap110.isUnset("tag_start")); }
+    b.title = (sStart ? ("Set this point's Start (1st serve) to the current video time (" + kmS) : "Set this point's Start (1st serve) to the current video time (") + (tSecond ? (sStart ? ")" : "no key right now)") : (sStart ? (" or " + kmT + ")") : (kmT + ")")));
     try { attr761Update(); } catch (e) {}
   }
   (function () {
     var origBar = renderSecondServeBar;
-    renderSecondServeBar = function () { var r = origBar.apply(this, arguments); try { st761StartBadgesOnly(); } catch (e0) {} try { var k2 = el("s2SecondKey"); if (k2 && tSecondArmed761() && k2.textContent !== "T") k2.textContent = "T"; } catch (e) {} return r; };
+    renderSecondServeBar = function () { var r = origBar.apply(this, arguments); try { st761StartBadgesOnly(); } catch (e0) {} try { var k2 = el("s2SecondKey"); if (k2 && tSecondArmed761()) { k2.textContent = window.ttKeymap110 ? window.ttKeymap110.badgeOf("tag_start") : "T"; k2.classList.toggle("km-unset-badge110", window.ttKeymap110 && window.ttKeymap110.isUnset("tag_start")); } } catch (e) {} return r; };
   })();
   function sStampStart761() {
     var p = activeRow();
@@ -25010,9 +25976,11 @@ var TTBrowserMp4Exporter = (function () {
     tResetStart54(p);
   }
   document.addEventListener("keydown", function (ev) {
-    if (ev.ctrlKey || ev.metaKey || ev.altKey || typeof ev.key !== "string" || ev.key.toLowerCase() !== "s") return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (!(window.ttKeymap110 && window.ttKeymap110.is(ev, "outcome_srv_win"))) return;
     if (currentTab !== "entry" || retime75 || pendingWinnerSwap) return;
     if (isTextEntryTargetV35(ev.target) || isTextEntryTargetV35(document.activeElement)) return;
+    if (document.querySelector(".ff-modal:not(.hidden)")) return;
     if (!activeRow() || !sStampsStart761()) return;
     ev.preventDefault(); ev.stopImmediatePropagation();
     if (ev.repeat) return;
@@ -25044,21 +26012,22 @@ var TTBrowserMp4Exporter = (function () {
     var m = attr761Map();
     var btns = grid.querySelectorAll("[data-action='final-hitter']");
     for (var i = 0; i < btns.length; i++) {
-      var b = btns[i], key = b === m.me ? "M" : (b === m.partner ? "P" : "");
+      var b = btns[i], kmActAttr = b === m.me ? "rally_me" : (b === m.partner ? "rally_partner" : ""), key = kmActAttr ? (window.ttKeymap110 ? window.ttKeymap110.badgeOf(kmActAttr) : (kmActAttr === "rally_me" ? "M" : "P")) : "";
       var kb = b.querySelector(":scope > .kbcap66");
       if (!key) { if (kb) kb.remove(); b.classList.remove("kbcorner66"); continue; }
       if (!kb) { kb = document.createElement("kbd"); kb.className = "kbcap66"; b.appendChild(kb); }
-      if (kb.textContent !== key) kb.textContent = key;
+      if (kb.textContent !== key) kb.textContent = key; kb.classList.toggle("km-unset-badge110", Boolean(kmActAttr && window.ttKeymap110 && window.ttKeymap110.isUnset(kmActAttr)));
       b.classList.add("kbcorner66");
     }
   }
   document.addEventListener("keydown", function (ev) {
-    if (ev.ctrlKey || ev.metaKey || ev.altKey || typeof ev.key !== "string") return;
-    var k = ev.key.toLowerCase();
-    if (k !== "m" && k !== "p") return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    var kmAttr = window.ttKeymap110 ? window.ttKeymap110.actionForEvent(ev) : "";
+    if (kmAttr !== "rally_me" && kmAttr !== "rally_partner") return;
     if (isTextEntryTargetV35(ev.target) || isTextEntryTargetV35(document.activeElement)) return;
+    if (document.querySelector(".ff-modal:not(.hidden)")) return;
     var m = attr761Map();
-    var b = k === "m" ? m.me : m.partner;
+    var b = kmAttr === "rally_me" ? m.me : m.partner;
     if (!b) return;
     ev.preventDefault(); ev.stopImmediatePropagation();
     if (ev.repeat) return;
@@ -25073,6 +26042,12 @@ var TTBrowserMp4Exporter = (function () {
     var ci = elCodeInput;
     if (ci) ci.addEventListener("input", function () { try { st761UpdateBadges(); } catch (e) {} });
     try { st761UpdateBadges(); } catch (e) {}
+    window.ttKmRefreshHooks110 = function () {
+      try { st761UpdateBadges(); } catch (e1) {}
+      try { attr761Update(); } catch (e2) {}
+      try { if (currentTab === "points") renderPointsList(); } catch (e3) {}
+      try { if (typeof srOpen791 !== "undefined" && srOpen791 && typeof srRender791 === "function") srRender791(); } catch (e4) {}
+    };
   })();
 
   /* =====================================================================
@@ -25199,9 +26174,14 @@ var TTBrowserMp4Exporter = (function () {
     if (rvIsDf800(code)) {
       h += '<span class="sr-pos800">Double fault: no Serve or Return quality to grade. Skip (S) moves on.</span>';
     } else [["w", "Weak"], ["a", "Avg"], ["g", "Good"]].forEach(function (x) {
-      h += '<button type="button" class="sr-grade791 kbcorner66' + (cur === x[0] ? " active" : "") + '" data-srq791="' + x[0] + '">' + x[1] + '<kbd class="kbcap66">' + x[0].toUpperCase() + '</kbd></button>';
+      var srAct110 = x[0] === "w" ? "desc_wide" : (x[0] === "a" ? "ace_approach" : "desc_long");
+      var srKb110 = window.ttKeymap110 ? window.ttKeymap110.badgeOf(srAct110) : x[0].toUpperCase();
+      var srUn110 = window.ttKeymap110 && window.ttKeymap110.isUnset(srAct110) ? " km-unset-badge110" : "";
+      h += '<button type="button" class="sr-grade791 kbcorner66' + (cur === x[0] ? " active" : "") + '" data-srq791="' + x[0] + '">' + x[1] + '<kbd class="kbcap66' + srUn110 + '">' + srKb110 + '</kbd></button>';
     });
-    h += '<button type="button" class="sr-skip791 kbcorner66" id="srSkip791" title="Keep this grade and move on (S)">Skip<kbd class="kbcap66">S</kbd></button></div>';
+    var srSkipKb = window.ttKeymap110 ? window.ttKeymap110.badgeOf("outcome_srv_win") : "S";
+    var srSkipUn = window.ttKeymap110 && window.ttKeymap110.isUnset("outcome_srv_win") ? " km-unset-badge110" : "";
+    h += '<button type="button" class="sr-skip791 kbcorner66" id="srSkip791" title="Keep this grade and move on (' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("outcome_srv_win") || "unset") : "S") + ')">Skip<kbd class="kbcap66' + srSkipUn + '">' + srSkipKb + '</kbd></button></div>';
     ov.innerHTML = h;
     el("srClose791").addEventListener("click", function (ev) { ev.preventDefault(); ev.stopPropagation(); srClose791(true); });
     var ra = el("srReplayAgain791");
@@ -25265,26 +26245,25 @@ var TTBrowserMp4Exporter = (function () {
     window.addEventListener("keydown", function (ev) {
       if (!srOpen791) return;
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-      var k = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
       if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation(); srClose791(true); return; }
-      if (k === "w" || k === "a" || k === "g") {
+      var kmSr = window.ttKeymap110 ? window.ttKeymap110.actionForEvent(ev) : "";
+      if (kmSr === "desc_wide" || kmSr === "ace_approach" || kmSr === "desc_long") {
         ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
-        if (!ev.repeat) srPick791(k);
+        if (!ev.repeat) srPick791(kmSr === "desc_wide" ? "w" : (kmSr === "ace_approach" ? "a" : "g"));
         return;
       }
-      if (k === "r") { // v0.80.0: R = replay the clip
+      if (kmSr === "outcome_ret_win") {
         ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
         if (!ev.repeat) srStartPlayback791();
         return;
       }
-      if (k === "s") { // v0.79.1: S = Skip while grading (never Tag Start / Srv Winner)
+      if (kmSr === "outcome_srv_win") {
         ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
         if (!ev.repeat) srAdvance791();
         return;
       }
-      // Other point-entry keys that would change the code or move points are held back while grading;
-      // video keys (Space, arrows, J, K, Z) still work.
-      if (k && "fbvxsrnchold123456789[]q".indexOf(k) >= 0) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+      var srAllowedVideo = { play_pause:1, play_pause_alt:1, seek_back:1, seek_fwd:1, seek_back_5s:1 };
+      if (kmSr && !srAllowedVideo[kmSr]) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
       if (ev.key === "Enter" || ev.key === "Backspace") { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
     }, true);
     var _sync791 = syncButtonHighlights;
@@ -25555,8 +26534,7 @@ var TTBrowserMp4Exporter = (function () {
         if (activeRow()) { if (currentTab !== "entry") showTab("entry"); saveAndAdvance(); }
         return;
       }
-      var k = (typeof ev.key === "string" && ev.key.length === 1) ? ev.key.toLowerCase() : "";
-      if (k === "r" && !typing) {
+      if (window.ttKeymap110 && window.ttKeymap110.is(ev, "outcome_ret_win") && !typing) {
         ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
         if (!ev.repeat) fsrPlayCurrent800();
       }
@@ -27605,7 +28583,7 @@ var TTBrowserMp4Exporter = (function () {
   document.head.appendChild(css);
 
   window.addEventListener("keydown", function (ev) {
-    if (typeof ev.key !== "string" || ev.key.toLowerCase() !== "q") return;
+    if (!(window.ttKeymap110 && window.ttKeymap110.is(ev, "outcome_error_alt"))) return;
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     var ci = E("codeInput");
     if (!ci || (document.activeElement !== ci && ev.target !== ci) || document.activeElement === ci) return;
