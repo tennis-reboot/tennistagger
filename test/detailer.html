@@ -116,7 +116,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Detailer</title>
 <!--
-  TennisTracker Detailer v0.02.6
+  TennisTracker Detailer v0.03.0
+  v0.03.0: New layout with point information on the left, video and timeline in the center, and controls on the right. Shot details show only the options for the selected shot. Untimed shots show No time yet. Added tap-along timing, Shot before, and outcome choices that fit who hit the last ball.
   v0.02.6: The Undo button now reads Undo last change, with the specific change shown beside it.
   v0.02.5: Undo now names the action, what changed and which shot. Clear shot details on this shot describes what the button clears. The Video Adjustment card is now called Video Tag Adjustment.
   v0.02.4: Point information now appears in matching cards beside the video. Undo names the edit it will reverse. Video Adjustment now holds all timing controls, with a separate Time adjustment row, and the clear and shot position labels explain what they mean.
@@ -1301,11 +1302,127 @@
     white-space:normal; overflow-wrap:break-word; text-overflow:clip;
   }
   html body .main #navigateCard #undoDetail26:empty { display:none; }
+
+  /* ---------- v0.03.0 layout ---------- */
+  html body .main.layout30 {
+    display:grid;
+    grid-template-columns:minmax(210px,250px) minmax(0,1fr) minmax(300px,360px);
+    grid-template-rows:minmax(0,1fr);
+    gap:8px;
+    padding:6px 10px 8px;
+    align-items:stretch;
+    height:calc(100vh - 46px);
+    min-height:0;
+    overflow:hidden;
+  }
+  html body .main.layout30 > .col30 { min-width:0; min-height:0; display:flex; flex-direction:column; gap:8px; }
+  html body .main.layout30 > .col30-left { grid-column:1; overflow:auto; }
+  html body .main.layout30 > .col30-center { grid-column:2; }
+  html body .main.layout30 > .col30-right { grid-column:3; overflow:auto; }
+  html body .main.layout30 #pointInfoLeft,
+  html body .main.layout30 #pointInfoRight {
+    grid-column:auto !important; grid-row:auto !important; height:auto !important; max-height:none !important; align-self:stretch; flex:0 0 auto; position:static !important;
+  }
+  html body .main.layout30 > .col30-center > .stage {
+    grid-column:auto !important; grid-row:auto !important; flex:1 1 auto; min-height:180px; width:100% !important; height:auto !important; max-height:none !important;
+  }
+  html body .main.layout30 #videoStage video, html body .main.layout30 .stage video { width:100%; height:100%; object-fit:contain; background:#000; }
+  html body .main.layout30 > .col30-center > #pointCard { grid-column:auto !important; width:100% !important; flex:0 0 auto; }
+  html body .main.layout30 > .col30-right > .work-card,
+  html body .main.layout30 > .col30-right > #serveModeCard,
+  html body .main.layout30 > .col30-right > #navigateCard,
+  html body .main.layout30 > .col30-right > #timingBox,
+  html body .main.layout30 > .col30-right > #editorCard { flex:0 0 auto; width:100% !important; grid-area:auto !important; }
+  html body .main.layout30 > .col30-right > #editorCard { flex:1 1 auto; min-height:0; overflow:auto; }
+  html body .main.layout30 #workGrid { display:contents !important; }
+
+  .playback30 {
+    display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+    background:#fff; border:1px solid #dadce0; border-radius:8px; padding:5px 8px;
+  }
+  .playback30 .pb-lbl { font-size:12px; font-weight:800; color:#5f6368; }
+  .playback30 button { height:28px; font-size:13px; padding:0 7px; }
+  .playback30 input[type=range] { width:90px; }
+  .playback30 .pb-time { margin-left:auto; font-weight:700; font-variant-numeric:tabular-nums; font-size:14px; }
+  .playback30 .pb-skip { display:flex; gap:3px; flex-wrap:wrap; }
+
+  html body .main.layout30 #pointCard .rally-carousel { display:flex; align-items:center; gap:4px; }
+  html body .main.layout30 #pointCard .jump30 { height:34px; white-space:nowrap; font-size:13px; padding:0 6px; }
+
+  html body .main.layout30 #serveModeCard {
+    background:#fff; border:1px solid #dadce0; border-radius:8px; padding:8px; margin:0;
+  }
+  html body .main.layout30 #editorCard .shot-work-head { flex-wrap:wrap; height:auto; min-height:33px; }
+  html body .main.layout30 #editorCard #shotBannerTitle { font-size:16px; font-weight:800; color:#174ea6; }
+  html body .main.layout30 #btnShotBefore { height:27px; font-size:13px; }
+  html body .main.layout30 #editorCard #shotPanel { display:flex; flex-direction:column; gap:7px; }
+  html body .main.layout30 #editorCard #shotPanel > .sec-block { width:100%; margin:0; }
+  html body .main.layout30 #editorCard .tag-grid { display:flex; flex-wrap:nowrap; gap:4px; }
+  html body .main.layout30 #editorCard #shotPanel .tbtn { flex:1 1 0; min-width:0; height:30px; padding:0 22px 0 6px; font-size:13px; white-space:nowrap; }
+  html body .main.layout30 #editorCard .sec-lbl { font-size:12px; margin-bottom:3px; }
+  html body .main.layout30 #editorCard .teams-split { display:grid; grid-template-columns:minmax(0,1fr); }
+  html body .main.layout30 #editorCard #team1Btns,
+  html body .main.layout30 #editorCard #team2Btns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+  .serve-pair30 { display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100%; }
+  .outcome-muted30 { opacity:0.55; cursor:pointer; }
+  .note30 { margin-top:6px; padding:6px 8px; border-radius:6px; background:#fef7e0; border:1px solid #f9ab00; color:#7a4400; font-size:13px; font-weight:600; }
+  .prompt30 { position:fixed; z-index:80; left:50%; top:28%; transform:translateX(-50%); background:#fff; border:1px solid #dadce0; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.2); padding:14px 16px; width:min(440px,90vw); }
+  .prompt30 p { margin:0 0 10px; font-size:15px; }
+  .prompt30 .row { display:flex; gap:8px; justify-content:flex-end; }
+  html body .main.layout30 #btnSetContact { box-shadow:0 0 0 2px rgba(26,115,232,.35); font-weight:800; }
+  html body .main.layout30 .rseg.active { box-shadow:0 0 0 3px #174ea6; }
+  html body .main.layout30 .point-info23 .pt-title { font-size:24px; }
+  html body .main.layout30 .point-info23 .pt-plain,
+  html body .main.layout30 .point-info23 .pt-meta { font-size:16px; }
+  html body .main.layout30 .point-info23 #ptOutcome23 { font-size:18px; }
+
+  @media (max-width:1200px) {
+    html body .main.layout30 {
+      grid-template-columns:minmax(0,1fr);
+      grid-template-rows:auto;
+      height:auto;
+      overflow:auto;
+    }
+    html body .main.layout30 > .col30-left,
+    html body .main.layout30 > .col30-center,
+    html body .main.layout30 > .col30-right { grid-column:1; }
+    html body .main.layout30 > .col30-center { order:1; }
+    html body .main.layout30 > .col30-right { order:2; }
+    html body .main.layout30 > .col30-left { order:3; }
+    html body .main.layout30 > .col30-center > .stage { min-height:240px; height:42vh !important; }
+  }
+
+
+  html body .main.layout30 #editorCard .shot-work-head { flex-wrap:wrap; align-items:center; gap:6px; padding:4px 8px; }
+  html body .main.layout30 #editorCard #shotHeadActions { margin-left:0; width:100%; }
+  html body .main.layout30 #editorCard #shotHeadActions > .shot-footer-row { display:flex; flex-wrap:wrap; gap:6px; }
+  html body .main.layout30 #editorCard #btnClearShot { font-size:12.5px; padding:0 6px; }
+  html body .main.layout30 #pointCard { overflow:hidden; }
+  html body .main.layout30 #pointCard .rally-carousel { width:100%; min-width:0; }
+  html body .main.layout30 #pointCard #rallyStrip { flex:1 1 auto; min-width:0; overflow-x:auto; }
+  html body .main.layout30 #pointCard .jump30 { flex:0 0 auto; }
+  html body .main.layout30 > .col30-right { overflow-x:hidden; }
+  html body .main.layout30 #editorCard { overflow-x:hidden; }
+
+  html body .main.layout30 #editorCard #shotPanel { display:flex !important; flex-direction:column !important; flex-wrap:nowrap !important; align-items:stretch !important; width:100%; overflow-x:hidden; }
+  html body .main.layout30 #editorCard #shotPanel > .sec-block { flex:0 0 auto !important; width:100% !important; max-width:100% !important; }
+  html body .main.layout30 #serveModeCard .per-point-row { display:none; }
+  html body .main.layout30 #serveModeCard .per-point-row:not(.hidden) { display:grid; }
+
+  html body .main.layout30 #editorCard #finalRowBreak23 { display:none !important; height:0 !important; }
+  html body .main.layout30 #editorCard #shotPanel .tbtn { padding:0 16px 0 4px !important; font-size:12.5px !important; height:28px !important; }
+  html body .main.layout30 #editorCard #shotPanel .tbtn .kbcap { font-size:10px; }
+  html body .main.layout30 #editorCard #shotTypeBtns { flex-wrap:nowrap !important; }
+  html body .main.layout30 #editorCard .pbtn .pname { white-space:nowrap; }
+  html body .main.layout30 #editorCard .pbtn .prole { display:none; }
+  html body .main.layout30 #editorCard .team-col-head { display:none; }
+  html body .main.layout30 #editorCard #shotPanel { justify-content:flex-start !important; margin-top:0 !important; }
+  html body .main.layout30 #editorCard .work-body { justify-content:flex-start !important; align-items:stretch !important; }
 </style>
 <script>
 (function () {
   "use strict";
-  var page = "detailer", version = "0.02.6", outdated = false;
+  var page = "detailer", version = "0.03.0", outdated = false;
   var KEY = "tennisTracker.pageVersions";
   var LIB = "tennisTrackerWebTagger.libraryV1";
   var nativeSet = Storage.prototype.setItem, nativeRemove = Storage.prototype.removeItem;
@@ -1717,7 +1834,7 @@
 </div>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Detailer v0.02.6</small></div>
+  <div class="brand">TennisTracker <small>Detailer v0.03.0</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <button type="button" class="back-btn" id="btnBackTagger" title="Return to the Tagger tab without reloading it">Back to Tagger</button>
   <div class="match-sel-wrap">
@@ -1776,6 +1893,28 @@
     </div>
   </div>
 </section>
+ 
+ <div class="playback30" id="playbackBar30">
+   <button type="button" class="btn-small" id="btnPlayBar30" title="Play or pause video">Play</button>
+   <span class="pb-lbl">Speed</span>
+   <input type="range" id="speedSlider30" min="0.25" max="2" step="0.25" value="1" title="Playback speed">
+   <output id="speedValue30">1x</output>
+   <span class="pb-lbl">Skip</span>
+   <span class="pb-skip">
+     <button type="button" class="btn-small" data-skip30="-10">-10s</button>
+     <button type="button" class="btn-small" data-skip30="-5">-5s</button>
+     <button type="button" class="btn-small" data-skip30="-2">-2s</button>
+     <button type="button" class="btn-small" data-skip30="-0.5">-0.5s</button>
+     <button type="button" class="btn-small" data-skip30="-0.1">-0.1s</button>
+     <button type="button" class="btn-small" data-skip30="0.1">+0.1s</button>
+     <button type="button" class="btn-small" data-skip30="0.5">+0.5s</button>
+     <button type="button" class="btn-small" data-skip30="2">+2s</button>
+     <button type="button" class="btn-small" data-skip30="5">+5s</button>
+     <button type="button" class="btn-small" data-skip30="10">+10s</button>
+   </span>
+   <span class="pb-time" id="playTime30">0:00 / 0:00</span>
+ </div>
+
  <div class="point-card" id="pointCard">
    <div class="rally-carousel">
  <button type="button" class="rally-scroll" id="btnRallyLeft" aria-label="Previous shot in this point" title="Previous shot ([)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -1796,6 +1935,7 @@
           <div class="kb-item"><span class="kb-key">R</span> Replay shot</div>
           <div class="kb-item"><span class="kb-key">, / .</span> Step back or forward 1 frame</div>
           <div class="kb-item"><span class="kb-key">C</span> Set contact time here</div>
+          <div class="kb-item"><span class="kb-key">3</span> Tap-along: stamp the next shot time</div>
           <div class="kb-item"><span class="kb-key">Left / Right</span> Nudge video 0.5s (Shift 0.1s)</div>
           <div class="kb-item"><span class="kb-key">Q / E</span> Jump to 1st serve or Last shot</div>
           <div class="kb-item"><span class="kb-key">[ / ]</span> Prev or Next shot</div>
@@ -1846,14 +1986,14 @@
  </div></div></div>
 </div>
    <div class="work-card timing-box" id="timingBox" role="region" aria-label="Video Tag Adjustment">
- <div class="work-head card-head23"><h2>Video Tag Adjustment</h2><button type="button" class="btn-small kbcorner" id="btnJumpFirst" title="Jump to the 1st serve anchor (Q)">1st serve <kbd class="kbcap">Q</kbd></button><button type="button" class="btn-small kbcorner" id="btnJumpLast" title="Jump to the last shot anchor (E)">Last shot <kbd class="kbcap">E</kbd></button><label class="auto-play-lbl" title="Play briefly when jumping to a shot instead of pausing on the frame">
+ <div class="work-head card-head23"><h2>Video Tag Adjustment</h2><button type="button" class="btn-small kbcorner" id="btnJumpFirst" title="Jump to the 1st serve (Q)">1st serve <kbd class="kbcap">Q</kbd></button><button type="button" class="btn-small kbcorner" id="btnJumpLast" title="Jump to the last shot (E)">Last shot <kbd class="kbcap">E</kbd></button><label class="auto-play-lbl" title="Play briefly when jumping to a shot instead of pausing on the frame">
           <input type="checkbox" id="chkAutoPlay"> Auto-play
         </label><span class="time-readout" id="timeReadout">0:00.00</span></div>
  <div class="work-body">
    <div class="adjust-line23">
      <button type="button" class="btn-small kbcorner" id="btnPlayPause" title="Play or pause video (Space, K, or Z)">Play <kbd class="kbcap">K</kbd></button><button type="button" class="btn-small kbcorner" id="btnReplayShot" title="Jump back to this shot and play (R)">Replay <kbd class="kbcap">R</kbd></button>
    <span class="sep"></span><div class="shot-time-row" id="shotTimeRow">
- <span class="shot-time-lbl">Shot time</span><input type="text" id="shotTimeInput" class="shot-time-input" placeholder="0:00.00" title="Edit this shot's contact timestamp (seconds or m:ss.dd) and press Enter"><span class="time-kind-badge est" id="shotTimeKind">Est</span><button type="button" class="nudge-btn hidden" id="btnClearShotTime" title="Remove this shot's saved exact time so it spreads from the anchors again">Clear time</button>
+ <span class="shot-time-lbl">Shot time</span><input type="text" id="shotTimeInput" class="shot-time-input" placeholder="0:00.00" title="Edit this shot's contact timestamp (seconds or m:ss.dd) and press Enter"><span class="time-kind-badge est" id="shotTimeKind">No time yet</span><button type="button" class="nudge-btn hidden" id="btnClearShotTime" title="Remove this shot's saved exact time so it shows No time yet again">Clear time</button>
 
 </div></div>
    <div class="adjust-line23 nudge-contact23">
@@ -1881,6 +2021,7 @@
           <div class="shot-banner-title" id="shotBannerTitle">Shot</div>
           <div class="shot-banner-meta" id="shotBannerMeta"></div>
         </div><div class="shot-head-actions" id="shotHeadActions"><div class="shot-footer-row">
+          <button type="button" class="btn-small" id="btnShotBefore" title="Insert one untimed rally shot right before the selected shot">+ Shot before</button>
           <button type="button" class="btn-small" id="btnClearShot" title="Clears shot details on the selected shot only (Backspace). Rally shots: forehand or backhand, shot type and hitter. Missed 1st serve: missed 1st serve details. 2nd serve double fault: double fault details. Other serves: serve quality. Final shot: forehand or backhand, shot type, miss and direction details, hitter, Forced error and Assist. Keeps the shot itself, its contact time, the final outcome and Let. This can be undone.">Clear shot details on this shot</button>
           <span class="pt-meta" id="shotPositionText"></span>
         </div></div></div>
@@ -1978,12 +2119,12 @@
         <div class="sec-block hidden" id="secShotType">
           <div class="sec-lbl"><span>Shot Type</span></div>
           <div class="tag-grid" id="shotTypeBtns">
-            <button type="button" class="tbtn" data-stype="v">Volley <kbd class="kbcap">V</kbd></button>
-            <button type="button" class="tbtn" data-stype="h">Half Volley <kbd class="kbcap">H</kbd></button>
-            <button type="button" class="tbtn" data-stype="a">Approach <kbd class="kbcap">A</kbd></button>
-            <button type="button" class="tbtn" data-stype="o">Overhead <kbd class="kbcap">O</kbd></button>
-            <button type="button" class="tbtn" data-stype="l">Lob <kbd class="kbcap">L</kbd></button>
-            <button type="button" class="tbtn" data-stype="d">Dropshot <kbd class="kbcap">D</kbd></button>
+            <button type="button" class="tbtn" data-stype="v" title="Volley">Vol <kbd class="kbcap">V</kbd></button>
+            <button type="button" class="tbtn" data-stype="h" title="Half Volley">Half Vol <kbd class="kbcap">H</kbd></button>
+            <button type="button" class="tbtn" data-stype="a" title="Approach">Appr <kbd class="kbcap">A</kbd></button>
+            <button type="button" class="tbtn" data-stype="o" title="Overhead">OH <kbd class="kbcap">O</kbd></button>
+            <button type="button" class="tbtn" data-stype="l" title="Lob">Lob <kbd class="kbcap">L</kbd></button>
+            <button type="button" class="tbtn" data-stype="d" title="Dropshot">Drop <kbd class="kbcap">D</kbd></button>
           </div>
         </div>
 
@@ -1994,7 +2135,7 @@
             <button type="button" class="tbtn" data-fmiss="n">Net <kbd class="kbcap">N</kbd></button>
             <button type="button" class="tbtn" data-fmiss="w">Wide <kbd class="kbcap">W</kbd></button>
             <button type="button" class="tbtn" data-fmiss="g">Long <kbd class="kbcap">G</kbd></button>
-            <button type="button" class="tbtn" data-fmiss="c">Change Direction <kbd class="kbcap">I</kbd></button>
+            <button type="button" class="tbtn" data-fmiss="c">Change Dir. <kbd class="kbcap">I</kbd></button>
           </div>
         </div>
 
@@ -2987,6 +3128,9 @@
       kinds[0] = "est";
     }
 
+    for (var ui = 0; ui < n; ui++) {
+      if (kinds[ui] === "est") { times[ui] = null; kinds[ui] = "none"; }
+    }
     var hasAnySavedShotTime = Array.isArray(row && row.shotTimes) && row.shotTimes.some(function (v) { return typeof v === "number" && isFinite(v); });
     return {
       times: times,
@@ -3133,9 +3277,7 @@
           rallyNum++;
           isReturnSlot = endedOnReturn(r);
           var parts = parseCoreParts(sp.core);
-          if (parts.outcome === "S") hitTeam = srvTeam;
-          else if (parts.outcome === "R") hitTeam = retTeam;
-          else hitTeam = (rallyNum % 2 === 1) ? retTeam : srvTeam;
+          hitTeam = (rallyNum % 2 === 1) ? retTeam : srvTeam;
           slotLabel = isReturnSlot ? "Final (Return)" : "Final Shot";
           if (finalFlagRole) { hitter = finalFlagRole; }
           else if (isReturnSlot && autoRet && m.matchType === "doubles") { hitter = autoRet; isAutoHitter = true; }
@@ -3431,8 +3573,8 @@
       }
       if (label === "contact time" || label === "clear time") {
         var verb = label === "contact time" ? "set " : "cleared ";
-        if (shot.isFirstAnchor) return verb + "1st serve anchor";
-        if (shot.isLastAnchor) return verb + "last shot anchor";
+        if (shot.isFirstAnchor) return verb + "1st serve time";
+        if (shot.isLastAnchor) return verb + "last shot time";
         return verb + shotName + " contact time";
       }
       if (label === "clear shot") return "cleared shot details on " + shotName;
@@ -4047,7 +4189,8 @@
     inp.disabled = false;
     if (document.activeElement !== inp) inp.value = fmtTime(shot.time);
     badge.className = "time-kind-badge " + shot.timeKind;
-    badge.textContent = shot.timeKind === "exact" ? "Exact" : (shot.timeKind === "sv" ? "SV" : "Est");
+    badge.textContent = shot.timeKind === "exact" ? "Exact" : (shot.timeKind === "sv" ? "SV" : "No time yet");
+    if (shot.timeKind !== "exact" && shot.timeKind !== "sv" && document.activeElement !== inp) inp.value = "";
     var hasExplicit = Array.isArray(shot.pt.row.shotTimes) && typeof shot.pt.row.shotTimes[shot.slotIdx] === "number";
     clr.classList.toggle("hidden", !hasExplicit);
   }
@@ -4138,10 +4281,10 @@
       }
 
       var tStr = fmtTime(x.time);
-      var tHtml = x.timeKind === "exact" ? esc(tStr) : (x.timeKind === "sv" ? ('<span class="sv-mini">SV ' + esc(tStr) + '</span>') : ('<span class="est">~' + esc(tStr) + ' est</span>'));
+      var tHtml = x.timeKind === "exact" ? esc(tStr) : (x.timeKind === "sv" ? ('<span class="sv-mini">SV ' + esc(tStr) + '</span>') : "No time yet");
 
       html.push(
-        '<span class="rseg-pair"><button type="button" class="' + cls + '" data-jump-key="' + esc(x.key) + '" title="Select ' + esc(x.slotLabel) + (isAnc ? ' (Anchor)' : '') + '">' +
+        '<span class="rseg-pair"><button type="button" class="' + cls + '" data-jump-key="' + esc(x.key) + '" title="Select ' + esc(x.slotLabel) + (isAnc ? '' : '') + '">' +
         '<span class="rseg-top">' + esc(shortLbl) + (hitterTxt ? ': <span>' + hitterTxt + '</span>' : '') + '</span>' +
         (tagText ? '<span class="rseg-tag">' + esc(tagText) + (showSvSug ? ' <span class="sv-mini">SV</span>' : '') + '</span>' : '') +
         '<span class="rseg-sub ts">' + tHtml + '</span>' +
@@ -4171,7 +4314,7 @@
     var isDf = isDoubleFaultCore(sp.core);
     var isLet = shot.pt.isLet;
 
-    el("shotBannerTitle").textContent = shot.slotLabel + (shot.isFirstAnchor || shot.isLastAnchor ? " (Anchor)" : "");
+    el("shotBannerTitle").textContent = shot.slotLabel + (shot.isFirstAnchor || shot.isLastAnchor ? "" : "");
     var clearWhat25;
     if (shot.kind === "r") clearWhat25 = "forehand or backhand, shot type and hitter";
     else if (shot.kind === "f1") clearWhat25 = "the missed 1st serve details";
@@ -4179,7 +4322,7 @@
     else if (shot.kind === "srv" || shot.kind === "s2") clearWhat25 = "serve quality";
     else clearWhat25 = "forehand or backhand, shot type, miss and direction details, hitter, Forced error and Assist";
     el("btnClearShot").title = "Clears only this shot's details: " + clearWhat25 + " (Backspace). Keeps the shot itself, its contact time and the final outcome. This can be undone.";
-    el("shotBannerMeta").textContent = fmtTime(shot.time) + " (" + (shot.timeKind === "exact" ? "Exact" : (shot.timeKind === "sv" ? "SV" : "Est")) + ")";
+    el("shotBannerMeta").textContent = (shot.timeKind === "exact" || shot.timeKind === "sv") ? (fmtTime(shot.time) + " (" + (shot.timeKind === "exact" ? "Exact" : "SV") + ")") : "No time yet";
 
     var svBar = el("svInfoBar");
     var svStats = el("svInfoStats");
@@ -4392,7 +4535,12 @@
       try { rememberedId = localStorage.getItem(LAST_MATCH_KEY) || ""; } catch (_) {}
     }
 
+    var navType30 = "";
+    try { navType30 = (performance.getEntriesByType("navigation")[0] || {}).type || ""; } catch (_) {}
     var wantId = urlH.match || handoffId || state.currentMatchId || rememberedId;
+    if (initial && navType30 === "reload" && rememberedId && state.matches.some(function (m) { return m.id === rememberedId; })) {
+      wantId = rememberedId;
+    }
     if (wantId && state.matches.some(function (m) { return m.id === wantId; })) {
       state.currentMatchId = wantId;
     } else if (state.matches.length) {
@@ -4844,6 +4992,464 @@
     fitObserver22.observe(el("workGrid"));
     fitObserver22.observe(document.querySelector(".app-bar"));
   }
+
+
+  /* ---------- v0.03.0 behavior ---------- */
+  var note30 = "";
+  var prompt30 = null;
+  var tapCursor30 = null;
+
+  function layout30() {
+    var main = document.querySelector(".main");
+    if (!main || main.classList.contains("layout30")) return;
+    main.classList.add("layout30");
+    function col(cls) {
+      var d = document.createElement("div");
+      d.className = "col30 " + cls;
+      main.appendChild(d);
+      return d;
+    }
+    var left = col("col30-left");
+    var center = col("col30-center");
+    var right = col("col30-right");
+    left.appendChild(el("pointInfoLeft"));
+    left.appendChild(el("pointInfoRight"));
+    left.appendChild(el("serveModeCard"));
+    center.appendChild(el("videoStage"));
+    center.appendChild(el("playbackBar30"));
+    center.appendChild(el("pointCard"));
+    right.appendChild(el("navigateCard"));
+    right.appendChild(el("timingBox"));
+    right.appendChild(el("editorCard"));
+    var grid = el("workGrid");
+    if (grid) grid.classList.add("hidden");
+
+    var car = document.querySelector("#pointCard .rally-carousel");
+    var jf = el("btnJumpFirst"), jl = el("btnJumpLast");
+    if (car && jf && jl) {
+      jf.classList.add("jump30");
+      jl.classList.add("jump30");
+      car.insertBefore(jf, el("btnRallyLeft"));
+      car.appendChild(jl);
+    }
+    var note = document.createElement("div");
+    note.id = "note30";
+    note.className = "note30 hidden";
+    note.setAttribute("role", "status");
+    var head = document.querySelector("#editorCard .shot-work-head") || el("editorCard");
+    head.parentNode.insertBefore(note, head.nextSibling);
+  }
+
+  function teamName30(team) {
+    return team === 2 ? "Team 2" : "Team 1";
+  }
+  function finalShotOf(pt) {
+    var shots = state.allShots.filter(function (x) { return x.pt === pt && x.kind === "e"; });
+    return shots.length ? shots[shots.length - 1] : null;
+  }
+  function serverHitLast(finalShot) {
+    if (!finalShot) return true;
+    return finalShot.hitTeam === finalShot.pt.srvTeam;
+  }
+  function outcomeFits30(outcome, finalShot) {
+    if (!outcome || outcome === "x") return true;
+    if (!finalShot) return true;
+    var srvLast = serverHitLast(finalShot);
+    if (outcome === "S") return srvLast;
+    if (outcome === "R") return !srvLast;
+    return true;
+  }
+  function insertIndexAllowed(shot) {
+    if (!shot) return false;
+    if (shot.slotIdx === 0) return false;
+    if (shot.kind === "srv" || shot.kind === "f1" || shot.kind === "s2") return false;
+    return true;
+  }
+  function shiftInsert(arr, idx) {
+    var out = Array.isArray(arr) ? arr.slice() : [];
+    while (out.length < idx) out.push(null);
+    out.splice(idx, 0, null);
+    return out;
+  }
+  function insertRallyInCode(code) {
+    var sp = splitCode(code);
+    var parts = parseCoreParts(sp.core);
+    if (!parts.outcome) {
+      // double fault or ace: cannot insert a rally letter safely
+      return null;
+    }
+    parts.prefix = (parts.prefix || "") + "r";
+    return joinCode(buildCoreFromParts(parts), sp.flags);
+  }
+  function clearFinalHitterFlag(code) {
+    var sp = splitCode(code);
+    var flags = sp.flags.filter(function (f) { return HIT_ROLES.indexOf(f.slice(1)) < 0; });
+    return joinCode(sp.core, flags);
+  }
+  function setOutcomeOnSnap(snap, outcome) {
+    var sp = splitCode(snap.code);
+    var parts = parseCoreParts(sp.core);
+    if (!parts.outcome && outcome) {
+      // if cleared previously stored as x plus marker, restore
+    }
+    if (!parts.outcome) return;
+    parts.outcome = outcome;
+    if (outcome !== "x") {
+      parts.desc = parts.desc.replace(/[nwg]/gi, "");
+      sp.flags = sp.flags.filter(function (f) { return f !== "-fe"; });
+    }
+    sp.flags = sp.flags.filter(function (f) { return f !== "-oclear"; });
+    snap.code = joinCode(buildCoreFromParts(parts), sp.flags);
+    syncFinalDetailMirror(snap, shotSlots(snap.code).length - 1, parts.desc);
+  }
+  function clearOutcomeOnSnap(snap) {
+    var sp = splitCode(snap.code);
+    var parts = parseCoreParts(sp.core);
+    if (!parts.outcome) return;
+    parts.outcome = "x";
+    parts.desc = parts.desc.replace(/[nwg]/gi, "");
+    if (sp.flags.indexOf("-oclear") < 0) sp.flags.push("-oclear");
+    snap.code = joinCode(buildCoreFromParts(parts), sp.flags);
+  }
+  function outcomeCleared(row) {
+    return splitCode(row && row.code).flags.indexOf("-oclear") >= 0;
+  }
+
+  function doInsertBefore(opts) {
+    opts = opts || {};
+    var shot = currentShot();
+    if (!shot) return;
+    if (!opts.forceFinal && !insertIndexAllowed(shot)) return;
+    var idx = opts.forceFinal ? shot.pt.slots.length - 1 : shot.slotIdx;
+    if (opts.forceFinal) {
+      var fin = finalShotOf(shot.pt);
+      if (!fin) return;
+      idx = fin.slotIdx;
+    }
+    var labelName = opts.forceFinal ? "the final shot" : shot.slotLabel;
+    var beforeCode = shot.pt.row.code;
+    mutateCurrentPoint("shot before", function (snap) {
+      var nextCode = insertRallyInCode(snap.code);
+      if (!nextCode) return;
+      snap.code = nextCode;
+      snap.shotTimes = shiftInsert(snap.shotTimes, idx);
+      snap.shotHitters = shiftInsert(snap.shotHitters, idx);
+      snap.shotDetails = shiftInsert(snap.shotDetails, idx);
+      snap.code = clearFinalHitterFlag(snap.code);
+      if (Array.isArray(snap.shotHitters) && snap.shotHitters.length) {
+        // final hitter lives in flags; rally hitters that moved keep data via shift
+      }
+    });
+    rebuildShotIndex();
+    var pt = null;
+    for (var i = 0; i < state.points.length; i++) {
+      if (state.points[i].rowId === shot.pt.rowId) pt = state.points[i];
+    }
+    var fin2 = pt ? finalShotOf(pt) : null;
+    var parts = parseCoreParts(splitCode(pt ? pt.row.code : beforeCode).core);
+    var cleared = false;
+    if (opts.applyOutcome) {
+      mutateCurrentPoint("shot before", function (snap) {
+        setOutcomeOnSnap(snap, opts.applyOutcome);
+        snap.code = clearFinalHitterFlag(snap.code);
+      });
+    } else if (fin2 && parts.outcome && parts.outcome !== "x" && !outcomeFits30(parts.outcome, fin2)) {
+      mutateCurrentPoint("shot before", function (snap) {
+        clearOutcomeOnSnap(snap);
+        snap.code = clearFinalHitterFlag(snap.code);
+      });
+      cleared = true;
+    }
+    // merge undo entries created by follow-up into one
+    if (state.undoStack.length >= 2) {
+      var last = state.undoStack[state.undoStack.length - 1];
+      var prev = state.undoStack[state.undoStack.length - 2];
+      if (last.label === "shot before" && prev.label === "shot before") {
+        state.undoStack.pop();
+      }
+    }
+    var team = fin2 ? fin2.hitTeam : 1;
+    // recompute after outcome changes
+    rebuildShotIndex();
+    fin2 = null;
+    for (var j = 0; j < state.points.length; j++) {
+      if (state.points[j].rowId === shot.pt.rowId) fin2 = finalShotOf(state.points[j]);
+    }
+    team = fin2 ? fin2.hitTeam : team;
+    var prefix = opts.forceFinal ? "Added a shot before the final shot. " : ("Added a shot before " + shortShotName30(shot) + ". ");
+    if (opts.applyOutcome) prefix = "Added a shot before the final shot. ";
+    note30 = prefix + "The last shot is now hit by " + teamName30(team) + ". Check the hitter and outcome." + (cleared ? " Pick the outcome." : "");
+    if (state.undoStack.length) {
+      state.undoStack[state.undoStack.length - 1].description = note30.replace(/\.$/, "");
+      state.undoStack[state.undoStack.length - 1].label = "shot before";
+    }
+    renderAll();
+  }
+
+  function shortShotName30(shot) {
+    if (!shot) return "shot";
+    if (shot.kind === "r") return shot.isReturn ? "R1" : ("R" + shot.rallyNum);
+    if (shot.kind === "e") return "the final shot";
+    return shot.slotLabel;
+  }
+
+  function showPrompt30(outcome) {
+    closePrompt30();
+    var box = document.createElement("div");
+    box.className = "prompt30";
+    box.id = "prompt30";
+    box.setAttribute("role", "dialog");
+    box.innerHTML = '<p>Changing this outcome requires adding a shot. Add shot before?</p><div class="row"><button type="button" class="btn-small" id="promptCancel30">Cancel</button><button type="button" class="btn-small primary" id="promptAdd30">Add shot before</button></div>';
+    document.body.appendChild(box);
+    prompt30 = { outcome: outcome };
+    el("promptCancel30").addEventListener("click", closePrompt30);
+    el("promptAdd30").addEventListener("click", function () {
+      var o = prompt30 && prompt30.outcome;
+      closePrompt30();
+      doInsertBefore({ forceFinal: true, applyOutcome: o });
+    });
+    el("promptAdd30").focus();
+  }
+  function closePrompt30() {
+    var box = el("prompt30");
+    if (box) box.remove();
+    prompt30 = null;
+  }
+
+  function seekUntimed30(shot, forcePlay) {
+    if (!shot || !videoLoaded()) return;
+    var timed = shot.timeKind === "exact" || shot.timeKind === "sv";
+    if (timed && typeof shot.time === "number") {
+      var target = Math.max(0, shot.time + state.preRoll);
+      if (isFinite(videoEl.duration) && target > videoEl.duration) target = Math.max(0, videoEl.duration - 0.1);
+      videoEl.currentTime = target;
+    } else {
+      var prev = null;
+      for (var i = 0; i < state.allShots.length; i++) {
+        if (state.allShots[i].pt === shot.pt && state.allShots[i].slotIdx === shot.slotIdx - 1) prev = state.allShots[i];
+      }
+      if (prev && (prev.timeKind === "exact" || prev.timeKind === "sv") && typeof prev.time === "number") {
+        var t2 = Math.max(0, prev.time);
+        videoEl.currentTime = t2;
+      }
+    }
+    updateTimeReadout();
+    updatePlayheadHighlight();
+    if (forcePlay || el("chkAutoPlay").checked) videoEl.play().catch(function () {});
+    else videoEl.pause();
+  }
+
+  function tapAlong30() {
+    var shot = currentShot();
+    if (!shot || !videoLoaded()) { showToast("Load a video first."); return; }
+    var pt = shot.pt;
+    var shots = state.allShots.filter(function (x) { return x.pt === pt; });
+    if (!shots.length) return;
+    var target = null;
+    if (tapCursor30 && tapCursor30.rowId === pt.rowId) {
+      target = shots.filter(function (x) { return x.slotIdx === tapCursor30.slotIdx; })[0] || null;
+    }
+    if (!target) {
+      for (var i = 0; i < shots.length; i++) {
+        if (shots[i].timeKind !== "exact") { target = shots[i]; break; }
+      }
+    }
+    if (!target) target = shots[shots.length - 1];
+    var t = Math.max(0, Math.round(videoEl.currentTime * 100) / 100);
+    var keepKey = target.key;
+    state.curKey = target.key;
+    mutateCurrentPoint("tap-along time", function (snap, s) {
+      var arr = Array.isArray(snap.shotTimes) ? snap.shotTimes.slice() : [];
+      while (arr.length <= s.slotIdx) arr.push(null);
+      arr[s.slotIdx] = t;
+      snap.shotTimes = arr;
+    });
+    var nextIdx = target.slotIdx + 1;
+    tapCursor30 = { rowId: pt.rowId, slotIdx: nextIdx };
+    var next = state.allShots.filter(function (x) { return x.pt.rowId === pt.rowId && x.slotIdx === nextIdx; })[0];
+    if (next) state.curKey = next.key;
+    else state.curKey = keepKey;
+    renderAll();
+  }
+
+  function afterSetContact30() {
+    var shot = currentShot();
+    if (!shot) return;
+    var next = null;
+    var shots = state.allShots.filter(function (x) { return x.pt === shot.pt; });
+    for (var i = 0; i < shots.length; i++) {
+      if (shots[i].slotIdx > shot.slotIdx && shots[i].timeKind !== "exact") { next = shots[i]; break; }
+    }
+    if (next) {
+      state.curKey = next.key;
+      renderAll();
+    }
+  }
+
+  function decorate30() {
+    var shot = currentShot();
+    var m = currentMatch();
+    var note = el("note30");
+    if (note) {
+      note.textContent = note30 || "";
+      note.classList.toggle("hidden", !note30);
+    }
+    var add = el("btnShotBefore");
+    if (add) {
+      var ok = insertIndexAllowed(shot);
+      add.disabled = !ok;
+      add.title = ok ? "Insert one untimed rally shot right before the selected shot" : "A shot cannot be added before the 1st serve";
+    }
+    if (!shot || !m) return;
+
+    // serve card: pair serve quality and return quality
+    var sq = el("secServeQual"), rq = el("secReturnQual");
+    var isServe = shot.kind === "srv" || shot.kind === "s2" || shot.kind === "f1";
+    if (isServe && !shot.pt.isLet) {
+      if (shot.kind !== "f1") sq.classList.remove("hidden");
+      rq.classList.remove("hidden");
+      var sp = splitCode(shot.pt.row.code);
+      rq.querySelectorAll("[data-rq]").forEach(function (b) {
+        b.classList.toggle("active", sp.flags.indexOf(b.getAttribute("data-rq")) >= 0);
+      });
+    } else if (shot.isReturn) {
+      rq.classList.add("hidden");
+    }
+    if (sq && rq && !sq.parentNode.classList.contains("serve-pair30")) {
+      var pair = document.createElement("div");
+      pair.className = "serve-pair30";
+      sq.parentNode.insertBefore(pair, sq);
+      pair.appendChild(sq);
+      pair.appendChild(rq);
+    }
+
+    // hitter: only the team whose shot it is
+    if (m.matchType === "doubles" && (shot.kind === "r" || shot.kind === "e")) {
+      el("team1Col").classList.toggle("hidden", shot.hitTeam !== 1);
+      el("team2Col").classList.toggle("hidden", shot.hitTeam !== 2);
+      if (shot.kind === "e" && Array.isArray(shot.pt.row.shotHitters)) {
+        // final hitter from flag; if wrong team, hide selection
+      }
+      var role = shot.hitter;
+      if (role && ((shot.hitTeam === 1 && role.indexOf("t2") === 0) || (shot.hitTeam === 2 && role.indexOf("t1") === 0))) {
+        el("editorCard").querySelectorAll("[data-role]").forEach(function (b) { b.classList.remove("selected"); });
+      }
+    }
+
+    // muted outcomes
+    if (shot.kind === "e") {
+      var parts = parseCoreParts(splitCode(shot.pt.row.code).core);
+      var cleared = outcomeCleared(shot.pt.row);
+      el("outcomeBtns").querySelectorAll("[data-outcome]").forEach(function (b) {
+        var o = b.getAttribute("data-outcome");
+        var fits = outcomeFits30(o, shot);
+        b.classList.toggle("outcome-muted30", !fits);
+        b.disabled = false;
+        if (cleared) b.classList.remove("active");
+        else b.classList.toggle("active", parts.outcome === o);
+      });
+    }
+
+    var pb = el("btnPlayBar30");
+    if (pb) pb.textContent = (videoLoaded() && !videoEl.paused) ? "Pause" : "Play";
+    var ptm = el("playTime30");
+    if (ptm) {
+      var cur = videoLoaded() ? videoEl.currentTime : 0;
+      var dur = videoLoaded() && isFinite(videoEl.duration) ? videoEl.duration : 0;
+      ptm.textContent = (fmtTime(cur) || "0:00") + " / " + (fmtTime(dur) || "0:00");
+    }
+  }
+
+  var renderAll30 = renderAll;
+  renderAll = function () {
+    renderAll30();
+    decorate30();
+  };
+  var seek30 = seekToShot;
+  seekToShot = function (shot, forcePlay) {
+    if (shot && shot.timeKind !== "exact" && shot.timeKind !== "sv") {
+      seekUntimed30(shot, forcePlay);
+      return;
+    }
+    seek30(shot, forcePlay);
+  };
+  var setContact30 = setContactHere;
+  setContactHere = function () {
+    setContact30();
+    afterSetContact30();
+  };
+
+  layout30();
+
+  el("btnPlayBar30").addEventListener("click", function () {
+    if (!videoLoaded()) return;
+    if (videoEl.paused) videoEl.play().catch(function () {}); else videoEl.pause();
+  });
+  el("speedSlider30").addEventListener("input", function () {
+    var v = Number(this.value) || 1;
+    if (videoLoaded()) videoEl.playbackRate = v;
+    el("speedValue30").textContent = v + "x";
+  });
+  document.querySelectorAll("[data-skip30]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (!videoLoaded()) return;
+      var d = Number(b.getAttribute("data-skip30")) || 0;
+      var next = Math.max(0, videoEl.currentTime + d);
+      if (isFinite(videoEl.duration)) next = Math.min(next, videoEl.duration);
+      videoEl.currentTime = next;
+      updateTimeReadout();
+      updatePlayheadHighlight();
+      decorate30();
+    });
+  });
+  videoEl.addEventListener("timeupdate", function () { decorate30(); });
+  videoEl.addEventListener("play", function () { decorate30(); });
+  videoEl.addEventListener("pause", function () { decorate30(); });
+
+  el("btnShotBefore").addEventListener("click", function () {
+    if (this.disabled) return;
+    doInsertBefore({});
+  });
+
+  el("editorCard").addEventListener("click", function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest("[data-outcome]") : null;
+    if (!t) return;
+    var shot = currentShot();
+    if (!shot || shot.kind !== "e") return;
+    var o = t.getAttribute("data-outcome");
+    if (!outcomeFits30(o, shot)) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      showPrompt30(o);
+    }
+  }, true);
+
+  document.addEventListener("keydown", function (ev) {
+    if (prompt30 && ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      closePrompt30();
+      return;
+    }
+    var tag = ev.target && ev.target.tagName ? ev.target.tagName.toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.key === "3") {
+      ev.preventDefault();
+      tapAlong30();
+    }
+  }, true);
+
+  var matchSel30 = el("matchSelect");
+  matchSel30.addEventListener("change", function () {
+    try {
+      var url = new URL(location.href);
+      if (url.searchParams.has("match")) {
+        url.searchParams.set("match", this.value);
+        history.replaceState(null, "", url.pathname + url.search + url.hash);
+      }
+    } catch (_) {}
+  });
 
   reloadFromStorage(true);
   syncLayout22();
