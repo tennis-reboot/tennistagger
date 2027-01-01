@@ -116,7 +116,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v1.0.1
+  TennisTracker Library v1.0.2
+  v1.0.2: Open Library File now opens that file as it is, and closes the library that was open before. It does not merge the browser copy into the file. If the browser library has changes that are not saved to a file, it asks Save before closing, Discard, or Cancel. Import / Merge library file is still the way to merge.
   v1.0.1: Test folder support: a shared test shim keeps test copies from touching the real saved data. No other change.
   v1.0.0: TT 1.0. The swirly reopen arrow is on Relink Library and the Refresh button in the newer version notice, same as every TT page.
   v0.13.18: If the library file changes during a save (Dropbox or another TT tab), the page re-reads it and tries once more before showing the out-of-sync banner.
@@ -477,7 +478,7 @@
 <script>
 (function () {
   "use strict";
-  var page="library", version="1.0.1", outdated=false;
+  var page="library", version="1.0.2", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -875,7 +876,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v1.0.1</small></div>
+  <div class="brand">TennisTracker <small>Library v1.0.2</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -3390,13 +3391,27 @@
 
   // Opens a library file (replaces the library open now) or adds a single-match JSON to the current library.
   // handle: the file handle when opened with Open Library File... in Chrome / Edge, else null.
+
+  function ttjAskOpenLibrary1003(name, fileObj) {
+    if (!ttjBrowserHasUnsavedOpen1003(fileObj)) return Promise.resolve(true);
+    return ttjOpenChoice1003("The library in this browser has changes that are not saved to a file. Save them before opening " + name + "?").then(function (choice) {
+      if (choice === "cancel") return false;
+      if (choice === "discard") return true;
+      var prevHandle = null;
+      try { prevHandle = (typeof fileHandle !== "undefined" && fileHandle) || ttj.handle || null; } catch (e) {}
+      return ttjSaveBrowserBeforeClose1003(prevHandle).then(function () { return true; }, function (err) {
+        msg("Could not save the current library, so the other file was not opened. " + (err && err.message ? err.message : ""), true);
+        return false;
+      });
+    });
+  }
   function loadText(text, name, fromLinked, handle) {
     var o;
     try { o = JSON.parse(text); } catch (e) { msg(name + " is not a JSON file that can be read.", true); return; }
     if (libBrokenMatches7911(o)) { msg(name + " is a damaged TennisTracker library file (a match in it has a broken point list). Nothing was changed.", true); return; } // v0.13.3
     if (isLibrary(o)) {
       var guard131 = libDiskGuard131(o, name); // v0.13.1: null = no risk, otherwise the warning text
-      (guard131 ? Promise.resolve(confirm(guard131)) : confirmSwitchAway(name)).then(function (go) {
+      ttjAskOpenLibrary1003(name, o).then(function (go) {
       if (!go) { msg(guard131 ? "Kept the library in this browser. Nothing was changed." : "Stayed with the library open now. Nothing was changed."); return; }
       var oldName = fileHandle ? fileName : "";
       adoptDoc(o, null, true);
@@ -7014,7 +7029,12 @@
       }
 
       // Safe per-match auto-merge on relink, auto-sync when readwrite is granted, or compatible library open.
-      if (reason === "reconnect" || reason === "auto" || reason === "open" || reason === "link") {
+      if (reason === "open" || reason === "link" || reason === "reconnect") {
+        ttjAdoptDisk(disk.text, dObj, false);
+        ttjNote("Opened " + name + ".");
+        return "loaded";
+      }
+      if (reason === "auto") {
         if (ttjShouldAutoMerge7927(h, bObj, dObj, reason)) {
           var res = ttjMergeLibraries7927(bObj, dObj);
           ttjMergeStart805 = br.text;
@@ -7074,7 +7094,104 @@
     return ttjSync(ttj.handle, "auto");
   }
 
+
+  function ttjOpenChoice1003(message) {
+    return new Promise(function (resolve) {
+      var old = document.getElementById("ttOpenChoice1003");
+      if (old) old.remove();
+      var bg = document.createElement("div");
+      bg.id = "ttOpenChoice1003";
+      bg.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:2147483000;display:flex;align-items:center;justify-content:center;";
+      var box = document.createElement("div");
+      box.style.cssText = "background:#fff;color:#1f2933;max-width:520px;margin:16px;padding:18px 20px;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:15px/1.4 system-ui,-apple-system,sans-serif;";
+      var p = document.createElement("p");
+      p.style.margin = "0 0 14px";
+      p.textContent = message;
+      var row = document.createElement("div");
+      row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;";
+      function done(v) { bg.remove(); resolve(v); }
+      [["Save before closing","save"],["Discard","discard"],["Cancel","cancel"]].forEach(function (pair) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = pair[0];
+        b.setAttribute("data-choice", pair[1]);
+        b.style.cssText = "font:600 14px system-ui,-apple-system,sans-serif;padding:7px 12px;border-radius:6px;border:1px solid #9aa5b1;background:#fff;cursor:pointer;";
+        b.addEventListener("click", function () { done(pair[1]); });
+        row.appendChild(b);
+      });
+      box.appendChild(p); box.appendChild(row); bg.appendChild(box);
+      document.body.appendChild(bg);
+    });
+  }
+  function ttjBrowserHasUnsavedOpen1003(fileObj) {
+    var br = ttjReadLib();
+    var bObj = br && br.obj;
+    if (!bObj || !Array.isArray(bObj.matches) || !bObj.matches.length) return false;
+    if (ttjIsDirty()) return true;
+    var linked = ttj.handle;
+    if (!linked) {
+      try {
+        if (typeof fileHandle !== "undefined" && fileHandle) linked = fileHandle;
+        else if (typeof libFileHandle !== "undefined" && libFileHandle) linked = libFileHandle;
+        else if (typeof libHandle !== "undefined" && libHandle) linked = libHandle;
+      } catch (e) {}
+    }
+    if (linked) return false;
+    if (fileObj && ttjSameContent7923(bObj, fileObj)) return false;
+    return true;
+  }
+  function ttjSaveBrowserBeforeClose1003(prevHandle) {
+    var br = ttjReadLib();
+    var text = br && br.text;
+    if (!text) return Promise.resolve(true);
+    if (prevHandle && typeof prevHandle.createWritable === "function") {
+      return Promise.resolve().then(function () {
+        if (prevHandle.queryPermission) return prevHandle.queryPermission({ mode: "readwrite" });
+        return "granted";
+      }).then(function (p) {
+        if (p !== "granted" && prevHandle.requestPermission) return prevHandle.requestPermission({ mode: "readwrite" });
+        return p;
+      }).then(function (p) {
+        if (p !== "granted") throw new Error("Permission to save the current library was not given.");
+        return ttjWriteHandleText7930(prevHandle, text);
+      }).then(function () { ttjSetDirty(false); return true; });
+    }
+    if (typeof window.showSaveFilePicker !== "function") return Promise.reject(new Error("This browser cannot save a library file here."));
+    return window.showSaveFilePicker({ id: "tennistracker-library", suggestedName: "tennistracker-library.json", types: [{ description: "Library JSON file", accept: { "application/json": [".json"] } }] }).then(function (h) {
+      return ttjWriteHandleText7930(h, text);
+    }).then(function () { ttjSetDirty(false); return true; });
+  }
+  function ttjConfirmOpenAsIs1003(h) {
+    var prevHandle = ttj.handle || null;
+    try {
+      if (!prevHandle && typeof fileHandle !== "undefined" && fileHandle) prevHandle = fileHandle;
+      if (!prevHandle && typeof libFileHandle !== "undefined" && libFileHandle) prevHandle = libFileHandle;
+      if (!prevHandle && typeof libHandle !== "undefined" && libHandle) prevHandle = libHandle;
+    } catch (e) {}
+    return ttjReadDisk(h).then(function (disk) {
+      var dObj = null;
+      try { dObj = disk.text.trim() ? JSON.parse(disk.text) : null; } catch (e) { dObj = null; }
+      if (!ttjBrowserHasUnsavedOpen1003(dObj)) return true;
+      var name = (h && h.name) || "this library file";
+      return ttjOpenChoice1003("The library in this browser has changes that are not saved to a file. Save them before opening " + name + "?").then(function (choice) {
+        if (choice === "cancel") return false;
+        if (choice === "discard") return true;
+        return ttjSaveBrowserBeforeClose1003(prevHandle).then(function () { return true; }, function (err) {
+          ttjNote("Could not save the current library, so the other file was not opened. " + (err && err.message ? err.message : ""), true);
+          return false;
+        });
+      });
+    }, function (err) {
+      ttjNote("Could not read " + ((h && h.name) || "that file") + ". " + (err && err.message ? err.message : ""), true);
+      return false;
+    });
+  }
+
   function ttjAfterConnected(h, broadcast, reason) {
+    var openReason1003 = reason || "reconnect";
+    var gate1003 = (openReason1003 === "open" || openReason1003 === "link" || openReason1003 === "reconnect") ? ttjConfirmOpenAsIs1003(h) : Promise.resolve(true);
+    return gate1003.then(function (okOpen1003) {
+    if (!okOpen1003) return "cancelled";
     ttj.handle = h;
     ttj.name = h.name || ttj.name;
     ttjRememberName(ttj.name);
@@ -7091,6 +7208,7 @@
     }).then(function (r) {
       ttjRender();
       return r;
+    });
     });
   }
   window.ttjRelinkWithHandle7927 = function (h, reason) { return ttjAfterConnected(h, true, reason || "open"); };
