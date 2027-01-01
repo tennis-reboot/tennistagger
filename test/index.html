@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>["keydown","keyup","keypress"].forEach(function(t){window.addEventListener(t,function(ev){if(typeof window.ttSetOverKey114==="function")window.ttSetOverKey114(ev);},true);});</script>
 <script id="ttTestRealmShim">
 (function () {
   "use strict";
@@ -116,7 +117,13 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger v1.1.3
+  TennisTracker Tagger v1.1.5
+  v1.1.5: Settings now open from the gear button in the top bar.
+  v1.1.5: Set complete choices put Pro Set last. The set over dialog starts on End set, Enter ends the set, and its score is shown the same way as the set complete panel.
+  v1.1.5: Serve quality buttons in Point Entry are now the same size as Return quality. Serve Review and Final Shot Review are next to Replay. The point time, Tag Start and Tag End are on the line below.
+  v1.1.4: Expanded points in Polish now have a Delete point button next to Edit in Point Entry. It asks first, then opens the next point in the list. Ctrl+Z puts the deleted point back.
+  v1.1.4: Saving a new point after a finished set asks whether to End set or Keep going (pro set). If you keep going, it asks again after the leading side wins another game.
+  v1.1.4: New points and Tag Start now keep the exact video time, so a point started right after the previous one ends no longer shows a false overlap warning.
   v1.1.3: The Connect library file and Relink Library buttons now say that the browser will ask for permission to save changes. The warning shown before opening a library file now clearly says when data stored in the browser has not been saved. If no library file is connected, it offers Save as new file before closing.
   v1.1.2: In Keyboard Shortcuts, Serve, Rally & Outcomes now comes right after Video & Playback, so Rally Shot is easier to see when switching presets.
   v1.1.1: In Playback Focused, Z now goes back 5 seconds in the video. Space still plays or pauses, and J still adds a rally shot. All shortcuts in this preset now have a key, and saved Playback Focused settings are updated automatically. Custom shortcuts and Rally Focused stay the same.
@@ -1695,6 +1702,10 @@
   .prow .rsrv { flex: 0 0 auto; font-size: 11px; color: #5f6368; background: #f1f3f4; border-radius: 9px; padding: 1px 7px; white-space: nowrap; }
   /* v0.53: Edit in Tag / Back to Audit */
   .rapid-act .rbtn.redit { margin-left: auto; border-color: #5f6368; color: #3c4043; }
+  .rapid-act .polish-edit-delete114 { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-left: auto; max-width: 100%; }
+  .rapid-act .polish-edit-delete114 .rbtn.redit { margin-left: 0; }
+  .rapid-act .rbtn.polish-del114 { height: 26px; padding: 0 7px; font-size: 12px; font-weight: 700; border: 1px solid #f6aea9; border-radius: 6px; background: #fff; color: #c5221f; white-space: nowrap; }
+  .rapid-act .rbtn.polish-del114:hover { background: #fce8e6; color: #a50e0e; }
   .rapid-act .rbtn.redit:hover { background: #5f6368; color: #fff; }
   .prow .mini.edit53 { width: auto; padding: 0 7px; }
   .audit-back53 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 5px 8px; border: 1px solid #1a73e8; border-radius: 6px; background: #e8f0fe; font-size: 12px; color: #174ea6; }
@@ -2136,7 +2147,7 @@
 <script>
 (function () {
   "use strict";
-  var page="tagger", version="1.1.3", outdated=false;
+  var page="tagger", version="1.1.5", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -3052,6 +3063,39 @@
   }
 </style>
 
+<style id="tt115Style">
+  #btnShortcutSettings110 { flex:0 0 auto; display:inline-flex; align-items:center; gap:5px; min-height:32px; padding:4px 10px; font-size:14px; font-weight:600; white-space:nowrap; }
+  #btnShortcutSettings110 .top-gear115 { font-size:19px; line-height:1; }
+  @media (max-width:1000px) {
+    .app-bar { flex-wrap:wrap; overflow:visible; row-gap:4px; }
+    .app-bar .tool-nav { flex-wrap:wrap; }
+  }
+  #kmModal110:not(.hidden) { align-items:flex-start; padding:48px 12px 12px; box-sizing:border-box; }
+  #kmModal110 .ff-card { max-height:calc(100vh - 60px); box-sizing:border-box; font-size:14px; }
+  #kmModal110 .km-head110 h2 { font-size:19px; }
+  #kmModal110 .btn-small, #kmModal110 [data-km-preset], #kmModal110 .km-preset-lbl110, #kmModal110 .km-act-btn110, #kmModal110 .km-combos-toggle110 { font-size:14px; }
+  #kmModal110 .km-help-pop110, #kmModal110 .km-legend110, #kmModal110 .km-combo-row110 { font-size:14px; }
+  #kmModal110 .km-key110, #kmModal110 .km-act-key110 { font-size:13px; }
+  #kmModal110 .km-grp-title110 { font-size:13px; }
+  .km-reference115 { border-top:1px solid #dadce0; border-bottom:1px solid #dadce0; margin-bottom:12px; }
+  #btnKmReference115 { border:0; background:transparent; padding:8px 0; color:#174ea6; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+  #kmReferenceText115 { font-size:14px; line-height:1.6; padding:0 0 10px; max-height:28vh; overflow:auto; }
+  #kmReferenceText115 kbd { font-family:inherit; font-size:13px; padding:1px 4px; border:1px solid #dadce0; border-radius:4px; background:#f8f9fa; }
+  @media (max-width:780px) {
+    #kmModal110 .km-actions110 { max-height:220px; }
+    #kmModal110:not(.hidden) { padding-top:12px; padding-bottom:12px; }
+    #kmModal110 .ff-card { max-height:calc(100vh - 24px); }
+  }
+  #serveQualRow78 { flex-wrap:nowrap; }
+  #peHeadCard #reviewRow115, #peHeadCard #peTimeControls115 { display:flex; align-items:center; flex-wrap:wrap; }
+  #peHeadCard #reviewRow115 #btnSrReplay791, #peHeadCard #reviewRow115 #btnFsrOpen800 {
+    flex:0 0 auto; width:auto; min-width:0; height:28px; min-height:0; max-height:none; margin:0; padding:0 7px;
+  }
+  #peHeadCard #reviewRow115 :is(#btnSrReplay791, #btnFsrOpen800):disabled {
+    opacity:.35 !important; background:#f1f3f4 !important; border-color:#e0e0e0 !important; color:#9aa0a6 !important; box-shadow:none !important; cursor:not-allowed;
+  }
+  #peHeadCard #peTimeControls115 .ts-input { font-size:14px; flex-basis:76px; width:76px; }
+</style>
 <style id="ttKm110Style">
   #btnShortcutSettings110 { display:inline-flex; align-items:center; gap:4px; font-size:12.5px; }
   .km-unset-badge110 { background:#fce8e6 !important; border-color:#d93025 !important; color:#c5221f !important; font-weight:700 !important; }
@@ -3777,6 +3821,39 @@
           '<div class="km-combos-list110" id="kmCombosList110"></div>' +
         '</div>' +
       '</div>';
+    var ref = document.createElement("div");
+    ref.className = "km-reference115";
+    ref.id = "kmReference115";
+    var refToggle = document.createElement("button");
+    refToggle.type = "button";
+    refToggle.id = "btnKmReference115";
+    refToggle.className = "km-reference-toggle115";
+    refToggle.setAttribute("aria-expanded", "false");
+    refToggle.setAttribute("aria-controls", "kmReferenceText115");
+    refToggle.textContent = "Show shortcut reference";
+    var refText = document.createElement("div");
+    refText.id = "kmReferenceText115";
+    refText.className = "hidden";
+    ref.appendChild(refToggle);
+    ref.appendChild(refText);
+    m.querySelector(".km-layout110").before(ref);
+    function fillRef() {
+      var source = document.querySelector("#paneEntry details.shortcut-help");
+      if (!source) return;
+      var copy = source.cloneNode(true);
+      var sm = copy.querySelector("summary");
+      if (sm) sm.remove();
+      copy.querySelectorAll("[id]").forEach(function (n) { n.removeAttribute("id"); });
+      refText.innerHTML = copy.innerHTML;
+    }
+    refToggle.addEventListener("click", function () {
+      var open = refText.classList.contains("hidden");
+      if (open) fillRef();
+      refText.classList.toggle("hidden", !open);
+      refToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      refToggle.textContent = open ? "Hide shortcut reference" : "Show shortcut reference";
+    });
+    m.refreshReference115 = function () { if (!refText.classList.contains("hidden")) fillRef(); };
     document.body.appendChild(m);
 
     m.addEventListener("click", function (ev) { if (ev.target === m) closeModal(); });
@@ -3886,6 +3963,7 @@
   function renderModal() {
     var m = document.getElementById("kmModal110");
     if (!m || m.classList.contains("hidden")) return;
+    if (m.refreshReference115) m.refreshReference115();
 
     // Presets
     var pBtns = m.querySelectorAll("[data-km-preset]");
@@ -3990,16 +4068,18 @@
 
   function mountTriggerButton() {
     if (document.getElementById("btnShortcutSettings110")) return;
-    var setupBtn = document.getElementById("btnSetupToggle");
-    if (!setupBtn || !setupBtn.parentNode) return;
+    var topSave = document.getElementById("saveNote");
+    if (!topSave || !topSave.parentNode) return;
     var b = document.createElement("button");
     b.type = "button";
     b.className = "btn-small";
     b.id = "btnShortcutSettings110";
-    b.title = "Customize keyboard shortcuts and presets";
-    b.innerHTML = "&#9881; Shortcuts";
+    b.title = "Settings: keyboard shortcuts and presets";
+    b.setAttribute("aria-label", "Settings");
+    b.setAttribute("aria-haspopup", "dialog");
+    b.innerHTML = '<span aria-hidden="true" class="top-gear115">&#9881;</span><span>Settings</span>';
     b.addEventListener("click", function () { openModal(); this.blur(); });
-    setupBtn.parentNode.insertBefore(b, setupBtn);
+    topSave.parentNode.insertBefore(b, topSave);
   }
 
   loadState();
@@ -4055,11 +4135,21 @@
 })();
 </script>
 
+<style>
+#setOverOverlay114 { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 100000; display: flex; align-items: center; justify-content: center; }
+#setOverOverlay114 .setover-box114 { box-sizing: border-box; width: min(440px, calc(100vw - 24px)); padding: 20px; background: #fff; color: #202124; border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.3); outline: none; }
+#setOverText114 { font-size: 20px; font-weight: 700; margin-bottom: 16px; }
+#setOverOverlay114 .setover-actions114 { display: flex; flex-wrap: wrap; gap: 8px; }
+#setOverOverlay114 button { font-size: 15px; padding: 8px 12px; border: 1px solid #9aa0a6; border-radius: 6px; background: #fff; color: #202124; cursor: pointer; }
+#setOverOverlay114 button[data-setover114="end"] { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+#setOverOverlay114 button:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
+#setOverOverlay114 .setover-hint114 { margin-top: 12px; font-size: 13px; color: #5f6368; }
+</style>
 </head>
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v1.1.3</small></div>
+  <div class="brand">TennisTracker <small>Tagger v1.1.5</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -4262,9 +4352,13 @@
             <span class="pe-merge71" id="peMerge71" role="group" aria-label="Merge points"><button type="button" class="btn-small hidden" id="btnMergePrev71" title="Join the previous point and this point into one point. Keeps the previous point's Start and this point's End. Ctrl+Z splits them back.">Merge prev</button><button type="button" class="btn-small hidden" id="btnMergeNext71" title="Join this point and the next point into one point. Keeps this point's Start and the next point's End. Ctrl+Z splits them back.">Merge next</button></span>
             </div>
             <div class="se-row" id="peStartEnd"><span class="se-times"><span>Start <b id="peStartVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span><span class="se-sep">&middot;</span><span>End <b id="peEndVal" class="pe-ts632" role="button" tabindex="0">&mdash;</b></span></span><span class="pe-twarn60 hidden" id="peTimeWarn60"></span><span class="pe-gap7915 hidden" id="peGap7915"></span></div>
-            <div class="r2">
-              <input id="tsInput" class="ts-input" type="text" autocomplete="off" spellcheck="false" placeholder="m:ss" title="Point timestamp (whole seconds)">
+            <div class="r2" id="reviewRow115">
               <button type="button" class="btn-small" id="btnSeekPoint" title="Jump the video to this point's timestamp and play">&#9654; Replay</button>
+              <button type="button" id="btnSrReplay791" class="btn-small" disabled title="Replay serve &amp; grade Serve / Return quality (W / A / G)" aria-label="Replay serve &amp; grade Serve / Return quality (W / A / G)">Serve Review</button>
+              <button type="button" class="btn-small" id="btnFsrOpen800" title="Final Shot Review: walk through the match and check each final shot in place">Final Shot Review</button>
+            </div>
+            <div class="r2" id="peTimeControls115">
+              <input id="tsInput" class="ts-input" type="text" autocomplete="off" spellcheck="false" placeholder="m:ss" title="Point timestamp (whole seconds)">
               <button type="button" class="btn-small kbcorner66" id="btnStampNow" title="Set this point's timestamp to the current video time (T when not typing in a box)">Tag Start <kbd class="kbcap66 kbst761 hidden" id="kbStartS761">S</kbd><kbd class="kbcap66" id="kbStartT761">T</kbd></button>
               <button type="button" class="btn-small kbcorner66" id="btnSetEnd" title="Set this point's End to the current video time (E when not typing in a box)">Tag End <kbd class="kbcap66">E</kbd></button>
             </div>
@@ -4367,8 +4461,6 @@
               <button type="button" class="pill-btn" data-action="flag-sq" data-val="-sw" title="Weak serve (-sw)">Weak</button>
               <button type="button" class="pill-btn" data-action="flag-sq" data-val="-sa" title="Average serve (-sa)">Avg</button>
               <button type="button" class="pill-btn" data-action="flag-sq" data-val="-sg" title="Good serve (-sg)">Good</button>
-              <button type="button" id="btnSrReplay791" class="hidden" title="Replay serve &amp; grade Serve / Return quality (W / A / G)" aria-label="Replay serve &amp; grade Serve / Return quality (W / A / G)">&#8634;</button>
-              <button type="button" class="rv-entry800" id="btnFsrOpen800" title="Final Shot Review: walk through the match and check each final shot in place">Final Shot Review</button>
             </div>
             <div class="inline-row">
               <span class="inline-lbl mockwide">Return quality</span>
@@ -4987,6 +5079,7 @@
             if (r.type === "game" || r.type === "tb") {
               row.roles = Array.isArray(r.roles) ? r.roles.slice(0, 4).map(function (x) { return String(x || ""); }) : [];
               while (row.roles.length < 4) row.roles.push("");
+              if (r.type === "game" && r.proSetKeep114 === true) row.proSetKeep114 = true;
               if (r.type === "tb") row.tb = r.tb === "TB10" ? "TB10" : "TB7";
               row.manualRoles = Boolean(r.manualRoles);
               if (r.auto === true) row.auto = true; // v0.07: row added automatically
@@ -5018,6 +5111,7 @@
               if (r.sgWarnOk === true) row.sgWarnOk = true; // v0.79.6: serve-gap advisory warning marked Looks OK
               if (r.gapWarnOk === true) { row.gapWarnOk = true; if (typeof r.gapWarnOkStart === "number" && isFinite(r.gapWarnOkStart)) row.gapWarnOkStart = r.gapWarnOkStart; } // v0.79.15: long gap before this point marked Looks OK
               if (r.finalPoint === true) row.finalPoint = true; // v0.79.11: Final point checked by hand
+              if (r.setCheckPending114 === true) row.setCheckPending114 = true;
             }
             return row;
           });
@@ -6206,7 +6300,7 @@
   function newPoint(t) {
     ensureGameForPoint();
     var rawT = Math.max(0, Number(t) || 0);
-    var p = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: Math.round(rawT * 10) / 10, code: "", notes: "" };
+    var p = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: rawT, code: "", notes: "" };
     M.rows.push(p);
     selectPoint(p.id, true);
     return p;
@@ -7009,6 +7103,7 @@
     var p = activeRow();
     if (!p) return;
     pointDirty = true;
+    soDraft114(p);
     var stBefore75 = String(p.code || ""); // v0.75
     var sqClean78 = stripServeQualNA78(elCodeInput.value); // v0.78
     if (sqClean78 !== elCodeInput.value) { elCodeInput.value = sqClean78; setTimeout(syncButtonHighlights, 0); }
@@ -7843,6 +7938,7 @@
   el("seekBar").addEventListener("change", function () { seeking = false; el("seekBar").blur(); });
 
   function appendPointAtEnd7912() {
+    if (soGate114(function () { appendPointAtEnd7912(); })) return;
     saveActivePoint();
     // v0.07: if a Game row is still missing after a finished game (a question was not answered), add it first.
     var pend = pendingAdvance();
@@ -7884,6 +7980,7 @@
     return now;
   }
   function insertBlankPoint7912(where) {
+    if (activeRow() && soGate114(function () { insertBlankPoint7912(where); })) return;
     var sel = activeRow();
     if (!sel) { appendPointAtEnd7912(); return; }
     saveActivePoint();
@@ -7892,7 +7989,7 @@
     var at = where === "before" ? pi : pi + 1;
     var t = insertPointTime7912(at);
     var rawT = Math.max(0, Number(t) || 0);
-    var np = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: Math.round(rawT * 10) / 10, code: "", notes: "" };
+    var np = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: rawT, code: "", notes: "" };
     var activeBefore = sel.id;
     M.rows.splice(at, 0, np);
     recalculateAutoMarkers();
@@ -7944,6 +8041,7 @@
     if (ev.key === "Escape") { ev.preventDefault(); ev.stopImmediatePropagation(); ptInsertClose7912(); }
   }, true);
   el("btnNewPoint").addEventListener("click", function () {
+    if (soGate114(function () { el("btnNewPoint").click(); })) return;
     var pts = pointRows();
     var sel = activeRow();
     if (pts.length && sel && pts[pts.length - 1].id !== sel.id) {
@@ -7985,7 +8083,7 @@
     }
     var nt = insertPointTime7912(at);
     var rawT = Math.max(0, Number(nt) || 0);
-    var np = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: Math.round(rawT * 10) / 10, code: "", notes: "" };
+    var np = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: rawT, code: "", notes: "" };
     M.rows.splice(at, 0, np);
     recalculateAutoMarkers();
     selectPoint(np.id, true);
@@ -8014,6 +8112,7 @@
 
   /* The last point uses the same flow as Enter always had, and the buttons add an undo step for the new point. */
   function addAfterLast818() {
+    if (soGate114(function () { addAfterLast818(); })) return;
     var p = activeRow();
     var before = {};
     pointRows().forEach(function (r) { before[r.id] = true; });
@@ -8025,6 +8124,7 @@
   }
 
   function entryAdd818(where) {
+    if (soGate114(function () { entryAdd818(where); })) return;
     var p = activeRow();
     if (!p) return;
     if (typeof s2GapId43 !== "undefined") { if (typeof s2FixRestore778 === "function") s2FixRestore778(); s2GapId43 = null; }
@@ -8043,7 +8143,7 @@
       return;
     }
     var waiting = jnState();
-    if (waiting && waiting.type !== "g1" && waiting.ev && waiting.ev.id === p.id) {
+    if (waiting && waiting.type !== "g1" && waiting.type !== "setEnd" && waiting.ev && waiting.ev.id === p.id) {
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       refreshEntryHeader();
       updateJnStrip();
@@ -8540,7 +8640,7 @@
     if (!(VP.mode === "yt" || VP.mode === "local")) { setStatus("warn", "Open a video first, then set the Start time."); return; } // v0.62.1
     var rawNow = Math.max(0, playerTime());
     p.t = Math.floor(rawNow);
-    p.tRaw = Math.round(rawNow * 10) / 10;
+    p.tRaw = rawNow;
     try { shotTimesOnTagStart75(p, rawNow); } catch (eSt75) {} // v0.75
     el("tsInput").value = fmtTime(p.t);
     tsDirty779 = false; tsOwner779 = p.id; // v0.77.9
@@ -8689,11 +8789,11 @@
     var prev = peContPrev7916(p);
     if (prev && prev.st != null) {
       if (Math.abs(st - prev.st) < 0.05) out.push("Same start as #" + prev.no + " (" + fmtT55(prev.st) + ")");
-      else if (st < prev.st) out.push("Starts at " + fmtT55(st) + ", before #" + prev.no + " (" + fmtT55(prev.st) + ")");
-      else if (prev.en != null && st < prev.en - 0.05) out.push("Starts at " + fmtT55(st) + ", before #" + prev.no + " ends (" + fmtT55(prev.en) + ")");
+      else if (roundedCheckStart103(p, st, prev.st, prev.en, en) < prev.st) out.push("Starts at " + fmtT55(st) + ", before #" + prev.no + " (" + fmtT55(prev.st) + ")");
+      else if (prev.en != null && roundedCheckStart103(p, st, prev.st, prev.en, en) < prev.en - 0.05) out.push("Starts at " + fmtT55(st) + ", before #" + prev.no + " ends (" + fmtT55(prev.en) + ")");
     }
     if (next) {
-      var ns = rowStart55(next);
+      var ns = roundedCheckStart103(next, rowStart55(next), st, en, rowEnd55(next));
       if (st > ns + 0.05) out.push("Start is after Pt " + noOf(next) + " start (" + v25FmtTenths(ns) + ")");
       else if (en != null && en > ns + 0.05) out.push("End (" + v25FmtTenths(en) + ") is after Pt " + noOf(next) + " start (" + v25FmtTenths(ns) + ")");
     }
@@ -8994,7 +9094,308 @@
     fit820();
   })();
 
+  /* v1.1.4: ask before saving a new point directly after a finished set. */
+  var soDrafts114 = {};
+  var soModal114 = null;
+
+  function soClone114(x) { return JSON.parse(JSON.stringify(x)); }
+  function soKey114(p) { return String(libCurId || "") + "|" + p.id; }
+  function soMatchOk114(match) {
+    if (match !== libCurId) return false;
+    if (libLoadedMatchId && libLoadedMatchId !== libCurId) return false;
+    return true;
+  }
+
+  function soBoundary114(p) {
+    if (!p || p.type !== "point") return null;
+    var at = rowIndex(p.id), prev = -1, marker = null;
+    if (at < 0) return null;
+    for (var i = at - 1; i >= 0; i--) {
+      var r = M.rows[i];
+      if (r.type === "set") return null;
+      if (r.type === "game" || r.type === "tb") {
+        if (r.proSetKeep114 === true) return null;
+        if (!marker) marker = r;
+        continue;
+      }
+      if (r.type === "point" && String(r.code || "").trim()) { prev = i; break; }
+      if (r.type === "point" && marker && marker.proSetKeep114) return null;
+    }
+    if (prev < 0) return null;
+    var evs = advanceEvents(), e = null;
+    for (var k = 0; k < evs.length; k++) if (evs[k].id === M.rows[prev].id) { e = evs[k]; break; }
+    if (!e || !e.done) return null;
+    var leader = e.g1 > e.g2 ? 1 : (e.g2 > e.g1 ? 2 : 0);
+    if (!e.tbDone) {
+      if (Math.max(e.g1, e.g2) < 6 || Math.abs(e.g1 - e.g2) < 2) return null;
+      if (e.gameWinner !== leader) return null;
+    }
+    // Match the set complete panel: higher game count first.
+    var hi = Math.max(e.g1, e.g2), lo = Math.min(e.g1, e.g2);
+    var score = hi + "-" + lo + (e.tbDone ? " tiebreak" : "");
+    return { endId: M.rows[prev].id, score: score, tb: Boolean(e.tbDone), markerId: marker ? marker.id : "", setId: (setRowForIndex(prev) || {}).id || "" };
+  }
+
+  function soDraft114(p) {
+    if (!p || !elCodeInput || !String(elCodeInput.value || "").trim()) return;
+    if (String(p.code || "").trim() || p.setCheckPending114) return;
+    if (!soBoundary114(p)) return;
+    soDrafts114[soKey114(p)] = { match: libCurId, point: soClone114(p), undo: shotUndo75.slice() };
+    p.setCheckPending114 = true;
+  }
+
+  function soClose114() {
+    if (soModal114 && soModal114.overlay.parentNode) soModal114.overlay.parentNode.removeChild(soModal114.overlay);
+    soModal114 = null;
+  }
+
+  function soRestorePoint114(id, original, rows) {
+    if (rows) {
+      // Restore the saved rows from before this draft, preserving other match settings.
+      M.rows = soClone114(rows);
+    } else {
+      var i = rowIndex(id);
+      if (i >= 0) M.rows[i] = soClone114(original);
+      syncAutoMarkers();
+    }
+  }
+
+  function soShowPoint114(id) {
+    M.activeId = "";
+    tsDirty779 = false;
+    pendingWinnerFix = null; pendingWinnerSwap = null;
+    if (rowIndex(id) < 0) { var ps = pointRows(); id = ps.length ? ps[0].id : ""; }
+    if (id) selectPoint(id, true);
+    renderPointsList();
+    refreshEntryHeader();
+    updateRolesUi();
+    updateJnStrip();
+  }
+
+  function soCancel114() {
+    var m = soModal114;
+    if (!m) return;
+    soClose114();
+    if (!soMatchOk114(m.match)) { setStatus("warn", "Not saved: a different match is open."); return; }
+    var i = rowIndex(m.id);
+    if (i < 0) return;
+    var key = soKey114(M.rows[i]), d = soDrafts114[key];
+    if (d) {
+      // Replace only this point if other rows changed while the draft was being written.
+      var restored = soClone114(d.point);
+      M.rows[i] = restored;
+      syncAutoMarkers();
+      delete soDrafts114[key];
+      shotUndo75 = shotUndo75.filter(function (u) {
+        return d.undo.indexOf(u) >= 0 || u.id !== m.id || u.insPoint7912 || u.delPoint799;
+      });
+    } else if (M.rows[i].setCheckPending114) {
+      var q = M.rows[i];
+      q.code = "";
+      delete q.setCheckPending114;
+      syncAutoMarkers();
+    }
+    soShowPoint114(m.id);
+    if (d || m.wasPending) save();
+    setStatus("info", "Point not saved.");
+  }
+
+  function soChoose114(choice) {
+    var m = soModal114;
+    if (!m) return;
+    soClose114();
+    if (!soMatchOk114(m.match) || (window.TTVersion && TTVersion.outdated())) {
+      setStatus("warn", "Not saved: this page or match changed. Refresh the page before saving.");
+      return;
+    }
+    var p = activeRow();
+    if (!p || p.id !== m.id) return;
+    var boundary = soBoundary114(p);
+    if (!boundary) { m.resume(); return; }
+    var key = soKey114(p), d = soDrafts114[key];
+    var beforeRows = soClone114(M.rows);
+    if (d) {
+      for (var bi = 0; bi < beforeRows.length; bi++) if (beforeRows[bi].id === p.id) beforeRows[bi] = soClone114(d.point);
+    } else if (p.setCheckPending114) {
+      for (var bj = 0; bj < beforeRows.length; bj++) if (beforeRows[bj].id === p.id) {
+        beforeRows[bj].code = "";
+        delete beforeRows[bj].setCheckPending114;
+      }
+    }
+    var undoBefore = (d ? d.undo : shotUndo75).slice();
+    var beforeTracked = soClone114(M.allPointsTrackedSets || []);
+    var match = libCurId;
+
+    delete p.setCheckPending114;
+    delete soDrafts114[key];
+    if (choice === "end") {
+      polishInsertSet7911(rowIndex(p.id), false);
+    } else {
+      var marker = boundary.markerId ? M.rows[rowIndex(boundary.markerId)] : null;
+      if (marker && marker.type === "game") marker.proSetKeep114 = true;
+      else {
+        var g = { id: uid(), type: "game", roles: rolesForMarkerAfter(boundary.endId), auto: true, proSetKeep114: true };
+        M.rows.splice(rowIndex(p.id), 0, g);
+      }
+    }
+    state.context = buildContext(M.rows[rowIndex(p.id)]);
+    soApplying114 = true;
+    try { m.resume(); }
+    finally { soApplying114 = false; }
+
+    var finish = function () {
+      if (!soMatchOk114(match)) return;
+      var retained = shotUndo75.filter(function (u) { return undoBefore.indexOf(u) >= 0; });
+      shotUndo75 = retained;
+      shotPushUndo75({
+        setOver114: true, id: m.id, matchId: match,
+        beforeRows: beforeRows, afterRows: soClone114(M.rows),
+        beforeTracked: beforeTracked, afterTracked: soClone114(M.allPointsTrackedSets || []),
+        afterActive: M.activeId
+      });
+      save();
+      renderPointsList();
+      refreshEntryHeader();
+      updateJnStrip();
+    };
+    // Some save actions add their own insertion undo after the inner save returns.
+    Promise.resolve().then(finish);
+  }
+  var soApplying114 = false;
+
+  function soGate114(resume) {
+    if (soApplying114) return false;
+    if (soModal114) return true;
+    var p = activeRow();
+    if (!p) return false;
+    var isNew = !String(p.code || "").trim() || p.setCheckPending114 === true;
+    if (!isNew) return false;
+    var code = finalCodeForSave();
+    if (!String(code || "").trim()) return false;
+    var boundary = soBoundary114(p);
+    if (!boundary) {
+      if (p.setCheckPending114) { delete p.setCheckPending114; delete soDrafts114[soKey114(p)]; }
+      return false;
+    }
+    try { playerPause(); } catch (e) {}
+    var overlay = document.createElement("div");
+    overlay.id = "setOverOverlay114";
+    overlay.className = "ff-modal";
+    var box = document.createElement("div");
+    box.className = "setover-box114";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-labelledby", "setOverText114");
+    box.tabIndex = -1;
+    var title = document.createElement("div");
+    title.id = "setOverText114";
+    title.textContent = "Set is over at " + boundary.score + ".";
+    var actions = document.createElement("div");
+    actions.className = "setover-actions114";
+    [["end", "End set"], ["keep", "Keep going (pro set)"], ["cancel", "Cancel"]].forEach(function (a) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = a[1];
+      b.setAttribute("data-setover114", a[0]);
+      b.addEventListener("click", function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        if (ev.detail === 0 && soSwallowClick114) return;
+        if (a[0] === "cancel") soCancel114(); else soChoose114(a[0]);
+      });
+      actions.appendChild(b);
+    });
+    var hint = document.createElement("div");
+    hint.className = "setover-hint114";
+    hint.textContent = "Enter ends set. Esc cancels";
+    box.appendChild(title); box.appendChild(actions); box.appendChild(hint);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    soModal114 = { wasPending: p.setCheckPending114 === true, overlay: overlay, id: p.id, match: libCurId, resume: resume };
+    overlay.querySelector('[data-setover114="end"]').focus();
+    return true;
+  }
+  var soSwallowClick114 = false;
+
+  function soUndo114(redo) {
+    var from = redo ? shotRedo75 : shotUndo75, to = redo ? shotUndo75 : shotRedo75;
+    var u = from.length ? from[from.length - 1] : null;
+    if (!u || !u.setOver114) return false;
+    from.pop();
+    if (!soMatchOk114(u.matchId)) { setStatus("warn", "Undo not applied: a different match is open."); return true; }
+    var source = redo ? u.beforeRows : u.afterRows;
+    var target = redo ? u.afterRows : u.beforeRows;
+    // Apply the changed section only, keeping unrelated rows.
+    var a = 0, z = 0;
+    while (a < source.length && a < target.length && JSON.stringify(source[a]) === JSON.stringify(target[a])) a++;
+    while (z < source.length - a && z < target.length - a &&
+      JSON.stringify(source[source.length - 1 - z]) === JSON.stringify(target[target.length - 1 - z])) z++;
+    var removed = source.slice(a, source.length - z);
+    var added = soClone114(target.slice(a, target.length - z));
+    var curStart = a;
+    if (a > 0) {
+      var anchor = rowIndex(source[a - 1].id);
+      if (anchor >= 0) curStart = anchor + 1;
+    }
+    var removeIds = removed.map(function (r) { return r.id; });
+    var cut = 0;
+    for (var i = curStart; i < M.rows.length; i++) {
+      if (removeIds.indexOf(M.rows[i].id) >= 0) cut++;
+      else break;
+    }
+    M.rows.splice.apply(M.rows, [curStart, cut].concat(added));
+    M.allPointsTrackedSets = soClone114(redo ? u.afterTracked : u.beforeTracked);
+    delete soDrafts114[String(libCurId || "") + "|" + u.id];
+    to.push(u);
+    soShowPoint114(redo ? u.afterActive : u.id);
+    save();
+    setStatus("ok", redo ? "Set choice and point put back." : "Set choice and point undone.");
+    return true;
+  }
+
+  window.ttSetOverKey114 = function (ev) {
+    if (!soModal114) {
+      if ((ev.key === "Enter" || ev.key === "Escape" || ev.code === "Space") && soSwallowClick114 && ev.type === "keyup") {
+        soSwallowClick114 = false;
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        return;
+      }
+      return;
+    }
+    if (ev.key === "Tab" && ev.type === "keydown") {
+      var buttons = Array.prototype.slice.call(soModal114.overlay.querySelectorAll("button"));
+      var idx = buttons.indexOf(document.activeElement);
+      var next = ev.shiftKey ? (idx <= 0 ? buttons.length - 1 : idx - 1) : (idx + 1) % buttons.length;
+      buttons[next].focus();
+    } else if (ev.type === "keydown" && ev.key === "Escape" && !ev.repeat) {
+      soSwallowClick114 = true;
+      soCancel114();
+    } else if (ev.type === "keydown" && ev.key === "Enter" && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.shiftKey) {
+      soSwallowClick114 = true;
+      soChoose114("end");
+    } else if (ev.type === "keydown") {
+      soSwallowClick114 = true;
+    }
+    ev.preventDefault();
+    ev.stopPropagation();
+    ev.stopImmediatePropagation();
+  };
+  window.addEventListener("keydown", function (ev) {
+    if (soModal114 || !(ev.ctrlKey || ev.metaKey) || ev.altKey || typeof ev.key !== "string") return;
+    var k = ev.key.toLowerCase();
+    var undo = k === "z" && !ev.shiftKey, redo = (k === "y" && !ev.shiftKey) || (k === "z" && ev.shiftKey);
+    if (!undo && !redo) return;
+    if ((currentTab !== "entry" && currentTab !== "points") || retime75) return;
+    if (isTextEntryTargetV35(ev.target) && ev.target !== elCodeInput) return;
+    if (currentTab === "points" && (isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement))) return;
+    if (document.querySelector(".ff-modal:not(.hidden)")) return;
+    var stack = undo ? shotUndo75 : shotRedo75;
+    var u = stack.length ? stack[stack.length - 1] : null;
+    if (!u || !u.setOver114) return;
+    if (soUndo114(redo)) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+  }, true);
+
   function saveAndAdvance() {
+    if (soGate114(function () { saveAndAdvance(); })) return;
     var p = activeRow();
     if (!p) return;
     if (typeof s2GapId43 !== "undefined") { if (typeof s2FixRestore778 === "function") s2FixRestore778(); s2GapId43 = null; } // v0.43: moving on ends serve-gap tagging; v0.77.8
@@ -9055,7 +9456,8 @@
       }
       // v0.03: if the user replayed back into the point, jump back to where the point ended.
       var nt = playerTime();
-      if (typeof p.endTime === "number" && isFinite(p.endTime) && nt < p.endTime) { seekBackTo = p.endTime; nt = p.endTime; }
+      var endExact103 = v25EndOf(p);
+      if (endExact103 != null && nt < endExact103) { seekBackTo = endExact103; nt = endExact103; }
       // v0.07: auto-advance games (and ask at tiebreaks / set ends).
       var adv = autoAdvanceBeforeNewPoint();
       if (adv === "wait") {
@@ -9084,6 +9486,7 @@
   var holdPaused = false;
   var saveAndAdvanceClick803 = saveAndAdvance;
   function saveAndNew818(ev) {
+    if (soGate114(function () { saveAndNew818(ev); })) return;
     var p = activeRow();
     if (!p) return;
     if (fpIsFinal(p)) return saveAndAdvanceClick803.call(this, ev);
@@ -9175,6 +9578,7 @@
   });
   // v0.12: Save = save this point only (no new blank point, stay on this point).
   if (el("btnSaveOnly")) el("btnSaveOnly").addEventListener("click", function () {
+    if (soGate114(function () { el("btnSaveOnly").click(); })) return;
     if (activeRow()) {
       saveActivePoint();
       renderPointsList();
@@ -10349,7 +10753,7 @@
     if (!p) return;
     var nowS = Math.max(0, playerTime());
     p.t = Math.floor(nowS);
-    p.tRaw = Math.round(nowS * 10) / 10;
+    p.tRaw = nowS;
     if (el("tsInput")) el("tsInput").value = fmtTime(p.t);
     tsDirty779 = false; tsOwner779 = p.id; // v0.77.9
     markPointDirty();
@@ -11189,7 +11593,7 @@
         if (r.cfg && typeof r.cfg === "object") o.cfg = normCfg(r.cfg); // v0.79.21: keep the set's serving order and return sides
         return o;
       }
-      if (r.type === "game" || r.type === "tb") return { type: r.type === "tb" ? "tiebreak" : "game", label: info.label, roles: (r.roles || []).slice(0, playerCount()) };
+      if (r.type === "game" || r.type === "tb") { var gm114 = { type: r.type === "tb" ? "tiebreak" : "game", label: info.label, roles: (r.roles || []).slice(0, playerCount()) }; if (r.proSetKeep114 === true) gm114.proSetKeep114 = true; return gm114; }
       // v0.12: exact Start / End times (and 2nd-serve cut marks) saved as optional extra fields.
       var o = { type: "point", timestamp: fmtTime(r.t), code: r.code || "", notes: r.notes || "" };
       ["tRaw", "endTime", "endTimeRaw", "faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (k) {
@@ -12458,10 +12862,10 @@
       if (split) {
         text = "Set " + e.setNo + " complete (" + score + "). Sets tied 1&ndash;1. How are you playing Set 3?";
         btns = '<button type="button" class="jn-main" data-jn="set3tb">10-pt Match TB (TB10)</button>' +
-          '<button type="button" data-jn="set3full">Full Set (Set 3)</button>' + proBtn + allTrackedBtn;
+          '<button type="button" data-jn="set3full">Full Set (Set 3)</button>' + allTrackedBtn + proBtn;
       } else {
         text = "Set " + e.setNo + " complete (" + score + ").";
-        btns = '<button type="button" class="jn-main" data-jn="nextSet">Start Set ' + (e.setNo + 1) + '</button>' + proBtn + allTrackedBtn;
+        btns = '<button type="button" class="jn-main" data-jn="nextSet">Start Set ' + (e.setNo + 1) + '</button>' + allTrackedBtn + proBtn;
       }
     }
     if (st.type !== "g1") note = "The video stays paused until you pick. You can also fix rows by hand on the Polish tab.";
@@ -12480,9 +12884,10 @@
     var last = pts.length ? pts[pts.length - 1] : null;
     var nt = playerTime();
     var seekBackTo = null;
-    if (last && typeof last.endTime === "number" && isFinite(last.endTime) && nt < last.endTime) { seekBackTo = last.endTime; nt = last.endTime; }
+    var endExact103 = last ? v25EndOf(last) : null;
+      if (last && endExact103 != null && nt < endExact103) { seekBackTo = endExact103; nt = endExact103; }
     var rawT = Math.max(0, Number(nt) || 0);
-    var np = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: Math.round(rawT * 10) / 10, code: "", notes: "" };
+    var np = { id: uid(), type: "point", t: Math.floor(rawT), tRaw: rawT, code: "", notes: "" };
     M.rows.push(np);
     M.activeId = np.id;
     return seekBackTo;
@@ -12519,7 +12924,9 @@
       var len = (sel ? sel.value : jnTbLen) === "TB10" ? "TB10" : "TB7";
       add.push({ id: uid(), type: "tb", tb: len, roles: rolesForMarkerAfter(e.id), auto: true });
     } else if (action === "keepGoing" || action === "proKeep") {
-      add.push({ id: uid(), type: "game", roles: rolesForMarkerAfter(e.id), auto: true });
+      var pg114 = { id: uid(), type: "game", roles: rolesForMarkerAfter(e.id), auto: true };
+      if (action === "proKeep") pg114.proSetKeep114 = true;
+      add.push(pg114);
     } else if (action === "nextSet" || action === "set3full" || action === "set3tb") {
       var srNew = newSetRowAfter(rowIndex(e.id));
       add.push(srNew);
@@ -12591,6 +12998,7 @@
     })();
     M.rows = M.rows.filter(function (r, idx, arr) {
       if (!(r.type === "game" && r.auto === true && !r.manualRoles)) return true;
+      if (r.proSetKeep114 === true) return true;
       if (keep66[r.id]) return true;
       // v0.79: never delete the opening Game 1 row immediately after a Set row
       if (idx > 0 && arr[idx - 1] && arr[idx - 1].type === "set") { delete r.auto; return true; }
@@ -13300,7 +13708,7 @@
     var pts36 = trimPointRows(), idx36 = pts36.indexOf(p);
     var curS = trimStartOf(p);
     if (which === "start") {
-      targetVal = delta === "now" ? Math.max(0, round3(playerTime())) : Math.max(0, round3(curS + dNum));
+      targetVal = delta === "now" ? Math.max(0, playerTime()) : Math.max(0, round3(curS + dNum));
       // v0.36: a Start can't be before the previous point's End.
       var prev36 = idx36 > 0 ? pts36[idx36 - 1] : null;
       var prevEnd36 = prev36 ? trimEndOf(prev36) : null;
@@ -16079,7 +16487,7 @@
       b += '<button type="button" class="rbtn sb' + (on ? ' on' : '') + '" data-rerr="' + id + '" data-letter="' + ek[0] + '" title="The error went into the ' + ek[1].toLowerCase() + '. Turns it on or off for this point (key ' + (ek[0] === "g" ? "L" : ek[0].toUpperCase()) + '); Enter (or Save &amp; Next) saves."' + (on ? ' aria-pressed="true"' : '') + '>' + ek[1] + '<kbd class="kbcap66">' + ek[2] + '</kbd>' + '</button>';
     }
     b += '<button type="button" class="rbtn ssave" data-rerrsave="' + id + '"' + (pend.length ? '' : ' disabled') + ' title="' + (pend.length ? 'Save the chosen error detail and jump to the next point (Enter)' : 'Choose Net, Long or Wide first, then press Enter or this button') + '">Save &amp; Next</button>';
-    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("desc_long") || "unset") : "G") + ')">Edit in Point Entry</button>';
+    b += '<span class="polish-edit-delete114">' + '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("desc_long") || "unset") : "G") + ')">Edit in Point Entry</button>' + polishDeleteButton114(id) + '</span>';
     if (rapidUndoStack46.length) b += '<button type="button" class="rbtn" data-rapidundo="1" title="Put back the last error detail you saved (Ctrl+Z)">Undo</button>';
     return sum + '<div class="ra-btns">' + b + '</div>';
   }
@@ -16329,7 +16737,7 @@
       }
     }
     b += '<button type="button" class="rbtn ssave" data-fsave66="' + id + '"' + ' title="Go to the next point (Enter). Shot type and error detail clicks are saved right away.">Next</button>';
-    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("desc_long") || "unset") : "G") + ')">Edit in Point Entry</button>';
+    b += '<span class="polish-edit-delete114">' + '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("desc_long") || "unset") : "G") + ')">Edit in Point Entry</button>' + polishDeleteButton114(id) + '</span>';
     if (rapidUndoStack46.length) b += '<button type="button" class="rbtn" data-rapidundo="1" title="Put back the last final shot details you saved (Ctrl+Z)">Undo</button>';
     return '<div class="ra-btns">' + b + (prev ? '<span class="sprev" title="What Enter will save">&rarr; ' + escapeHtmlV6(engPolish632(Object.assign({}, selQ.info, { row: Object.assign({}, r, { code: prev, notes: "" }) }), prev)) + '</span>' : '') + '</div>';
   }
@@ -16530,7 +16938,7 @@
         b += '<button type="button" class="rbtn kbcorner66" data-rstamp="' + id + '" data-which="' + w + '" title="' + escapeHtmlV6(nm) + ' hit the last shot. Saves it and jumps to the next point (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf(w === 0 ? "tag_start_1" : "serve_2nd") || "unset") : (w + 1)) + ')">' + escapeHtmlV6(short46(nm, 16)) + '<kbd class="kbcap66">' + (window.ttKeymap110 ? window.ttKeymap110.badgeOf(w === 0 ? "tag_start_1" : "serve_2nd") : (w + 1)) + '</kbd>' + '</button>';
       }
     }
-    b += '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("desc_long") || "unset") : "G") + ')">Edit in Point Entry</button>';
+    b += '<span class="polish-edit-delete114">' + '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("desc_long") || "unset") : "G") + ')">Edit in Point Entry</button>' + polishDeleteButton114(id) + '</span>';
     return '<div class="ra-btns">' + b + '</div>';
   }
   function rapidSelectedInfo46() {
@@ -16879,6 +17287,100 @@
     for (var i = 0; i < a.length; i++) if (a[i].row.id === id) return a[i];
     return null;
   }
+  // v1.1.4: Delete an expanded Polish point with Point Entry's existing delete and undo.
+  function polishDeleteButton114(id) {
+    var i = rowIndex(id);
+    if (i < 0 || M.rows[i].type !== "point") return "";
+    return '<button type="button" class="rbtn polish-del114" data-polishdel114="' + escapeHtmlV6(id) + '" data-polishdelmatch114="' + escapeHtmlV6(libCurId || "") + '" title="Delete this point">Delete point</button>';
+  }
+  function polishDeleteQueue114() {
+    var a = analyze();
+    var q = sgActive57() ? sgQueue57(a) : (contActive55() ? contQueue55(a) : activeQueue48(a));
+    return q.map(function (x) { return x.info.row.id; });
+  }
+  function polishDeleteStacks114() {
+    return [rapidUndoStack46, contUndo55, sgUndo57, trimUndoStack].map(function (st) { return { len: st.length, top: st.length ? st[st.length - 1] : null }; });
+  }
+  function polishDeletePoint114(id, matchId) {
+    var i = rowIndex(id);
+    if (i < 0 || M.rows[i].type !== "point") return;
+    if (matchId !== (libCurId || "")) { renderPointsList(); return; }
+    var before = polishDeleteQueue114();
+    var at = before.indexOf(id);
+    var oldTop = shotUndo75.length ? shotUndo75[shotUndo75.length - 1] : null;
+    deleteRow(id);
+    if (rowIndex(id) >= 0) return; // confirmation was canceled
+    var after = polishDeleteQueue114(), next = "";
+    if (at >= 0) {
+      for (var n = at + 1; n < before.length && !next; n++) if (after.indexOf(before[n]) >= 0) next = before[n];
+      for (var p = at - 1; p >= 0 && !next; p--) if (after.indexOf(before[p]) >= 0) next = before[p];
+    }
+    if (!next && after.length) next = after[Math.min(Math.max(at, 0), after.length - 1)];
+    if (polishKeep811 === id) polishKeep811 = "";
+    if (finalPend66.id === id) finalClearPend66();
+    if (shotPend50.id === id) clearShotPend50(false);
+    if (errPend65.id === id) clearErrPend65(false);
+    contKeep58 = contKeep58 === id ? "" : contKeep58;
+    sgKeep60 = sgKeep60 === id ? "" : sgKeep60;
+    var u = shotUndo75.length ? shotUndo75[shotUndo75.length - 1] : null;
+    if (u && u !== oldTop && u.delPoint799 && u.id === id) {
+      u.polishDelete114 = { filter: auditFilter46, player: auditPlayer49, ending: auditEnding48, sub: finalSub66, stacks: polishDeleteStacks114() };
+    }
+    rapidSelId46 = next;
+    renderPointsList();
+    if (next) rapidJump46(next, false);
+    try { setStatus("ok", "Point deleted. (Ctrl+Z to undo)"); } catch (e) {}
+  }
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest("[data-polishdel114]") : null;
+    if (!btn || !((el("pointsList") && el("pointsList").contains(btn)) || (el("rapidAct52") && el("rapidAct52").contains(btn)))) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    btn.blur();
+    polishDeletePoint114(btn.getAttribute("data-polishdel114"), btn.getAttribute("data-polishdelmatch114") || "");
+  }, true);
+
+  document.addEventListener("keydown", function (ev) {
+    var delBtn = ev.target && ev.target.closest ? ev.target.closest("[data-polishdel114]") : null;
+    if (delBtn && (ev.key === "Enter" || ev.key === " ")) delBtn.blur();
+    if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || typeof ev.key !== "string" || currentTab !== "points" || retime75) return;
+    var k = ev.key.toLowerCase();
+    var isUndo = k === "z" && !ev.shiftKey, isRedo = (k === "y" && !ev.shiftKey) || (k === "z" && ev.shiftKey);
+    if (!isUndo && !isRedo) return;
+    if (isTypingTargetV6(ev.target) || isTypingTargetV6(document.activeElement)) return;
+    if (document.querySelector(".ff-modal:not(.hidden)") || (linkRes51 && linkRes51.active)) return;
+    var stack = isUndo ? shotUndo75 : shotRedo75;
+    var u = stack.length ? stack[stack.length - 1] : null;
+    if (!u || !u.delPoint799 || !u.polishDelete114) return;
+    if (u.matchId && libCurId && u.matchId !== libCurId) return;
+    var meta = u.polishDelete114;
+    if (isUndo) {
+      var now = polishDeleteStacks114();
+      var later = now.some(function (st, idx) { return st.len > meta.stacks[idx].len || (st.top && st.top !== meta.stacks[idx].top && st.len >= meta.stacks[idx].len); });
+      if (later) return; // a newer Polish edit is undone first
+    }
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (isUndo) {
+      delPointUndo799();
+      if (rowIndex(u.id) >= 0) {
+        auditFilter46 = meta.filter; auditPlayer49 = meta.player; auditEnding48 = meta.ending; finalSub66 = meta.sub;
+        rapidSelId46 = u.id;
+        if (auditFilter46 === "final-shot" && polishDeleteQueue114().indexOf(u.id) < 0) polishKeep811 = u.id;
+        renderPointsList();
+        var node = el("pointsList").querySelector('[data-rapidrow="' + u.id + '"]');
+        if (node) node.scrollIntoView({ block: "nearest" });
+      }
+    } else {
+      var q = polishDeleteQueue114(), ix = q.indexOf(u.id);
+      delPointRedo799();
+      var remaining = polishDeleteQueue114();
+      var pick = "";
+      for (var j = ix + 1; j > 0 && j < q.length && !pick; j++) if (remaining.indexOf(q[j]) >= 0) pick = q[j];
+      for (var h = ix - 1; h >= 0 && !pick; h--) if (remaining.indexOf(q[h]) >= 0) pick = q[h];
+      rapidSelId46 = pick || remaining[0] || "";
+      renderPointsList();
+    }
+  }, true);
   function rapidHandleClick46(ev) {
     var re53 = closestEl(ev.target, "[data-redit]");
     if (re53) { auditEdit53(re53.getAttribute("data-redit")); return; } // v0.53
@@ -19637,6 +20139,18 @@
   var sbLastKey55 = "";
   var nowPlayingId55 = "";
 
+  // Compare old whole-second starts without changing the saved rows.
+  function roundedCheckStart103(r, st, prevStart, prevEnd, en) {
+    if (!r || isNum(r.tRaw) || !isNum(r.t) || !Number.isInteger(r.t) || st !== r.t) return st;
+    var limit = st;
+    if (prevStart != null && prevStart > limit) limit = prevStart;
+    if (prevEnd != null && prevEnd > limit) limit = prevEnd;
+    if (limit > st && limit < st + 1) {
+      if (en != null && en > st && en < limit - 0.05) return st;
+      return limit;
+    }
+    return st;
+  }
   function rowStart55(r) {
     if (!r || r.type !== "point") return null;
     if (isNum(r.tRaw)) return r.tRaw;
@@ -19668,8 +20182,8 @@
       list.push(it);
       // timeline order: this Start is before the previous timed point's Start, or before that point's End
       if (prev) {
-        if (st < prev.start - 0.05) timeWarn55[r.id] = "Starts before previous point #" + prev.info.pointNo + " (" + fmtT55(prev.start) + ")";
-        else if (prev.end != null && st < prev.end - 0.05) timeWarn55[r.id] = "Starts before previous point #" + prev.info.pointNo + " ended (" + fmtT55(prev.end) + ")";
+        if (roundedCheckStart103(r, st, prev.start, prev.end, enRaw55) < prev.start - 0.05) timeWarn55[r.id] = "Starts before previous point #" + prev.info.pointNo + " (" + fmtT55(prev.start) + ")";
+        else if (prev.end != null && roundedCheckStart103(r, st, prev.start, prev.end, enRaw55) < prev.end - 0.05) timeWarn55[r.id] = "Starts before previous point #" + prev.info.pointNo + " ended (" + fmtT55(prev.end) + ")";
       }
       if (!timeWarn55[r.id] && prev && Math.abs(st - prev.start) < 0.05) timeWarn55[r.id] = "Same start as previous point #" + prev.info.pointNo + " (" + fmtT55(prev.start) + ")";
       if (!timeWarn55[r.id] && enRaw55 != null && enRaw55 <= st + 0.05) timeWarn55[r.id] = "End (" + fmtT55(enRaw55) + ") is not after Start (" + fmtT55(st) + ")";
@@ -20188,8 +20702,8 @@
       if (st != null && en != null && en <= st + 0.05) issues.push({ kind: "order", text: "End (" + fmtT55(en) + ") is not after Start (" + fmtT55(st) + ")" });
       if (st != null && prev && prev.st != null) {
         if (Math.abs(st - prev.st) < 0.05) issues.push({ kind: "order", text: "Same start as #" + prev.no + " (" + fmtT55(prev.st) + ")" });
-        else if (st < prev.st) issues.push({ kind: "order", text: "Starts at " + fmtT55(st) + ", before #" + prev.no + " (" + fmtT55(prev.st) + ")" });
-        else if (prev.en != null && st < prev.en - 0.05) issues.push({ kind: "order", text: "Starts at " + fmtT55(st) + ", before #" + prev.no + " ends (" + fmtT55(prev.en) + ")" });
+        else if (roundedCheckStart103(r, st, prev.st, prev.en, en) < prev.st) issues.push({ kind: "order", text: "Starts at " + fmtT55(st) + ", before #" + prev.no + " (" + fmtT55(prev.st) + ")" });
+        else if (prev.en != null && roundedCheckStart103(r, st, prev.st, prev.en, en) < prev.en - 0.05) issues.push({ kind: "order", text: "Starts at " + fmtT55(st) + ", before #" + prev.no + " ends (" + fmtT55(prev.en) + ")" });
       }
       var gapInfo7915 = null; // v0.79.15
       if (prev && prev.en != null && st != null && st >= prev.en && !gapDismissed7915(r, st)) {
@@ -20284,8 +20798,8 @@
       '<span class="sg-nudges57">' + contNudgeBtns58(id, "end", en != null) + '</span>' +
       '<button type="button" class="rbtn sgset57 kbcorner66" data-cend55="' + id + '" title="Set this point\'s End to the current video time and save (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("tag_end") || "unset") : "E") + ')">Tag here <kbd class="kbcap66">' + (window.ttKeymap110 ? window.ttKeymap110.badgeOf("tag_end") : "E") + '</kbd></button>' +
       '<button type="button" class="rbtn sglook57" data-clook58="end" data-cid58="' + id + '"' + (en == null ? " disabled" : "") + ' title="Play from 1.5 seconds before this point\'s End to 0.3 seconds after it">&#9654; Look at end</button></div>';
-    var b = '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("desc_long") || "unset") : "G") + ')">Edit in Point Entry</button>' +
-      '<button type="button" class="rbtn cdel55" data-cdel55="' + id + '" title="Delete this point, for example a point that was tagged twice. Asks first; Ctrl+Z puts it back.">Delete point</button>' +
+    var b = '<span class="polish-edit-delete114">' + '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("desc_long") || "unset") : "G") + ')">Edit in Point Entry</button>' + polishDeleteButton114(id) + '</span>' +
+
       '<button type="button" class="rbtn sgnext57 kbcorner66" data-cnext60="1" title="Go on to the next item in this list (Enter)">Next <kbd class="kbcap66 kbwide691">Enter</kbd></button>'; // v0.60
     b = moveChronBtnHtml7912(id, true) + gapBtnHtml7915(selQ, true) + b; // v0.79.12; v0.79.15
     return sum + rowS + rowE + '<div class="ra-btns" style="margin-top:6px">' + b + '</div>';
@@ -20350,7 +20864,7 @@
     var i = rowIndex(id);
     if (i < 0 || M.rows[i].type !== "point") return false;
     if (!(VP.mode === "yt" || VP.mode === "local")) { contMsg55 = "Load the match video first."; renderPointsList(); return false; }
-    var r = M.rows[i], now = Math.max(0, Math.round(playerTime() * 10) / 10);
+    var r = M.rows[i], now = Math.max(0, which === "start" ? playerTime() : Math.round(playerTime() * 10) / 10);
     var oldQ = contQueue55(analyze()), before = contSnap55(r);
     if (which === "start") {
       r.tRaw = now; r.t = Math.floor(now); r.timestamp = fmtTime(r.t);
@@ -20961,7 +21475,7 @@
   function applyPolishTlMark101(scope) {
     if (!scope || !scope.querySelectorAll) return;
     var curId = (scope.querySelector(".sg-tl57") && scope.querySelector(".sg-tl57").getAttribute("data-sgtl57")) || "";
-    var active = (polishTlMark101.mark && polishTlMark101.ptId === curId) ? polishTlMark101.mark : "";
+    var active = (polishTlMark101 && polishTlMark101.mark && polishTlMark101.ptId === curId) ? polishTlMark101.mark : "";
     var rows = scope.querySelectorAll("[data-mark-row]");
     var hasActiveRow = false;
     for (var i = 0; i < rows.length; i++) {
@@ -21056,7 +21570,7 @@
     var canOk796 = sm.bad && sgAdvisoryOnly796(selQ.issues);
     var sum = '<div class="ra-sum sg-sum57 sg-head796" title="The point you are working on">' +
       '<div class="sg-h1-796"><span class="sg-id796">#' + selQ.info.pointNo + ' \u00b7 ' + escapeHtmlV6(ctx46(selQ.info)) + (srvName53(selQ.info) ? ' \u00b7 Srv: ' + escapeHtmlV6(srvName53(selQ.info)) : '') + (serveKindOf(r.code) === "df" ? ' \u00b7 Double fault' : '') + '</span>' +
-      '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("desc_long") || "unset") : "G") + ')">Edit in Point Entry</button></div>' +
+      '<span class="polish-edit-delete114">' + '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("desc_long") || "unset") : "G") + ')">Edit in Point Entry</button>' + polishDeleteButton114(id) + '</span>' + '</div>' +
       '<div class="sg-h2-796"><span class="sg-gap796">' + gapTxt + '</span>' +
       (sm.bad ? '<span class="sgsum57 bad bar">' + escapeHtmlV6(selQ.issues.join(" \u00b7 ")) + '</span>' : (id === sgKeep60 && sgEffSub57(sgList57(analyze())) === "errors" ? '<span class="cissue55 fixed60" title="No problems left on this one. It stays here until you press Next (Enter) or pick another row.">Fixed</span>' : '')) +
       (canOk796 ? '<button type="button" class="sgok796" data-sgok796="' + id + '" title="This serve gap is fine as it is (for example a let or a long rest). Hide this warning. It comes back if you change the 1st Fault or 2nd Serve time. Ctrl+Z undoes it.">Looks OK</button>' : '') +
@@ -25290,6 +25804,7 @@ var TTBrowserMp4Exporter = (function () {
     } finally { shotApplying75 = false; }
   }
   function shotUndoLast75() {
+    if (shotUndo75.length && shotUndo75[shotUndo75.length - 1].setOver114) return false;
     if (shotUndo75.length && (shotUndo75[shotUndo75.length - 1].delPoint799 || shotUndo75[shotUndo75.length - 1].insPoint7912 || shotUndo75[shotUndo75.length - 1].movePoint7912 || shotUndo75[shotUndo75.length - 1].dead7915 || shotUndo75[shotUndo75.length - 1].gapok7915)) return false; // v0.79.9: handled by the Delete Point undo; v0.79.12: insert undo; v0.79.15: long gap undo
     while (shotUndo75.length) {
       if (shotUndo75[shotUndo75.length - 1].delPoint799 || shotUndo75[shotUndo75.length - 1].insPoint7912 || shotUndo75[shotUndo75.length - 1].movePoint7912 || shotUndo75[shotUndo75.length - 1].dead7915 || shotUndo75[shotUndo75.length - 1].gapok7915) return false;
@@ -25305,6 +25820,7 @@ var TTBrowserMp4Exporter = (function () {
     return false;
   }
   function shotRedoLast75() {
+    if (shotRedo75.length && shotRedo75[shotRedo75.length - 1].setOver114) return false;
     if (shotRedo75.length && (shotRedo75[shotRedo75.length - 1].delPoint799 || shotRedo75[shotRedo75.length - 1].insPoint7912 || shotRedo75[shotRedo75.length - 1].movePoint7912)) return false; // v0.79.9; v0.79.12
     while (shotRedo75.length) {
       if (shotRedo75[shotRedo75.length - 1].delPoint799 || shotRedo75[shotRedo75.length - 1].insPoint7912 || shotRedo75[shotRedo75.length - 1].movePoint7912) return false;
@@ -26105,13 +26621,34 @@ var TTBrowserMp4Exporter = (function () {
     if (srOpen791 && rvIsDf800(c) && !srSkipDf800) return true; // v0.80.0
     return !serveQualNA78(c);
   }
+  function srButtonAvailable115() {
+    var p = activeRow();
+    if (!p || p.type !== "point" || currentTab !== "entry") return false;
+    var sp = splitCode(elCodeInput.value || p.code || "");
+    var c = sp.core;
+    if (/^(?:df|123d?|12d)[nwg]*$/i.test(c)) return true;
+    if (/^(?:1|2|12)a$/i.test(c)) return true;
+    var parts = parseCoreParts(c);
+    if (/r/i.test(parts.prefix)) return true;
+    if (parts.outcome === "R") return true;
+    return sp.flags.some(function (f) { return RQ_FLAGS.indexOf(f) >= 0; });
+  }
+
+  function fsrUpdateTop115() {
+    var f = el("btnFsrOpen800");
+    if (f) f.disabled = !fsrOpen800 && !(pointRows().length && fsrList800().length);
+    if (typeof window.ttSyncReview115 === "function") window.ttSyncReview115();
+  }
+
   function srUpdateButton791() {
     var b = el("btnSrReplay791");
     if (!b) return;
     var ok = srAvailable791();
-    b.classList.toggle("hidden", !ok);
-    b.disabled = !ok;
-    if (srOpen791 && !srWalk800 && (!ok || !activeRow() || activeRow().id !== srPointId791)) srClose791(false); // v0.80.0: not while walking to the next point
+    b.classList.remove("hidden");
+    b.disabled = !srButtonAvailable115();
+    var topAllowed115 = srTopOpened115 && srButtonAvailable115();
+    if (srOpen791 && !srWalk800 && ((!ok && !topAllowed115) || !activeRow() || activeRow().id !== srPointId791)) srClose791(false); // v0.80.0: not while walking to the next point
+    if (typeof fsrUpdateTop115 === "function") fsrUpdateTop115();
   }
   function srPrevPointFloor791(p) {
     var rows = M.rows, idx = rows.indexOf(p), best = null;
@@ -26234,9 +26771,11 @@ var TTBrowserMp4Exporter = (function () {
       b.addEventListener("click", function (ev) { ev.preventDefault(); srPick791(b.getAttribute("data-srq791")); b.blur(); });
     });
   }
-  function srOpen791Fn() {
+  var srTopOpened115 = false;
+  function srOpen791Fn(fromTop115) {
     var p = activeRow();
-    if (!p || !srAvailable791()) return;
+    if (!p || (fromTop115 ? !srButtonAvailable115() : !srAvailable791())) return;
+    srTopOpened115 = Boolean(fromTop115);
     srOpen791 = true; srStep791 = 1; srPointId791 = p.id;
     try { syncButtonHighlights(); } catch (eQ811) {} // v0.81.1: refresh the mid-rally quality look
     try { if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur(); } catch (eB) {}
@@ -26282,7 +26821,7 @@ var TTBrowserMp4Exporter = (function () {
   }
   (function srInit791() {
     var b = el("btnSrReplay791");
-    if (b) b.addEventListener("click", function (ev) { ev.preventDefault(); if (srOpen791) srClose791(true); else srOpen791Fn(); this.blur(); });
+    if (b) b.addEventListener("click", function (ev) { ev.preventDefault(); if (srOpen791) srClose791(true); else srOpen791Fn(true); this.blur(); });
     window.addEventListener("keydown", function (ev) {
       if (!srOpen791) return;
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
@@ -26541,11 +27080,12 @@ var TTBrowserMp4Exporter = (function () {
 
   (function rvInit800() {
     var _sync800 = syncButtonHighlights;
-    syncButtonHighlights = function () { var r = _sync800.apply(this, arguments); try { serveWaitUpdate800(); } catch (e) {} try { if (fsrOpen800) { fsrApplyQuality800(); } } catch (e2) {} return r; };
+    syncButtonHighlights = function () { var r = _sync800.apply(this, arguments); try { serveWaitUpdate800(); } catch (e) {} try { if (fsrOpen800) { fsrApplyQuality800(); } } catch (e2) {} try { fsrUpdateTop115(); } catch (e3) {} return r; };
     var _sel800 = selectPoint;
-    selectPoint = function () { var r = _sel800.apply(this, arguments); try { serveWaitUpdate800(); } catch (e) {} try { fsrOnPointChanged800(); } catch (e2) {} return r; };
+    selectPoint = function () { var r = _sel800.apply(this, arguments); try { serveWaitUpdate800(); } catch (e) {} try { fsrOnPointChanged800(); } catch (e2) {} try { srUpdateButton791(); } catch (e3) {} return r; };
     var _tab800 = showTab;
-    showTab = function (name) { var r = _tab800.apply(this, arguments); try { if (fsrOpen800 && name !== "entry") fsrClose800(); } catch (e) {} try { serveWaitUpdate800(); } catch (e2) {} return r; };
+    showTab = function (name) { var r = _tab800.apply(this, arguments); try { if (fsrOpen800 && name !== "entry") fsrClose800(); } catch (e) {} try { serveWaitUpdate800(); } catch (e2) {} try { srUpdateButton791(); } catch (e3) {} return r; };
+    window.ttRefreshReview115 = function () { srUpdateButton791(); };
     var b1 = el("btnFsrOpen800"); if (b1) b1.addEventListener("click", function () { if (fsrOpen800) fsrClose800(); else fsrOpen800Fn(false); this.blur(); });
     var b2 = el("btnFsrPolish800"); if (b2) b2.addEventListener("click", function () { fsrOpen800Fn(true); this.blur(); });
     var b3 = el("btnSrPolish800"); if (b3) b3.addEventListener("click", function () {
@@ -28794,7 +29334,7 @@ var TTBrowserMp4Exporter = (function () {
 </body>
 </html>
 <script>
-/* v0.81.1: Point Entry layout. Final Shot Review moves into the Hit By row when it fits; the Serve / Return review button matches the pill buttons. */
+/* v1.1.5: Point Entry review buttons sit next to Replay. */
 (function () {
   var fsr = document.getElementById("btnFsrOpen800");
   var grid = document.getElementById("finalShotGrid");
@@ -28805,19 +29345,9 @@ var TTBrowserMp4Exporter = (function () {
     sr.setAttribute("aria-label", sr.title);
   }
   if (fsr) fsr.title = "Final Shot Review: walk through the match and check each final shot in place";
-  var home = fsr && fsr.parentNode;
+  var home = document.getElementById("reviewRow115");
   function place() {
-    if (!fsr || !grid || !home) return;
-    var row = grid.parentNode;
-    if (fsr.parentNode !== row) row.appendChild(fsr);
-    row.classList.add("hitby-row811");
-    fsr.classList.add("fsr-inhitby811");
-    // if it does not fit on one line, put it back in the Serve quality row
-    var fits = row.scrollWidth <= row.clientWidth + 1 && fsr.getBoundingClientRect().top < grid.getBoundingClientRect().bottom;
-    if (!fits) {
-      home.appendChild(fsr);
-      fsr.classList.remove("fsr-inhitby811");
-    }
+    if (fsr && home && fsr.parentNode !== home) home.appendChild(fsr);
   }
   var css = document.createElement("style");
   css.textContent = "#btnSrReplay791{height:36px;min-width:36px;font-size:18px;border:1px solid #bdc1c6;border-radius:999px;color:#174ea6;font-weight:600}" +
@@ -28844,5 +29374,66 @@ var TTBrowserMp4Exporter = (function () {
     if (window.TTTabs && typeof window.TTTabs.saveBeforeLeaving === "function") window.TTTabs.saveBeforeLeaving();
     var w = window.open("./detailer.html", "tt-doubles"); if (w) { try { w.focus(); } catch (eF) {} } else { window.location.href = "./detailer.html"; }
   });
+})();
+</script>
+
+<script id="tt115ReviewStyle">
+(function () {
+  var replay = document.getElementById("btnSeekPoint");
+  var buttons = [document.getElementById("btnSrReplay791"), document.getElementById("btnFsrOpen800")];
+  var props = ["font-family","font-size","font-weight","font-style","line-height","letter-spacing","height","min-height","max-height","padding-top","padding-right","padding-bottom","padding-left","border-top-width","border-right-width","border-bottom-width","border-top-style","border-right-style","border-bottom-style","border-left-style","border-left-width","border-radius","box-sizing","display","align-items","justify-content","white-space","box-shadow"];
+  var colors = ["background-color","background-image","color","border-top-color","border-right-color","border-bottom-color","border-left-color"];
+  var normal = {};
+  function sync() {
+    if (!replay || !replay.getClientRects().length) return;
+    var cs = getComputedStyle(replay);
+    if (!replay.matches(":hover")) colors.forEach(function (p) { normal[p] = cs.getPropertyValue(p); });
+    buttons.forEach(function (b) {
+      if (!b) return;
+      var list = props.concat(b.disabled ? [] : colors);
+      list.forEach(function (p) {
+        var v = cs.getPropertyValue(p);
+        if (colors.indexOf(p) >= 0 && !(b.matches(":hover") && replay.matches(":hover"))) {
+          if (b.matches(":hover")) {
+            if (p === "background-color") v = replay.matches(":hover") ? cs.getPropertyValue(p) : "rgb(241, 243, 244)";
+            else v = normal[p] || v;
+          } else if (normal[p] !== undefined) v = normal[p];
+        }
+        if (b.style.getPropertyValue(p) !== v) b.style.setProperty(p, v, "important");
+      });
+      if (b.disabled) colors.forEach(function (p) { if (b.style.getPropertyValue(p)) b.style.removeProperty(p); });
+    });
+  }
+  window.ttSyncReview115 = sync;
+  sync();
+  window.addEventListener("resize", sync);
+  [replay].concat(buttons).forEach(function (b) {
+    if (!b) return;
+    b.addEventListener("mouseenter", sync);
+    b.addEventListener("mouseleave", function () { setTimeout(sync, 0); });
+  });
+  setInterval(function () {
+    if (typeof window.ttRefreshReview115 === "function") window.ttRefreshReview115();
+    else sync();
+  }, 500);
+})();
+</script>
+
+<script id="tt115QualityLabels">
+(function () {
+  var sq = document.getElementById("serveQualRow78");
+  var rq = sq && sq.nextElementSibling;
+  if (!sq || !rq) return;
+  var a = sq.querySelector(".inline-lbl"), b = rq.querySelector(".inline-lbl");
+  function align() {
+    var w = b.getBoundingClientRect().width;
+    if (!w) return;
+    var cs = getComputedStyle(b);
+    var values = {"flex":"0 0 "+w+"px","width":w+"px","min-width":w+"px","max-width":w+"px","box-sizing":"border-box","margin-left":cs.marginLeft,"margin-right":cs.marginRight};
+    Object.keys(values).forEach(function (k) { a.style.setProperty(k, values[k], "important"); });
+  }
+  align();
+  if (window.ResizeObserver) new ResizeObserver(align).observe(b);
+  window.addEventListener("resize", align);
 })();
 </script>
