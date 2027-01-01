@@ -116,7 +116,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Detailer</title>
 <!--
-  TennisTracker Detailer v0.02.5
+  TennisTracker Detailer v0.02.6
+  v0.02.6: The Undo button now reads Undo last change, with the specific change shown beside it.
   v0.02.5: Undo now names the action, what changed and which shot. Clear shot details on this shot describes what the button clears. The Video Adjustment card is now called Video Tag Adjustment.
   v0.02.4: Point information now appears in matching cards beside the video. Undo names the edit it will reverse. Video Adjustment now holds all timing controls, with a separate Time adjustment row, and the clear and shot position labels explain what they mean.
   v0.02.3: Larger video with a bigger point description beside it. The shot timeline matches the video width and keeps the selected shot centered, and its arrows move the video one shot at a time, including on points with estimated times. Video Adjustment holds Play, Replay, one set of time and frame nudges, Set contact and Time adjustment. Navigate and the other controls are arranged in wider, shorter rows.
@@ -1284,11 +1285,27 @@
     html body .main #timingBox .work-head { gap:4px; padding-left:8px; padding-right:8px; }
     html body .main #timingBox .work-head h2 { margin-right:2px; }
   }
+
+  /* v0.02.6 */
+  html body .main #navigateCard .nav-line23 > .undo-group26 {
+    display:flex; align-items:center; gap:7px; min-width:0; padding:0;
+    height:auto; min-height:32px;
+  }
+  html body .main #navigateCard .undo-group26 #btnUndo {
+    flex:0 0 auto; width:auto; display:block; padding:0 8px !important;
+    white-space:nowrap; line-height:30px; overflow:visible;
+  }
+  html body .main #navigateCard #undoDetail26 {
+    display:block; flex:1 1 auto; min-width:0; overflow:visible;
+    font-size:12.5px; font-weight:400; line-height:15px; color:#5f6368;
+    white-space:normal; overflow-wrap:break-word; text-overflow:clip;
+  }
+  html body .main #navigateCard #undoDetail26:empty { display:none; }
 </style>
 <script>
 (function () {
   "use strict";
-  var page = "detailer", version = "0.02.5", outdated = false;
+  var page = "detailer", version = "0.02.6", outdated = false;
   var KEY = "tennisTracker.pageVersions";
   var LIB = "tennisTrackerWebTagger.libraryV1";
   var nativeSet = Storage.prototype.setItem, nativeRemove = Storage.prototype.removeItem;
@@ -1700,7 +1717,7 @@
 </div>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Detailer v0.02.5</small></div>
+  <div class="brand">TennisTracker <small>Detailer v0.02.6</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <button type="button" class="back-btn" id="btnBackTagger" title="Return to the Tagger tab without reloading it">Back to Tagger</button>
   <div class="match-sel-wrap">
@@ -1806,7 +1823,7 @@
           <option value="rally">Middle rally shots</option>
           <option value="anchors">Serves and final shots</option>
         </select></div>
-   <div class="nav-line23 nav-shot23"><button type="button" class="btn-small kbcorner" id="btnPrevShot" title="Previous shot ([ or Up Arrow)">Prev <kbd class="kbcap">[</kbd></button><button type="button" class="btn-small kbcorner" id="btnNextShot" title="Next shot (] or Down Arrow)">Next <kbd class="kbcap">]</kbd></button><button type="button" class="btn-small" id="btnUndo" title="Undo last edit (Ctrl+Z)" disabled>Undo</button></div>
+   <div class="nav-line23 nav-shot23"><button type="button" class="btn-small kbcorner" id="btnPrevShot" title="Previous shot ([ or Up Arrow)">Prev <kbd class="kbcap">[</kbd></button><button type="button" class="btn-small kbcorner" id="btnNextShot" title="Next shot (] or Down Arrow)">Next <kbd class="kbcap">]</kbd></button><span class="undo-group26"><button type="button" class="btn-small" id="btnUndo" title="Nothing to undo" aria-describedby="undoDetail26" disabled>Undo last change</button><span id="undoDetail26"></span></span></div>
    
    
  <div class="card serve-mode-card" id="serveModeCard">
@@ -3986,17 +4003,15 @@
     el("btnPrevShot").disabled = idx <= 0;
     el("btnNextShot").disabled = idx < 0 || idx >= state.filteredShots.length - 1;
     var undoBtn24 = el("btnUndo");
+    var undoDetail26 = el("undoDetail26");
     var lastUndo24 = state.undoStack.length ? state.undoStack[state.undoStack.length - 1] : null;
-    undoBtn24.disabled = !lastUndo24;
-    undoBtn24.textContent = "";
-    var undoText24 = document.createElement("span");
-    undoText24.className = "undo-text24";
     var undoDesc24 = lastUndo24 ? (lastUndo24.description || lastUndo24.label || "last edit") : "";
-    undoText24.textContent = lastUndo24 ? ("Undo: " + undoDesc24) : "Undo";
-    undoBtn24.appendChild(undoText24);
-    var undoTitle24 = lastUndo24 ? ("Undo: " + undoDesc24 + ", Point " + lastUndo24.pointIndex + " (Ctrl+Z)") : "Nothing to undo";
-    undoBtn24.title = undoTitle24;
-    undoBtn24.setAttribute("aria-label", lastUndo24 ? undoTitle24 : "Undo");
+    undoBtn24.disabled = !lastUndo24;
+    undoBtn24.textContent = "Undo last change";
+    undoDetail26.textContent = undoDesc24;
+    undoDetail26.title = lastUndo24 ? (undoDesc24 + ", Point " + lastUndo24.pointIndex) : "";
+    undoBtn24.title = lastUndo24 ? ("Undo last change: " + undoDesc24 + ", Point " + lastUndo24.pointIndex + " (Ctrl+Z)") : "Nothing to undo";
+    undoBtn24.setAttribute("aria-label", "Undo last change");
     var curPi2 = s ? s.pointIndex : 0;
     el("btnPrevPt").disabled = !state.points.length || curPi2 <= state.points[0].pointIndex;
     el("btnNextPt").disabled = !state.points.length || curPi2 >= state.points[state.points.length - 1].pointIndex;
