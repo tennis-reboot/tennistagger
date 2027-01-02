@@ -116,8 +116,10 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Library</title>
 <!--
-  TennisTracker Library v1.0.4
-  v1.0.4: Detailer added to the top bar as a preview.
+  TennisTracker Library v1.1.2
+  v1.1.2: Import / Merge now keeps edited copies. If a match in the file is the same as one already here, nothing changes. If one copy has everything the other has plus more (every difference is a blank that is filled in on the other side), the fuller copy is kept and the older copy goes to Recently Deleted. If each copy has something the other does not, or the same detail was changed differently in both, the incoming match is added as a separate copy with a new id and the one already here is left as it is. Merging the same file again does not add the copy twice. Each match shows its last edit date.
+  v1.1.1: Detailer added to the top bar as a preview.
+  v1.1.0: TT 1.1. Connect library file and Relink Library say the browser will ask for permission to save changes. The warning before opening a library file says more clearly when browser data has not been saved. If no library file is connected, it offers Save as new file before closing. The match list shows Browser data only when no library file is connected.
   v1.0.3: The Connect library file and Relink Library buttons now say that the browser will ask for permission to save changes. The warning shown before opening a library file now clearly says when data stored in the browser has not been saved. If no library file is connected, it offers Save as new file before closing. The match list now shows Browser data only when no library file is connected.
   v1.0.2: Open Library File now opens that file as it is, and closes the library that was open before. It does not merge the browser copy into the file. If the browser library has changes that are not saved to a file, it asks Save before closing, Discard, or Cancel. Import / Merge library file is still the way to merge.
   v1.0.1: Test folder support: a shared test shim keeps test copies from touching the real saved data. No other change.
@@ -482,7 +484,7 @@
 <script>
 (function () {
   "use strict";
-  var page="library", version="1.0.3", outdated=false;
+  var page="library", version="1.0.4", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -880,7 +882,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Library v1.0.4</small></div>
+  <div class="brand">TennisTracker <small>Library v1.1.2</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./detailer.html">Detailer <small class="tt-nav-preview">Preview</small></a><a href="./library.html" class="active" aria-current="page">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">No library loaded yet</div>
 </header>
@@ -909,7 +911,7 @@
       <button type="button" id="btnLoadStorage" class="hidden" title="Switch back to the library saved in this browser">Back to Browser Library</button>
       <button type="button" id="btnOpenLink" title="Open one of your library files and link it, so Save Library writes straight back to it. The library in that file replaces the one shown now (nothing in the other library's file is changed).">Open Library File&hellip;</button>
       <input type="file" id="fileInput" accept=".json,application/json" class="hidden">
-      <button type="button" id="btnMergeJson" title="Add every match from another library file or a single-match file to this library. Matches already here are skipped; nothing here is replaced or deleted.">Import / Merge library file</button>
+      <button type="button" id="btnMergeJson" title="Add matches from another library file or a single-match file. A match that is the same as one here is skipped. If one copy has everything the other has plus more, the fuller copy is kept and the older copy goes to Recently Deleted. If each copy has something the other does not, the incoming match is added as a separate copy.">Import / Merge library file</button>
       <input type="file" id="mergeInput" accept=".json,application/json" class="hidden">
       <span class="sep"></span>
       <label class="inline">Library owner <input type="text" id="ownerInput" placeholder="(none)" style="width:140px"></label>
@@ -2655,7 +2657,7 @@
     if (!e.id) e.id = uid();
     var note = "";
     var cur = entryById(e.id);
-    var replaced = t.reason === "replaced" || t.reason === "sv-replace" || t.reason === "sync-merge";
+    var replaced = t.reason === "replaced" || t.reason === "sv-replace" || t.reason === "sync-merge" || t.reason === "merge-newer";
     if (cur && !replaced) {
       LIB.trash.splice(ti, 1);
       return "already";
@@ -2766,6 +2768,7 @@
     if (r === "replaced") return "Replaced on import";
     if (r === "sv-replace") return "Replaced by SwingVision import in Tagger";
     if (r === "sync-merge") return "Replaced during relink merge";
+    if (r === "merge-newer") return "Replaced by a newer copy during Import / Merge";
     return "Deleted";
   }
   function renderTrash137() {
@@ -3620,6 +3623,165 @@
       el("mc13New").onclick = function () { finish("new"); };
     });
   }
+  /* ---------- v1.0.5: Import / Merge keeps edited copies ("forks copy, edits overwrite") ----------
+     Two copies of the same match are compared field by field and point by point.
+     - Same content (ignoring ids, created/updated times and screen-only Tagger state): duplicate, skipped.
+     - Every difference is "empty on one side, filled on the other", all in the same direction: the filled side
+       contains the other. The fuller copy wins; a replaced library copy goes to Recently Deleted.
+     - Any field filled on both sides with different values, or additions on both sides: fork. The incoming
+       match is added as a separate copy with a new id; the library copy is left as it is. */
+  var MG_UI_STATE305 = { activeId: 1, setupCollapsed: 1, autoPause: 1, g1ReminderDone: 1, scoringSetInSetup813: 1 };
+  var MG_ENTRY_SKIP305 = { id: 1, updatedAt: 1, createdAt: 1, state: 1, match: 1, rows: 1, deletedAt: 1, reason: 1,
+    trashKids137: 1, trashIndex137: 1, trashLatest137: 1 };
+  function mgEmpty305(v) {
+    if (v === undefined || v === null) return true;
+    if (typeof v === "string") return v.trim() === "";
+    if (Array.isArray(v)) return v.every(mgEmpty305);
+    if (typeof v === "object") return Object.keys(v).every(function (k) { return mgEmpty305(v[k]); });
+    return false;
+  }
+  function mgCanon305(v) {
+    if (Array.isArray(v)) {
+      var a = v.map(mgCanon305);
+      while (a.length && mgEmpty305(a[a.length - 1])) a.pop();
+      return a;
+    }
+    if (v && typeof v === "object") {
+      var o = {};
+      Object.keys(v).sort().forEach(function (k) { if (!mgEmpty305(v[k])) o[k] = mgCanon305(v[k]); });
+      return o;
+    }
+    if (typeof v === "string") return v.trim();
+    return v;
+  }
+  function mgEq305(a, b) { return JSON.stringify(mgCanon305(a)) === JSON.stringify(mgCanon305(b)); }
+  // 1: x empty, y filled (y has an addition). -1: y empty, x filled. 2: both filled and different. 0: same.
+  function mgRel305(x, y) {
+    var ex = mgEmpty305(x), ey = mgEmpty305(y);
+    if (ex && ey) return 0;
+    if (ex) return 1;
+    if (ey) return -1;
+    if (Array.isArray(x) && Array.isArray(y)) {
+      var cx = mgCanon305(x), cy = mgCanon305(y), addX = false, addY = false;
+      for (var i = 0; i < Math.max(cx.length, cy.length); i++) {
+        if (i >= cx.length) { if (!mgEmpty305(cy[i])) addY = true; continue; }
+        if (i >= cy.length) { if (!mgEmpty305(cx[i])) addX = true; continue; }
+        var r = mgRel305(cx[i], cy[i]);
+        if (r === 2) return 2;
+        if (r === 1) addY = true;
+        if (r === -1) addX = true;
+      }
+      if (addX && addY) return 2;
+      return addY ? 1 : (addX ? -1 : 0);
+    }
+    if (typeof x === "object" && typeof y === "object" && !Array.isArray(x) && !Array.isArray(y)) {
+      var keys = {}, ax = false, ay = false;
+      Object.keys(x).forEach(function (k) { keys[k] = 1; });
+      Object.keys(y).forEach(function (k) { keys[k] = 1; });
+      var ks = Object.keys(keys);
+      for (var j = 0; j < ks.length; j++) {
+        var rr = mgRel305(x[ks[j]], y[ks[j]]);
+        if (rr === 2) return 2;
+        if (rr === 1) ay = true;
+        if (rr === -1) ax = true;
+      }
+      if (ax && ay) return 2;
+      return ay ? 1 : (ax ? -1 : 0);
+    }
+    return mgEq305(x, y) ? 0 : 2;
+  }
+  function mgTimeText305(sec) {
+    if (typeof sec !== "number" || !isFinite(sec)) return "";
+    var s = Math.max(0, Math.floor(sec)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    var mm = (h && m < 10 ? "0" : "") + m, rr2 = (r < 10 ? "0" : "") + r;
+    return (h ? h + ":" : "") + mm + ":" + rr2;
+  }
+  function mgRows305(e) {
+    var p = payloadOf(e) || {};
+    var pr = Array.isArray(p.rows) ? p.rows : null;
+    var sr = e && e.state && typeof e.state === "object" && Array.isArray(e.state.rows) ? e.state.rows : null;
+    var base = pr || sr || [], other = pr && sr && sr.length === pr.length ? sr : null;
+    return base.map(function (r, i) {
+      var o = {};
+      if (r && typeof r === "object") Object.keys(r).forEach(function (k) { o[k] = r[k]; });
+      var s = other ? other[i] : (!pr && sr ? sr[i] : null);
+      if (s && typeof s === "object" && (s.type || "") === (o.type || "")) {
+        Object.keys(s).forEach(function (k) {
+          if (k === "id") return;
+          if (k === "t") { if (mgEmpty305(o.timestamp) && typeof s.t === "number") o.timestamp = mgTimeText305(s.t); return; }
+          if (!(k in o) || mgEmpty305(o[k])) { if (!mgEmpty305(s[k])) o[k] = s[k]; }
+        });
+      }
+      delete o.id;
+      if (o.type === "set" || o.type === "game") delete o.label; // "Set 1" / "Game 1" labels are generated from position
+      if (Array.isArray(o.roles)) { o.roles = o.roles.slice(); while (o.roles.length && mgEmpty305(o.roles[o.roles.length - 1])) o.roles.pop(); }
+      return o;
+    });
+  }
+  function mgView305(e) {
+    var v = {}, p = payloadOf(e) || {};
+    Object.keys(e || {}).forEach(function (k) { if (!MG_ENTRY_SKIP305[k]) v["e." + k] = e[k]; });
+    if (p && p !== e) Object.keys(p).forEach(function (k) { if (k !== "rows") v["m." + k] = p[k]; });
+    if (e && typeof e.title === "string" && e.title.trim()) v["m.matchNickname"] = e.title;
+    delete v["e.title"]; delete v["e.titleAuto"];
+    if (e && e.state && typeof e.state === "object") {
+      Object.keys(e.state).forEach(function (k) {
+        if (k === "rows" || MG_UI_STATE305[k]) return;
+        var key = "m." + k;
+        if (k === "players" && Array.isArray(e.state.players)) {
+          var sp = mgCanon305(e.state.players);
+          if (!(key in v) || mgEmpty305(v[key])) v[key] = sp;
+          return;
+        }
+        if (!(key in v) || mgEmpty305(v[key])) { if (!mgEmpty305(e.state[k])) v[key] = e.state[k]; }
+      });
+    }
+    if (Array.isArray(v["m.players"])) v["m.players"] = mgCanon305(v["m.players"]);
+    v.rows = mgRows305(e);
+    return v;
+  }
+  // Compares library copy L with incoming copy I.
+  // "same" | "in" (incoming contains library) | "lib" (library contains incoming) | "fork"
+  function mgCompare305(libE, incE) {
+    var L = mgView305(libE), I = mgView305(incE);
+    var addI = false, addL = false, keys = {};
+    Object.keys(L).forEach(function (k) { keys[k] = 1; });
+    Object.keys(I).forEach(function (k) { keys[k] = 1; });
+    var ks = Object.keys(keys);
+    for (var i = 0; i < ks.length; i++) {
+      var k = ks[i];
+      if (k === "rows") continue;
+      var r = mgRel305(L[k], I[k]);
+      if (r === 2) return "fork";
+      if (r === 1) addI = true;
+      if (r === -1) addL = true;
+    }
+    var lr = L.rows, ir = I.rows;
+    for (var j = 0; j < Math.max(lr.length, ir.length); j++) {
+      if (j >= lr.length) { if (!mgEmpty305(ir[j])) addI = true; continue; }
+      if (j >= ir.length) { if (!mgEmpty305(lr[j])) addL = true; continue; }
+      var q = mgRel305(lr[j], ir[j]);
+      if (q === 2) return "fork";
+      if (q === 1) addI = true;
+      if (q === -1) addL = true;
+    }
+    if (addI && addL) return "fork";
+    return addI ? "in" : (addL ? "lib" : "same");
+  }
+  function mgContentKey305(e, noLink) {
+    try {
+      var v = mgView305(e);
+      if (noLink) LINK_FIELDS.forEach(function (k) { delete v["e." + k]; }); // a copied tight cut may point at a copied full cut
+      return JSON.stringify(mgCanon305(v));
+    } catch (x) { return null; }
+  }
+  function mgEditedText305(e) {
+    var t = e && typeof e.updatedAt === "string" ? Date.parse(e.updatedAt) : NaN;
+    if (!isFinite(t)) return "";
+    var d = new Date(t);
+    return "Edited " + d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  }
+
   async function mergeJsonText(text, name) {
     var o;
     try { o = JSON.parse(text); } catch (e) { msg(name + " is not a JSON file that can be read.", true); return; }
@@ -3639,72 +3801,98 @@
     if (!LIB) LIB = { schema: LIB_SCHEMA, app: "TennisTracker", updatedAt: nowIso(), latestMatchId: "", matches: [] };
     ensureIds();
     var byId = {}, prints = {};
-    LIB.matches.forEach(function (e, idx) {
-      if (e && typeof e === "object") {
-        if (e.id) byId[e.id] = idx;
-        prints[libFingerprint(e)] = true;
-      }
-    });
-    var added = 0, replaced = 0, skipped = 0;
+    function mgIndex305() {
+      byId = {}; prints = {};
+      LIB.matches.forEach(function (e, idx) {
+        if (e && typeof e === "object") {
+          if (e.id) byId[e.id] = idx;
+          var fp = libFingerprint(e);
+          if (!(fp in prints)) prints[fp] = idx;
+        }
+      });
+    }
+    mgIndex305();
+    var added = 0, updated = 0, copies = 0, skipped = 0, older = 0;
     var replacedKeys137 = []; // v0.13.7
-    var conflicts = [];
+    var idMap305 = {};        // incoming id -> id it ended up under in this library
+    var pending305 = [];      // matches added by this merge, for the tight cut link fix-up
+    var content305 = {};
+    LIB.matches.forEach(function (e) { if (e && typeof e === "object") { var ck = mgContentKey305(e); if (ck) content305[ck] = true; var ckL = mgContentKey305(e, true); if (ckL) content305["L" + ckL] = true; } });
+    function freshId305() { var id = uid(); while (id in byId) id = uid(); return id; }
     incoming.forEach(function (e) {
       var m = e.match && typeof e.match === "object" ? e : null;
       if (!m && !Array.isArray(e.rows)) return;
       extraNames = extraNames.concat(libNamesInEntry(e));
-      var fp = libFingerprint(e);
-      if (typeof e.id === "string" && e.id && (e.id in byId)) {
-        conflicts.push({ existingIdx: byId[e.id], incoming: e });
+      var inId = typeof e.id === "string" && e.id ? e.id : "";
+      var idx = -1;
+      if (inId && (inId in byId)) idx = byId[inId];
+      else { var fp = libFingerprint(e); if (fp in prints) idx = prints[fp]; }
+      if (idx < 0) {
+        if (!inId || (inId in byId)) e.id = freshId305();
+        byId[e.id] = LIB.matches.length;
+        LIB.matches.push(e); added++;
+        if (inId) idMap305[inId] = e.id;
+        pending305.push(e);
+        var ckN = mgContentKey305(e); if (ckN) content305[ckN] = true; var ckNL = mgContentKey305(e, true); if (ckNL) content305["L" + ckNL] = true;
+        mgIndex305();
         return;
       }
-      if (prints[fp]) { skipped++; return; }
-      if (typeof e.id !== "string" || !e.id) e.id = uid();
-      byId[e.id] = LIB.matches.length;
-      prints[fp] = true;
-      LIB.matches.push(e); added++;
-    });
-    var bulkAction = "";
-    for (var ci = 0; ci < conflicts.length; ci++) {
-      var c = conflicts[ci];
-      var ex = LIB.matches[c.existingIdx];
-      var inc = c.incoming;
-      var act = bulkAction;
-      if (!act) {
-        var ans = await mc13AskConflict(ex, inc, ci, conflicts.length);
-        act = ans.action;
-        if (ans.all) bulkAction = act;
-      }
-      if (act === "replace") {
-        inc.id = ex.id;
-        var tr137 = libTrashAdd137(ex, "replaced"); // v0.13.7: the replaced match can be restored from Recently Deleted
+      var ex = LIB.matches[idx];
+      var rel = mgCompare305(ex, e);
+      if (rel === "same") { skipped++; if (inId) idMap305[inId] = ex.id; return; }
+      if (rel === "lib") { older++; if (inId) idMap305[inId] = ex.id; return; }
+      if (rel === "in") {
+        var keepId = ex.id;
+        var tr137 = libTrashAdd137(ex, "merge-newer", { trashIndex137: idx }); // older copy can be restored from Recently Deleted
         if (tr137) replacedKeys137.push(libTrashKey137(tr137));
-        LIB.matches[c.existingIdx] = inc;
-        replaced++;
-      } else if (act === "new") {
-        inc.id = uid();
-        while (inc.id in byId) inc.id = uid();
-        byId[inc.id] = LIB.matches.length;
-        LIB.matches.push(inc);
-        added++;
-      } else {
-        skipped++;
+        e.id = keepId;
+        LIB.matches[idx] = e; updated++;
+        if (inId) idMap305[inId] = keepId;
+        pending305.push(e);
+        libMarkTouched122(keepId);
+        mgIndex305();
+        return;
       }
-    }
+      // Fork: each copy has something the other lacks. Keep both.
+      var ck = mgContentKey305(e), ckL = mgContentKey305(e, true);
+      if ((ck && content305[ck]) || (ckL && content305["L" + ckL])) { skipped++; return; } // this exact copy is already here (for example the same file merged twice)
+      e.id = freshId305();
+      byId[e.id] = LIB.matches.length;
+      LIB.matches.push(e); copies++;
+      if (inId) idMap305[inId] = e.id;
+      e._mgFork305 = true;
+      pending305.push(e);
+      if (ck) content305[ck] = true;
+      if (ckL) content305["L" + ckL] = true;
+      mgIndex305();
+    });
+    // Tight cuts: point a copied match at the copy of its full cut when that full cut was also copied in this merge.
+    pending305.forEach(function (e) {
+      var fork = e._mgFork305; delete e._mgFork305;
+      if (!e.linkedParentId) return;
+      var pid = e.linkedParentId;
+      if (pid in idMap305 && idMap305[pid] !== pid && entryById(idMap305[pid])) {
+        e.linkedParentId = idMap305[pid];
+      } else if (fork && !entryById(pid)) {
+        e.linkVerified = false;
+      }
+    });
     ensureIds();
     var namesAdded = libAddPlayers(LIB, extraNames);
     libPrunePlayerPoolCleanup(LIB); // v0.13: prune unused 1- and 2-letter partial player-name prefixes on merge
-    if (added || replaced) { runImportLinkCheck(); changed(); }
+    if (added || updated || copies) { runImportLinkCheck(); changed(); }
     else { changed(); }
+    if (updated) libUndoPush136({ keys: replacedKeys137 }, "Replaced " + updated + (updated === 1 ? " match" : " matches") + " from " + name + ". The older " + (updated === 1 ? "copy is" : "copies are") + " in Recently Deleted."); // v0.13.7
     renderTable();
     var parts = [];
-    if (added) parts.push("added " + added + (added === 1 ? " match" : " matches"));
-    var replacedLater136 = replaced;
-    if (replaced) parts.push("replaced " + replaced + (replaced === 1 ? " match" : " matches"));
-    if (skipped) parts.push("kept " + skipped + " existing");
-    msg((parts.length ? "Merged (" + parts.join(", ") + ")" : "Nothing new to merge") +
+    if (added) parts.push(added + " new");
+    if (updated) parts.push(updated + " updated (older copy in Recently Deleted)");
+    if (copies) parts.push(copies + " added as a separate copy (edited in both)");
+    if (skipped) parts.push(skipped + (skipped === 1 ? " duplicate" : " duplicates") + " skipped");
+    if (older) parts.push(older + " older " + (older === 1 ? "copy" : "copies") + " skipped (already here)");
+    msg((parts.length ? "Merged: " + parts.join(", ") : "Nothing new to merge") +
       " from " + name + ". Library now has " + LIB.matches.length + (LIB.matches.length === 1 ? " match." : " matches.") +
       (namesAdded ? " Added " + namesAdded + " player name" + (namesAdded === 1 ? "" : "s") + " to the saved player names." : ""));
-    if (replacedLater136) libUndoPush136({ keys: replacedKeys137 }, "Replaced " + replacedLater136 + (replacedLater136 === 1 ? " match" : " matches") + " from " + name + "."); // v0.13.7
   }
   function jsonFileName(title) {
     return (String(title || "Match").replace(/[<>:"\/\\|?*\u0000-\u001F]/g, "").trim() || "Match") + ".json";
@@ -5231,7 +5419,7 @@
       return '<tr data-id="' + id + '"' + lk.rowAttr + '>' +
         '<td class="c-sel"><input type="checkbox" data-sel="1"' + (sel[e.id] ? ' checked' : '') + ' title="Check to include this match in a partial export"></td>' +
         '<td class="c-title">' + lk.titlePre + '<input type="text" data-f="title"' + lk.ro + ' value="' + esc(titleOf(e)) + '" placeholder="Match title">' + lk.titlePost + healthPillsHtml11(health.byId[e.id]) + '</td>' +
-        '<td class="c-date"><input type="text" data-f="date"' + lk.ro + ' class="' + (!d ? "blank" : (dBad ? "bad" : "")) + '" value="' + esc(fmtDate(d)) + '" placeholder="YYYY-MM-DD" title="Type YYYY-MM-DD or MM-DD-YYYY. Leave empty for no date."></td>' +
+        '<td class="c-date"><input type="text" data-f="date"' + lk.ro + ' class="' + (!d ? "blank" : (dBad ? "bad" : "")) + '" value="' + esc(fmtDate(d)) + '" placeholder="YYYY-MM-DD" title="Type YYYY-MM-DD or MM-DD-YYYY. Leave empty for no date.">' + (mgEditedText305(e) ? '<div class="sub" title="Last time this match was edited">' + esc(mgEditedText305(e)) + '</div>' : '') + '</td>' +
         '<td class="c-fmt"><span class="tag' + (dbl ? "" : " s") + '">' + (dbl ? "Dbl" : "Sgl") + '</span><span class="pts">' + n + ' pt' + (n === 1 ? "" : "s") + '</span>' + (durOf(e) ? '<div class="vdur" title="Length of selected local video">' + esc(fmtDur(durOf(e))) + '</div>' : '') + '</td>' +
         '<td class="c-video"><div class="video-row"><input type="text" data-f="video" class="' + (vid ? "" : "blank") + '" value="' + esc(vid) + '" placeholder="No video file name"><button type="button" class="small" data-act="pick" title="Choose the video file; only its name is used">Pick file...</button></div>' + altPillsHtml(e, vid) + '</td>' +
         '<td class="c-yt"><input type="text" data-f="yt" value="' + esc(ytOf(e)) + '" placeholder="YouTube link or code"><div class="yt-hint hidden"></div></td>' +
