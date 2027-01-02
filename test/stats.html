@@ -116,8 +116,10 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Stats</title>
 <!--
-  TennisTracker Stats v1.0.4
-  v1.0.4: Detailer added to the top bar as a preview.
+  TennisTracker Stats v1.1.2
+  v1.1.2: Errors marked only as Forced now appear under Forced in Shot Types and Top Error Ranking, instead of Not marked.
+  v1.1.1: Detailer added to the top bar as a preview.
+  v1.1.0: TT 1.1. Connect library file and Relink Library say the browser will ask for permission to save changes. The warning before opening a library file says more clearly when browser data has not been saved. If no library file is connected, it offers Save as new file before closing.
   v1.0.3: The Connect library file and Relink Library buttons now say that the browser will ask for permission to save changes. The warning shown before opening a library file now clearly says when data stored in the browser has not been saved. If no library file is connected, it offers Save as new file before closing.
   v1.0.2: Open Library File now opens that file as it is, and closes the library that was open before. It does not merge the browser copy into the file. If the browser library has changes that are not saved to a file, it asks Save before closing, Discard, or Cancel. Import / Merge library file is still the way to merge.
   v1.0.1: Deep Dive gets a Missed +1 filter (All / Serve / Return) for the points where the selected player missed the shot right after the serve or right after the return, and Top Error Ranking gets a Missed +1 row. Review Points / Build Reel carries the Missed +1 choice to Builder. Test folder support: a shared test shim keeps test copies from touching the real saved data.
@@ -797,7 +799,7 @@
 <script>
 (function () {
   "use strict";
-  var page="stats", version="1.0.3", outdated=false;
+  var page="stats", version="1.0.4", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -1195,7 +1197,7 @@
 </head>
 <body>
 <header class="app-bar">
-  <div class="brand">TennisTracker <small>Stats v1.0.4</small></div>
+  <div class="brand">TennisTracker <small>Stats v1.1.2</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools">
     <a href="./index.html">Tagger</a>
     <a href="./stats.html" class="active" aria-current="page">Stats</a>
@@ -1903,7 +1905,7 @@
       rq: { weak: { n: 0, w: 0 }, avg: { n: 0, w: 0 }, good: { n: 0, w: 0 }, putaway: { n: 0, w: 0 } }, rqTagged: 0,
       sq: { weak: { n: 0, w: 0 }, avg: { n: 0, w: 0 }, good: { n: 0, w: 0 } }, sqTagged: 0,
       rally: [ { p: 0, w: 0 }, { p: 0, w: 0 }, { p: 0, w: 0 }, { p: 0, w: 0 } ],
-      shots: {}, winners: 0, errors: 0, ue: 0, fe: 0, miss: { net: 0, long: 0, wide: 0, cod: 0, unmarked: 0 },
+      shots: {}, winners: 0, errors: 0, ue: 0, fe: 0, miss: { net: 0, long: 0, wide: 0, cod: 0, forced: 0, unmarked: 0 },
       untaggedTeam: 0, errB: {},
       retSide26: { deuce: newRetSide26(), ad: newRetSide26() }, // v0.26: doubles returns by court side
       srvSide264: { deuce: newSrvSide264(), ad: newSrvSide264() }, // v0.26.4: serves by court side (singles and doubles)
@@ -2115,13 +2117,14 @@
         if (p.df) shotRow(st, "Serve").e++;
         else shotRow(st, shotType(p, h.n)).e++;
         var eb = errBucketOf(p, h.n);
-        if (!st.errB[eb]) st.errB[eb] = { n: 0, net: 0, long: 0, wide: 0, cod: 0, unmarked: 0 };
+        if (!st.errB[eb]) st.errB[eb] = { n: 0, net: 0, long: 0, wide: 0, cod: 0, forced: 0, unmarked: 0 };
         st.errB[eb].n++;
         if (!p.df) {
           if (p.desc.n) { st.miss.net++; st.errB[eb].net++; }
           else if (p.desc.g) { st.miss.long++; st.errB[eb].long++; }
           else if (p.desc.w) { st.miss.wide++; st.errB[eb].wide++; }
           else if (p.desc.c) { st.miss.cod++; st.errB[eb].cod++; }
+          else if (hasFlag(pt.code, "fe")) { st.miss.forced++; st.errB[eb].forced++; }
           else { st.miss.unmarked++; st.errB[eb].unmarked++; }
         }
         // v0.26.17: Stokke 6, same tags as the Sheet Stokke column (DF, S+1, R+1, Return, Wide, Net, COD), only on this player's own errors
@@ -2927,14 +2930,15 @@
     shotRows.push({ label: "Miss detail (errors)", sec: true });
     var missRows2612 = [["net", "Net"], ["long", "Long"], ["wide", "Wide"]];
     if (columns.some(function (c) { return (c.st.miss.cod || 0) > 0; })) missRows2612.push(["cod", "Change of direction"]);
+    if (columns.some(function (c) { return (c.st.miss.forced || 0) > 0; })) missRows2612.push(["forced", "Forced"]);
     missRows2612.push(["unmarked", "Not marked"]);
     missRows2612.forEach(function (x) {
-      var mr20 = { drill: "miss_" + x[0], label: x[1], sub: true, fn: function (s) { var t = s.miss.net + s.miss.long + s.miss.wide + (s.miss.cod || 0) + s.miss.unmarked; var v = s.miss[x[0]] || 0; return v + (t ? " (" + (100 * v / t).toFixed(0) + "%)" : ""); } };
+      var mr20 = { drill: "miss_" + x[0], label: x[1], sub: true, fn: function (s) { var t = s.miss.net + s.miss.long + s.miss.wide + (s.miss.cod || 0) + (s.miss.forced || 0) + s.miss.unmarked; var v = s.miss[x[0]] || 0; return v + (t ? " (" + (100 * v / t).toFixed(0) + "%)" : ""); } };
       if (x[0] === "unmarked" && columns.some(function (c) { return c.st.miss.unmarked > 0; })) { // v0.20
         var lp20 = columns.filter(function (c) { return c.focus; })[0] || columns[0];
         if (!(lp20.st.miss.unmarked > 0)) lp20 = columns.filter(function (c) { return c.st.miss.unmarked > 0; })[0];
         mr20.labelHtml = '<button type="button" class="stat-link nm-link20" data-nmjump20="' + esc(lp20.name) + '" title="' + esc(nmTip20(lp20.name)) + '">Not marked</button>';
-        mr20.html = function (s) { var t = s.miss.net + s.miss.long + s.miss.wide + (s.miss.cod || 0) + s.miss.unmarked; var txt = s.miss.unmarked + (t ? " (" + (100 * s.miss.unmarked / t).toFixed(0) + "%)" : ""); return s.miss.unmarked > 0 ? nmLink20(s.__nmName20 || "", txt) : esc(txt); };
+        mr20.html = function (s) { var t = s.miss.net + s.miss.long + s.miss.wide + (s.miss.cod || 0) + (s.miss.forced || 0) + s.miss.unmarked; var txt = s.miss.unmarked + (t ? " (" + (100 * s.miss.unmarked / t).toFixed(0) + "%)" : ""); return s.miss.unmarked > 0 ? nmLink20(s.__nmName20 || "", txt) : esc(txt); };
         delete mr20.fn;
       }
       if (shotSplit265) { // v0.26.5: one right aligned cell across Winners | Errors | +/-
@@ -2966,10 +2970,12 @@
     // v0.26.5: single player Top Error Ranking, remembered "Miss Detail?" checkbox (default on)
     var rkSplit265 = !comparing && columns.length === 1;
     var rkOn265 = rkSplit265 && daPref264("tt_stats_err_md");
+    var rkForced105 = Boolean(rkOn265 && columns[0].st.miss.forced > 0);
     var rkCols265 = !rkSplit265 ? columns : rkOn265 ? [
-      { name: "Net", focus: true }, { name: "Long" }, { name: "Wide", focus: true },
+      { name: "Net", focus: true }, { name: "Long" }, { name: "Wide", focus: true }
+    ].concat(rkForced105 ? [{ name: "Forced", title: "Forced errors with no Net, Long, Wide, or Change of direction marked" }] : [], [
       { name: "?", title: "Not marked (no miss detail tagged)" }, { name: "Total", focus: true }
-    ] : [{ name: "Total", focus: true }];
+    ]) : [{ name: "Total", focus: true }];
     function rkTotalHtml265(o, s) { return '<b>' + o.n + '</b>' + (s.errors ? '<span class="rk-pct">(' + Math.round(100 * o.n / s.errors) + '%)</span>' : ""); }
     function rkCells265(row, b) {
       if (!rkSplit265) return row;
@@ -2983,10 +2989,11 @@
       row.cells265 = [
         { html: applies ? String(o.net) : "", focus: true },
         { html: applies ? String(o.long) : "" },
-        { html: applies ? String(o.wide) : "", focus: true },
+        { html: applies ? String(o.wide) : "", focus: true }
+      ].concat(rkForced105 ? [{ html: applies ? String(o.forced || 0) : "" }] : [], [
         { html: applies ? (nm || String(o.unmarked)) : "", cls: nm ? "rk-nm265" : "" },
         tot
-      ];
+      ]);
       return row;
     }
     function rkSumCells265(row) {
@@ -2994,9 +3001,9 @@
       var s = columns[0].st;
       var tot = { html: '<b>' + s.errors + '</b>', focus: true };
       if (!rkOn265) { row.cells265 = [tot]; return row; }
-      var t = { net: 0, long: 0, wide: 0, unmarked: 0 };
-      ERR_BUCKETS.forEach(function (b) { var o = s.errB && s.errB[b]; if (o) { t.net += o.net; t.long += o.long; t.wide += o.wide; t.unmarked += o.unmarked; } });
-      row.cells265 = [{ html: String(t.net), focus: true }, { html: String(t.long) }, { html: String(t.wide), focus: true }, { html: String(t.unmarked) }, tot];
+      var t = { net: 0, long: 0, wide: 0, forced: 0, unmarked: 0 };
+      ERR_BUCKETS.forEach(function (b) { var o = s.errB && s.errB[b]; if (o) { t.net += o.net; t.long += o.long; t.wide += o.wide; t.forced += o.forced || 0; t.unmarked += o.unmarked; } });
+      row.cells265 = [{ html: String(t.net), focus: true }, { html: String(t.long) }, { html: String(t.wide), focus: true }].concat(rkForced105 ? [{ html: String(t.forced) }] : [], [{ html: String(t.unmarked) }, tot]);
       return row;
     }
     var rankRows = [];
@@ -3011,7 +3018,7 @@
         var s0 = columns[0].st, k0 = s0.stokke || { s1: 0, r1: 0 };
         var n0 = pick(k0) || 0;
         var tot = { html: '<b>' + n0 + '</b>' + (s0.errors ? '<span class="rk-pct">(' + Math.round(100 * n0 / s0.errors) + '%)</span>' : ""), focus: true };
-        row.cells265 = rkOn265 ? [{ html: "" }, { html: "" }, { html: "" }, { html: "" }, tot] : [tot];
+        row.cells265 = rkOn265 ? (rkForced105 ? [{ html: "" }, { html: "" }, { html: "" }, { html: "" }, { html: "" }, tot] : [{ html: "" }, { html: "" }, { html: "" }, { html: "" }, tot]) : [tot];
         return row;
       }
       function mpHtml(pick) {
@@ -3021,7 +3028,7 @@
       rankRows.push(mpCells({ drill: "missedPlus1S", label: "of which serve +1s", sub: true, html: mpHtml(function (k) { return k.s1 || 0; }) }, function (k) { return k.s1 || 0; }));
       rankRows.push(mpCells({ drill: "missedPlus1R", label: "of which return +1s", sub: true, html: mpHtml(function (k) { return k.r1 || 0; }) }, function (k) { return k.r1 || 0; }));
     })();
-    var rankFoot = "Ranked most to least for " + esc(main.name) + ", in the same buckets as the Sheet's Error Buckets. " + (rkOn265 ? "Net, Long, and Wide come from the miss marked on the code. ? is Not marked: errors with no miss detail tagged. Click a ? count to mark them in Tagger Polish." : "Net / Long / Wide comes from the miss marked on the code.") +
+    var rankFoot = "Ranked most to least for " + esc(main.name) + ", in the same buckets as the Sheet's Error Buckets. " + (rkOn265 ? "Net, Long, and Wide come from the miss marked on the code. " + (rkForced105 ? "Forced is errors marked only as forced errors. " : "") + "? is Not marked: errors with no miss detail tagged. Click a ? count to mark them in Tagger Polish." : "Net / Long / Wide comes from the miss marked on the code.") +
       (anyDbl ? " In doubles, a shot 3 or later counts only when the code names the hitter, so unnamed shots are in no bucket." : "");
 
     // v0.14 layout: row 1 Serve | Return, row 2 Top Error Ranking | Shot Types, row 3 Rally Length (full width), row 4 Match by Match (below)
@@ -3297,7 +3304,7 @@
     if (p.df && p.ending) return (c === "n" || c === "w" || c === "g") && Boolean((p.desc || {})[c]); // v0.26.19: tagged double fault miss detail
     if (p.ace || p.df || !p.ending) return false;
     var d = p.desc || {};
-    if (c === "u") return (rec.ending === "ue" || rec.ending === "fe") && !d.n && !d.g && !d.w && !d.c;
+    if (c === "u") return rec.ending === "ue" && !d.n && !d.g && !d.w && !d.c;
     return Boolean(d[c]);
   }
 
@@ -4135,7 +4142,7 @@
     return !r.pt.p.ace;
   }
   function dShotLabel(r) { var p = r.pt.p; return p.df ? "Serve" : shotType(p, r.h.n); }
-  function dMissDir(r) { var d = r.pt.p.desc; return d.n ? "net" : d.g ? "long" : d.w ? "wide" : d.c ? "cod" : "unmarked"; }
+  function dMissDir(r) { var d = r.pt.p.desc; return d.n ? "net" : d.g ? "long" : d.w ? "wide" : d.c ? "cod" : hasFlag(r.pt.code, "fe") ? "forced" : "unmarked"; }
 
   // key -> { label, filters (Deep Dive dropdowns), test (extra exact rule), note }
   var DRILLS = {
@@ -4184,6 +4191,7 @@
     miss_long: { label: "Errors long", filters: { attribution: "player", missDirection: "long" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "long"; } },
     miss_wide: { label: "Errors wide", filters: { attribution: "player", missDirection: "wide" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "wide"; } },
     miss_cod: { label: "Errors on change of direction", filters: { attribution: "player", missDirection: "cod" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "cod"; } },
+    miss_forced: { label: "Forced errors with no other miss detail", filters: { attribution: "player", detail: "fe" }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "forced"; } },
     miss_unmarked: { label: "Errors with miss direction not marked", filters: { attribution: "player", missDirs: ["u"] }, test: function (r) { return dPlayerEnding(r) && !r.h.isWinner && !r.pt.p.df && dMissDir(r) === "unmarked"; } }
   };
   // v1.0.1: Missed +1 rows in Top Error Ranking open Deep Dive with the Missed +1 filter set.

@@ -116,8 +116,10 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Builder</title>
 <!--
-  TennisTracker Builder v1.0.4
-  v1.0.4: Detailer added to the top bar as a preview.
+  TennisTracker Builder v1.1.2
+  v1.1.2: The Miss detail filter no longer includes errors marked as Forced under Not marked.
+  v1.1.1: Detailer added to the top bar as a preview.
+  v1.1.0: TT 1.1. Connect library file and Relink Library say the browser will ask for permission to save changes. The warning before opening a library file says more clearly when browser data has not been saved. If no library file is connected, it offers Save as new file before closing.
   v1.0.3: The Connect library file and Relink Library buttons now say that the browser will ask for permission to save changes. The warning shown before opening a library file now clearly says when data stored in the browser has not been saved. If no library file is connected, it offers Save as new file before closing.
   v1.0.2: Open Library File now opens that file as it is, and closes the library that was open before. It does not merge the browser copy into the file. If the browser library has changes that are not saved to a file, it asks Save before closing, Discard, or Cancel. Import / Merge library file is still the way to merge.
   v1.0.1: New Missed +1 filter (All / Serve / Return), same as Stats Deep Dive: points where the chosen player missed the shot right after the serve or right after the return. It comes across from Stats Review Points / Build Reel. Test folder support: a shared test shim keeps test copies from touching the real saved data.
@@ -864,7 +866,7 @@
 <script>
 (function () {
   "use strict";
-  var page="builder", version="1.0.3", outdated=false;
+  var page="builder", version="1.0.4", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -1262,7 +1264,7 @@
 </head>
 <body>
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Builder v1.0.4</small></div>
+  <div class="brand">TennisTracker <small>Builder v1.1.2</small></div>
   <nav class="tt-suite-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html" class="active">Builder</a><a href="./detailer.html">Detailer <small class="tt-nav-preview">Preview</small></a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="match-sum" id="matchSum">No match loaded yet</div>
   <div class="bar-note" id="saveNote"></div>
@@ -2691,9 +2693,9 @@
         groups.push(filters.shots.some(function (c) { return shotChoiceHit(f, c); }));
       }
     }
-    if (filters.missDirMode === "none" && !filters.miss.length) groups.push(f.outcome === "error" && !f.df && !f.miss.length); // audit fix: No miss detail marked
+    if (filters.missDirMode === "none" && !filters.miss.length) groups.push(f.outcome === "error" && !f.df && !f.miss.length && !f.fe); // audit fix: No miss detail marked
     if (filters.miss.length) { // v0.33: the point must have every miss picked (Long + Wide = marked both); Not marked = an error with no miss marked
-      if (filters.miss.indexOf("none") >= 0) { groups.push(f.outcome === "error" && !f.df && !f.miss.length); }
+      if (filters.miss.indexOf("none") >= 0) { groups.push(f.outcome === "error" && !f.df && !f.miss.length && !f.fe); }
       else if (filters.missDirMode === "all") { groups.push(filters.miss.every(function (c) { return f.miss.indexOf(c) >= 0; })); } // v0.34: Match all = every miss picked
       else groups.push(filters.miss.some(function (c) { return f.miss.indexOf(c) >= 0; })); // v0.34: Match any (default) = any miss picked
     }

@@ -117,7 +117,11 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger v1.1.3
+  TennisTracker Tagger v1.1.4
+  v1.1.4: When you tap a shot and then realize it was the final shot (X, then Backspace, or S or R, then Replace last shot), Tagger keeps that tap as the Final Shot Contact time used by Detailer. Cutting a video now also moves the Final Shot Contact time.
+  v1.1.4: In Polish, Shot type, Error detail and the action buttons each have their own row. Forced (key 4 in Polish) now marks an error as a forced error and counts as its error detail.
+  v1.1.4: Long and Wide can be chosen together. Choosing Net clears Long and Wide, and choosing Long or Wide clears Net. Choosing Forced clears Net, Long and Wide, and choosing any of those clears Forced.
+  v1.1.4: After you choose an error detail, the choices that would clear it are shown in light gray. They can still be clicked to switch choices.
   v1.1.3: Tagger now keeps match and point details added by other pages (such as Detailer's Final Shot Contact time) when it saves.
   v1.1.2: Changes since v1.1.1. When the 1st serve was missed, Serve Review plays the 1st serve and pauses at the fault so you can choose Net, Wide or Long. Enter continues to the 2nd serve and then the return.
   v1.1.2: Serve Review shows clear 1st serve and 2nd serve labels. On a double fault, choose the 2nd serve miss type too.
@@ -2156,7 +2160,7 @@
 <script>
 (function () {
   "use strict";
-  var page="tagger", version="1.1.8", outdated=false;
+  var page="tagger", version="1.1.9", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -4639,7 +4643,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v1.1.3</small></div>
+  <div class="brand">TennisTracker <small>Tagger v1.1.4</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./detailer.html">Detailer <small class="tt-nav-preview">Preview</small></a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -4934,11 +4938,12 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
               <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="l"><span class="lbl">Lob</span><kbd class="kbcap66">L</kbd></button>
               <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="d" title="The last shot was a dropshot (D)"><span class="lbl">Dropshot</span><kbd class="kbcap66">D</kbd></button>
             </div>
-            <div class="section-label sub-gap"><span>Miss / Error Details</span></div>
-            <div class="grid-4">
+            <div class="section-label sub-gap"><span id="errDetailsLabel114" title='Net, Long or Wide, and Forced are separate choices. Long and Wide can both be picked. Picking one choice clears the others.'>Miss / Error Details</span></div>
+            <div class="grid-4 err-details114">
               <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="n"><span class="lbl">Net</span><kbd class="kbcap66">N</kbd></button>
               <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="w"><span class="lbl">Wide</span><kbd class="kbcap66">W</kbd></button>
               <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="g"><span class="lbl">Long</span><kbd class="kbcap66">G</kbd></button>
+              <button type="button" class="tok-btn kbcorner66" id="btnErrForced114" data-action="flag-fe" data-val="-fe" title="Forced Error (-fe). Counts as the error detail."><span class="lbl">Forced</span></button>
               <button type="button" class="tok-btn kbcorner66" data-action="desc" data-val="c" title="Change of direction"><span class="lbl">Change Direction</span><kbd class="kbcap66">C</kbd></button>
             </div>
           </div>
@@ -5629,6 +5634,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
               ["faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (k) {
                 if (typeof r[k] === "number" && isFinite(r[k])) row[k] = r[k];
               });
+              fcCopy114(r, row); // v1.1.4
               var st75 = normShotTimes75(r.shotTimes); // v0.75
               if (st75) row.shotTimes = st75;
               var sh76 = normShotHitters76(r.shotHitters); // v0.76
@@ -5798,6 +5804,10 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     } else {
       if (letter === "f") desc = desc.split("b").join("");
       if (letter === "b") desc = desc.split("f").join("");
+      if (parts.outcome === "x" && (letter === "n" || letter === "g" || letter === "w")) {
+        desc = desc.replace(letter === "n" ? /[gw]/g : /[n]/g, "");
+        sp.flags = sp.flags.filter(function (f) { return f !== "-fe"; });
+      }
       desc = desc + letter;
     }
     parts.desc = desc;
@@ -7154,6 +7164,44 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     updateSecondServeUi();
     try { if (typeof updateSvSpellUi77 === "function") updateSvSpellUi77(); } catch (eSv77) {}
   }
+  function errDetailStyle114(btn, letter, selected, fresh) {
+    var tip = "Net, Long or Wide, and Forced are separate choices. Long and Wide can both be picked. Picking one choice clears the others.";
+    var net = selected.indexOf("n") >= 0, longWide = selected.indexOf("g") >= 0 || selected.indexOf("w") >= 0;
+    var forced = selected.indexOf("-fe") >= 0;
+    var gray = false;
+    if (letter === "n") gray = !net && (longWide || forced);
+    else if (letter === "g" || letter === "w") gray = selected.indexOf(letter) < 0 && (net || forced);
+    else if (letter === "-fe") gray = !forced && (net || longWide);
+    btn.classList.toggle("err-other114", gray);
+    if (gray) {
+      if (fresh || !btn.hasAttribute("data-err-title114")) {
+        btn.setAttribute("data-err-title114", btn.getAttribute("title") || "");
+      }
+      var original = btn.getAttribute("data-err-title114");
+      btn.setAttribute("title", tip + (original ? " " + original : ""));
+    } else if (btn.hasAttribute("data-err-title114")) {
+      var before = btn.getAttribute("data-err-title114");
+      if (before) btn.setAttribute("title", before); else btn.removeAttribute("title");
+      btn.removeAttribute("data-err-title114");
+    }
+  }
+  function updateEntryErrDetail114() {
+    var sp = splitCode(elCodeInput.value);
+    var parts = parseCoreParts(sp.core);
+    var isErr = parts.outcome === "x" && !/^(?:df|123d?|12d)[nwg]*$/i.test(sp.core);
+    var selected = isErr ? finalSeedErr66(elCodeInput.value) : [];
+    var label = el("errDetailsLabel114");
+    if (label) {
+      if (isErr || parts.outcome !== "x" && !/^(?:df|123d?|12d)[nwg]*$/i.test(sp.core)) label.setAttribute("title", "Net, Long or Wide, and Forced are separate choices. Long and Wide can both be picked. Picking one choice clears the others.");
+      else label.removeAttribute("title");
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('.err-details114 [data-action], #btnForcedErr'), function (btn) {
+      var a = btn.getAttribute("data-action"), v = btn.getAttribute("data-val");
+      var letter = a === "flag-fe" ? "-fe" : (a === "desc" ? v : "");
+      if (["n", "g", "w", "-fe"].indexOf(letter) >= 0) errDetailStyle114(btn, letter, selected, false);
+    });
+  }
+
   function applyNextActionState() {
     var raw = elCodeInput.value;
     var sp = splitCode(raw);
@@ -7223,6 +7271,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
       if (!enabled && act !== "outcome") btn.classList.remove("active", "suggested");
       btn.classList.toggle("valid-next", valid && !btn.classList.contains("active") && !btn.classList.contains("suggested"));
     }
+    updateEntryErrDetail114();
     // v0.81.1: mid-rally, Serve / Return quality look grayed (lighter than disabled) but stay clickable; normal look inside Serve / Return Review.
     try {
       var mid811 = getDraftPhase(elCodeInput.value) === "mid" && !(typeof srOpen791 !== "undefined" && srOpen791);
@@ -7408,6 +7457,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
       else if (m && choice === "add") chosenCode = m.addCode;
       else if (m && choice === "error") chosenCode = m.errorCode;
       else if (m && choice === "other") chosenCode = m.otherCode;
+      var fcWinner114 = chosenCode && choice === "remove" ? fcBegin114(m.winner) : null;
       if (chosenCode) {
         elCodeInput.value = chosenCode;
         // v0.08: if user picked a tentative conflict hitter matching this option's team, keep that player selected.
@@ -7433,7 +7483,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
       clearPendingDisplay815();
       if (!chosenCode && canceling815) elCodeInput.value = canceling815.draft;
       syncButtonHighlights();
-      commitDraft();
+      if (fcWinner114) fcCommit114(fcWinner114); else commitDraft();
       if (!chosenCode) conflictEndCancel813(); // v0.81.3: Cancel keeps the point unfinished, so drop the End taken at the S / R press
       else conflictEnd813 = null;
       return;
@@ -7509,6 +7559,12 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
       elCodeInput.value = toggleGroupFlag(cur, "-ast", ["-ast"]);
     } else if (act === "flag-fe") {
       elCodeInput.value = toggleGroupFlag(cur, "-fe", ["-fe"]);
+      var feSp114 = splitCode(elCodeInput.value);
+      var feParts114 = parseCoreParts(feSp114.core);
+      if (feSp114.flags.indexOf("-fe") >= 0 && feParts114.outcome === "x" && !/^(?:df|123d?|12d)[nwg]*$/i.test(feSp114.core)) {
+        feParts114.desc = feParts114.desc.replace(/[ngw]/gi, "");
+        elCodeInput.value = joinCode(buildCoreFromParts(feParts114), feSp114.flags);
+      }
     } else if (act === "flag-let") { // v0.63; v0.79: strip serve & return quality on -let
       elCodeInput.value = stripServeQualNA78(toggleGroupFlag(cur, "-let", ["-let"]));
       // v0.80.0: turning Let ON also stamps the End at the current video time when the point has no End yet.
@@ -7631,6 +7687,135 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     if (!pointDirty) { pointDirty = true; updateSaveNextLabel(); }
   }
 
+  /* v1.1.4: Final Shot Contact uses Detailer's fields: whole seconds and exact seconds (Raw). */
+  function fcNum114(v) { return typeof v === "number" && isFinite(v); }
+  function fcSec114(p) {
+    if (!p) return null;
+    if (fcNum114(p.finalContactTimeRaw)) return p.finalContactTimeRaw;
+    if (fcNum114(p.finalContactTime)) return p.finalContactTime;
+    return null;
+  }
+  function fcExists114(p) {
+    return Boolean(p) && (p.finalContactTime != null || p.finalContactTimeRaw != null);
+  }
+  function fcCopy114(src, dst) {
+    ["finalContactTime", "finalContactTimeRaw"].forEach(function (k) {
+      if (src && Object.prototype.hasOwnProperty.call(src, k) && src[k] !== undefined) dst[k] = src[k];
+      else delete dst[k];
+    });
+  }
+  function fcWrite114(dst, t) {
+    dst.finalContactTime = Math.floor(t);
+    dst.finalContactTimeRaw = t;
+  }
+  function fcClips114() {
+    return M && M.lastPlanSummary && Array.isArray(M.lastPlanSummary.clips) ? M.lastPlanSummary.clips : [];
+  }
+  function fcMap114(t, toTrimmed) {
+    var clips = fcClips114(), k, c;
+    if (!clips.length) return null;
+    if (toTrimmed) {
+      var seg = null, best = null, bestDist = Infinity;
+      for (k = 0; k < clips.length; k++) {
+        c = clips[k];
+        if (t >= c.cStart - 0.001 && t <= c.cEnd + 0.001) { seg = c; break; }
+        var d = t < c.cStart ? c.cStart - t : t - c.cEnd;
+        if (d < bestDist) { bestDist = d; best = c; }
+      }
+      if (!seg) return Math.round((best.cumOutStart + Math.max(0, (t < best.cStart ? best.cStart : best.cEnd) - best.cStart)) * 1000) / 1000;
+      return Math.round((seg.cumOutStart + Math.max(0, t - seg.cStart)) * 1000) / 1000;
+    }
+    c = clips[clips.length - 1];
+    for (k = 0; k < clips.length; k++) {
+      var end = clips[k].cumOutStart + (clips[k].cEnd - clips[k].cStart);
+      if (t <= end + 0.001) { c = clips[k]; break; }
+    }
+    return Math.round((c.cStart + Math.max(0, Math.min(c.cEnd - c.cStart, t - c.cumOutStart))) * 1000) / 1000;
+  }
+  function fcRemap114(p, plan) {
+    var t = fcSec114(p);
+    if (t == null || !plan || typeof plan.mapTime !== "function") return;
+    fcWrite114(p, plan.mapTime(t));
+  }
+  function fcUpdateOther114(p) {
+    if (!M.originalTimeline) return;
+    var other = M.trimmedActive ? M.originalTimeline.points : M.trimmedTimeline;
+    if (!other || !other[p.id]) return;
+    var e = other[p.id];
+    if (!fcExists114(p)) { delete e.finalContactTime; delete e.finalContactTimeRaw; return; }
+    var t = fcSec114(p);
+    if (t == null) return;
+    var mapped = fcMap114(t, !M.trimmedActive);
+    if (mapped == null) { delete e.finalContactTime; delete e.finalContactTimeRaw; }
+    else fcWrite114(e, mapped);
+  }
+  function fcBegin114(winner) {
+    try {
+      var p = activeRow();
+      if (!p || fcExists114(p)) return null;
+      var code = String(p.code || "").trim();
+      var slots = shotSlots75(code), idx = -1;
+      if (winner) {
+        if (!winnerSwapModel(code, winner)) return null;
+        idx = slots.length - 1;
+        if (slots[idx] !== "r") return null;
+      } else {
+        if (trimOneRallyShot(code) == null) return null;
+        idx = slots.length - 2;
+        if (slots[slots.length - 1] !== "e" || slots[idx] !== "r") return null;
+      }
+      var t = Array.isArray(p.shotTimes) ? p.shotTimes[idx] : null;
+      if (!fcNum114(t)) return null;
+      return { p: p, code: code, time: t, idx: idx, count: slots.length, winner: winner || "", undo: shotUndo75[shotUndo75.length - 1] };
+    } catch (e) { return null; }
+  }
+  function fcFinish114(c) {
+    if (!c) return;
+    var p = c.p;
+    if (fcExists114(p)) return;
+    var after = String(p.code || "").trim();
+    var outcome = currentOutcomeOf(after);
+    if (outcome !== (c.winner || "x")) return;
+    var beforeParts = parseCoreParts(splitCode(c.code).core);
+    var afterParts = parseCoreParts(splitCode(after).core);
+    if (afterParts.prefix !== beforeParts.prefix.slice(0, -1)) return;
+    var slots = shotSlots75(after);
+    if (slots[slots.length - 1] !== "e" || slots.length !== c.count - (c.winner ? 0 : 1)) return;
+    fcWrite114(p, c.time);
+    fcUpdateOther114(p);
+    var u = shotUndo75[shotUndo75.length - 1];
+    if (u && u !== c.undo && u.id === p.id && u.afterCode === after) {
+      u.fc114 = { time: c.time, trimmed: Boolean(M.trimmedActive) };
+    }
+  }
+  function fcCommit114(c) {
+    // Set the captured time before commitDraft saves the point.
+    fcPending114 = c;
+    try { commitDraft(); } finally { fcPending114 = null; }
+  }
+  var fcPending114 = null;
+  function fcUndo114(p, u, redo) {
+    if (!u || !u.fc114) return;
+    var saved = u.fc114.time;
+    if (u.fc114.trimmed !== Boolean(M.trimmedActive)) {
+      var mapped = fcMap114(saved, Boolean(M.trimmedActive));
+      if (mapped == null) return;
+      saved = mapped;
+      u.fc114 = { time: saved, trimmed: Boolean(M.trimmedActive) };
+    }
+    if (redo) {
+      if (fcExists114(p)) return;
+      var before = u.fc114.before;
+      if (before) fcCopy114(before, p);
+      fcWrite114(p, saved);
+    } else {
+      if (p.finalContactTimeRaw !== saved || p.finalContactTime !== Math.floor(saved)) return;
+      if (u.fc114.before) fcCopy114(u.fc114.before, p);
+      else { delete p.finalContactTime; delete p.finalContactTimeRaw; }
+    }
+    fcUpdateOther114(p);
+  }
+
   /* Commit the draft code into the active point (live, like Apply). */
   function commitDraft() {
     var p = activeRow();
@@ -7642,6 +7827,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     if (sqClean78 !== elCodeInput.value) { elCodeInput.value = sqClean78; setTimeout(syncButtonHighlights, 0); }
     p.code = elCodeInput.value.trim();
     try { shotTimesAfterCodeChange75(p, stBefore75, p.code); } catch (eSt75) {} // v0.75
+    if (fcPending114 && fcPending114.p === p) { var fcNow114 = fcPending114; fcPending114 = null; fcFinish114(fcNow114); }
     try { shotHittersAfterCodeChange76(p, stBefore75, p.code); } catch (eSh76) {} // v0.76
     syncSecondServeFields(p, p.code, stBefore75);
     save();
@@ -9528,9 +9714,10 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     var gb = goBackAlreadyUsed() ? null : trimOneRallyShot(elCodeInput.value);
     if (gb != null) {
       pendingWinnerFix = null; closeWinnerSwap();
+      var fcButton114 = fcBegin114("");
       markGoBackUsed();
       elCodeInput.value = gb;
-      syncButtonHighlights(); commitDraft();
+      syncButtonHighlights(); fcCommit114(fcButton114);
     }
     this.blur();
   });
@@ -10618,6 +10805,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
       var kmRPlay46 = window.ttKeymap110 ? window.ttKeymap110.isPolishPlayPause(ev) : false;
       var shotLetter49 = finalModeActive66() ? ({ fault_fh:"f", desc_bh:"b", desc_volley:"v", desc_half_volley:"h", desc_overhead:"o", desc_lob:"l", ace_approach:"a" }[kmR46] || "") : "";
       var errLetter65 = finalModeActive66() ? ({ tag_start_1:"n", desc_net:"n", serve_2nd:"g", double_fault:"w" }[kmR46] || "") : "";
+      if (finalModeActive66() && !kmR46 && !ev.shiftKey && (ev.key === "4" || ev.code === "Digit4" || ev.code === "Numpad4")) errLetter65 = "-fe";
       if (finalModeActive66() && (ev.key === "Enter" || ev.key === "Escape")) {
         ev.preventDefault();
         if (ev.repeat) return;
@@ -10823,11 +11011,14 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
       if (ev.repeat) return;
       var gb = goBackAlreadyUsed() ? null : trimOneRallyShot(elCodeInput.value);
       pendingWinnerFix = null; closeWinnerSwap();
+      var fcKey114 = gb != null ? fcBegin114("") : null;
       if (gb != null) markGoBackUsed();
       var keepK820 = gb == null && backFault820(elCodeInput.value) != null;
       elCodeInput.value = (gb != null) ? gb : backspaceCode(elCodeInput.value);
       syncButtonHighlights();
-      if (keepK820) keepGapsWhile820(commitDraft); else commitDraft();
+      if (keepK820) keepGapsWhile820(commitDraft);
+      else if (fcKey114) fcCommit114(fcKey114);
+      else commitDraft();
       return;
     }
 
@@ -11437,7 +11628,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
         letCount63++;
         var lEnd = (isNum(p.endTimeRaw) || isNum(p.endTime)) ? (isNum(p.endTimeRaw) ? p.endTimeRaw : p.endTime) : null;
         if (lEnd == null || lEnd < start) lEnd = start;
-        info.push({ id: p.id, start: start, end: lEnd, missingEnd: false, fault: null, t2: null, split: false, skip1st: false, isLet: true });
+        info.push({ id: p.id, start: start, end: lEnd, missingEnd: false, fault: null, t2: null, split: false, skip1st: false, isLet: true, finalContact114: fcSec114(p) });
         continue;
       }
       var hasEnd = isNum(p.endTimeRaw) || isNum(p.endTime);
@@ -11475,7 +11666,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
       } else {
         wins.push({ cStart: Math.max(0, round3(start - lead)), cEnd: round3(end + tail), idx: i });
       }
-      info.push({ id: p.id, start: start, end: end, missingEnd: !hasEnd, fault: fault, t2: t2, split: split, skip1st: skip1st });
+      info.push({ id: p.id, start: start, end: end, missingEnd: !hasEnd, fault: fault, t2: t2, split: split, skip1st: skip1st, finalContact114: fcSec114(p) });
     }
     wins.sort(function (a, b) { return a.cStart - b.cStart || a.cEnd - b.cEnd; });
     var clips = [];
@@ -11517,6 +11708,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
       var m = { newStartRaw: newStartRaw, newEndRaw: newEndRaw, newT: Math.floor(newStartRaw), newEndTime: Math.floor(newEndRaw), missingEnd: q.missingEnd };
       if (q.fault != null) { m.newFaultTimeRaw = mapTime(q.fault); m.newFaultTime = Math.floor(m.newFaultTimeRaw); }
       if (q.t2 != null) { m.newSecondServeStartRaw = mapTime(q.t2); m.newSecondServeStart = Math.floor(m.newSecondServeStartRaw); }
+      if (q.finalContact114 != null) { m.newFinalContactRaw114 = mapTime(q.finalContact114); }
       m.split = q.split;
       pointMap[q.id] = m;
     });
@@ -11702,6 +11894,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
       if (isNum(p.endTime)) e.endTime = p.endTime;
       if (isNum(p.endTimeRaw)) e.endTimeRaw = p.endTimeRaw;
       S2_FIELDS.forEach(function (k) { if (isNum(p[k])) e[k] = p[k]; });
+      if (fcExists114(p)) fcCopy114(p, e); // v1.1.4
       if (Array.isArray(p.shotTimes) && p.shotTimes.length) e.shotTimes = p.shotTimes.slice(); // v0.75
       if (Array.isArray(p.shotHitters) && p.shotHitters.length) e.shotHitters = p.shotHitters.slice(); // v0.76
       o[p.id] = e;
@@ -11718,6 +11911,16 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
       if (isNum(e.endTime)) p.endTime = e.endTime; else delete p.endTime;
       if (isNum(e.endTimeRaw)) p.endTimeRaw = e.endTimeRaw; else delete p.endTimeRaw;
       S2_FIELDS.forEach(function (k) { if (isNum(e[k])) p[k] = e[k]; else delete p[k]; });
+      if (fcExists114(e)) fcCopy114(e, p);
+      else if (fcExists114(p)) {
+        // Older timeline snapshots did not store Final Shot Contact. Keep it and convert it.
+        var fcKeep114 = fcSec114(p);
+        if (fcKeep114 != null && M && M.originalTimeline &&
+            (snap === M.originalTimeline.points || snap === M.trimmedTimeline)) {
+          var fcMapped114 = fcMap114(fcKeep114, snap !== M.originalTimeline.points);
+          if (fcMapped114 != null) fcWrite114(p, fcMapped114);
+        }
+      }
       if (Array.isArray(e.shotTimes)) { if (e.shotTimes.length) p.shotTimes = e.shotTimes.slice(); else delete p.shotTimes; } // v0.75
       if (Array.isArray(e.shotHitters)) { if (e.shotHitters.length) p.shotHitters = e.shotHitters.slice(); else delete p.shotHitters; } // v0.76
       else if (Array.isArray(p.shotTimes) && p.shotTimes.length && M.trimmedActive && M.originalTimeline) {
@@ -11742,6 +11945,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
         var fk = S2_FIELDS[q];
         if ((isNum(x[fk]) ? x[fk] : null) !== (isNum(y[fk]) ? y[fk] : null)) return false;
       }
+      if (fcSec114(x) !== fcSec114(y)) return false;
     }
     return true;
   }
@@ -11931,6 +12135,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
       if (isNum(p.endTime) || isNum(p.endTimeRaw)) { p.endTime = m.newEndTime; p.endTimeRaw = m.newEndRaw; }
       if (m.newFaultTimeRaw != null && (isNum(p.faultTime) || isNum(p.faultTimeRaw))) { p.faultTime = m.newFaultTime; p.faultTimeRaw = m.newFaultTimeRaw; }
       if (m.newSecondServeStartRaw != null && (isNum(p.secondServeStart) || isNum(p.secondServeStartRaw))) { p.secondServeStart = m.newSecondServeStart; p.secondServeStartRaw = m.newSecondServeStartRaw; }
+      fcRemap114(p, ffModalPlan); // v1.1.4
       shotTimesRemap75(p, ffModalPlan); // v0.75
     });
     M.trimmedActive = true;
@@ -12000,6 +12205,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
           if (isNum(p.endTime) || isNum(p.endTimeRaw)) { p.endTime = m.newEndTime; p.endTimeRaw = m.newEndRaw; }
       if (m.newFaultTimeRaw != null && (isNum(p.faultTime) || isNum(p.faultTimeRaw))) { p.faultTime = m.newFaultTime; p.faultTimeRaw = m.newFaultTimeRaw; }
       if (m.newSecondServeStartRaw != null && (isNum(p.secondServeStart) || isNum(p.secondServeStartRaw))) { p.secondServeStart = m.newSecondServeStart; p.secondServeStartRaw = m.newSecondServeStartRaw; }
+          fcRemap114(p, plan); // v1.1.4
           shotTimesRemap75(p, plan); // v0.75
         });
         M.trimmedTimeline = snapshotTimes();
@@ -12132,6 +12338,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
       ["tRaw", "endTime", "endTimeRaw", "faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (k) {
         if (isNum(r[k])) o[k] = r[k];
       });
+      fcCopy114(r, o); // v1.1.4
       if (r.tsImport67 === true) o.tsImport67 = true; // v0.67
       if (Array.isArray(r.shotTimes) && r.shotTimes.length > 0) o.shotTimes = r.shotTimes.slice(); // v0.75: only when present
       if (Array.isArray(r.shotHitters) && r.shotHitters.some(function (h) { return h != null; })) o.shotHitters = r.shotHitters.slice(); // v0.76: only when M was used
@@ -16138,7 +16345,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
   var linkBannerFor51 = "", linkBannerKind51 = "";
   function t51StripTight(s) { return String(s == null ? "" : s).replace(/\s+-tight$/i, ""); }
   function t51TightName(s) { return (t51StripTight(s).trim() || "Match") + " -tight"; }
-  function t51TimeKeys() { return ["timestamp", "t", "tRaw", "endTime", "endTimeRaw", "faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"]; }
+  function t51TimeKeys() { return ["timestamp", "t", "tRaw", "endTime", "endTimeRaw", "faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw", "finalContactTime", "finalContactTimeRaw"]; }
   function t51Clone(o) { return JSON.parse(JSON.stringify(o)); }
   function t51Pts(rows) { return (Array.isArray(rows) ? rows : []).filter(function (r) { return r && r.type === "point"; }); }
   function t51Norm(c) { return String(c == null ? "" : c).trim().replace(/\s+/g, " "); }
@@ -16292,7 +16499,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
   function t51StampTimes(row, tm, isState) {
     t51TimeKeys().forEach(function (k) { delete row[k]; });
     if (isState) row.t = tm.t; else row.timestamp = fmtTime(tm.t);
-    ["tRaw", "endTime", "endTimeRaw", "faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (k) { if (isNum(tm[k])) row[k] = tm[k]; });
+    ["tRaw", "endTime", "endTimeRaw", "faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw", "finalContactTime", "finalContactTimeRaw"].forEach(function (k) { if (isNum(tm[k])) row[k] = tm[k]; });
   }
   /* The same remap Apply New Timestamps uses (computeTightCutPlan's pointMap), as plain numbers. */
   function t51PlanTimes(p, m) {
@@ -16300,6 +16507,8 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     if (isNum(p.endTime) || isNum(p.endTimeRaw)) { tm.endTime = m.newEndTime; tm.endTimeRaw = m.newEndRaw; }
     if (m.newFaultTimeRaw != null && (isNum(p.faultTime) || isNum(p.faultTimeRaw))) { tm.faultTime = m.newFaultTime; tm.faultTimeRaw = m.newFaultTimeRaw; }
     if (m.newSecondServeStartRaw != null && (isNum(p.secondServeStart) || isNum(p.secondServeStartRaw))) { tm.secondServeStart = m.newSecondServeStart; tm.secondServeStartRaw = m.newSecondServeStartRaw; }
+    var fc114 = fcSec114(p);
+    if (fc114 != null && m.newFinalContactRaw114 != null) fcWrite114(tm, m.newFinalContactRaw114);
     return tm;
   }
   function saveLinkedTightEntry51(quiet) {
@@ -16355,11 +16564,24 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     ["originalTimeline", "trimmedTimeline", "trimmedVideoInfo", "lastPlanSummary", "originalDurationSec"].forEach(function (key) { delete st[key]; });
     st.trimmedActive = false; st.youtubeId = cm.youtubeId; st.localName = cm.localName; st.deadZones = []; st.matchNickname = cm.matchNickname;
     copyExtras113(P, C, KNOWN_ENTRY113, true);
+    var fcLists114 = [cm.rows, st && st.rows];
+    var fcSaved114 = fcLists114.map(function (rows) {
+      return (rows || []).map(function (r) { var o = {}; fcCopy114(r, o); return o; });
+    });
     if (!creating) {
       copyExtras113(C.match, cm, KNOWN_MATCH113, true);
       copyExtras113(C.state, st, KNOWN_MATCH113, true);
       if (C.match) syncRowExtras113(C.match.rows, cm.rows, KNOWN_ROW113);
       if (C.state) syncRowExtras113(C.state.rows, st.rows, KNOWN_ROW113);
+      fcLists114.forEach(function (rows, li) {
+        var pi = 0;
+        (rows || []).forEach(function (r, ri) {
+          if (r && r.type === "point") {
+            var pp = pts[pi++];
+            if (pp && timesById[pp.id]) fcCopy114(fcSaved114[li][ri], r);
+          }
+        });
+      });
     }
     C.match = cm; C.state = st;
     C.title = t51TightName(P.title); C.titleAuto = false;
@@ -16980,6 +17202,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     if (parts.outcome !== "x") return null;
     var d = String(parts.desc || "").toLowerCase();
     if (d.indexOf("n") >= 0 || d.indexOf("g") >= 0 || d.indexOf("w") >= 0) return null;
+    if (sp.flags.indexOf("-fe") >= 0) return null; // v1.1.4: the existing forced error flag
     return { owner: shotOwnerOf49(info, sp, end), n: end.shotCount };
   }
   function missingErrList65(a) {
@@ -17148,6 +17371,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     if (d.indexOf("n") >= 0) out.push("n");
     if (d.indexOf("g") >= 0) out.push("g");
     if (d.indexOf("w") >= 0) out.push("w");
+    if (splitCode(code).flags.indexOf("-fe") >= 0) out.push("-fe");
     return out;
   }
   /* Makes sure the pending choices belong to this point; otherwise starts them from the values already marked. */
@@ -17221,15 +17445,16 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
   }
   function finalErrToggle66(id, letter) {
     if (!finalModeActive66()) return false;
-    if (letter !== "n" && letter !== "g" && letter !== "w") return false;
+    if (letter !== "n" && letter !== "g" && letter !== "w" && letter !== "-fe") return false;
     if ((!finalInQueue66(id) && !(polishKeep811 === id && rowIndex(id) >= 0)) || !finalIsErrRow66(id)) return false;
     if (rapidSelId46 !== id) rapidJump46(id, true);
     var p = finalPendFor66(id);
     var L = p.err.slice(), at = L.indexOf(letter);
     if (at >= 0) L.splice(at, 1);
     else {
-      if (letter === "n") L = L.filter(function (x) { return x !== "g"; }); // a shot cannot be both Net and Long
-      if (letter === "g") L = L.filter(function (x) { return x !== "n"; });
+      if (letter === "-fe") L = [];
+      else if (letter === "n") L = L.filter(function (x) { return x !== "g" && x !== "w" && x !== "-fe"; });
+      else if (letter === "g" || letter === "w") L = L.filter(function (x) { return x !== "n" && x !== "-fe"; });
       L.push(letter);
     }
     p.err = L; p.dirtyErr = true;
@@ -17258,6 +17483,16 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     if (doErr) {
       desc = desc.replace(/[ngw]/gi, "");
       desc = desc + canonErr65(errLetters || []);
+      var hadForced114 = splitCode(raw).flags.indexOf("-fe") >= 0;
+      var wantForced114 = (errLetters || []).indexOf("-fe") >= 0;
+      if (hadForced114 && !wantForced114) {
+        tail = tail.replace(/\s*-fe(?![A-Za-z0-9])/gi, "");
+        trail = tail ? " " : "";
+        if (tail) tail = tail.trimStart();
+      } else if (!hadForced114 && wantForced114) {
+        if (tail) tail = tail.trimEnd() + " -fe";
+        else { trail = " "; tail = "-fe"; }
+      }
     }
     return head.slice(0, oi + 1) + desc + trail + tail;
   }
@@ -17299,7 +17534,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     if (finalSub66 === "error") return "All error details marked for " + who + ".";
     return "All final shot details marked for " + who + ".";
   }
-  var FINAL_ERR_BTNS66 = [["n", "Net", "1"], ["g", "Long", "2"], ["w", "Wide", "3"]];
+  var FINAL_ERR_BTNS66 = [["n", "Net", "1"], ["g", "Long", "2"], ["w", "Wide", "3"], ["-fe", "Forced", "4"]];
   function finalActionBarHtml66(selQ) {
     var r = selQ.info.row, id = r.id;
     var p = finalPendFor66(id);
@@ -17307,22 +17542,45 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     var prev = finalPreview66(id);
     var sum = '<div class="ra-sum" title="The point you are working on">#' + selQ.info.pointNo + ' \u00b7 ' + escapeHtmlV6(ctx46(selQ.info)) + ' \u00b7 <span class="ra-eng632">' + escapeHtmlV6(engPolish632(selQ.info, r.code)) + '</span>' +
       (prev ? '<span class="sprev" title="What Enter will save">&rarr; ' + escapeHtmlV6(engPolish632(Object.assign({}, selQ.info, { row: Object.assign({}, r, { code: prev, notes: "" }) }), prev)) + '</span>' : '') + letBadgeHtml63(r.code) + '</div>';
-    var b = '<span class="fs-lbl66" title="What the last shot was">Shot type:</span>';
+    var b = '<div class="fs-row114 fs-shots114" role="group" aria-label="Shot type"><span class="fs-lbl66" title="What the last shot was">Shot type:</span><div class="fs-grid114">';
     for (var k = 0; k < SHOT_KEYS49.length; k++) {
+      if (k === 0 || k === 4) {
+        if (k === 4) b += '</div>';
+        b += '<div class="fs-shotline114">';
+      }
       var sk = SHOT_KEYS49[k], on = p.shot.indexOf(sk[0]) >= 0;
       b += '<button type="button" class="rbtn sb kbcorner66' + (on ? ' on' : '') + '" data-fshot66="' + id + '" data-letter="' + sk[0] + '" title="The last shot was a ' + sk[2] + '. Turns it on or off for this point (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf(window.ttKeymap110.descActionOfVal(sk[0])) || "unset") : sk[0].toUpperCase()) + '); Enter (or Save &amp; Next) saves."' + (on ? ' aria-pressed="true"' : '') + '>' + sk[1] + '<kbd class="kbcap66">' + (window.ttKeymap110 ? window.ttKeymap110.badgeOf(window.ttKeymap110.descActionOfVal(sk[0])) : sk[0].toUpperCase()) + '</kbd>' + '</button>';
     }
+    b += '</div></div></div>';
     if (isErr) {
-      b += '<span class="fs-lbl66 fs-gap66" title="Where the error missed">Error detail:</span>';
+      b += '<div class="fs-row114 fs-errors114" role="group" aria-label="Error detail"><span class="fs-lbl66 fs-gap66" title="Net, Long or Wide, and Forced are separate choices. Long and Wide can both be picked. Picking one choice clears the others.">Error detail:</span>';
+      var errHtmlStart114 = b.length;
       for (var e = 0; e < FINAL_ERR_BTNS66.length; e++) {
+        if (FINAL_ERR_BTNS66[e][0] === "-fe") {
+          var feOn114 = p.err.indexOf("-fe") >= 0;
+          b += '<button type="button" class="rbtn sb kbcorner66' + (feOn114 ? ' on' : '') + '" data-ferr66="' + id + '" data-letter="-fe" title="Forced error. Turns it on or off for this point (key 4). Counts as the error detail."' + (feOn114 ? ' aria-pressed="true"' : '') + '>Forced<kbd class="kbcap66">4</kbd></button>';
+          continue;
+        }
         var ek = FINAL_ERR_BTNS66[e], eon = p.err.indexOf(ek[0]) >= 0;
         b += '<button type="button" class="rbtn sb kbcorner66' + (eon ? ' on' : '') + '" data-ferr66="' + id + '" data-letter="' + ek[0] + '" title="The error went into the ' + ek[1].toLowerCase() + '. Turns it on or off for this point (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf(ek[0] === "n" ? "tag_start_1" : (ek[0] === "g" ? "serve_2nd" : "double_fault")) || "unset") : ek[2]) + '); Enter (or Save &amp; Next) saves."' + (eon ? ' aria-pressed="true"' : '') + '>' + ek[1] + '<kbd class="kbcap66">' + (window.ttKeymap110 ? window.ttKeymap110.badgeOf(ek[0] === "n" ? "tag_start_1" : (ek[0] === "g" ? "serve_2nd" : "double_fault")) : ek[2]) + '</kbd>' + '</button>';
       }
     }
+    if (isErr) {
+      var errHtml114 = b.slice(errHtmlStart114);
+      var tmp114 = document.createElement("div");
+      tmp114.innerHTML = errHtml114;
+      var selected114 = finalSeedErr66(r.code);
+      selected114 = p.err;
+      Array.prototype.forEach.call(tmp114.querySelectorAll("[data-ferr66]"), function (btn) {
+        errDetailStyle114(btn, btn.getAttribute("data-letter"), selected114, true);
+      });
+      b = b.slice(0, errHtmlStart114) + tmp114.innerHTML + '</div>';
+    }
+    b += '<div class="fs-row114 fs-actions114" role="group" aria-label="Point actions">';
     b += '<button type="button" class="rbtn ssave" data-fsave66="' + id + '"' + ' title="Go to the next point (Enter). Shot type and error detail clicks are saved right away.">Next</button>';
     b += '<span class="polish-edit-delete114">' + '<button type="button" class="rbtn redit" data-redit="' + id + '" title="Open this point in Point Entry to fix its time or code. A Back to Polish button brings you straight back here (key ' + (window.ttKeymap110 ? (window.ttKeymap110.labelOf("desc_long") || "unset") : "G") + ')">Edit in Point Entry</button>' + polishDeleteButton114(id) + '</span>';
     if (rapidUndoStack46.length) b += '<button type="button" class="rbtn" data-rapidundo="1" title="Put back the last final shot details you saved (Ctrl+Z)">Undo</button>';
-    return '<div class="ra-btns">' + b + (prev ? '<span class="sprev" title="What Enter will save">&rarr; ' + escapeHtmlV6(engPolish632(Object.assign({}, selQ.info, { row: Object.assign({}, r, { code: prev, notes: "" }) }), prev)) + '</span>' : '') + '</div>';
+    return '<div class="ra-btns fs-rows114">' + b + (prev ? '<span class="sprev" title="What Enter will save">&rarr; ' + escapeHtmlV6(engPolish632(Object.assign({}, selQ.info, { row: Object.assign({}, r, { code: prev, notes: "" }) }), prev)) + '</span>' : '') + '</div></div>';
   }
 
   /* v0.52: every scrub row (Missing hitter, Verify hitter, Missing shot type) is one clean line: # time play S# G# score who code. Buttons live in the action bar. */
@@ -17604,9 +17862,9 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     if (frow66) frow66.classList.toggle("hidden", !finTabOn101);
     var fh66 = "";
     if (finTabOn101) {
-      var fdefs66 = [["all", "All (" + finAll66.length + ")", "Every point missing its shot type or, for errors, its Net / Long / Wide", shot && finalSub66 === "all"],
+      var fdefs66 = [["all", "All (" + finAll66.length + ")", "Every point missing its shot type or, for errors, its Net / Long / Wide / Forced detail", shot && finalSub66 === "all"],
                      ["shot", "Missing shot type (" + shotAll.length + ")", "Only points whose last shot has no shot type marked yet", shot && finalSub66 === "shot"],
-                     ["error", "Missing error detail (" + finalSubList66(finAll66, "error").length + ")", "Only errors with no Net / Long / Wide marked yet (the errors Stats shows as Not marked)", shot && finalSub66 === "error"]];
+                     ["error", "Missing error detail (" + finalSubList66(finAll66, "error").length + ")", "Only errors with no Net, Long, Wide or Forced marked yet", shot && finalSub66 === "error"]];
       if (dbl) {
         fdefs66.push(["missing-hitter", "Missing hitter (" + all.length + ")", "Doubles points that ended on shot 3 or later with no hitter tag yet", hitterOn]);
         fdefs66.push(["verify-hitter", "Verify hitter (" + vTot + ")", "Check endings already tagged as hit by a player and fix any that are wrong", verifyOn]);
@@ -26398,6 +26656,7 @@ var TTBrowserMp4Exporter = (function () {
       var p = M.rows[idx];
       if (String(p.code || "").trim() !== u.afterCode) continue; // point changed elsewhere since
       shotRedo75.push(u);
+      fcUndo114(p, u, false);
       shotApplyState75(p, u.beforeCode, u.before, u.hTrack ? u.hBefore : (Array.isArray(p.shotHitters) ? p.shotHitters : null));
       return true;
     }
@@ -26415,6 +26674,7 @@ var TTBrowserMp4Exporter = (function () {
       var p = M.rows[idx];
       if (String(p.code || "").trim() !== u.beforeCode) continue;
       shotUndo75.push(u);
+      fcUndo114(p, u, true);
       shotApplyState75(p, u.afterCode, u.after, u.hTrack ? u.hAfter : (Array.isArray(p.shotHitters) ? p.shotHitters : null));
       return true;
     }
@@ -30280,7 +30540,83 @@ var TTBrowserMp4Exporter = (function () {
   #btnServeFault.fault-off811 { opacity: 0.35 !important; background: #f1f3f4 !important; border-color: #e0e0e0 !important; color: #9aa0a6 !important; box-shadow: none !important; }
   #btnServeFault.fault-off811 .kbcap66 { opacity: 0.5; }
   .pill-btn.qual-muted811:not(.active) { opacity: 0.7; background: #f8f9fa; border-color: #e4e6e8; color: #80868b; cursor: pointer; }
+</style><style id="polishRows114">
+html body .rapid-act .ra-btns.fs-rows114 { display:flex; flex-direction:column; align-items:stretch; flex-wrap:nowrap; gap:7px; width:100%; min-width:0; }
+html body .rapid-act .fs-rows114 > .fs-row114 { display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; gap:6px; width:100%; min-width:0; box-sizing:border-box; }
+html body .rapid-act .fs-rows114 .fs-lbl66,
+html body .rapid-act .fs-rows114 .fs-gap66 { flex:0 0 78px; width:78px; margin:0; white-space:nowrap; }
+html body .rapid-act .fs-rows114 .fs-actions114 { padding-top:6px; border-top:1px solid #e3e6eb; }
+html body .rapid-act .fs-rows114 .fs-actions114 .polish-edit-delete114 { margin-left:auto; }
+html body .err-details114 { grid-template-columns:repeat(5,minmax(0,1fr)); }
+html body .rapid-act .fs-rows114 .rbtn.err-other114,
+html body [data-action].err-other114 {
+  background:#f5f6f7; border-color:#dadce0; color:#8b9096; box-shadow:none; cursor:pointer;
+}
+html body .rapid-act .fs-rows114 .rbtn.err-other114:hover,
+html body [data-action].err-other114:hover {
+  background:#eceef0; border-color:#9aa0a6; color:#3c4043;
+}
+html body .err-other114 .lbl, html body .err-other114 .kbcap66 { color:inherit; }
+@media (max-width:700px) {
+  html body .rapid-act .fs-rows114 > .fs-row114 { gap:5px; }
+  html body .rapid-act .fs-rows114 .fs-lbl66,
+  html body .rapid-act .fs-rows114 .fs-gap66 { flex:0 0 100%; width:100%; }
+  html body .rapid-act .fs-rows114 .fs-actions114 .polish-edit-delete114 { margin-left:0; }
+  html body .err-details114 { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+</style><style id="polishGrid114">
+html body .rapid-act .fs-rows114 > .fs-shots114 {
+ display:grid; grid-template-columns:78px minmax(0,1fr); align-items:center; gap:6px;
+}
+html body .rapid-act .fs-rows114 > .fs-errors114,
+html body .rapid-act .fs-rows114 > .fs-actions114 {
+ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:center; gap:6px;
+}
+html body .rapid-act .fs-rows114 > .fs-errors114 {
+ grid-template-columns:78px repeat(4,minmax(0,1fr));
+}
+html body .rapid-act .fs-rows114 .fs-lbl66,
+html body .rapid-act .fs-rows114 .fs-gap66 {
+ width:auto; white-space:normal; line-height:1.2; margin:0;
+}
+html body .rapid-act .fs-rows114 .fs-grid114 { display:flex; flex-direction:column; gap:6px; min-width:0; }
+html body .rapid-act .fs-rows114 .fs-shotline114 { display:flex; flex-wrap:nowrap; gap:6px; width:100%; min-width:0; }
+html body .rapid-act .fs-rows114 .fs-shotline114 > .rbtn { flex:1 1 0; width:0; }
+html body .rapid-act .fs-rows114 .rbtn {
+ min-width:0; max-width:none; width:100%; box-sizing:border-box; justify-content:center;
+ overflow:visible;
+}
+html body .rapid-act .fs-rows114 .rbtn.sb.kbcorner66 { padding:0 13px 0 4px; }
+html body .rapid-act .fs-rows114 > .fs-actions114 { grid-template-columns:0.8fr 1.6fr 1.2fr; }
+html body .rapid-act .fs-rows114 .fs-actions114 .polish-edit-delete114 { display:contents; }
+html body .rapid-act .fs-rows114 .fs-actions114 .rbtn { padding-left:5px; padding-right:5px; }
+html body .rapid-act .fs-rows114 .fs-actions114 [data-fsave66] { grid-row:1; grid-column:1; }
+html body .rapid-act .fs-rows114 .fs-actions114 [data-redit] { grid-row:1; grid-column:2; }
+html body .rapid-act .fs-rows114 .fs-actions114 .polish-del114 { grid-row:1; grid-column:3; }
+html body .rapid-act .fs-rows114 .fs-actions114 > :not([data-fsave66]):not(.polish-edit-delete114) { grid-column:1 / -1; }
+</style><style id="polishGrid114final">
+html body .rapid-act .fs-rows114 > .fs-shots114 {
+ display:flex; flex-direction:column; align-items:stretch; flex-wrap:nowrap; gap:5px;
+}
+html body .rapid-act .fs-rows114 > .fs-shots114 > .fs-lbl66 { flex:0 0 auto; width:100%; }
+html body .rapid-act .fs-rows114 .fs-grid114 { width:100%; }
+html body .rapid-act .fs-rows114 .fs-actions114 .polish-edit-delete114 { display:contents !important; }
+html body .rapid-act .fs-rows114 .fs-errors114 > .rbtn { width:100%; min-width:0; }
+html body .rapid-act .fs-rows114 > .fs-actions114 { align-items:stretch; }
+html body .rapid-act .fs-rows114 .fs-actions114 [data-fsave66],
+html body .rapid-act .fs-rows114 .fs-actions114 [data-redit],
+html body .rapid-act .fs-rows114 .fs-actions114 .polish-del114 {
+ margin:0 !important; align-self:stretch; height:auto !important; min-height:28px;
+}
+@media (max-width:700px) {
+ html body .rapid-act .fs-rows114 > .fs-errors114 { grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
+ html body .rapid-act .fs-rows114 > .fs-errors114 > .fs-lbl66 { grid-column:1 / -1; }
+ html body .rapid-act .fs-rows114 .fs-actions114 .rbtn { white-space:normal; line-height:1.15; }
+}
 </style>
+
+
+
 <script>
 /* v0.81.2 */
 (function () {
