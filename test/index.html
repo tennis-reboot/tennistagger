@@ -117,7 +117,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Tagger</title>
 <!--
-  TennisTracker Tagger v1.1.2
+  TennisTracker Tagger v1.1.3
+  v1.1.3: Tagger now keeps match and point details added by other pages (such as Detailer's Final Shot Contact time) when it saves.
   v1.1.2: Changes since v1.1.1. When the 1st serve was missed, Serve Review plays the 1st serve and pauses at the fault so you can choose Net, Wide or Long. Enter continues to the 2nd serve and then the return.
   v1.1.2: Serve Review shows clear 1st serve and 2nd serve labels. On a double fault, choose the 2nd serve miss type too.
   v1.1.2: Serve Review can set and nudge the fault time and the 2nd serve time, whether Serve Gap Tracking is on or off. These changes can be undone with Ctrl+Z. The 1st serve miss type is shared with Detailer.
@@ -2155,7 +2156,7 @@
 <script>
 (function () {
   "use strict";
-  var page="tagger", version="1.1.7", outdated=false;
+  var page="tagger", version="1.1.8", outdated=false;
   var KEY="tennisTracker.pageVersions";
   var LIB="tennisTrackerWebTagger.libraryV1";
   var nativeSet=Storage.prototype.setItem, nativeRemove=Storage.prototype.removeItem;
@@ -4638,7 +4639,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
 <body>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Tagger v1.1.2</small></div>
+  <div class="brand">TennisTracker <small>Tagger v1.1.3</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html" class="active">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./detailer.html">Detailer <small class="tt-nav-preview">Preview</small></a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <div class="save-note" id="saveNote">Saved in this browser automatically</div>
 </div>
@@ -5522,6 +5523,47 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     ttRenderSaveNote799();
   }
   var YT_PREFIX = "tt_webtagger_yt_";
+  /* v1.1.3: keep saved fields written by other pages or newer versions. */
+  function extraSet113(s) {
+    var o = Object.create(null);
+    s.split(/\s+/).forEach(function (k) { if (k) o[k] = true; });
+    return o;
+  }
+  var KNOWN_ROW113 = extraSet113("id type ads rolesConfirmed cfg roles proSetKeep114 tb manualRoles auto t code notes endTime tRaw endTimeRaw tsImport67 faultTime faultTimeRaw secondServeStart secondServeStartRaw shotTimes shotHitters svShots svFirstFault svGuessedCode shotTimesRetimed7712 sgWarnOk gapWarnOk gapWarnOkStart finalPoint setCheckPending114 timestamp label _srcAds");
+  var KNOWN_MATCH113 = extraSet113("matchNickname matchType players youtubeId localName rows activeId setupCollapsed autoPause ads g1ReminderDone scoringSetInSetup813 cutBetweenServes tagServeGaps skipMissedFirstServes deadZones allPointsTrackedSets originalTimeline trimmedTimeline trimmedVideoInfo lastPlanSummary originalDurationSec trimmedActive dzBeforeFirstDone7929 version videoFile videoFolder leadSec tailSec");
+  var KNOWN_ENTRY113 = extraSet113("id title titleAuto matchDate createdAt updatedAt videoFiles videoFolder match state dateManual svSourceFile linkedParentId linkType linkVerified linkSyncAt matchNickname matchType players youtubeId rows activeId setupCollapsed autoPause ads g1ReminderDone scoringSetInSetup813 cutBetweenServes tagServeGaps skipMissedFirstServes deadZones allPointsTrackedSets originalTimeline trimmedTimeline trimmedVideoInfo lastPlanSummary originalDurationSec trimmedActive dzBeforeFirstDone7929 version videoFile localName leadSec tailSec");
+  function extraKeys113(src, known) {
+    if (!src || typeof src !== "object" || Array.isArray(src)) return [];
+    return Object.keys(src).filter(function (k) {
+      return !known[k] && k !== "__proto__" && k !== "constructor" && k !== "prototype" && src[k] !== undefined;
+    });
+  }
+  function copyExtras113(src, dst, known, onlyMissing) {
+    if (!dst || typeof dst !== "object") return dst;
+    extraKeys113(src, known).forEach(function (k) {
+      if (onlyMissing && Object.prototype.hasOwnProperty.call(dst, k)) return;
+      dst[k] = src[k] !== null && typeof src[k] === "object" ? JSON.parse(JSON.stringify(src[k])) : src[k];
+    });
+    return dst;
+  }
+  function syncRowExtras113(srcRows, dstRows, known) {
+    if (!Array.isArray(srcRows) || !Array.isArray(dstRows)) return;
+    // Use IDs when both lists have them; exported match rows have no IDs and share the same order.
+    var byId = new Map();
+    dstRows.forEach(function (r) { if (r && r.id != null) byId.set(String(r.id), r); });
+    var aligned = srcRows.length === dstRows.length;
+    srcRows.forEach(function (r, i) {
+      if (!r || typeof r !== "object") return;
+      var d = null;
+      if (r.id != null && byId.has(String(r.id))) d = byId.get(String(r.id));
+      else if (aligned) d = dstRows[i];
+      if (!d) return;
+      var a = r.type === "tiebreak" ? "tb" : r.type;
+      var b = d.type === "tiebreak" ? "tb" : d.type;
+      if (a === b) copyExtras113(r, d, known || KNOWN_ROW113, true);
+    });
+  }
+
   function normalizeMatch(o) {
       M = freshMatch();
       if (!o || typeof o !== "object") return;
@@ -5602,9 +5644,11 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
               if (r.finalPoint === true) row.finalPoint = true; // v0.79.11: Final point checked by hand
               if (r.setCheckPending114 === true) row.setCheckPending114 = true;
             }
+            copyExtras113(r, row, KNOWN_ROW113);
             return row;
           });
       }
+      copyExtras113(o, M, KNOWN_MATCH113);
       M.rows.forEach(function (r) { if (r.type === "set") r.ads = M.ads; });
   }
   function restore() {
@@ -10145,7 +10189,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     if (toTb) {
       var kept = [];
       for (var i = at + 1; i < end; i++) if (M.rows[i].type !== "game" && M.rows[i].type !== "tb") kept.push(M.rows[i]);
-      M.rows.splice.apply(M.rows, [at, end - at, { id: m.id, type: "tb", tb: "TB7", roles: roles, auto: false }].concat(kept));
+      M.rows.splice.apply(M.rows, [at, end - at, copyExtras113(m, { id: m.id, type: "tb", tb: "TB7", roles: roles, auto: false }, KNOWN_ROW113)].concat(kept));
     } else {
       m.type = "game"; delete m.tb; m.auto = false;
     }
@@ -12080,9 +12124,9 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
         var o = { type: "set", label: info.label };
         o.ads = M.ads !== false; // v0.07: Scoring works for Doubles and Singles
         if (r.cfg && typeof r.cfg === "object") o.cfg = normCfg(r.cfg); // v0.79.21: keep the set's serving order and return sides
-        return o;
+        return copyExtras113(r, o, KNOWN_ROW113);
       }
-      if (r.type === "game" || r.type === "tb") { var gm114 = { type: r.type === "tb" ? "tiebreak" : "game", label: info.label, roles: (r.roles || []).slice(0, playerCount()) }; if (r.proSetKeep114 === true) gm114.proSetKeep114 = true; return gm114; }
+      if (r.type === "game" || r.type === "tb") { var gm114 = { type: r.type === "tb" ? "tiebreak" : "game", label: info.label, roles: (r.roles || []).slice(0, playerCount()) }; if (r.proSetKeep114 === true) gm114.proSetKeep114 = true; return copyExtras113(r, gm114, KNOWN_ROW113); }
       // v0.12: exact Start / End times (and 2nd-serve cut marks) saved as optional extra fields.
       var o = { type: "point", timestamp: fmtTime(r.t), code: r.code || "", notes: r.notes || "" };
       ["tRaw", "endTime", "endTimeRaw", "faultTime", "faultTimeRaw", "secondServeStart", "secondServeStartRaw"].forEach(function (k) {
@@ -12097,10 +12141,10 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
       if (r.shotTimesRetimed7712 === true) o.shotTimesRetimed7712 = true; // v0.77.12
       if (r.sgWarnOk === true) o.sgWarnOk = true; // v0.79.6
       if (r.gapWarnOk === true) { o.gapWarnOk = true; if (typeof r.gapWarnOkStart === "number" && isFinite(r.gapWarnOkStart)) o.gapWarnOkStart = r.gapWarnOkStart; } // v0.79.15
-      return o;
+      return copyExtras113(r, o, KNOWN_ROW113);
     });
     var tiJ = tightInputs();
-    return JSON.stringify({
+    var exported113 = {
       version: "1.1",
       matchNickname: M.matchNickname,
       matchType: dbl ? "doubles" : "singles",
@@ -12119,7 +12163,9 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
       deadZones: dzNormalize(M.deadZones), // v0.28
       allPointsTrackedSets: normTrackedSets(M.allPointsTrackedSets), // v0.34
       rows: rows
-    }, null, 2);
+    };
+    copyExtras113(M, exported113, KNOWN_MATCH113);
+    return JSON.stringify(exported113, null, 2);
   }
   el("btnReset").addEventListener("click", function () {
     newMatchFlow(true);
@@ -13485,6 +13531,18 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
         }
       }
     })();
+    var oldAutoExtras113 = [];
+    function markerBoundary113(rows, idx) {
+      var prev = "", next = "";
+      for (var pi = idx - 1; pi >= 0; pi--) if (!(rows[pi].type === "game" && rows[pi].auto === true && !rows[pi].manualRoles)) { prev = rows[pi].id; break; }
+      for (var ni = idx + 1; ni < rows.length; ni++) if (!(rows[ni].type === "game" && rows[ni].auto === true && !rows[ni].manualRoles)) { next = rows[ni].id; break; }
+      return prev + "|" + next;
+    }
+    M.rows.forEach(function (r, idx, arr) {
+      if (r.type === "game" && r.auto === true && !r.manualRoles && extraKeys113(r, KNOWN_ROW113).length) {
+        oldAutoExtras113.push({ row: r, boundary: markerBoundary113(arr, idx) });
+      }
+    });
     M.rows = M.rows.filter(function (r, idx, arr) {
       if (!(r.type === "game" && r.auto === true && !r.manualRoles)) return true;
       if (r.proSetKeep114 === true) return true;
@@ -13522,6 +13580,16 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
       }
     }
     applyAllSetRoles(false);
+    oldAutoExtras113.forEach(function (saved) {
+      if (M.rows.indexOf(saved.row) >= 0) return;
+      for (var mi = 0; mi < M.rows.length; mi++) {
+        var marker = M.rows[mi];
+        if (marker.type === "game" && marker.auto === true && !marker.manualRoles && markerBoundary113(M.rows, mi) === saved.boundary) {
+          copyExtras113(saved.row, marker, KNOWN_ROW113, true);
+          break;
+        }
+      }
+    });
     if (rowIndex(keepActive) < 0) { var pp = pointRows(); keepActive = pp.length ? pp[pp.length - 1].id : ""; }
     M.activeId = keepActive;
   }
@@ -14659,6 +14727,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     if (e.dateManual === true) out.dateManual = true; // v0.21: date typed in Match Info / Library
     if (typeof e.svSourceFile === "string" && e.svSourceFile) out.svSourceFile = e.svSourceFile; // v0.79.9
     if (typeof e.linkedParentId === "string" && e.linkedParentId) { out.linkedParentId = e.linkedParentId; out.linkType = "tight"; out.linkVerified = e.linkVerified === true; if (typeof e.linkSyncAt === "string" && e.linkSyncAt) out.linkSyncAt = e.linkSyncAt; } // v0.51
+    copyExtras113(e, out, KNOWN_ENTRY113);
     if (!out.title.trim()) out.title = String(m.matchNickname || "").trim() || (out.videoFiles[0] ? out.videoFiles[0].replace(/\.[^.]+$/, "") : "") || (out.matchDate + " Match");
     return out;
   }
@@ -15223,7 +15292,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
   /* ---- switching matches ---- */
   function libApplyMatchObject(o) {
     if (typeof shotPend50 !== "undefined") clearShotPend50(false); // v0.50
-    var rows = (Array.isArray(o.rows) ? o.rows : []).map(function (r) {
+    var rows = (Array.isArray(o.rows) ? o.rows : []).map(function (r) { return copyExtras113(r, (function (r) {
       var t = String(r && r.type || "");
       if (t === "set") return { id: uid(), type: "set", ads: r.ads !== false, rolesConfirmed: true, cfg: defaultCfg(), _srcAds: typeof r.ads === "boolean" ? r.ads : null };
       if (t === "game" || t === "tiebreak" || t === "tb") {
@@ -15248,7 +15317,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
         });
       }
       return lp;
-    });
+    })(r), KNOWN_ROW113); });
     var ap = M.autoPause;
     M = freshMatch();
     M.autoPause = ap;
@@ -15265,6 +15334,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     M.deadZones = dzNormalize(o.deadZones); // v0.28
     M.allPointsTrackedSets = normTrackedSets(o.allPointsTrackedSets); // v0.34
     M.tagServeGaps = typeof o.tagServeGaps === "boolean" ? o.tagServeGaps : null; // v0.65.3
+    copyExtras113(o, M, KNOWN_MATCH113);
     applyMatchTagServeGaps653(o); // v0.65.3
     if (typeof o.localName === "string" && o.localName) M.localName = o.localName;
     else if (typeof o.videoFile === "string" && o.videoFile) M.localName = o.videoFile;
@@ -15306,6 +15376,10 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
       if (!(Array.isArray(e.state.deadZones)) && e.match && Array.isArray(e.match.deadZones)) M.deadZones = dzNormalize(e.match.deadZones); // v0.28
       if (!Array.isArray(e.state.allPointsTrackedSets) && e.match && Array.isArray(e.match.allPointsTrackedSets)) M.allPointsTrackedSets = normTrackedSets(e.match.allPointsTrackedSets); // v0.34
       if (typeof e.state.tagServeGaps !== "boolean" && e.match && typeof e.match.tagServeGaps === "boolean") applyMatchTagServeGaps653(e.match); // v0.65.3
+      if (e.match && typeof e.match === "object") {
+        copyExtras113(e.match, M, KNOWN_MATCH113, true);
+        syncRowExtras113(e.match.rows, M.rows, KNOWN_ROW113);
+      }
       libApplyVideoFields(e.match || {});
     } else {
       libApplyMatchObject(e.match || {});
@@ -15576,6 +15650,7 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
       if (e.state) o.state = e.state;
       if (e.dateManual === true) o.dateManual = true; // v0.21
       if (typeof e.svSourceFile === "string" && e.svSourceFile) o.svSourceFile = e.svSourceFile; // v0.79.9
+      copyExtras113(e, o, KNOWN_ENTRY113);
       if (e.linkedParentId) { o.linkedParentId = e.linkedParentId; o.linkType = e.linkType === "tight" ? "tight" : "tight"; o.linkVerified = e.linkVerified === true; if (e.linkSyncAt) o.linkSyncAt = e.linkSyncAt; } // v0.51
       out.matches.push(o);
     });
@@ -16083,14 +16158,26 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     return p == null ? 0 : p;
   }
   /* Same row layout as srcRows (set / game / tiebreak / point rows), but every point keeps the timestamps it already has in childPts. */
-  function t51RowsKeepTimes(srcRows, childPts) {
-    var k = 0, tk = t51TimeKeys();
+  function t51RowsKeepTimes(srcRows, childPts, childAllRows) {
+    var k = 0, tk = t51TimeKeys(), markers = {};
+    (childAllRows || []).forEach(function (r) {
+      if (!r || !r.type) return;
+      var type = r.type === "tiebreak" ? "tb" : r.type;
+      (markers[type] = markers[type] || []).push(r);
+    });
+    var markerIndex = {};
     return (srcRows || []).map(function (r) {
       var n = t51Clone(r);
       if (r && r.type === "point") {
         var old = childPts[k++] || {};
         tk.forEach(function (key) { delete n[key]; });
         tk.forEach(function (key) { if (old[key] !== undefined) n[key] = old[key]; });
+        copyExtras113(old, n, KNOWN_ROW113, true);
+      } else if (r && r.type) {
+        var type = r.type === "tiebreak" ? "tb" : r.type;
+        var mi = markerIndex[type] || 0;
+        markerIndex[type] = mi + 1;
+        if (markers[type] && markers[type][mi]) copyExtras113(markers[type][mi], n, KNOWN_ROW113, true);
       }
       return n;
     });
@@ -16127,12 +16214,12 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     cm.matchNickname = nick ? t51TightName(nick) : "";
     var pp = t51Pts(pm.rows), cp = t51Pts(cm.rows);
     if (pp.length !== cp.length) { C.linkVerified = false; return false; }
-    cm.rows = t51RowsKeepTimes(pm.rows, cp);
+    cm.rows = t51RowsKeepTimes(pm.rows, cp, cm.rows);
     if (C.state && typeof C.state === "object") {
       var ps = P.state && Array.isArray(P.state.rows) ? P.state : null;
       var csp = t51Pts(C.state.rows);
       if (ps && t51Pts(ps.rows).length === csp.length) {
-        C.state.rows = t51RowsKeepTimes(ps.rows, csp);
+        C.state.rows = t51RowsKeepTimes(ps.rows, csp, C.state.rows);
         meta.forEach(function (k) { if (ps[k] !== undefined) C.state[k] = t51Clone(ps[k]); });
         C.state.matchNickname = cm.matchNickname;
         var act = false;
@@ -16267,6 +16354,13 @@ html body #srOverlay791.sr-fault116:not(.hidden) { bottom:auto; height:auto; min
     });
     ["originalTimeline", "trimmedTimeline", "trimmedVideoInfo", "lastPlanSummary", "originalDurationSec"].forEach(function (key) { delete st[key]; });
     st.trimmedActive = false; st.youtubeId = cm.youtubeId; st.localName = cm.localName; st.deadZones = []; st.matchNickname = cm.matchNickname;
+    copyExtras113(P, C, KNOWN_ENTRY113, true);
+    if (!creating) {
+      copyExtras113(C.match, cm, KNOWN_MATCH113, true);
+      copyExtras113(C.state, st, KNOWN_MATCH113, true);
+      if (C.match) syncRowExtras113(C.match.rows, cm.rows, KNOWN_ROW113);
+      if (C.state) syncRowExtras113(C.state.rows, st.rows, KNOWN_ROW113);
+    }
     C.match = cm; C.state = st;
     C.title = t51TightName(P.title); C.titleAuto = false;
     if (P.matchDate) C.matchDate = P.matchDate;

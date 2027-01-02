@@ -116,7 +116,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23174ea6'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ETT%3C/text%3E%3C/svg%3E">
 <title>TT - Detailer</title>
 <!--
-  TennisTracker Detailer v0.03.3
+  TennisTracker Detailer v0.03.4
+  v0.03.4: Added Final Shot Contact before Final to tag when the ball meets the racket. Final now tags the end of the point using the same end time as Tagger. Final shot details are edited on Final. Each stop keeps its own card, based only on that stop, and tap-along stamps the selected stop. Return quality and shot type now both stay visible during playback, and serve quality stays visible on serve cards. Serve quality appears only on serves and return quality only on returns. In doubles, 1 and 2 pick player 1 or 2 of the team hitting that shot; click a player on the other team to override, and M/P still pick Me or Partner. Approach uses A on rally shots and Shift+A on returns, where A marks an Average return.
   v0.03.3: Shot type buttons are larger and on two rows for rally shots, and on the final shot when the window is big enough. T and Tag contact now stay on the shot so you can add its details; use the Right arrow or Next Shot to move on.
   v0.03.2: T and the Tag contact button (formerly C and Set contact) save the selected shot and move to the next shot, with the Shot details header highlighting the new shot. Left and Right arrows move between shots. Video nudges are ordered with the smallest steps in the middle. Selecting a timed shot goes directly to its exact contact time. A Shot time slider fine tunes the selected shot and stays in sync with the nudge buttons and the Shot time box. Shot details controls are larger, and the shot action buttons are at the bottom of the card. Selecting a shot with no time goes to the nearest earlier known time. Ret Winner now uses R, and Replay shot uses Z. Play or pause uses Space only. Each Shot details card has a short hint for that shot. Tagging the 2nd serve also updates the 2nd serve time used by Tagger. Serve quality is edited on the serve that went in, and return quality on the return, using W, A and G. The Serves setting at the top of the right column offers Show all, Skip missed 1st serve, and Skip serves and return. Skipped shots stay dimmed and clickable in the timeline, and changing the setting keeps the current shot and video in place. A Settings gear in Navigate opens the keyboard shortcut list, and Esc closes it.
   v0.03.1: A missed 1st serve is its own shot, with Net, Wide and Long shared with Tagger. Serve details show 1st serve, 2nd serve and return in order. The right column has wider controls so shot types, misses and video nudges are fully readable.
@@ -1720,7 +1721,7 @@ html body .main.layout30 #editorCard #shotPanel #finalMissBtns > .tbtn.shifted-k
 <script>
 (function () {
   "use strict";
-  var page = "detailer", version = "0.03.3", outdated = false;
+  var page = "detailer", version = "0.03.4", outdated = false;
   var KEY = "tennisTracker.pageVersions";
   var LIB = "tennisTrackerWebTagger.libraryV1";
   var nativeSet = Storage.prototype.setItem, nativeRemove = Storage.prototype.removeItem;
@@ -2223,6 +2224,64 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
  }
 }
 </style>
+<style id="detailer034FinalContact">
+html body .main.layout30 #editorCard.final-contact034 > .work-body { flex:1 1 auto; }
+html body .main.layout30 #editorCard.final-contact034 #shotPanel { flex:1 1 auto; }
+html body #editorCard.final-contact034 #shotPanel > :not(#shotHint032):not(#finalContactBox034),
+html body #editorCard.final-contact034 .contact-note-hidden034 { display:none !important; }
+html body .main.layout30 #editorCard #shotPanel > #finalContactBox034 {
+ display:flex; flex:1 1 auto !important; flex-direction:column; justify-content:flex-start;
+ box-sizing:border-box; padding:12px; margin:0; border:1px solid #dadce0; border-radius:8px;
+ background:#fff; cursor:pointer;
+}
+html body .main.layout30 #editorCard #shotPanel > #finalContactBox034.hidden { display:none !important; }
+html body .main.layout30 #editorCard #shotPanel > #finalContactBox034:hover,
+html body .main.layout30 #editorCard #shotPanel > #finalContactBox034:hover #btnFinalContactDetails034 {
+ background:#e8f0fe; border-color:#1a73e8;
+}
+html body .main.layout30 #editorCard #shotPanel #btnFinalContactDetails034 {
+ display:flex !important; flex:0 0 auto; align-items:center; justify-content:center;
+ width:100% !important; height:auto !important; min-height:52px !important;
+ padding:10px 12px !important; gap:8px; white-space:normal; text-align:center;
+ font-family:inherit; font-size:15px !important; line-height:1.3; color:#174ea6; cursor:pointer;
+}
+html body .main.layout30 #editorCard #shotPanel #btnFinalContactDetails034 .kbcap {
+ position:static !important; inset:auto !important; transform:none !important;
+ display:inline-flex; flex:0 0 auto; font-size:13px !important; min-width:21px; height:21px;
+}
+@media (min-width:1600px) and (min-height:1040px) {
+ html body .main.layout30 #editorCard#editorCard#editorCard.final-return032 #shotPanel button {
+   height:38px !important; min-height:38px !important;
+ }
+ html body .main.layout30 #editorCard#editorCard#editorCard.final-return032 #shotPanel #shotTypeBtns > .tbtn {
+   height:46px !important; min-height:46px !important;
+ }
+}
+</style>
+<style id="detailer034ContextualHitters">
+html body .main.layout30 #editorCard#editorCard #shotPanel #secHitter .teams-split {
+ display:grid !important; grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important; gap:6px !important;
+}
+html body .main.layout30 #editorCard#editorCard #shotPanel #secHitter .team-col {
+ min-width:0 !important; padding:2px !important; gap:3px !important;
+}
+html body .main.layout30 #editorCard#editorCard #shotPanel #secHitter .team-col.off-turn { opacity:1; }
+html body .main.layout30 #editorCard#editorCard #shotPanel #secHitter #team1Btns,
+html body .main.layout30 #editorCard#editorCard #shotPanel #secHitter #team2Btns {
+ width:100% !important; display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:3px !important;
+}
+html body .main.layout30 #editorCard#editorCard #shotPanel #secHitter .pbtn {
+ min-width:0 !important; padding:2px 4px !important; gap:3px !important;
+ flex-wrap:wrap !important; justify-content:center !important; pointer-events:auto; cursor:pointer;
+}
+html body .main.layout30 #editorCard#editorCard #shotPanel #secHitter .pbtn .pname {
+ min-width:0; max-width:100%; white-space:normal !important; overflow-wrap:anywhere; text-align:center;
+}
+html body .main.layout30 #editorCard#editorCard #shotPanel #secHitter .pbtn .kbcap {
+ flex:0 0 auto !important; padding:0 3px !important;
+}
+</style>
+
 </head>
 <body>
 
@@ -2234,7 +2293,7 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
 </div>
 
 <div class="app-bar">
-  <div class="brand">TennisTracker <small>Detailer v0.03.3</small></div>
+  <div class="brand">TennisTracker <small>Detailer v0.03.4</small></div>
   <nav class="tool-nav" aria-label="TennisTracker tools"><a href="./index.html">Tagger</a><a href="./stats.html">Stats</a><a href="./builder.html">Builder</a><a href="./detailer.html" class="active" aria-current="page">Detailer <small class="tt-nav-preview">Preview</small></a><a href="./library.html">Library</a><a href="./help.html">Help</a></nav>
   <button type="button" class="back-btn" id="btnBackTagger" title="Return to the Tagger tab without reloading it">Back to Tagger</button>
   <div class="match-sel-wrap">
@@ -2333,18 +2392,17 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
           <div class="kb-item"><span class="kb-key">Z</span> Replay shot</div>
           <div class="kb-item"><span class="kb-key">, / .</span> Move shot time back or forward 1 frame</div>
           <div class="kb-item"><span class="kb-key">T</span> Tag contact time here</div>
-          <div class="kb-item"><span class="kb-key">3</span> Tap-along: stamp the next shot time</div>
+          <div class="kb-item"><span class="kb-key">3</span> Tap-along: stamp the selected shot and move to the next</div>
           <div class="kb-item"><span class="kb-key">← / →</span> Prev Shot or Next Shot</div>
           <div class="kb-item"><span class="kb-key">Shift+, / Shift+.</span> Move shot time 0.5s</div>
           <div class="kb-item"><span class="kb-key">Alt+, / Alt+.</span> Move shot time 0.1s</div>
           <div class="kb-item"><span class="kb-key">Q / E</span> Jump to 1st serve or Last shot</div>
           <div class="kb-item"><span class="kb-key">[ / ]</span> Prev or Next shot</div>
           <div class="kb-item"><span class="kb-key">Shift+[ / ]</span> Prev or Next point</div>
-          <div class="kb-item"><span class="kb-key">1 / 2</span> Team 1 hitter (left hand)</div>
-          <div class="kb-item"><span class="kb-key">9 / 0</span> Team 2 hitter (right hand)</div>
+          <div class="kb-item"><span class="kb-key">1 / 2</span> Doubles hitter: player 1 or 2 of the team whose turn it is (click the other team to override)</div>
           <div class="kb-item"><span class="kb-key">M / P</span> Me or Partner (doubles)</div>
           <div class="kb-item"><span class="kb-key">F / B</span> Forehand or Backhand</div>
-          <div class="kb-item"><span class="kb-key">V H A O L D</span> Shot types (Approach is Shift+A on returns)</div>
+          <div class="kb-item"><span class="kb-key">V H A O L D</span> Shot types (Approach is A on rally shots; Shift+A on returns, where A = Average)</div>
           <div class="kb-item"><span class="kb-key">N / W / G</span> Net, Wide, Long miss (Shift+W / Shift+G when the card also rates quality)</div>
           <div class="kb-item"><span class="kb-key">W / A / G</span> Weak, Average, Good quality of the selected serve or return</div>
           <div class="kb-item"><span class="kb-key">X / S / R</span> Final Error, Srv Win, Ret Win</div>
@@ -2430,6 +2488,9 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
 
       <div class="empty-box hidden" id="emptyPanel">No match loaded.</div>
       <div id="shotPanel" class="hidden">
+        <div class="sec-block hidden final-contact-box034" id="finalContactBox034" title="Go to End of Point (Next Shot)">
+          <button type="button" class="btn-small" id="btnFinalContactDetails034">Add final shot details at End of Point (Next Shot) <kbd class="kbcap">→</kbd></button>
+        </div>
         
 
         <div class="sv-info-bar hidden" id="svInfoBar">
@@ -2521,7 +2582,7 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
           <div class="tag-grid" id="shotTypeBtns">
             <button type="button" class="tbtn" data-stype="v" title="Volley">Vol <kbd class="kbcap">V</kbd></button>
             <button type="button" class="tbtn" data-stype="h" title="Half Volley">Half Vol <kbd class="kbcap">H</kbd></button>
-            <button type="button" class="tbtn" data-stype="a" title="Approach">Appr <kbd class="kbcap">A</kbd></button>
+            <button type="button" class="tbtn" data-stype="a" title="Approach (A)">Appr <kbd class="kbcap">A</kbd></button>
             <button type="button" class="tbtn" data-stype="o" title="Overhead">OH <kbd class="kbcap">O</kbd></button>
             <button type="button" class="tbtn" data-stype="l" title="Lob">Lob <kbd class="kbcap">L</kbd></button>
             <button type="button" class="tbtn" data-stype="d" title="Dropshot">Drop <kbd class="kbcap">D</kbd></button>
@@ -3433,15 +3494,8 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
   /* Build flat list of all mid-rally shots in the selected doubles match */
 
   /* =====================================================================
-     Serve times, anchors & even estimate spreading
+     Shot times: read each shot's own saved time; leave missing times empty
      ===================================================================== */
-  function pointHasGapTimes(row) {
-    if (!row) return false;
-    return (typeof row.secondServeStartRaw === "number" && isFinite(row.secondServeStartRaw)) ||
-      (typeof row.secondServeStart === "number" && isFinite(row.secondServeStart)) ||
-      (typeof row.faultTimeRaw === "number" && isFinite(row.faultTimeRaw)) ||
-      (typeof row.faultTime === "number" && isFinite(row.faultTime));
-  }
   function effectiveServeModeForPoint(row) {
     var rk = String((row && row.id) || "");
     if (rk && state.pointServeOverrides[rk]) return state.pointServeOverrides[rk];
@@ -3454,6 +3508,37 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
     if (row.timestamp) return parseTimestampSec(row.timestamp);
     return 0;
   }
+  function finalContactSec034(row) {
+    if (!row) return null;
+    if (typeof row.finalContactTimeRaw === "number" && isFinite(row.finalContactTimeRaw)) return row.finalContactTimeRaw;
+    if (typeof row.finalContactTime === "number" && isFinite(row.finalContactTime)) return row.finalContactTime;
+    return null;
+  }
+  function isFinalStop034(shot) { return Boolean(shot && (shot.kind === "e" || shot.kind === "fc")); }
+  function validFinalTime034(shot, value) {
+    if (!shot || shot.kind !== "e" || value == null) return true;
+    if (value > rowStartSec(shot.pt.row)) return true;
+    showToast("End must be after Start. Move the video past the Start, then set End.");
+    return false;
+  }
+  function setFinalTime034(snap, shot, value) {
+    var base = shot.kind === "fc" ? "finalContactTime" : "endTime";
+    var raw = base + "Raw";
+    snap.finalFields034 = snap.finalFields034 || {};
+    if (value == null) {
+      snap.finalFields034[base] = { has: false };
+      snap.finalFields034[raw] = { has: false };
+      if (shot.kind === "e" && Array.isArray(snap.shotTimes) && snap.shotTimes[shot.slotIdx] != null) {
+        var arr = snap.shotTimes.slice();
+        arr[shot.slotIdx] = null;
+        snap.shotTimes = arr;
+      }
+    } else {
+      snap.finalFields034[base] = { has: true, value: Math.floor(value) };
+      snap.finalFields034[raw] = { has: true, value: value };
+    }
+  }
+  function validFinalTimeAfter034(shot, value) { return shot.kind !== "e" || value > rowStartSec(shot.pt.row); }
   function rowEndSec(row) {
     if (!row) return null;
     if (typeof row.endTimeRaw === "number" && isFinite(row.endTimeRaw)) return row.endTimeRaw;
@@ -3470,44 +3555,29 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
   function computePointTimes(row, slots) {
     var n = slots.length;
     var st = Array.isArray(row && row.shotTimes) ? row.shotTimes : [];
-    var hasGap = pointHasGapTimes(row);
     var isSecond = n > 0 && slots[0] === "f1";
-    var hasFaultMark032 = row && ((typeof row.faultTimeRaw === "number" && isFinite(row.faultTimeRaw)) || (typeof row.faultTime === "number" && isFinite(row.faultTime)));
-    var keepSkip032 = isSecond && !hasFaultMark032 && effectiveServeModeForPoint(row) === "in" &&
-      rowSecondServeSec(row) != null && Array.isArray(row.shotTimes) && typeof row.shotTimes[1] === "number" &&
-      typeof row.shotTimes[0] !== "number";
-    var mode = isSecond && (!hasGap || keepSkip032) ? effectiveServeModeForPoint(row) : "first";
+    var mode = isSecond ? effectiveServeModeForPoint(row) : "first";
     var pStart = rowStartSec(row);
-    var pEnd = rowEndSec(row);
     var s2Gap = rowSecondServeSec(row);
-
     var times = new Array(n);
     var kinds = new Array(n);
     for (var i = 0; i < n; i++) {
       times[i] = null;
-      kinds[i] = "est";
+      kinds[i] = "none";
       if (typeof st[i] === "number" && isFinite(st[i])) {
         times[i] = Math.round(st[i] * 100) / 100;
         kinds[i] = "exact";
       }
     }
-
-    var firstAnchorIdx = 0;
-    if (!isSecond) {
-      if (times[0] == null) { times[0] = Math.round(pStart * 100) / 100; kinds[0] = "exact"; }
-    } else if (hasGap && !keepSkip032) {
-      if (times[0] == null) { times[0] = Math.round(pStart * 100) / 100; kinds[0] = "exact"; }
-      if (n > 1 && times[1] == null && s2Gap != null) { times[1] = Math.round(s2Gap * 100) / 100; kinds[1] = "exact"; }
-    } else {
-      if (mode === "in" && n > 1) {
-        firstAnchorIdx = 1;
-        if (times[1] == null) { times[1] = Math.round(pStart * 100) / 100; kinds[1] = "exact"; }
-      } else {
-        firstAnchorIdx = 0;
-        if (times[0] == null) { times[0] = Math.round(pStart * 100) / 100; kinds[0] = "exact"; }
-      }
+    // Tagger stores the point's initial serve and second serve in their own fields.
+    if (n > 0 && times[0] == null) {
+      times[0] = Math.round(pStart * 100) / 100;
+      kinds[0] = "exact";
     }
-
+    if (isSecond && n > 1 && times[1] == null && s2Gap != null) {
+      times[1] = Math.round(s2Gap * 100) / 100;
+      kinds[1] = "exact";
+    }
     for (var s = 0; s < n; s++) {
       if (times[s] == null) {
         var sv = svShotForSlot(row, slots, s);
@@ -3517,49 +3587,13 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
         }
       }
     }
-
-    var lastAnchorIdx = n - 1;
-    var anchorA = times[firstAnchorIdx];
-    if (anchorA == null) anchorA = pStart;
-
-    var anchorB = times[lastAnchorIdx];
-    if (anchorB == null) {
-      if (pEnd != null && pEnd > anchorA) {
-        anchorB = pEnd;
-      } else {
-        anchorB = anchorA + Math.max(1, lastAnchorIdx - firstAnchorIdx) * 1.25;
-      }
-      times[lastAnchorIdx] = Math.round(anchorB * 100) / 100;
-      kinds[lastAnchorIdx] = "est";
-    }
-
-    var spanSlots = lastAnchorIdx - firstAnchorIdx;
-    if (spanSlots > 1) {
-      for (var k = firstAnchorIdx + 1; k < lastAnchorIdx; k++) {
-        if (times[k] == null) {
-          var frac = (k - firstAnchorIdx) / spanSlots;
-          times[k] = Math.round((anchorA + (anchorB - anchorA) * frac) * 100) / 100;
-          kinds[k] = "est";
-        }
-      }
-    }
-    if (firstAnchorIdx === 1 && times[0] == null) {
-      times[0] = Math.max(0, Math.round((anchorA - 3.0) * 100) / 100);
-      kinds[0] = "est";
-    }
-
-    for (var ui = 0; ui < n; ui++) {
-      if (kinds[ui] === "est") { times[ui] = null; kinds[ui] = "none"; }
-    }
-    var hasAnySavedShotTime = Array.isArray(row && row.shotTimes) && row.shotTimes.some(function (v) { return typeof v === "number" && isFinite(v); });
+    var hasAnySavedShotTime = st.some(function (v) { return typeof v === "number" && isFinite(v); });
     return {
       times: times,
       kinds: kinds,
-      firstAnchorIdx: firstAnchorIdx,
-      lastAnchorIdx: lastAnchorIdx,
+      firstAnchorIdx: isSecond && mode === "in" && n > 1 ? 1 : 0,
+      lastAnchorIdx: n - 1,
       isSecond: isSecond,
-      hasGap: hasGap,
-      serveMode: mode,
       isLegacyNoTimes: !hasAnySavedShotTime
     };
   }
@@ -3708,7 +3742,7 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
         var svTag = sv ? parseSvStrokeToTag(sv.stroke) : "";
         var detail = (typeof sdArr[si] === "string" && sdArr[si].trim()) ? sdArr[si].trim().toLowerCase() : null;
 
-        state.allShots.push({
+        var stop034 = {
           key: ptNum + ":" + si,
           pointIndex: ptNum,
           rowIdx: ri,
@@ -3729,7 +3763,30 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
           time: timing.times[si],
           timeKind: timing.kinds[si],
           pt: ptObj
-        });
+        };
+        if (kind === "e") {
+          var end034 = rowEndSec(r);
+          if (end034 != null) {
+            stop034.time = end034;
+            stop034.timeKind = "exact";
+            timing.times[si] = end034;
+            timing.kinds[si] = "exact";
+          }
+          var fcTime034 = finalContactSec034(r);
+          state.allShots.push(Object.assign({}, stop034, {
+            key: ptNum + ":finalContact",
+            kind: "fc",
+            slotLabel: "Final Shot Contact",
+            rallyNum: 0,
+            isFirstAnchor: false,
+            isLastAnchor: false,
+            sv: null,
+            svTag: "",
+            time: fcTime034,
+            timeKind: fcTime034 != null ? "exact" : "none"
+          }));
+        }
+        state.allShots.push(stop034);
       }
     }
 
@@ -3755,6 +3812,7 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
     var m = currentMatch();
     var isDbl = m && m.matchType === "doubles";
     state.filteredShots = state.allShots.filter(function (s) {
+      if (s.kind === "fc") return !state.filter || state.filter === "all" || state.filter === "anchors";
       if (state.filter === "needsDetail") return shotNeedsDetail(s);
       if (state.filter === "unmarkedHitter") return isDbl && (s.kind === "r" || s.kind === "e") && (!s.hitter || s.isAutoHitter);
       if (state.filter === "rally") return s.kind === "r";
@@ -3816,6 +3874,14 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
     if (snap.writeNotes031) {
       if (snap.hasNotes031) target.notes = snap.notes031;
       else delete target.notes;
+    }
+    if (snap.finalFields034) {
+      Object.keys(snap.finalFields034).forEach(function (k) {
+        if (["endTime", "endTimeRaw", "finalContactTime", "finalContactTimeRaw"].indexOf(k) < 0) return;
+        var f = snap.finalFields034[k];
+        if (f && f.has) target[k] = f.value;
+        else delete target[k];
+      });
     }
     if (snap.secondServeFields032) {
       ["secondServeStart", "secondServeStartRaw", "sgWarnOk"].forEach(function (k) {
@@ -4020,6 +4086,10 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
   function mutateCurrentPoint(label, mutatorFn) {
     var shot = currentShot();
     if (!shot) return;
+    if (shot.kind === "fc" && label !== "contact time" && label !== "tap-along time" && label !== "clear time") {
+      showToast("Add final shot details at End of Point (Next Shot).");
+      return;
+    }
     var row = shot.pt.row;
     var before = cloneRowEdits(row);
     var copy = cloneRowEdits(row);
@@ -4053,6 +4123,12 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
           }
         }
       }
+    }
+    if (copy.finalFields034) {
+      before.finalFields034 = {};
+      Object.keys(copy.finalFields034).forEach(function (k) {
+        before.finalFields034[k] = Object.prototype.hasOwnProperty.call(row, k) ? { has: true, value: row[k] } : { has: false };
+      });
     }
     if (JSON.stringify(before) === JSON.stringify(copy)) return;
     if (before.notes031 !== copy.notes031 || before.hasNotes031 !== copy.hasNotes031) {
@@ -4233,6 +4309,12 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
   function setShotExactTime(sec) {
     var val = Math.max(0, Math.round(Number(sec) * 100) / 100);
     if (!isFinite(val)) return;
+    var shot034 = currentShot();
+    if (!validFinalTime034(shot034, val)) return;
+    if (isFinalStop034(shot034)) {
+      mutateCurrentPoint("contact time", function (snap, s) { setFinalTime034(snap, s, val); });
+      return;
+    }
     mutateCurrentPoint("contact time", function (snap, s) {
       var arr = Array.isArray(snap.shotTimes) ? snap.shotTimes.slice() : [];
       while (arr.length <= s.slotIdx) arr.push(null);
@@ -4242,6 +4324,11 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
   }
 
   function clearShotExactTime() {
+    var shot034 = currentShot();
+    if (isFinalStop034(shot034)) {
+      mutateCurrentPoint("clear time", function (snap, s) { setFinalTime034(snap, s, null); });
+      return;
+    }
     mutateCurrentPoint("clear time", function (snap, s) {
       var arr = Array.isArray(snap.shotTimes) ? snap.shotTimes.slice() : [];
       if (s.slotIdx < arr.length) arr[s.slotIdx] = null;
@@ -4253,7 +4340,10 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
     var shot = currentShot();
     if (!shot || !shot.sv) return;
     mutateCurrentPoint("accept SV", function (snap, s) {
-      if (typeof s.sv.t === "number" && isFinite(s.sv.t)) {
+      if (typeof s.sv.t === "number" && isFinite(s.sv.t) && s.kind === "e") {
+        var svEnd034 = Math.max(0, Math.round(s.sv.t * 100) / 100);
+        if (validFinalTime034(s, svEnd034)) setFinalTime034(snap, s, svEnd034);
+      } else if (typeof s.sv.t === "number" && isFinite(s.sv.t)) {
         var st = Array.isArray(snap.shotTimes) ? snap.shotTimes.slice() : [];
         while (st.length <= s.slotIdx) st.push(null);
         st[s.slotIdx] = Math.round(s.sv.t * 100) / 100;
@@ -4337,13 +4427,16 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
   }
   function skippedNav032(x) {
     if (!x) return false;
+    if (x.kind === "fc") {
+      return Boolean(state.skipServeReturn032 && x.isReturn);
+    }
     if (state.skipServeReturn032) {
       return x.kind === "srv" || x.kind === "f1" || x.kind === "s2" || Boolean(x.isReturn);
     }
     return x.kind === "f1" && effectiveServeModeForPoint(x.pt.row) === "in";
   }
   function pointStartSlot032(pt) {
-    if (!state.skipServeReturn032 && effectiveServeModeForPoint(pt.row) !== "in") return pt.timing.firstAnchorIdx;
+    if (!state.skipServeReturn032 && effectiveServeModeForPoint(pt.row) !== "in") return 0;
     var shots = state.allShots.filter(function (x) { return x.pointIndex === pt.pointIndex; });
     for (var i = 0; i < shots.length; i++) {
       if (!skippedNav032(shots[i])) return shots[i].slotIdx;
@@ -4524,6 +4617,7 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
       if (videoLoaded() && isFinite(videoEl.duration)) exact = Math.min(exact, videoEl.duration);
       var value = Math.round(exact * 100) / 100;
       state.curKey = shot.key;
+      if (!validFinalTime034(shot, value)) return;
       setShotExactTime(value);
       fine032.frame = isFrame ? { key: key, saved: value, exact: exact } : null;
       el("shotTimeInput").value = fmtTime(value);
@@ -4560,6 +4654,12 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
       return;
     }
     state.curKey = shot.key;
+    if (!validFinalTime034(shot, t)) return;
+    if (isFinalStop034(shot)) {
+      mutateCurrentPoint("contact time", function (snap, s) { setFinalTime034(snap, s, t); });
+      showToast("Tagged " + (shot.kind === "e" ? "end of point" : shot.slotLabel + " contact") + " at " + fmtTime(t));
+      return;
+    }
     mutateCurrentPoint("contact time", function (snap) {
       var arr = Array.isArray(snap.shotTimes) ? snap.shotTimes.slice() : [];
       while (arr.length <= shot.slotIdx) arr.push(null);
@@ -4578,11 +4678,13 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
     var s = currentShot();
     if (!s) return;
     var now = videoEl.currentTime;
-    var times = s.pt.timing.times;
+    var byKey034 = {};
+    state.allShots.forEach(function (x) { if (x.pt === s.pt) byKey034[x.key] = x; });
     var bestIdx = -1, bestDist = Infinity;
-    for (var k = 0; k < times.length; k++) {
-      if (typeof times[k] !== "number" || !isFinite(times[k])) continue;
-      var d = Math.abs(times[k] - now);
+    for (var k = 0; k < segs.length; k++) {
+      var segShot034 = byKey034[segs[k].getAttribute("data-jump-key")];
+      if (!segShot034 || typeof segShot034.time !== "number" || !isFinite(segShot034.time)) continue;
+      var d = Math.abs(segShot034.time - now);
       if (d < bestDist) { bestDist = d; bestIdx = k; }
     }
     if (bestIdx >= 0 && segs[bestIdx]) segs[bestIdx].classList.add("playhead");
@@ -4745,10 +4847,13 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
   function renderProgressAndNav() {
     var s = currentShot();
     var detailed = 0;
+    var count034 = 0;
     for (var i = 0; i < state.allShots.length; i++) {
+      if (state.allShots[i].kind === "fc") continue;
+      count034++;
       if (!shotNeedsDetail(state.allShots[i])) detailed++;
     }
-    el("progText").textContent = detailed + " of " + state.allShots.length + " shots detailed";
+    el("progText").textContent = detailed + " of " + count034 + " shots detailed";
 
     var ptSel = el("pointSelect");
     if (state.points.length) {
@@ -4795,7 +4900,7 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
     });
 
     var perRow = el("perPointServeRow");
-    if (s && s.pt.timing.isSecond && !s.pt.timing.hasGap) {
+    if (s && s.pt.timing.isSecond) {
       perRow.classList.remove("hidden");
       var eff = effectiveServeModeForPoint(s.pt.row);
       el("btnPtServe1").classList.toggle("active", eff === "first");
@@ -4822,7 +4927,9 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
     badge.className = "time-kind-badge " + shot.timeKind;
     badge.textContent = shot.timeKind === "exact" ? "Exact" : (shot.timeKind === "sv" ? "SV" : "No time yet");
     if (shot.timeKind !== "exact" && shot.timeKind !== "sv" && document.activeElement !== inp) inp.value = "";
-    var hasExplicit = (Array.isArray(shot.pt.row.shotTimes) && typeof shot.pt.row.shotTimes[shot.slotIdx] === "number") ||
+    var hasExplicit = isFinalStop034(shot) ? (shot.kind === "fc" ? finalContactSec034(shot.pt.row) != null :
+      (rowEndSec(shot.pt.row) != null || (Array.isArray(shot.pt.row.shotTimes) && typeof shot.pt.row.shotTimes[shot.slotIdx] === "number"))) :
+      (Array.isArray(shot.pt.row.shotTimes) && typeof shot.pt.row.shotTimes[shot.slotIdx] === "number") ||
       (shot.kind === "s2" && shot.slotIdx === 1 && rowSecondServeSec(shot.pt.row) != null);
     clr.classList.toggle("hidden", !hasExplicit);
     syncFine032(shot);
@@ -4900,15 +5007,15 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
       var x = ptShots[i];
       var isCur = x.key === shot.key;
       var isAnc = x.isFirstAnchor || x.isLastAnchor;
-      var tagText = formatShotShortTag(x.kind, x.detail, row);
+      var tagText = x.kind === "fc" ? "" : formatShotShortTag(x.kind, x.detail, row);
       var showSvSug = !x.detail && x.kind === "r" && x.svTag;
       if (showSvSug) tagText = formatShotShortTag("r", x.svTag, row);
       var hasMark = !shotNeedsDetail(x);
       var fixedShot = x.kind === "srv" || x.kind === "f1" || x.kind === "s2";
-      var shotState = fixedShot ? "fixed" : ((hasMark || (m.matchType === "doubles" && x.hitter && !x.isAutoHitter)) ? "marked" : "unmarked");
+      var shotState = x.kind === "fc" ? (x.timeKind === "exact" ? "marked" : "unmarked") : fixedShot ? "fixed" : ((hasMark || (m.matchType === "doubles" && x.hitter && !x.isAutoHitter)) ? "marked" : "unmarked");
       var cls = "rseg " + shotState + (skippedNav032(x) ? " nav-skipped032" : "") + (isAnc ? " anchor" : "") + (x.isAutoHitter ? " auto-return" : "") + (showSvSug ? " sv-suggest" : "") + (isCur ? " active" : "");
 
-      var shortLbl = x.kind === "srv" ? "Srv" : (x.kind === "f1" ? "1st serve" : (x.kind === "s2" ? "2nd serve" : (x.kind === "e" ? "Final" : ("R" + x.rallyNum))));
+      var shortLbl = x.kind === "fc" ? "Final contact" : (x.kind === "srv" ? "Srv" : (x.kind === "f1" ? "1st serve" : (x.kind === "s2" ? "2nd serve" : (x.kind === "e" ? "Final" : ("R" + x.rallyNum)))));
       var hitterTxt = "";
       if (m.matchType === "doubles" && (x.kind === "r" || x.kind === "e")) {
         var hn = x.hitter ? playerNameForRole(m.players, x.hitter) : "?";
@@ -5003,16 +5110,22 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
         var sub = role === meRole ? "Me" : (role === partRole ? "Partner" : "Player");
         var extraKey = role === meRole ? "M" : (role === partRole ? "P" : "");
         var sel = shot.hitter === role ? " selected" : "";
-        var autoAttr = shot.isAutoHitter && shot.hitter === role ? ' title="Set by serve order. Click to confirm or pick another player."' : "";
-        var badges = extraKey
-          ? '<kbd class="kbcap second">' + extraKey + '</kbd><kbd class="kbcap">' + numKey + '</kbd>'
-          : '<kbd class="kbcap">' + numKey + '</kbd>';
+        var isAuto034 = shot.isAutoHitter && shot.hitter === role;
+        var team034 = teamOfRole(role);
+        var hover034 = numKey
+          ? "Set " + nm + " as hitter (" + numKey + (extraKey ? " or " + extraKey : "") + "). 1 and 2 pick player 1 or 2 of Team " + team034 + ", whose turn this shot is."
+          : "Click to set " + nm + " (Team " + team034 + ") as hitter." + (extraKey ? " Or press " + extraKey + "." : "");
+        if (isAuto034) hover034 = "Set by serve order. Click to confirm or pick another player. " + hover034;
+        var autoAttr = ' title="' + esc(hover034) + '"';
+        var badges = (extraKey ? '<kbd class="kbcap second">' + extraKey + '</kbd>' : "") +
+          (numKey ? '<kbd class="kbcap">' + numKey + '</kbd>' : "");
         return '<button type="button" class="pbtn' + sel + '"' + autoAttr + ' data-role="' + role + '">' +
-          '<span class="pname">' + (autoAttr ? '<span class="auto-name">' + esc(nm) + '</span>' : esc(nm)) + '</span>' +
+          '<span class="pname">' + (isAuto034 ? '<span class="auto-name">' + esc(nm) + '</span>' : esc(nm)) + '</span>' +
           '<span class="prole">' + esc(sub) + '</span>' + badges + '</button>';
       }
-      el("team1Btns").innerHTML = mkPBtn("t1p1", "1") + mkPBtn("t1p2", "2");
-      el("team2Btns").innerHTML = mkPBtn("t2p1", "9") + mkPBtn("t2p2", "0");
+      el("team1Btns").innerHTML = mkPBtn("t1p1", t1Turn ? "1" : "") + mkPBtn("t1p2", t1Turn ? "2" : "");
+      el("team2Btns").innerHTML = mkPBtn("t2p1", t2Turn ? "1" : "") + mkPBtn("t2p2", t2Turn ? "2" : "");
+      el("secHitter").title = "1 and 2 pick player 1 or 2 of the team whose turn this shot is. Click a player on the other team to override. M = Me, P = Partner.";
     } else {
       secHitter.classList.add("hidden");
     }
@@ -5098,9 +5211,14 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
 
     var fIdx = currentFilteredIndex();
     var filtered24 = state.filter && state.filter !== "all";
+    var counted034 = state.filteredShots.filter(function (x) { return x.kind !== "fc"; });
+    var position034 = counted034.indexOf(shot);
     el("shotPositionText").textContent = fIdx >= 0
-      ? ("Shot " + (fIdx + 1) + " of " + state.filteredShots.length + (filtered24 ? " matching shots in match" : " in match"))
+      ? ("Shot " + (position034 + 1) + " of " + counted034.length + (filtered24 ? " matching shots in match" : " in match"))
       : ("Shot " + (shot.slotIdx + 1) + " of " + shot.pt.slots.length + " in Point " + shot.pointIndex);
+    if (shot.kind === "fc") {
+      el("shotPositionText").textContent = "Final contact in Point " + shot.pointIndex;
+    }
     el("shotPositionText").title = "Selected shot position across this match. Shot " + (shot.slotIdx + 1) + " of " + shot.pt.slots.length + " in Point " + shot.pointIndex + ".";
   }
 
@@ -5371,9 +5489,13 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
     var shot = currentShot();
     if (!shot) return;
     state.curKey = shot.key;
+    if (isFinalStop034(shot) && shot.timeKind === "exact" && fmtTime(shot.time) === input.value.trim()) {
+      syncFine032(shot);
+      return;
+    }
     var changed = !fineTimed032(shot) || shot.time !== parsed || shot.timeKind !== "exact";
     setShotExactTime(parsed);
-    if (changed) seekFine032(parsed);
+    if (changed && (!isFinalStop034(shot) || validFinalTimeAfter034(shot, parsed))) seekFine032(parsed);
     syncFine032(currentShot());
   }
   el("shotTimeInput").addEventListener("input", function () {
@@ -5427,6 +5549,13 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
           if (d.video != null) seekFine032(d.video);
         } else {
           state.curKey = shot.key;
+          if (!validFinalTime034(shot, d.value)) {
+            if (d.video != null) seekFine032(d.video);
+            el("shotTimeInput").blur();
+            syncFine032(shot);
+            renderShotTimeBar(shot);
+            return;
+          }
           setShotExactTime(d.value);
         }
       }
@@ -5497,7 +5626,7 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
   });
 
   /* =====================================================================
-     Keyboard shortcuts (conflict-free, Team 1 left 1/2, Team 2 right 9/0)
+     Keyboard shortcuts (conflict-free, 1/2 hitting team, 3 tap-along)
      ===================================================================== */
   document.addEventListener("keydown", function (ev) {
     var tag = ev.target && ev.target.tagName ? ev.target.tagName.toUpperCase() : "";
@@ -5570,10 +5699,11 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
     if (!m || !s) return;
 
     if (m.matchType === "doubles" && (s.kind === "r" || s.kind === "e")) {
-      if (k === "1") { ev.preventDefault(); assignHitter("t1p1"); return; }
-      if (k === "2") { ev.preventDefault(); assignHitter("t1p2"); return; }
-      if (k === "9") { ev.preventDefault(); assignHitter("t2p1"); return; }
-      if (k === "0") { ev.preventDefault(); assignHitter("t2p2"); return; }
+      if ((k === "1" || k === "2") && !ev.shiftKey) {
+        ev.preventDefault();
+        assignHitter("t" + (s.hitTeam === 2 ? "2" : "1") + "p" + k);
+        return;
+      }
       if (lk === "m") { ev.preventDefault(); assignHitter(resolveOwnerRole(m.players, state.ownerName)); return; }
       if (lk === "p") { ev.preventDefault(); assignHitter(partnerOf(resolveOwnerRole(m.players, state.ownerName))); return; }
     }
@@ -5605,6 +5735,11 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
 
     if (s.kind === "r" || s.kind === "e") {
       if (lk === "f" || lk === "b") { ev.preventDefault(); toggleMiddleSide(lk); return; }
+      if (lk === "a") {
+        ev.preventDefault();
+        if (qualitySection032(s) === "return" ? ev.shiftKey : !ev.shiftKey) toggleShotType("a");
+        return;
+      }
       if ("vhaold".indexOf(lk) >= 0) { ev.preventDefault(); toggleShotType(lk); return; }
     }
 
@@ -5730,7 +5865,6 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
   /* ---------- v0.03.0 behavior ---------- */
   var note30 = "";
   var prompt30 = null;
-  var tapCursor30 = null;
 
   function layout30() {
     var main = document.querySelector(".main");
@@ -5958,8 +6092,17 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
       if (isFinite(videoEl.duration) && target > videoEl.duration) target = Math.max(0, videoEl.duration - 0.1);
       videoEl.currentTime = target;
     } else {
-      var previousTime = null;
-      for (var i = shot.slotIdx - 1; i >= 0; i--) {
+      var previousTime = shot.kind === "e" ? finalContactSec034(shot.pt.row) : null;
+      if (previousTime == null && shot.kind === "s2") {
+        var fr = shot.pt.row;
+        if (typeof fr.faultTimeRaw === "number" && isFinite(fr.faultTimeRaw)) previousTime = fr.faultTimeRaw;
+        else if (typeof fr.faultTime === "number" && isFinite(fr.faultTime)) previousTime = fr.faultTime;
+        else {
+          var faultShot034 = state.allShots.filter(function (x) { return x.pt === shot.pt && x.kind === "f1"; })[0];
+          previousTime = faultShot034 && typeof faultShot034.time === "number" ? faultShot034.time : rowStartSec(fr);
+        }
+      }
+      for (var i = previousTime == null ? shot.slotIdx - 1 : -1; i >= 0; i--) {
         var kind = shot.pt.timing.kinds[i];
         var known = shot.pt.timing.times[i];
         if ((kind === "exact" || kind === "sv") && typeof known === "number" && isFinite(known)) {
@@ -5981,51 +6124,36 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
   function tapAlong30() {
     var shot = currentShot();
     if (!shot || !videoLoaded()) { showToast("Load a video first."); return; }
-    var pt = shot.pt;
-    var shots = state.allShots.filter(function (x) { return x.pt === pt; });
-    if (!shots.length) return;
-    var target = null;
-    if (tapCursor30 && tapCursor30.rowId === pt.rowId) {
-      target = shots.filter(function (x) { return x.slotIdx === tapCursor30.slotIdx; })[0] || null;
-    }
-    if (!target) {
-      for (var i = 0; i < shots.length; i++) {
-        if (state.skipServeReturn032 && skippedNav032(shots[i])) continue;
-        if (shots[i].timeKind !== "exact") { target = shots[i]; break; }
-      }
-    }
-    if (state.skipServeReturn032 && target && tapCursor30 && skippedNav032(target)) {
-      var later032 = shots.filter(function (x) { return x.slotIdx >= target.slotIdx && !skippedNav032(x); });
-      if (later032.length) target = later032[0];
-    }
-    if (state.skipServeReturn032 && !target) {
-      var eligible032 = shots.filter(function (x) { return !skippedNav032(x); });
-      if (eligible032.length) target = eligible032[eligible032.length - 1];
-    }
-    if (!target) target = shots[shots.length - 1];
     var t = Math.max(0, Math.round(videoEl.currentTime * 100) / 100);
-    var keepKey = target.key;
-    state.curKey = target.key;
-    mutateCurrentPoint("tap-along time", function (snap, s) {
-      var arr = Array.isArray(snap.shotTimes) ? snap.shotTimes.slice() : [];
-      while (arr.length <= s.slotIdx) arr.push(null);
-      arr[s.slotIdx] = t;
-      snap.shotTimes = arr;
-    });
-    var nextIdx = target.slotIdx + 1;
-    if (state.skipServeReturn032) {
-      while (nextIdx < shots.length && skippedNav032(shots.filter(function (x) { return x.slotIdx === nextIdx; })[0])) nextIdx++;
+    if (shot.kind === "e" && !validFinalTime034(shot, t)) return;
+    var key = shot.key;
+    state.curKey = key;
+    if (shot.kind === "fc" || shot.kind === "e") {
+      mutateCurrentPoint("tap-along time", function (snap, s) { setFinalTime034(snap, s, t); });
+    } else {
+      mutateCurrentPoint("tap-along time", function (snap, s) {
+        var arr = Array.isArray(snap.shotTimes) ? snap.shotTimes.slice() : [];
+        while (arr.length <= s.slotIdx) arr.push(null);
+        arr[s.slotIdx] = t;
+        snap.shotTimes = arr;
+      });
     }
-    tapCursor30 = { rowId: pt.rowId, slotIdx: nextIdx };
-    var next = state.allShots.filter(function (x) { return x.pt.rowId === pt.rowId && x.slotIdx === nextIdx; })[0];
-    if (next) state.curKey = next.key;
-    else state.curKey = keepKey;
+    var shots = state.allShots;
+    var at = shots.findIndex(function (x) { return x.key === key; });
+    var next = null;
+    for (var i = at + 1; i < shots.length; i++) {
+      if (shots[i].pt.rowId !== shot.pt.rowId) break;
+      if (!skippedNav032(shots[i])) { next = shots[i]; break; }
+    }
+    state.curKey = next ? next.key : key;
     renderAll();
   }
 
   function afterSetContact30(key, t) {
     state.curKey = key;
-    if (videoEl.currentTime !== t) videoEl.currentTime = t;
+    var current034 = currentShot();
+    var keep034 = current034 && current034.kind === "e" && current034.time !== t ? current034.time : t;
+    if (typeof keep034 === "number" && videoEl.currentTime !== keep034) videoEl.currentTime = keep034;
     renderAll();
     updateTimeReadout();
     updatePlayheadHighlight();
@@ -6047,19 +6175,8 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
     }
     if (!shot || !m) return;
 
-    // serve card: pair serve quality and return quality
     var sq = el("secServeQual"), rq = el("secReturnQual");
     var isServe = shot.kind === "srv" || shot.kind === "s2" || shot.kind === "f1";
-    if (isServe && !shot.pt.isLet) {
-      if (shot.kind !== "f1") sq.classList.remove("hidden");
-      rq.classList.remove("hidden");
-      var sp = splitCode(shot.pt.row.code);
-      rq.querySelectorAll("[data-rq]").forEach(function (b) {
-        b.classList.toggle("active", sp.flags.indexOf(b.getAttribute("data-rq")) >= 0);
-      });
-    } else if (shot.isReturn) {
-      rq.classList.add("hidden");
-    }
     if (sq && rq && !document.getElementById("serveGroup031") && !sq.parentNode.classList.contains("serve-pair30")) {
       var pair = document.createElement("div");
       pair.className = "serve-pair30";
@@ -6103,17 +6220,10 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
       rq.querySelectorAll("[data-rq]").forEach(function (b) { b.classList.toggle("active", sp031.flags.indexOf(b.getAttribute("data-rq")) >= 0); });
     }
 
-    // hitter: only the team whose shot it is
+    // Both teams stay visible: Team 1 left, Team 2 right. The other team is clickable.
     if (m.matchType === "doubles" && (shot.kind === "r" || shot.kind === "e")) {
-      el("team1Col").classList.toggle("hidden", shot.hitTeam !== 1);
-      el("team2Col").classList.toggle("hidden", shot.hitTeam !== 2);
-      if (shot.kind === "e" && Array.isArray(shot.pt.row.shotHitters)) {
-        // final hitter from flag; if wrong team, hide selection
-      }
-      var role = shot.hitter;
-      if (role && ((shot.hitTeam === 1 && role.indexOf("t2") === 0) || (shot.hitTeam === 2 && role.indexOf("t1") === 0))) {
-        el("editorCard").querySelectorAll("[data-role]").forEach(function (b) { b.classList.remove("selected"); });
-      }
+      el("team1Col").classList.remove("hidden");
+      el("team2Col").classList.remove("hidden");
     }
 
     // muted outcomes
@@ -6140,7 +6250,6 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
     }
   }
 
-  var RETURN_QUALITY_ON_SERVE032 = false;
   function qualityGroup032(shot) {
     var which = qualitySection032(shot);
     if (which === "serve") return "s";
@@ -6148,7 +6257,6 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
     return "";
   }
   function qualitySection032(shot) {
-    if (shot && RETURN_QUALITY_ON_SERVE032 && (shot.kind === "r" || shot.kind === "e")) return "";
     if (!shot || shot.pt.isLet || isDoubleFaultCore(splitCode(shot.pt.row.code).core)) return "";
     if (shot.kind === "srv" || shot.kind === "s2") return "serve";
     if ((shot.kind === "r" || shot.kind === "e") && shot.isReturn) return "return";
@@ -6242,17 +6350,6 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
 
     var isMade = shot && (shot.kind === "srv" || shot.kind === "s2") && qualitySection032(shot) === "serve";
     var hasReturn = shot && shot.pt.slots.some(function (k) { return k === "r" || k === "e"; });
-    if (RETURN_QUALITY_ON_SERVE032 && shot) {
-      if (shot.isReturn && (shot.kind === "r" || shot.kind === "e")) {
-        rq.classList.add("hidden");
-        restoreReturnKeys032();
-      }
-      if (isMade && hasReturn) {
-        rq.classList.remove("hidden");
-        var fl = splitCode(shot.pt.row.code).flags;
-        rq.querySelectorAll("[data-rq]").forEach(function (b) { b.classList.toggle("active", fl.indexOf(b.getAttribute("data-rq")) >= 0); });
-      }
-    }
     var sq032 = el("secServeQual");
     var fixedSq032 = sq032.querySelector(".fixed-quality032");
     var doubleFault032 = Boolean(shot && shot.kind === "s2" && isDoubleFaultCore(splitCode(shot.pt.row.code).core));
@@ -6314,10 +6411,55 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
   var renderAll30 = renderAll;
   renderAll = function () {
     renderAll30();
+    decorateDetails034();
+  };
+  function decorateDetails034() {
     decorate30();
     arrangeQuality032();
     shotHint032();
+    var shot034 = currentShot();
+    var isContact034 = Boolean(shot034 && shot034.kind === "fc");
+    var isEnd034 = Boolean(shot034 && shot034.kind === "e");
+    el("editorCard").classList.toggle("final-contact034", isContact034);
+    el("finalContactBox034").classList.toggle("hidden", !isContact034);
+    var tag034 = el("btnSetContact");
+    if (tag034.firstChild && tag034.firstChild.nodeType === 3) {
+      tag034.firstChild.nodeValue = isEnd034 ? "Tag End of Point " : "Tag contact ";
+    }
+    tag034.title = isEnd034
+      ? "Tag the current video time as the end of the point, when it is clear the point is over. This updates the end time used by Tagger and stays on this stop (T). Undoable."
+      : "Tag the current video time as this shot's exact contact time and stay on this shot (T). Undoable.";
+    el("shotTimeInput").title = isEnd034
+      ? "Edit the end of the point, also used by Tagger (seconds or m:ss.dd), and press Enter"
+      : "Edit this shot's contact timestamp (seconds or m:ss.dd) and press Enter";
+    var hint034 = el("shotHint032");
+    if (isContact034) {
+      hint034.textContent = "Press T when the ball meets the racket on the final shot. This time is separate from the end of the point.";
+    } else if (isEnd034) {
+      hint034.textContent = "Press T when the point is over. Edit final shot details here.";
+    }
+    var notes034 = el("editorCard").querySelector("#note30");
+    if (notes034) notes034.classList.toggle("contact-note-hidden034", isContact034);
+    el("btnShotBefore").style.display = isContact034 ? "none" : "";
+    el("btnClearShot").style.display = isContact034 ? "none" : "";
   };
+  el("finalContactBox034").addEventListener("click", function () {
+    var shot = currentShot();
+    if (!shot || shot.kind !== "fc") return;
+    var fin = finalShotOf(shot.pt);
+    if (!fin) return;
+    var allowed = state.filteredShots.some(function (x) { return x.key === fin.key; });
+    if (allowed) {
+      var at = state.allShots.indexOf(shot);
+      var next = null;
+      for (var i = at + 1; i < state.allShots.length; i++) {
+        var c = state.allShots[i];
+        if (state.filteredShots.indexOf(c) >= 0 && !skippedNav032(c)) { next = c; break; }
+      }
+      if (next && next.key === fin.key) el("btnNextShot").click();
+      else jumpToKey(fin.key, true);
+    } else jumpToKey(fin.key, true);
+  });
   var seek30 = seekToShot;
   seekToShot = function (shot, forcePlay) {
     if (shot && shot.timeKind !== "exact" && shot.timeKind !== "sv") {
@@ -6363,12 +6505,12 @@ html body .main.layout30 #editorCard#editorCard:has(#secOutcome.hidden) #shotPan
       videoEl.currentTime = next;
       updateTimeReadout();
       updatePlayheadHighlight();
-      decorate30();
+      decorateDetails034();
     });
   });
-  videoEl.addEventListener("timeupdate", function () { decorate30(); });
-  videoEl.addEventListener("play", function () { decorate30(); });
-  videoEl.addEventListener("pause", function () { decorate30(); });
+  videoEl.addEventListener("timeupdate", function () { decorateDetails034(); });
+  videoEl.addEventListener("play", function () { decorateDetails034(); });
+  videoEl.addEventListener("pause", function () { decorateDetails034(); });
 
   el("btnShotBefore").addEventListener("click", function () {
     if (this.disabled) return;
